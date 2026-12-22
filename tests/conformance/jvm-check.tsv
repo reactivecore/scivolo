@@ -24,18 +24,17 @@ jvm/annotationimpls	same
 jvm/annotationtrees	differ	Inlined$.class	#954
 jvm/anonlocalobj	same		
 jvm/anonparentargs	differ	Named.class	#1030
-jvm/anykindalias	same
-jvm/anykindaliases	same
-jvm/anykindbound	same
-jvm/anykindprefix	same
-jvm/prefixvalueclass	same
+jvm/anykindalias	same		
+jvm/anykindaliases	same		
+jvm/anykindbound	same		
 jvm/anykindclassargs	same		
+jvm/anykindprefix	same		
 jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/arith	same		
 jvm/arityviews	same		
 jvm/attributes	differ	IntOrd$.class	#1030
 jvm/avoidedapplications	same		
-jvm/avoidparambound	same
+jvm/avoidparambound	same		
 jvm/backquotedbinds	same		
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
@@ -101,7 +100,7 @@ jvm/extbesidenullary	same
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
-jvm/fboundedfromproduct	differ	FbNode$.class	upstream bug 16 (case 3)
+jvm/fboundedfromproduct	differ	FbNode$.class FbPair$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
 jvm/flexibleavoid	same		
@@ -117,7 +116,7 @@ jvm/gadtmatchtypes	same
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
-jvm/guardclasses	differ	guardclasses$$anon$6.class	numbers of local classes in copied guards (cosmetic); members of capturing local traits (#1271)
+jvm/guardclasses	differ	guardclasses$$anon$6.class guardclasses$$anon$7.class guardclasses$O$2$.class guardclasses$O$3$.class guardclasses$O$4$.class guardclasses$P$3$.class guardclasses$P$4$.class guardclasses$P$4.class guardclasses$P$5.class guardclasses$P$6$.class guardclasses$T$1.class guardclasses$T$2.class	numbers of local classes in copied guards (cosmetic); members of capturing local traits (#1271), their fresh names (#1276)
 jvm/handlershapes	same		
 jvm/hardunionvars	same		
 jvm/hello	same		
@@ -146,7 +145,7 @@ jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream 
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
 jvm/inlinedlambdas	scalac failed		compiles against its lib
 jvm/inlinedlocaltags	same		
-jvm/inlinedmacroerrors	same
+jvm/inlinedmacroerrors	same		
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
 jvm/inlinegivens	same		
@@ -219,13 +218,13 @@ jvm/liftedcaptures	same
 jvm/liftedeta	same		
 jvm/liftedoverloads	differ	liftedoverloads$$anon$1.class liftedoverloads$$anon$2.class liftedoverloads$$anon$3.class liftedoverloads$.class liftedoverloads$B$1.class liftedoverloads$B$10.class liftedoverloads$B$11.class liftedoverloads$B$12.class liftedoverloads$B$13.class liftedoverloads$B$2.class liftedoverloads$B$3.class liftedoverloads$B$4.class liftedoverloads$B$5.class liftedoverloads$B$6.class liftedoverloads$B$7.class liftedoverloads$B$8.class liftedoverloads$B$9.class liftedoverloads$C$3.class liftedoverloads$K$1.class liftedoverloads$K$10.class liftedoverloads$K$11.class liftedoverloads$K$12.class liftedoverloads$K$2.class liftedoverloads$K$3.class liftedoverloads$K$4.class liftedoverloads$K$5.class liftedoverloads$K$6.class liftedoverloads$K$7.class liftedoverloads$K$8.class liftedoverloads$K$9.class liftedoverloads$L$1.class liftedoverloads$L$2.class	class files of local traits keep each non-private method using local values, deferred, with a body of fresh name taking them, private ones taking them get fresh names (case 3, upstream bug 121); lambdas for traits with super accessors are anonymous classes (case 3, upstream bug 122)
 jvm/linkage	scalac failed		several programs
-jvm/listedanonymous	same
-jvm/listedmismatchvars	same
-jvm/listednames	same
+jvm/listedanonymous	same		
+jvm/listedmismatchvars	same		
+jvm/listednames	same		
 jvm/listednested	differ	listednested$package$.class	dotty's message also shows the search that failed (#1203)
 jvm/listednotgiven	same		
-jvm/listedpipes	same
-jvm/listedsearches	same
+jvm/listedpipes	same		
+jvm/listedsearches	same		
 jvm/localaliasblocks	same		
 jvm/localclassbounds	same		
 jvm/localclassnames	same		
@@ -263,8 +262,8 @@ jvm/namedvarargs	same
 jvm/nestedanonouter	same		
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
-jvm/nestedintersections	same
-jvm/nestedlocaltraits	differ	nestedlocaltraits$.class nestedlocaltraits$H2C.class nestedlocaltraits$H2C$L$3.class nestedlocaltraits$H2C$L2$2.class nestedlocaltraits$H2C$R$3.class nestedlocaltraits$M$1.class nestedlocaltraits$M2$1.class nestedlocaltraits$Q$2.class nestedlocaltraits$Q$2$K$2.class nestedlocaltraits$Q$2$L$2.class nestedlocaltraits$Q$2$R$2.class nestedlocaltraits$Q$5.class nestedlocaltraits$Q$5$R$5.class nestedlocaltraits$Q$5$R$5$S$1.class nestedlocaltraits$Q$5$R$5$T$1.class nestedlocaltraits$Q$5$U$1.class nestedlocaltraits$Q$5$U2$1.class nestedlocaltraits$Q$6.class nestedlocaltraits$Q$6$R$6.class nestedlocaltraits$Q$6$R$6$T$2.class nestedlocaltraits$Q$6$U$2.class nestedlocaltraits$Q$6$U2$2.class nestedlocaltraits$Q$7.class nestedlocaltraits$Q$7$R$7.class nestedlocaltraits$Q$7$R$7$T$3.class nestedlocaltraits$Q$7$U$3.class nestedlocaltraits$Q$7$U2$3.class nestedlocaltraits$V$1.class nestedlocaltraits$V$2.class nestedlocaltraits$V$3.class nestedlocaltraits$V2$1.class nestedlocaltraits$V2$2.class nestedlocaltraits$V2$3.class	class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121); local methods of nested local traits lifted into the outer trait (#1284)
+jvm/nestedintersections	same		
+jvm/nestedlocaltraits	differ	nestedlocaltraits$.class nestedlocaltraits$H2C$L$3.class nestedlocaltraits$H2C$L2$2.class nestedlocaltraits$H2C$R$3.class nestedlocaltraits$H2C.class nestedlocaltraits$M$1.class nestedlocaltraits$M2$1.class nestedlocaltraits$Q$2$K$2.class nestedlocaltraits$Q$2$L$2.class nestedlocaltraits$Q$2$R$2.class nestedlocaltraits$Q$2.class nestedlocaltraits$Q$5$R$5$S$1.class nestedlocaltraits$Q$5$R$5$T$1.class nestedlocaltraits$Q$5$R$5.class nestedlocaltraits$Q$5$U$1.class nestedlocaltraits$Q$5$U2$1.class nestedlocaltraits$Q$5.class nestedlocaltraits$Q$6$R$6$T$2.class nestedlocaltraits$Q$6$R$6.class nestedlocaltraits$Q$6$U$2.class nestedlocaltraits$Q$6$U2$2.class nestedlocaltraits$Q$6.class nestedlocaltraits$Q$7$R$7$T$3.class nestedlocaltraits$Q$7$R$7.class nestedlocaltraits$Q$7$U$3.class nestedlocaltraits$Q$7$U2$3.class nestedlocaltraits$Q$7.class nestedlocaltraits$V$1.class nestedlocaltraits$V$2.class nestedlocaltraits$V$3.class nestedlocaltraits$V2$1.class nestedlocaltraits$V2$2.class nestedlocaltraits$V2$3.class	Class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121); local methods of nested local traits lifted into the outer trait (#1284); fresh names of capturing local trait methods (#1276)
 jvm/nestedmacrocalls	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
@@ -290,11 +289,11 @@ jvm/opaqueunions	same
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
-jvm/overloadedpolyvalue	same
-jvm/overloadextmember	same
-jvm/overloadmemberargs	same
-jvm/overloadstructapply	same
-jvm/overloadtupledapply	same
+jvm/overloadedpolyvalue	same		
+jvm/overloadextmember	same		
+jvm/overloadmemberargs	same		
+jvm/overloadstructapply	same		
+jvm/overloadtupledapply	same		
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/ownerprefixes	same		
@@ -318,12 +317,13 @@ jvm/placeholderdefaults	same
 jvm/polyinlineaccessors	same		
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
+jvm/prefixvalueclass	same		
 jvm/privatecaseapply	same		
 jvm/privateobjects	same		
 jvm/privateopaques	same		
-jvm/privateselfnames	same
-jvm/privatestatics	same
-jvm/protectedselfinline	same
+jvm/privateselfnames	same		
+jvm/privatestatics	same		
+jvm/protectedselfinline	same		
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
 jvm/quotepathtags	same		
@@ -358,6 +358,7 @@ jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
+jvm/selfboundtasty	scalac failed		compiles against its lib
 jvm/selfoverrides	same		
 jvm/selfprotectedinline	same		
 jvm/selfstructuralsetters	same		
@@ -445,8 +446,8 @@ jvm/typeboundstrees	same
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
 jvm/typechecksboundedparams	same		
-jvm/typechecksmirrorelems	same
-jvm/typechecksnamedargs	same
+jvm/typechecksmirrorelems	same		
+jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
 jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		
@@ -474,7 +475,7 @@ jvm/vcintersectionfields	same
 jvm/vcuniontags	same		
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
-jvm/viewdivergence	same
+jvm/viewdivergence	same		
 jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic, #1285)
 jvm/viewoverloadaccess	same		
 jvm/viewparamclasses	same		
@@ -486,8 +487,8 @@ jvm/wildcardassigns	same
 jvm/wildcardcopies	same		
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
-jvm/wildcardoverloads	same
-jvm/wildcardproxies	same
+jvm/wildcardoverloads	same		
+jvm/wildcardproxies	same		
 jvm/wildcardtrees	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
@@ -590,6 +591,7 @@ programs/cpu	same
 programs/ctorlambdas	same		
 programs/ctorlocalproxy	same		
 programs/ctornames	same		
+programs/ctxresultoverloads	same		
 programs/curried	same		
 programs/defshapes	same		
 programs/dependentconversion	same		
@@ -831,6 +833,7 @@ programs/specialized	same
 programs/staleslots	same		
 programs/staticinit	same		
 programs/staticlocal	same		
+programs/staticlocaldefs	same		
 programs/statics	same		
 programs/staticvallambdas	same		
 programs/stopped	same		
@@ -849,6 +852,7 @@ programs/tailcaptures	same
 programs/tailrec	same		
 programs/threads	same		
 programs/throws	same		
+programs/throwtraitargs	differ	C.class D.class	dead code after a throw in a trait argument: nop where dotty pads with athrow (cosmetic, case 1)
 programs/topexports	same		
 programs/traces	same		
 programs/trackedparams	same		
@@ -873,6 +877,7 @@ programs/typetests	same
 programs/typetests3	same		
 programs/typetests4	same		
 programs/uninitfields	same		
+programs/unionparamtests	differ	Ctor.class	constructor parameter named by a type pattern keeps a field (#1303)
 programs/unions	same		
 programs/uniquenames	same		
 programs/unitarrays	same		
