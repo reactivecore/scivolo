@@ -63,20 +63,6 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
-        "trait Semi[A]; object Semi { def apply[A](implicit ev: Semi[A]): Semi[A] = ev }; \
-         trait Newtype2 { type Base; trait Tag extends Any; type Type[A] <: Base & Tag }; \
-         sealed abstract class NemInstances { implicit def semiForNem[A: Semi]: Semi[NemImpl.Type[A]] = null }; \
-         object NemImpl extends NemInstances with Newtype2; object Other extends NemInstances; \
-         object O { import Other._; def g = testing.typeCheckErrors(\"Semi[NemImpl.Type[Char]]\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
-        "object a { class Box }; object b { class Box }; \
-         @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
-         object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "import scala.util.boundary; import boundary.Label; object either { \
          inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)); \
          extension [E, A](inline t: Either[E, A]) transparent inline def ok(): A = \
@@ -1002,6 +988,40 @@ fn type_check_errors_in_an_inline_method_of_the_code() {
     );
 }
 
+/// `typeCheckErrors` lists a missing implicit argument also where our words differ from dotty's
+/// (#1214): dotty adds the `I found:` note to the first, and shows the `implicitNotFound` message
+/// `Sh of a.Box and b.Box²` with a `where:` clause for the second.
+#[test]
+fn type_check_errors_list_searches_worded_otherwise() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let cases = [
+        (
+            "trait Semi[A]; object Semi { def apply[A](implicit ev: Semi[A]): Semi[A] = ev }; \
+             trait Newtype2 { type Base; trait Tag extends Any; type Type[A] <: Base & Tag }; \
+             sealed abstract class NemInstances { implicit def semiForNem[A: Semi]: Semi[NemImpl.Type[A]] = null }; \
+             object NemImpl extends NemInstances with Newtype2; object Other extends NemInstances; \
+             object O { import Other._; def g = testing.typeCheckErrors(\"Semi[NemImpl.Type[Char]]\") }",
+            "No given instance of type Semi[NemImpl.Type[Char]] was found for parameter ev of method apply in object Semi",
+        ),
+        (
+            "object a { class Box }; object b { class Box }; \
+             @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
+             object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
+            "No given instance of type Sh[a.Box, b.Box] was found for parameter x of method summon",
+        ),
+    ];
+    for (case, message) in cases {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!("{PRELUDE}{case}\n");
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        assert!(actual.contains(message), "{case}: {actual}");
+    }
+}
+
 #[test]
 fn compiletime_refusals() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1107,7 +1127,12 @@ const SUGGESTIONS: &[(&str, &str, &str, &str)] = &[
         "No given instance of type sg.Head[Int] was found for parameter hd of method k in object O\\n\\n\
          The following import might make progress towards fixing the problem:\\n\\n  import sg.HeadI.h\\n\\n\"",
     ),
-    ("import sg.*", "import sg.FullI.*; ", "g", UNLISTED),
+    (
+        "import sg.*",
+        "import sg.FullI.*; ",
+        "g",
+        "No given instance of type sg.Full[Int] was found for parameter fu of method g in object O",
+    ),
     (
         "package sg",
         "",
@@ -1265,7 +1290,7 @@ fn type_check_errors_with_a_suggestion_in_another_package() {
     }
     let mut failures = Vec::new();
     let cases = [
-        ("p", UNLISTED),
+        ("p", "No given instance of type fa.Far[Int] was found for parameter fa of method p in object O"),
         ("val b: Far[String] = \\\"s\\\"", "Required: fa.Far[String]"),
         ("1.twice", UNLISTED),
     ];
