@@ -501,7 +501,7 @@ i13701.scala	refused	the typer does not support object of a Java class used as a
 i13703.scala	passed			
 i13757-match-type-anykind.scala	refused	the typer does not support higher-kinded match type scrutinee	typer	gap
 i13769.scala	passed			
-i13780-1.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+i13780-1.scala	passed			
 i13780.scala	passed			
 i13808.scala	passed			
 i13838.scala	skipped	option `-Ximplicit-search-limit`		
