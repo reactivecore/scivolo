@@ -6771,3 +6771,31 @@ fn duplicate_members_without_parameters_conflict() {
         &[],
     );
 }
+
+/// A value class result of a structural member read through `reflectiveSelectable` is refused if
+/// its underlying value may be a boxed value of the class, and taken as dotty does through a
+/// `Selectable` of its own.
+#[test]
+fn structural_value_class_results_that_may_hold_their_box_are_refused() {
+    let defs = "import scala.reflect.Selectable.reflectiveSelectable\n\
+        trait S extends Any\nclass V(val a: Any) extends AnyVal\nclass W[A](val a: A) extends AnyVal\n\
+        class Q(val s: S) extends AnyVal with S\nclass M(val i: Int) extends AnyVal\n\
+        class R(m: Map[String, Any]) extends Selectable { def selectDynamic(n: String): Any = m(n) }\n";
+    let error = "unsupported a structural member through reflectiveSelectable of a value class";
+    let rejected = [
+        "def f(r: AnyRef { def v: V }) = r.v",
+        "def f(r: AnyRef { def w: W[Any] }) = r.w",
+        "def f[T](r: AnyRef { def w: W[T] }) = r.w",
+        "def f(r: AnyRef { def q: Q }) = r.q",
+    ];
+    let accepted = [
+        "def f(r: AnyRef { def m: M }) = r.m",
+        "def f(r: AnyRef { def w: W[String] }) = r.w",
+        "def f(r: R { val v: V }) = r.v",
+        "def f(r: reflect.Selectable { def v: V }) = r.v",
+    ];
+    let rejected: Vec<_> = rejected.iter().map(|c| (format!("{defs}{c}\n"), error)).collect();
+    let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<_> = accepted.iter().map(|c| format!("{defs}{c}\n")).collect();
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}

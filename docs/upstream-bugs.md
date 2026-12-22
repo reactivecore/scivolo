@@ -16,13 +16,13 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 10 | dotty | not reported; not a bug: no observable effect | n/a |
 | 11–14 | dotty | not reported | no |
 | 15 | dotty | not reported | n/a |
-| 16 | dotty | not reported | yes (#1086) |
+| 16 | dotty | not reported | no |
 | 17, 18 | dotty | not reported | no |
 | 19 | dotty | not reported | yes (#1092) |
 | 20–27 | dotty | not reported | no |
 | 28 | dotty, Scala.js | not reported | no |
 | 29, 30 | dotty | not reported | no |
-| 31 | dotty | not reported | partly (#1087) |
+| 31 | dotty | not reported | no |
 | 32 | dotty | not reported | no |
 | 33 | dotty, Scala.js | not reported | no |
 | 34 | dotty, Scala.js | not reported | yes (#1089) |
@@ -43,7 +43,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 58 | dotty | not reported | no |
 | 59 | dotty, Scala Native | not reported | no |
 | 60 | dotty | not reported | no |
-| 61 | dotty | scala/scala3#19833 | yes (#1088) |
+| 61 | dotty | scala/scala3#19833 | no |
 | 62 | dotty | not reported; related: scala/scala3#25204 | no |
 | 63 | dotty | not reported | no |
 | 64 | dotty | scala/scala3#27009 | no |
@@ -1725,7 +1725,9 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the JVM and the VM print `42`: through a conversion to `Selectable` the
       result is cast if it is a `V` already, as of a member `val v: A` of a `Box[A]` read as
-      `{ val v: V }`, else boxed (`tests/jvm/structuralvalueclass`).
+      `{ val v: V }`, else boxed (`tests/jvm/structuralvalueclass`); refused where the underlying
+      value may be a boxed `V` (`class V(val a: Any) extends AnyVal`), for which dotty's cast takes
+      the underlying value for the result.
 62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
     `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
     application).

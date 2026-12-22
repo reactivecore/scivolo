@@ -9,7 +9,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::{name_kinds, nme};
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{SymbolId, TypeId};
+use tasty::{Erased, SymbolId, TypeId, defn};
 
 /// The value class of a structural member's result, with its type and the underlying value's.
 struct ValueClass {
@@ -31,7 +31,8 @@ impl Typer<'_> {
 
     /// `{ val x$1 = call; if x$1.isInstanceOf[V] then x$1.asInstanceOf[V] else new V(x$1.asInstanceOf[U]) }`
     /// for value class type `tpe`, `V`, of underlying type `U`: reflection returns a member
-    /// declared of type `V` unboxed, one of a type parameter instantiated to `V` boxed.
+    /// declared of type `V` unboxed, one of a type parameter instantiated to `V` boxed. Refuses
+    /// a `V` whose underlying value may be a boxed `V` (`class V(val a: Any) extends AnyVal`).
     pub fn structural_box_unless_boxed(
         &mut self,
         call: TNodeId,
@@ -39,6 +40,12 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<TNodeId, Refusal> {
         let v = self.structural_value_class(tpe)?;
+        if self.may_hold_its_box(&v) {
+            return Err(Refusal::gap(
+                "a structural member through reflectiveSelectable of a value class whose underlying \
+                 value may be one",
+            ));
+        }
         let span = self.tpd.span(call);
         let at = span.start_pos().to_synthetic();
         let name = TName { name: self.fresh_name(span, "x", name_kinds::UNIQUE), is_type: false };
@@ -72,6 +79,16 @@ impl Typer<'_> {
         let underlying = self.u.member_info(value, field);
         let underlying = self.final_result(underlying);
         Ok(ValueClass { class, value, underlying })
+    }
+
+    /// Whether a boxed `v` may be a value of its underlying type: that type erases to `Object`
+    /// or to a class `v` derives from.
+    fn may_hold_its_box(&mut self, v: &ValueClass) -> bool {
+        let Erased::Class(name) = self.u.erase(v.underlying) else { return false };
+        if name == defn::OBJECT {
+            return true;
+        }
+        self.resolve_full_name(&name, true).is_none_or(|c| self.u.derives_from(v.class, c))
     }
 
     /// `new V[Ts](arg)` of value class `v` at `span`.

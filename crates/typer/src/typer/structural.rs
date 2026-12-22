@@ -67,14 +67,20 @@ impl Typer<'_> {
 
     /// `qual`, converted to a `Selectable` if it is neither a `Selectable` nor a `Dynamic`.
     pub fn selectable_qual(&mut self, qual: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
-        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
-        let dynamic = self.u.class_ref(crate::defn::DYNAMIC);
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
-        if self.u.is_subtype(qual_tpe, selectable) || self.u.is_subtype(qual_tpe, dynamic) {
+        if self.is_selectable_or_dynamic(qual_tpe) {
             return Ok(qual);
         }
+        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
         let converted = self.converted(qual, Goal::Conform(selectable), ctx)?;
         converted.ok_or(Refusal::gap("structural selection without reflectiveSelectable"))
+    }
+
+    /// Whether `t` is a `Selectable` or a `Dynamic`, which a structural selection does not convert.
+    fn is_selectable_or_dynamic(&mut self, t: TypeId) -> bool {
+        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
+        let dynamic = self.u.class_ref(crate::defn::DYNAMIC);
+        self.u.is_subtype(t, selectable) || self.u.is_subtype(t, dynamic)
     }
 
     /// Whether `t` widens to a value class or a by-name one.
@@ -86,7 +92,8 @@ impl Typer<'_> {
 
     /// `call.$asInstanceOf$[tpe]`, or `call` if it is an error; a value of value class type
     /// `tpe` boxed first if `qual`, before any conversion to a `Selectable`, is a
-    /// `reflect.Selectable` (dotty's `maybeBoxingCast`), else boxed unless it already is one.
+    /// `reflect.Selectable` (dotty's `maybeBoxingCast`), else, if `qual` was converted to a
+    /// `Selectable`, boxed unless it already is one.
     pub fn structural_cast(
         &mut self,
         at: Span,
@@ -101,8 +108,10 @@ impl Typer<'_> {
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
         let boxed = match self.is_value_class_type(tpe) {
             true if self.u.is_subtype(qual_tpe, reflective) => self.structural_box(call, tpe, ctx),
-            true => self.structural_box_unless_boxed(call, tpe, ctx),
-            false => Ok(call),
+            true if !self.is_selectable_or_dynamic(qual_tpe) => {
+                self.structural_box_unless_boxed(call, tpe, ctx)
+            }
+            _ => Ok(call),
         };
         let boxed = match boxed {
             Ok(boxed) => boxed,
