@@ -357,7 +357,7 @@ impl Inlining<'_> {
                     self.count_speculative_error();
                     self.host.error(at, msg);
                 }
-                Level::Warning => self.host.warning(at, msg, self.outermost_span),
+                Level::Warning | Level::Info => self.host.warning(at, msg, self.outermost_span),
             }
         }
     }

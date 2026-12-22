@@ -143,6 +143,7 @@ fn problem(out: &mut String, run: &Run, sources: &Sources, d: &Diagnostic) {
     let severity = match d.level {
         Level::Error => ERROR,
         Level::Warning => "warning",
+        Level::Info => "info",
     };
     let code = d.id.map_or_else(String::new, |id| id.code.to_string());
     let Some(offset) = d.offset else {

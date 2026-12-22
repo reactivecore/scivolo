@@ -382,8 +382,22 @@ fn refuses_warnings_under_fatal_warnings() {
     assert!(!run.status.success());
     let severities: Vec<&str> = records.iter().filter(|r| r[0] == "problem").map(|r| r[1].as_str()).collect();
     assert_eq!(severities, ["warning", "error"], "{records:?}");
-    assert_eq!(records.last().map(|r| r[8].as_str()), Some(lower::UNSUPPORTED_FATAL_WARNINGS));
+    assert_eq!(records.last().map(|r| r[8].as_str()), Some(lower::WERROR));
     assert!(!out.exists());
+}
+
+#[test]
+fn compiles_warnings_wconf_or_nowarn_silences_under_fatal_warnings() {
+    let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
+    let options = ["--scalac-option=-Werror", "--scalac-option=-Wconf:msg=using:s"];
+    let (run, records, out, _) = report("wconf", &options, &[("W.scala", warned)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+    assert!(out.join("W.class").exists());
+    let nowarn = "object N:\n  def f(implicit x: Int): Int = x\n  @annotation.nowarn val y: Int = f(2)\n";
+    let (run, records, _, _) = report("nowarn-werror", &options[..1], &[("N.scala", nowarn)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
 }
 
 #[test]

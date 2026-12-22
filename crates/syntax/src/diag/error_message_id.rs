@@ -242,6 +242,9 @@ pub enum ErrorMessageId {
 }
 
 impl ErrorMessageId {
+    /// The largest `errorNumber` dotty has.
+    pub const LAST: u16 = ErrorMessageId::ConcreteClassHasUnimplementedMethods as u16;
+
     /// Gets dotty's `errorNumber`.
     pub fn number(self) -> u16 {
         self as u16

@@ -33,7 +33,11 @@ pub fn lines(source: &SourceFile, d: &Diagnostic, width: usize) -> Vec<String> {
 
 /// `-- [E018] Syntax Error: ----`, the title padded with dashes to `width`.
 fn title(d: &Diagnostic, width: usize) -> String {
-    let level = if d.level == Level::Error { "Error" } else { "Warning" };
+    let level = match d.level {
+        Level::Error => "Error",
+        Level::Warning => "Warning",
+        Level::Info => "Info",
+    };
     let title = match d.id {
         Some(id) => format!("[{}] {} {level}:", id.code, id.kind),
         None => format!("{level}:"),

@@ -1,27 +1,29 @@
 use crate::dotty_options::is_unknown;
-use crate::wconf::{WCONF, with_wconf_warning};
+use crate::reporting::Reporting;
+use crate::wconf::WConf;
 use syntax::config::Config;
-use syntax::diag::Diagnostics;
+use syntax::diag::{Category, Diagnostics, Level};
+use syntax::source::SourceFile;
 
-/// The refusal of a program with warnings where `Options::fatal` holds.
-pub const UNSUPPORTED_FATAL_WARNINGS: &str = "the typer does not support warnings under -Werror or -Wconf";
+/// Dotty's error for a program with warnings under `-Werror` (`Reporter.werror`).
+pub const WERROR: &str = "No warnings can be incurred under -Werror";
 
-/// Dotty's error for a program with warnings under `-Werror` (`Reporter.printSummary`).
-const WERROR: &str = "No warnings can be incurred under -Werror";
+/// The refusal of a program with a warning a `-Wconf` rule makes an error.
+pub const WCONF_ERROR: &str = "a warning is an error under -Wconf";
 
 /// The refusal of `-java-output-version` by a backend other than the JVM's.
 pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
     "the typer does not support -java-output-version but on the JVM";
 
-/// The settings that compiler options give the lowering: the frontend's, whether warnings are
-/// fatal, and the macros'.
+/// The settings that compiler options give the lowering: the frontend's, those of the reporting
+/// of warnings, and the macros'.
 #[derive(Debug)]
 pub struct Options {
     pub config: Config,
-    /// `-Werror` or `-Xfatal-warnings` is given, or a `-Wconf` rule turning warnings into errors.
-    pub fatal: bool,
-    /// A `-Wconf` option is given.
-    pub wconf: bool,
+    /// `-Werror` or `-Xfatal-warnings` is given.
+    pub werror: bool,
+    /// The `-Wconf` rules, none where they do not parse.
+    pub wconf: WConf,
     /// The warning dotty reports at the first warning where the `-Wconf` rules do not parse.
     pub wconf_warning: Option<String>,
     pub macros: macros::Settings,
@@ -85,11 +87,11 @@ impl Options {
         if let Some(unchecked) = options.iter().find(|o| is_unchecked_feature(o)) {
             return Err((*unchecked).to_owned());
         }
-        let (wconf_fatal, wconf_warning) = match crate::wconf::actions(options) {
-            Ok(actions) => (actions.into_iter().any(crate::wconf::is_error), None),
-            Err(warning) => (false, Some(warning)),
+        let (wconf, wconf_warning) = match WConf::parsed(options) {
+            Ok(wconf) => (wconf, None),
+            Err(warning) => (WConf::default(), Some(warning)),
         };
-        let fatal = wconf_fatal || options.iter().any(|o| FATAL_WARNINGS.contains(o));
+        let werror = options.iter().any(|o| FATAL_WARNINGS.contains(o));
         let macros = macros::Settings::from_options(options);
         let rest: Vec<&str> = options
             .iter()
@@ -99,8 +101,8 @@ impl Options {
         let config = Config::checked(&rest)?;
         Ok(Options {
             config,
-            fatal,
-            wconf: options.iter().any(|o| o.starts_with(WCONF)),
+            werror,
+            wconf,
             wconf_warning,
             macros,
             backend_parallelism,
@@ -124,23 +126,36 @@ impl Options {
         given.map(usize::from).or(self.backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS)
     }
 
-    /// Determines the warnings a run shows: those of `diags` dotty's reporter shows
-    /// (`Diagnostics::unique`) unless `-nowarn` is given, after dotty's warnings about the options.
-    pub fn shown_warnings(&self, diags: Diagnostics) -> Diagnostics {
-        match self.config.warnings.nowarn {
-            true => Diagnostics::default(),
-            false => {
-                let diags = Diagnostics { items: diags.unique().into_iter().cloned().collect() };
-                let diags = with_wconf_warning(diags, self.wconf_warning.clone());
-                with_option_warnings(diags, self.option_warnings.clone())
-            }
+    /// Determines the diagnostics a run shows of the warnings `diags` on the files `sources`:
+    /// after `@nowarn`, `-Wconf` and the summaries of conditional warnings (`Reporting::issued`),
+    /// those dotty's reporter shows (`Diagnostics::unique`), after dotty's warnings about the
+    /// options; under `-nowarn` only those `-Wconf` made errors or infos.
+    pub fn shown_warnings(&self, diags: Diagnostics, sources: &[SourceFile]) -> Diagnostics {
+        let reporting = Reporting::new(&self.wconf, self.config.warnings, sources);
+        let mut shown = Diagnostics::default();
+        self.option_warnings.iter().for_each(|w| shown.warning_unpositioned(w.as_str()));
+        shown.items.iter_mut().for_each(|d| d.category = Some(Category::Configuration));
+        let mut shown = reporting.issued(shown);
+        let issued = reporting.issued(diags);
+        let issued: Vec<_> = issued.unique().into_iter().cloned().collect();
+        if let Some(wconf) = self.wconf_warning.as_deref().filter(|_| !issued.is_empty()) {
+            shown.warning_unpositioned(wconf);
         }
+        shown.items.extend(issued);
+        if self.config.warnings.nowarn {
+            shown.items.retain(|d| d.level != Level::Warning);
+        }
+        shown
     }
 
-    /// Determines the refusal of a program with warnings `shown`, if they are fatal.
+    /// Determines the refusal of a program with the diagnostics `shown`: one `-Wconf` made an
+    /// error, or one is a warning under `-Werror`.
     pub fn fatal_refusal(&self, shown: &Diagnostics) -> Option<&'static str> {
-        let refusal = if self.wconf { UNSUPPORTED_FATAL_WARNINGS } else { WERROR };
-        (self.fatal && !shown.items.is_empty()).then_some(refusal)
+        let has = |level| shown.items.iter().any(|d| d.level == level);
+        match has(Level::Error) {
+            true => Some(WCONF_ERROR),
+            false => (self.werror && has(Level::Warning)).then_some(WERROR),
+        }
     }
 }
 
@@ -156,18 +171,6 @@ fn option_warnings(options: &[&str]) -> Vec<String> {
         Some(format!("Option {old} is deprecated: Use {new} instead."))
     };
     options.iter().filter_map(warning).collect()
-}
-
-/// Determines the warnings of a run, `warnings`, after those dotty reports first on the options
-/// given, `option_warnings`.
-fn with_option_warnings(warnings: Diagnostics, option_warnings: Vec<String>) -> Diagnostics {
-    if option_warnings.is_empty() {
-        return warnings;
-    }
-    let mut out = Diagnostics::default();
-    option_warnings.into_iter().for_each(|d| out.warning_unpositioned(d));
-    out.items.extend(warnings.items);
-    out
 }
 
 /// The number of the last option among `options` named one of `names`, and the others; refuses
@@ -217,25 +220,23 @@ fn no_code_effect(o: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::Options;
-    use syntax::diag::Diagnostics;
+    use syntax::diag::{Category, Diagnostics, Nowarn};
 
     #[test]
     fn fatal_warnings() {
-        for o in ["-Werror", "-Xfatal-warnings", "-Wconf:any:e", "-Wconf:msg=a:s,cat=deprecation:error"] {
-            let options = Options::checked(&[o]).unwrap();
-            assert!(options.fatal, "{o}");
+        for o in ["-Werror", "-Xfatal-warnings"] {
+            assert!(Options::checked(&[o]).unwrap().werror, "{o}");
         }
-        for o in ["-deprecation", "-Wconf:any:silent", "-Wconf:msg=a:s,any:w"] {
-            assert!(!Options::checked(&[o]).unwrap().fatal, "{o}");
-        }
+        assert!(!Options::checked(&["-deprecation", "-Wconf:any:e"]).unwrap().werror);
     }
 
     #[test]
     fn ignores_wconf_rules_dotty_does_not_parse() {
+        let mut warnings = Diagnostics::default();
+        warnings.warning_unpositioned("w");
         let options = Options::checked(&["-Wconf:cat=deprecation:w,cat=scaladoc:ws,any:e"]).unwrap();
-        assert!(!options.fatal);
-        assert!(options.wconf_warning.is_some_and(|w| w.contains("unknown category: scaladoc")));
-        assert!(Options::checked(&["-Werror", "-Wconf:any:x"]).unwrap().fatal);
+        assert!(options.wconf_warning.as_ref().is_some_and(|w| w.contains("unknown category: scaladoc")));
+        assert_eq!(options.fatal_refusal(&options.shown_warnings(warnings, &[])), None);
     }
 
     #[test]
@@ -351,14 +352,17 @@ mod tests {
         warnings.warning_unpositioned("w");
         let refusal = |o: &[&str], diags: &Diagnostics| {
             let options = Options::checked(o).unwrap();
-            let shown = options.shown_warnings(Diagnostics { items: diags.items.clone() });
+            let shown =
+                options.shown_warnings(Diagnostics { items: diags.items.clone(), ..Default::default() }, &[]);
             options.fatal_refusal(&shown)
         };
         assert_eq!(refusal(&["-Werror"], &Diagnostics::default()), None);
         assert_eq!(refusal(&["-Werror", "-nowarn"], &warnings), None);
         assert_eq!(refusal(&["-Werror"], &warnings), Some(super::WERROR));
-        assert_eq!(refusal(&["-Wconf:any:e"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
-        assert_eq!(refusal(&["-Werror", "-Wconf:any:s"], &warnings), Some(super::UNSUPPORTED_FATAL_WARNINGS));
+        assert_eq!(refusal(&["-Wconf:any:e"], &warnings), Some(super::WCONF_ERROR));
+        assert_eq!(refusal(&["-Wconf:any:e", "-nowarn"], &warnings), Some(super::WCONF_ERROR));
+        assert_eq!(refusal(&["-Werror", "-Wconf:any:s"], &warnings), None);
+        assert_eq!(refusal(&["-Werror", "-Wconf:any:i"], &warnings), None);
     }
 
     #[test]
@@ -367,7 +371,46 @@ mod tests {
         warnings.warning_at(4, 6, 4, "The identifier `a` should not contain `$`");
         warnings.warning_at(4, 6, 4, "The identifier `a` should not contain `$`");
         warnings.warning_at(7, 8, 7, "other");
-        let shown = Options::checked(&[]).unwrap().shown_warnings(warnings);
+        let shown = Options::checked(&[]).unwrap().shown_warnings(warnings, &[]);
         assert_eq!(shown.items.len(), 2);
+    }
+
+    #[test]
+    fn summarizes_conditional_warnings_without_their_option() {
+        let mut warnings = Diagnostics::default();
+        for at in [1, 5] {
+            warnings.conditional_warning_at(Category::Deprecation, at, at + 1, at, "d is deprecated", None);
+        }
+        let shown = |o: &[&str], w: &Diagnostics| {
+            let w = Diagnostics { items: w.items.clone(), ..Default::default() };
+            let shown = Options::checked(o).unwrap().shown_warnings(w, &[]);
+            shown.items.into_iter().map(|d| d.message).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            shown(&[], &warnings),
+            ["there were 2 deprecation warnings; re-run with -deprecation for details"]
+        );
+        assert_eq!(shown(&["-deprecation"], &warnings), ["d is deprecated", "d is deprecated"]);
+        assert_eq!(shown(&["-Wconf:cat=deprecation:w"], &warnings).len(), 2);
+        assert!(shown(&["-Wconf:cat=deprecation:s"], &warnings).is_empty());
+        assert!(shown(&["-Wconf:any:s"], &warnings).is_empty());
+    }
+
+    #[test]
+    fn nowarn_silences_the_warnings_within_it() {
+        let mut warnings = Diagnostics::default();
+        warnings.warning_at(10, 12, 10, "inside");
+        warnings.warning_at(30, 32, 30, "outside");
+        let nowarn = |filter: &str, annotation| Nowarn {
+            annotation: (annotation, annotation + 7),
+            range: (annotation, 20),
+            filter: Some(filter.into()),
+            filter_at: annotation + 30,
+        };
+        warnings.nowarns = [nowarn("", 2), nowarn("msg=nothing", 3), nowarn("cat=nonsense", 4)].into();
+        let options = Options::checked(&["-Wunused:nowarn"]).unwrap();
+        let shown = options.shown_warnings(warnings, &[]);
+        let messages: Vec<&str> = shown.items.iter().map(|d| d.message.as_str()).collect();
+        assert_eq!(messages, ["outside", "Invalid message filter\nunknown category: nonsense"]);
     }
 }

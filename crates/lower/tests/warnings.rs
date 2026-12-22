@@ -21,6 +21,51 @@ fn warnings(u: &mut Universe, text: &str) -> Vec<(usize, String)> {
     diags.items.iter().map(|d| (line(d), d.message.clone())).collect()
 }
 
+/// The diagnostics a run with compiler options `options` shows of `text`, in a universe of its own,
+/// each as its code and message, and the refusal of fatal warnings.
+fn shown(options: &[&str], text: &str) -> (Vec<String>, Option<&'static str>) {
+    let options = lower::Options::checked(options).unwrap();
+    let source = SourceFile::new("case.scala", text);
+    let compiled = lower::compile_with(&mut universe().unwrap(), &source, options.config, None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let shown = options.shown_warnings(diags, std::slice::from_ref(&source));
+    let code = |d: &syntax::diag::Diagnostic| d.id.map_or("-".into(), |id| id.code.to_string());
+    let messages = shown.items.iter().map(|d| format!("{} {}", code(d), d.message)).collect();
+    (messages, options.fatal_refusal(&shown))
+}
+
+#[test]
+fn nowarn_silences_the_warnings_of_its_definition_or_expression() {
+    if universe().is_none() {
+        return;
+    }
+    let unchecked = "import scala.annotation.nowarn
+object Warned { @nowarn def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }
+object Annotated { def h(x: Any) = (x match { case l: List[Int] => 1; case _ => 2 }): @nowarn(\"id=E092\") }
+";
+    assert_eq!(shown(&["-Werror"], unchecked), (Vec::new(), None));
+    let unused = "import scala.annotation.nowarn\nobject Warned { @nowarn(\"cat=deprecation\") def f = 1 }\n";
+    assert_eq!(shown(&["-Werror", "-Wunused:nowarn"], unused), (Vec::new(), None));
+    let in_type = "import scala.annotation.nowarn\nobject Warned { def f: Unit = { 1: Int @nowarn; () } }\n";
+    let warning = "E129 A pure expression does nothing in statement position";
+    assert_eq!(shown(&[], in_type).0, [warning]);
+}
+
+#[test]
+fn wconf_acts_on_warnings_by_code_category_and_message() {
+    if universe().is_none() {
+        return;
+    }
+    let pure = "def f(): Unit = { 1; () }\n";
+    let warning = "E129 A pure expression does nothing in statement position";
+    assert_eq!(shown(&["-Werror"], pure), (vec![warning.into()], Some(lower::WERROR)));
+    assert_eq!(shown(&["-Werror", "-Wconf:id=E129:s"], pure), (Vec::new(), None));
+    assert_eq!(shown(&["-Werror", "-Wconf:msg=pure expression:i"], pure).1, None);
+    assert_eq!(shown(&["-Wconf:name=PureExpressionInStatementPosition:e"], pure).1, Some(lower::WCONF_ERROR));
+    let unchecked = "object Warned { def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }\n";
+    assert_eq!(shown(&["-Werror", "-Wconf:cat=unchecked:s"], unchecked), (Vec::new(), None));
+}
+
 #[test]
 fn for_comprehensions_with_val_definitions_over_overloaded_maps_warn() {
     let Some(mut u) = universe() else { return };

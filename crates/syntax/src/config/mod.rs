@@ -17,7 +17,7 @@ pub use file_group::FileGroup;
 pub use migration::{Migration, Severity};
 pub use unused::Unused;
 pub use version::SourceVersion;
-pub use warnings::{Lints, Warnings};
+pub use warnings::{Lint, Lints, Warnings};
 
 /// Language features that change scanning, parsing or typing.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]

@@ -17,6 +17,7 @@ libs.workspace = true
 macros.workspace = true
 names.workspace = true
 nir.workspace = true
+regex-lite.workspace = true
 rustc-hash.workspace = true
 syntax.workspace = true
 tasty.workspace = true

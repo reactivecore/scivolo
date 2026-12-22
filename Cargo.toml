@@ -14,6 +14,7 @@ clap = { version = "4.6", features = ["derive"] }
 hashbrown = { version = "0.17", default-features = false }
 md-5 = "0.11"
 sha1 = "0.11"
+regex-lite = "0.1"
 roxmltree = "0.21"
 ureq = { version = "3.5", default-features = false, features = ["rustls", "socks-proxy"] }
 rustc-hash = "2"

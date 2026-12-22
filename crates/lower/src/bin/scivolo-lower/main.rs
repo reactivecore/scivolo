@@ -124,8 +124,9 @@ fn main() {
     for s in &sources {
         options.extend(lower::driver::directives(&s.text).unwrap_or_else(|e| fail(&e)).options);
     }
-    let Options { config: cfg, fatal, macros: settings, java_output_version, .. } =
-        lower::driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let mut checked = lower::driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let Options { config: cfg, java_output_version, .. } = checked;
+    let settings = std::mem::take(&mut checked.macros);
     if java_output_version.is_some() {
         fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
     }
@@ -156,8 +157,9 @@ fn main() {
     if !refused.is_empty() && !leave_out_refused {
         std::process::exit(1);
     }
+    let lowered = lowered.map(|(lowered, warnings)| (lowered, checked.shown_warnings(warnings, &copies())));
     match lowered {
-        Ok((_, warnings)) if fatal && !warnings.items.is_empty() => fail(lower::UNSUPPORTED_FATAL_WARNINGS),
+        Ok((_, warnings)) if let Some(why) = checked.fatal_refusal(&warnings) => fail(why),
         Ok((lowered, _)) => {
             lowered.write(&out).unwrap_or_else(|e| fail(&format!("writing {e}")));
             lowered.nir.iter().for_each(|f| println!("{}.nir", f.name));
