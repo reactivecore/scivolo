@@ -488,8 +488,8 @@ of some imported library traits unlike dotty, from its library image (#853).
 
 Of the nine, two differ only in the order of fake symbols (below); the others are open bugs
 (#743, #755–#758) and a warning Scivolo lacks (#110). Warnings Scivolo does not report are absent
-from the files' diagnostics: without `-Wunused` (#110), scalafix's `RemoveUnused` finds nothing in
-sources Scivolo compiled.
+from the files' diagnostics: of `-Wunused` (#110) only unused imports are reported, so scalafix's
+`RemoveUnused` finds no other unused code in sources Scivolo compiled.
 
 ### JVM: Scala's library
 

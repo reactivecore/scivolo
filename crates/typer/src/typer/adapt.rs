@@ -232,6 +232,9 @@ impl Typer<'_> {
         let pure = matches!(self.tpd.tree(tree), T::Literal { .. }) || self.is_idempotent_expr(tree);
         let literal = self.tpd.node(T::Literal { value }, span, Some(tpe), None);
         if pure {
+            if !matches!(self.tpd.tree(tree), T::Literal { .. }) {
+                self.tpd.set_adapted(literal, tree);
+            }
             return literal;
         }
         let stats = self.tpd.list(&[tree]);

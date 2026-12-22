@@ -88,6 +88,9 @@ impl Typer<'_> {
         let sym = self.tpd.sym(def)?;
         self.enter_quoted_type_var(sym);
         let info = self.u.info(sym);
-        Some(self.type_var_bind(TName { name: name.name, is_type: true }, sym, info, self.tpd.span(def)))
+        let bind =
+            self.type_var_bind(TName { name: name.name, is_type: true }, sym, info, self.tpd.span(def));
+        self.tpd.set_adapted(bind, def);
+        Some(bind)
     }
 }

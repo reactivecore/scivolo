@@ -3,7 +3,7 @@
 
 use super::{Mark, TNodeId, Tpd, Tree};
 use rustc_hash::FxHashMap;
-use syntax::ast::Span;
+use syntax::ast::{Span, TName};
 use tasty::{SymbolId, TypeId};
 
 /// The marks and values attached to trees.
@@ -15,6 +15,18 @@ pub struct Attachments {
     path_types: FxHashMap<TNodeId, TypeId>,
     /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
     inlined_spans: FxHashMap<TNodeId, Span>,
+    /// The tree each tree was made of in its place: the expression a literal was folded from
+    /// (dotty's `Typer.AdaptedTree`), the written type of a pattern tested by a `TypeTest`, the
+    /// definition of a quote pattern's type variable.
+    adapted: FxHashMap<TNodeId, TNodeId>,
+    /// The typed type classes of the `derives` clause whose instances each class holds (dotty's
+    /// `Deriving.OriginalTypeClass`).
+    type_classes: FxHashMap<SymbolId, Vec<TNodeId>>,
+    /// The `CanEqual` instance found for each comparison or pattern compared by equality.
+    evidence: FxHashMap<TNodeId, TNodeId>,
+    /// The name written for each reference to an imported member renamed by its import (dotty's
+    /// `CheckUnused.OriginalName`).
+    original_names: FxHashMap<TNodeId, TName>,
 }
 
 impl Tpd {
@@ -61,6 +73,46 @@ impl Tpd {
     /// The span of the outermost `Inlined` tree without bindings `t` is the expansion of, if any.
     pub fn inlined_span(&self, t: TNodeId) -> Option<Span> {
         self.attachments.inlined_spans.get(&t).copied()
+    }
+
+    /// Records `from`, the tree `t` was made of in its place.
+    pub fn set_adapted(&mut self, t: TNodeId, from: TNodeId) {
+        self.attachments.adapted.insert(t, from);
+    }
+
+    /// The tree `t` was made of in its place, if any.
+    pub fn adapted(&self, t: TNodeId) -> Option<TNodeId> {
+        self.attachments.adapted.get(&t).copied()
+    }
+
+    /// Records `tc`, the typed type class of a `derives` clause whose instance class `holder` holds.
+    pub fn add_derived_type_class(&mut self, holder: SymbolId, tc: TNodeId) {
+        self.attachments.type_classes.entry(holder).or_default().push(tc);
+    }
+
+    /// The typed type classes of the `derives` clause whose instances class `holder` holds.
+    pub fn derived_type_classes(&self, holder: SymbolId) -> &[TNodeId] {
+        self.attachments.type_classes.get(&holder).map_or(&[], Vec::as_slice)
+    }
+
+    /// Records `evidence`, the `CanEqual` instance found for comparison or pattern `host`.
+    pub fn set_evidence(&mut self, host: TNodeId, evidence: TNodeId) {
+        self.attachments.evidence.insert(host, evidence);
+    }
+
+    /// The `CanEqual` instance found for comparison or pattern `host`, if any.
+    pub fn evidence(&self, host: TNodeId) -> Option<TNodeId> {
+        self.attachments.evidence.get(&host).copied()
+    }
+
+    /// Records `name`, the name written for reference `t` to a member of another name.
+    pub fn set_original_name(&mut self, t: TNodeId, name: TName) {
+        self.attachments.original_names.insert(t, name);
+    }
+
+    /// The name written for reference `t`, if its member has another name.
+    pub fn original_name(&self, t: TNodeId) -> Option<TName> {
+        self.attachments.original_names.get(&t).copied()
     }
 
     /// Gives each span recorded by `set_inlined_span` through `f`.
