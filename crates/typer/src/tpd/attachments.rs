@@ -15,6 +15,13 @@ pub struct Attachments {
     path_types: FxHashMap<TNodeId, TypeId>,
     /// The span of the outermost `Inlined` tree without bindings each tree was the expansion of.
     inlined_spans: FxHashMap<TNodeId, Span>,
+    /// The tree each literal was folded from (dotty's `Typer.AdaptedTree`).
+    adapted: FxHashMap<TNodeId, TNodeId>,
+    /// The typed type classes of the `derives` clause whose instances each class holds (dotty's
+    /// `Deriving.OriginalTypeClass`).
+    type_classes: FxHashMap<SymbolId, Vec<TNodeId>>,
+    /// The `CanEqual` instance found for each comparison or pattern compared by equality.
+    evidence: FxHashMap<TNodeId, TNodeId>,
 }
 
 impl Tpd {
@@ -61,6 +68,36 @@ impl Tpd {
     /// The span of the outermost `Inlined` tree without bindings `t` is the expansion of, if any.
     pub fn inlined_span(&self, t: TNodeId) -> Option<Span> {
         self.attachments.inlined_spans.get(&t).copied()
+    }
+
+    /// Records `from`, the tree constant folding made literal `literal` of.
+    pub fn set_adapted(&mut self, literal: TNodeId, from: TNodeId) {
+        self.attachments.adapted.insert(literal, from);
+    }
+
+    /// The tree constant folding made literal `literal` of, if any.
+    pub fn adapted(&self, literal: TNodeId) -> Option<TNodeId> {
+        self.attachments.adapted.get(&literal).copied()
+    }
+
+    /// Records `tc`, the typed type class of a `derives` clause whose instance class `holder` holds.
+    pub fn add_derived_type_class(&mut self, holder: SymbolId, tc: TNodeId) {
+        self.attachments.type_classes.entry(holder).or_default().push(tc);
+    }
+
+    /// The typed type classes of the `derives` clause whose instances class `holder` holds.
+    pub fn derived_type_classes(&self, holder: SymbolId) -> &[TNodeId] {
+        self.attachments.type_classes.get(&holder).map_or(&[], Vec::as_slice)
+    }
+
+    /// Records `evidence`, the `CanEqual` instance found for comparison or pattern `host`.
+    pub fn set_evidence(&mut self, host: TNodeId, evidence: TNodeId) {
+        self.attachments.evidence.insert(host, evidence);
+    }
+
+    /// The `CanEqual` instance found for comparison or pattern `host`, if any.
+    pub fn evidence(&self, host: TNodeId) -> Option<TNodeId> {
+        self.attachments.evidence.get(&host).copied()
     }
 
     /// Gives each span recorded by `set_inlined_span` through `f`.

@@ -419,6 +419,8 @@ pub struct Typer<'a> {
     pub experimental: Option<&'static str>,
     /// The `-W` lints the options enable.
     pub lints: Lints,
+    /// The `-Wunused` choices.
+    pub unused: syntax::config::Unused,
     /// Whether `$` in a definition's name is warned about (source 3.9 and later).
     pub dollar_names_warned: bool,
     /// Whether the unit behaves as the Scala 2 library (`language.\`2.13\``).
@@ -606,6 +608,7 @@ impl<'a> Typer<'a> {
             nullables: Default::default(),
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
+            unused: cfg.unused,
             dollar_names_warned: v.is_at_least(SourceVersion::V3_9),
             scala2: v.is_scala2(),
             source_version: v,

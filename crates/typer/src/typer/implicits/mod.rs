@@ -21,6 +21,7 @@ mod member_names;
 mod memos;
 mod misfits;
 mod not_given;
+mod offered;
 mod parts;
 mod prefilter;
 mod rank;

@@ -53,6 +53,7 @@ impl<S: SyntheticMembers> Units<S> {
         self.note(&mut typer);
         self.suspend_readers(&mut typer, files);
         let typed_diags = typer.diags.items.len();
+        let mut unused = crate::check_unused::UnusedChecks::default();
         if !typer.diags.has_errors()
             && let Some(root) = self.kept_root(&mut typer, typed, files)
         {
@@ -65,6 +66,9 @@ impl<S: SyntheticMembers> Units<S> {
                 typer.check_cross_versions(root);
             }
             typer.check_stage_levels(root);
+            if let Some(kept) = self.kept_files(&typer, files) {
+                unused = typer.check_unused(&kept);
+            }
             self.note(&mut typer);
         }
         typer.report_post_typer_errors(typed_diags);
@@ -75,6 +79,7 @@ impl<S: SyntheticMembers> Units<S> {
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
+            typer.report_unused(unused);
         }
         for refusal in typer.take_exhausted_budgets(true) {
             typer.unsupported_at(Span::NONE, refusal);

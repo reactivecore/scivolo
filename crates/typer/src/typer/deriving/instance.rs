@@ -33,6 +33,7 @@ impl Deriver {
     /// class type, derived twice, or of a shape the class cannot be unified with.
     pub fn instance(&mut self, t: &mut Typer<'_>, d: NodeId) -> Option<DerivedInstance> {
         let typed = t.typed_type(d, self.ctx);
+        t.tpd.add_derived_type_class(self.ctx.owner, typed);
         let original = t.tpd.tpe(typed);
         if matches!(t.u.ty(original), Type::Error) {
             return None;

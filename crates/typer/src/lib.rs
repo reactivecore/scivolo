@@ -3,6 +3,7 @@
 #![allow(non_upper_case_globals)]
 
 mod case_members;
+mod check_unused;
 mod completion;
 mod constraint;
 mod ctx;

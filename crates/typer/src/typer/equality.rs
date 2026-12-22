@@ -42,7 +42,7 @@ impl Typer<'_> {
             return Err(Refusal::gap("comparison of a converted value"));
         }
         let a = self.tpd.tpe(qualifier);
-        self.check_comparable(a, arg_tpe, at, ctx)
+        self.check_comparable((a, arg_tpe), at, fun, ctx)
     }
 
     /// Checks that a value of type `pt` can be compared with literal or stable identifier
@@ -71,7 +71,7 @@ impl Typer<'_> {
             };
         }
         let span = self.tpd.span(pat);
-        self.check_comparable(tpe, pt, span, ctx)
+        self.check_comparable((tpe, pt), span, pat, ctx)
     }
 
     /// Tells whether pattern `pat` is an object or enum value that strict equality compares
@@ -85,9 +85,16 @@ impl Typer<'_> {
     }
 
     /// Checks that values of types `a` and `b` can be compared at `at` in `ctx`: one conforms to
-    /// the other lifted, else a `CanEqual[a, b]` instance exists; if none does, E172 is reported
-    /// there. `Err` if the search met a candidate outside the subset.
-    fn check_comparable(&mut self, a: TypeId, b: TypeId, at: Span, ctx: Ctx) -> Result<(), Refusal> {
+    /// the other lifted, else a `CanEqual[a, b]` instance exists, recorded as the evidence of tree
+    /// `host`; if none does, E172 is reported there. `Err` if the search met a candidate outside
+    /// the subset.
+    fn check_comparable(
+        &mut self,
+        (a, b): (TypeId, TypeId),
+        at: Span,
+        host: TNodeId,
+        ctx: Ctx,
+    ) -> Result<(), Refusal> {
         let ctx = ctx.with_mode(Mode::EXISTENCE);
         let (a, b) = (self.zonk(a), self.zonk(b));
         let (a, b) = (self.u.widen(a), self.u.widen(b));
@@ -98,7 +105,10 @@ impl Typer<'_> {
         let (a, b) = (self.fully_defined(a)?, self.fully_defined(b)?);
         let pt = self.can_equal_type(a, b).ok_or(Refusal::gap("CanEqual"))?;
         match self.implicit_arg(pt, at, ctx, 0) {
-            Ok(_) => Ok(()),
+            Ok(evidence) => {
+                self.tpd.set_evidence(host, evidence);
+                Ok(())
+            }
             Err(r) if !r.is_misfit() => Err(r),
             Err(_) => {
                 let l = self.class_or_plain_text(a).unwrap_or_else(|| self.u.show_user(a));

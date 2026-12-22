@@ -1,0 +1,143 @@
+use std::path::Path;
+use syntax::config::Config;
+use syntax::diag::ErrorMessageId;
+use syntax::source::SourceFile;
+use tasty::Universe;
+
+fn universe() -> Option<Universe> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let jars = typer::dump::library_jars(&root.join("ref/libs"));
+    if !jars[0].exists() && std::env::var_os("CI").is_none() {
+        eprintln!("skipped: the library jars are not in ref/libs");
+        return None;
+    }
+    Some(Universe::open(&jars).unwrap())
+}
+
+/// The E198 warnings of compiling `text` alone under `options`, each as dotty prints its position:
+/// the 1-based line and the 0-based column of its point, and its message.
+fn unused(options: &[&str], text: &str) -> Vec<(usize, usize, String)> {
+    let mut u = universe().unwrap();
+    let source = SourceFile::new("case.scala", text);
+    let (_, diags) = lower::compile_with(&mut u, &source, Config::from_options(options), None).unwrap();
+    let e198 = diags.items.iter().filter(|d| d.id.is_some_and(|id| id.code == ErrorMessageId::UnusedSymbol));
+    e198.map(|d| {
+        let at = d.offset.unwrap() as usize;
+        let line_start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+        (text[..at].matches('\n').count() + 1, at - line_start, d.message.clone())
+    })
+    .collect()
+}
+
+fn at(line: usize, column: usize) -> (usize, usize, String) {
+    (line, column, "unused import".to_owned())
+}
+
+#[test]
+fn an_unused_import_warns() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.collection.mutable\nobject M { def f: Int = 1 }\n";
+    assert_eq!(unused(&["-Wunused:imports"], text), [at(1, 24)]);
+    assert_eq!(unused(&[], text), []);
+    assert_eq!(unused(&["-Wunused:linted"], text), [at(1, 24)]);
+}
+
+#[test]
+fn an_extension_import_whose_name_a_member_wins_stays_unused() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object syntax {
+  extension [A](o: Option[A]) def orElse(other: Option[A]): Option[A] = other
+}
+
+final class Opts {
+  def orElse(other: Opts): Opts = this
+}
+
+object Main {
+  import syntax._
+
+  def main(args: Array[String]): Unit = {
+    val opts = new Opts().orElse(new Opts())
+    println(opts)
+  }
+}
+";
+    assert_eq!(unused(&["-Wunused:all"], text), [at(10, 16)]);
+}
+
+#[test]
+fn imports_count_as_used_by_the_references_they_bind() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.collection.mutable
+import scala.collection.immutable.{List as L, Map, Set as _, *}
+import scala.concurrent.duration.*
+import java.util.{ArrayList, HashMap}
+import scala.math.Ordering.Implicits.given
+import scala.util.chaining.*
+
+object syntax {
+  extension [A](o: Option[A]) def orElse2(other: Option[A]): Option[A] = other
+  given Int = 3
+}
+
+object Main {
+  import syntax.*
+  import syntax.given
+
+  def main(args: Array[String]): Unit = {
+    val m = mutable.Buffer(1)
+    val l: L[Int] = Nil
+    val a = new ArrayList[String]()
+    println(Some(1).orElse2(None))
+    println((m, l, a, summon[Int], 1.pipe(_ + 1)))
+  }
+}
+";
+    let expected = [at(2, 46), at(2, 55), at(3, 33), at(4, 29), at(5, 37)];
+    assert_eq!(unused(&["-Wunused:imports"], text), expected);
+}
+
+#[test]
+fn imports_used_by_code_the_typer_leaves_out_or_inlines_are_used() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.compiletime.{summonFrom, summonInline, deferred}
+import scala.annotation.unchecked.uncheckedVariance
+import scala.language.strictEquality
+
+trait Show[T] { def show(x: T): String }
+object Show { given Show[Int] = _.toString }
+
+object Inl {
+  inline def show[T](x: T): String = summonInline[Show[T]].show(x)
+  inline def any[T](x: T): String = summonFrom {
+    case s: Show[T] => s.show(x)
+    case _ => \"none\"
+  }
+}
+
+trait HasShow { given Show[String] = deferred }
+
+case class Box[+A](a: A, n: Int = 1)
+
+enum Color { case Red, Green }
+
+object Eqs { given CanEqual[Color, Color] = CanEqual.derived }
+
+object Main {
+  import Eqs.given
+  def main(args: Array[String]): Unit =
+    println(Inl.show(1) + Inl.any(2) + Box(1) + (Color.Red == Color.Green))
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], text), []);
+    let path = "class C:\n  object N:\n    type U\nobject Test:\n  val c: C = ???\n  import c.N.*\n  def k3: U = ???\n";
+    assert_eq!(unused(&["-Wunused:imports"], path), []);
+}
