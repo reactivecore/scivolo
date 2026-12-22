@@ -47,8 +47,8 @@
 6709.scala	passed			
 6890.scala	passed			
 7043.scala	passed			
-7380.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
-7380a.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+7380.scala	passed
+7380a.scala	passed
 7722.scala	passed			
 8702.scala	passed			
 9107.scala	passed			
@@ -152,7 +152,7 @@ deptypes-badsyntax.scala	passed
 deptypes.scala	skipped	option `-language:experimental.dependent`		
 derive-eq.scala	passed			
 deriving-duplicate.scala	passed			
-deriving-from-product-typed.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+deriving-from-product-typed.scala	passed
 deriving.scala	refused	the typer does not support import of a missing member	typer	gap
 doubleDefinition-late.scala	passed			
 doubleDefinition.scala	passed			
@@ -879,7 +879,7 @@ i22721	passed
 i22734.scala	passed			
 i22752.scala	passed			
 i22792.scala	passed			
-i22851.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+i22851.scala	passed
 i22890	refused	caps is already defined as package scala.caps (dotty's E161)	other	
 i22903.scala	refused	the typer does not support named pattern of a type that is no case class	typer	gap
 i22906.scala	missing errors	i22906.scala:6		
@@ -922,7 +922,7 @@ i24168.scala	refused	the typer does not support not an extractor	typer	gap
 i2421.scala	passed			
 i24249.scala	refused	the typer does not support secondary constructor calling a later constructor	typer	gap
 i24250.scala	missing errors	i24250.scala:7		
-i24355.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+i24355.scala	passed
 i24371.scala	missing errors	i24371.scala:2		
 i24375.scala	passed			
 i24460.scala	passed			
@@ -984,7 +984,7 @@ i2771.scala	passed
 i2771a.scala	passed			
 i2771b.scala	passed			
 i2771c.scala	passed			
-i2778.scala	refused	the typer does not support named argument without a parameter	typer	gap
+i2778.scala	passed
 i280.scala	passed			
 i2808.scala	passed			
 i2871.scala	refused	the typer does not support structural selection without reflectiveSelectable	typer	gap
@@ -1533,7 +1533,7 @@ named-tuple-selectable.scala	passed
 named-tuples-2.scala	passed			
 named-tuples-3.scala	passed			
 named-tuples-4.scala	refused	the typer does not support named and unnamed patterns	typer	gap
-named-tuples-mirror.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+named-tuples-mirror.scala	passed
 named-tuples.scala	refused	the typer does not support a regular tuple selector `_N` as the name of a tuple element	typer	gap
 namedTypeParams.scala	missing errors	namedTypeParams.scala:11 namedTypeParams.scala:12 namedTypeParams.scala:14 namedTypeParams.scala:15 namedTypeParams.scala:19 namedTypeParams.scala:20 namedTypeP		
 nested-module-no-inits.scala	refused	the lowering does not support right-hand side of an erased value that is not pure	lowering	
