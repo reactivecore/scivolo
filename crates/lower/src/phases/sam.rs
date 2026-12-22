@@ -10,11 +10,12 @@ use super::local_outer::needs_outer_if_referenced;
 use crate::Lower;
 use crate::definitions::type_ref;
 use names::{name_kinds, nme};
+use tasty::tags::INLINE;
 use tasty::{Erased, Kind, SymbolId, Type};
 
 /// The abstract methods of `class`, inherited ones too, but those of `Object`: of each name and
 /// erased parameters, the one of the first base declaring it, but those a method of an earlier
-/// base overrides as members of `class`.
+/// base overrides as members of `class`, super accessors and inline methods.
 pub fn abstract_methods(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
     let mut seen: Vec<(String, Vec<Erased>)> = Vec::new();
     let mut earlier: Vec<(SymbolId, SymbolId)> = Vec::new();
@@ -27,7 +28,8 @@ pub fn abstract_methods(l: &mut Lower, class: SymbolId) -> Vec<SymbolId> {
         for d in l.u.decls(base).unwrap_or_default() {
             let s = l.u.symbol(d);
             let specialized = function && name_kinds::is_specialized(&s.name, nme::APPLY);
-            if s.kind != Kind::Def || s.name == nme::CONSTRUCTOR || specialized {
+            let skipped = s.flags.has(INLINE) || name_kinds::is_super_accessor(&s.name);
+            if s.kind != Kind::Def || s.name == nme::CONSTRUCTOR || specialized || skipped {
                 continue;
             }
             let abstract_ = match s.tree.is_some() {
@@ -68,11 +70,11 @@ pub fn extends_js_function(l: &mut Lower, c: SymbolId) -> bool {
 }
 
 /// Whether closures of single abstract method class `c` stay closures (dotty's
-/// `JavaPlatform.isSam`): a trait without initialization nor fields, of superclass `Object`,
-/// needing no outer instance, whose directly inherited traits have no initialization and no
-/// abstract methods but its method, whose erasure needs no adapting to that of a method it
-/// overrides (`samExpansionNotNeeded`). On Scala.js, a `FunctionN` class or a class whose superclass
-/// is `js.Function` (`SJSPlatform.isSam`).
+/// `JavaPlatform.isSam`): a trait without initialization, fields nor super accessors, of
+/// superclass `Object`, needing no outer instance, whose directly inherited traits have no
+/// initialization and no abstract methods but its method, whose erasure needs no adapting to that
+/// of a method it overrides (`samExpansionNotNeeded`). On Scala.js, a `FunctionN` class or a class
+/// whose superclass is `js.Function` (`SJSPlatform.isSam`).
 pub fn is_platform_sam(l: &mut Lower, c: SymbolId) -> bool {
     if l.backend == crate::Backend::Js {
         return extends_js_function(l, c) || super::function_classes::function_class_arity(l, c).is_some();
@@ -100,7 +102,8 @@ pub fn is_platform_sam(l: &mut Lower, c: SymbolId) -> bool {
         let s = l.u.symbol(d);
         matches!(s.kind, Kind::Val | Kind::Param) && !s.name.starts_with(nme::LOCAL_DUMMY_PREFIX)
     };
-    if decls.into_iter().any(is_field) {
+    let super_accessor = |d| name_kinds::is_super_accessor(&l.u.symbol(d).name);
+    if decls.iter().any(|&d| super_accessor(d)) || decls.into_iter().any(is_field) {
         return false;
     }
     let [sam] = abstract_methods(l, c)[..] else { return false };

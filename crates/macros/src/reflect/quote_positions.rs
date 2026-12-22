@@ -32,8 +32,8 @@ impl Host {
     }
 
     /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the
-    /// copies of the quotes in `fillings`, its filled holes; places the copy of a filling at its
-    /// hole as `hole_position` does.
+    /// copies of the quotes in `fillings`, its filled holes, also inside a filling; places the
+    /// copy of a filling at its hole as `hole_position` does.
     pub fn note_filled(&mut self, root: TNodeId, filled: TNodeId, fillings: Vec<FilledHole>) {
         if let Some(&file) = self.made.quote_files.get(&root) {
             self.made.quote_files.insert(filled, file);
@@ -50,6 +50,35 @@ impl Host {
                 self.made.at_holes.insert(f.copy, at_hole.then_some((outer, f.hole)));
             }
             self.made.fillings.insert(f.copy);
+            self.note_copied(f.filling, f.copy);
+        }
+    }
+
+    /// Notes for `copy`, a copy of `original` of the same shape, the quote files, fillings and
+    /// positions at holes of `original`'s trees, so that the copy keeps their positions as dotty's
+    /// copies keep their source.
+    pub fn note_copied(&mut self, original: TNodeId, copy: TNodeId) {
+        if original == copy {
+            return;
+        }
+        if let Some(file) = self.quote_file(original) {
+            self.made.quote_files.entry(copy).or_insert(file);
+        }
+        let mut todo = vec![(original, copy)];
+        while let Some((o, c)) = todo.pop() {
+            if let Some(&file) = self.made.quote_files.get(&o) {
+                self.made.quote_files.insert(c, file);
+            }
+            if self.made.fillings.contains(&o) {
+                self.made.fillings.insert(c);
+            }
+            if let Some(&at_hole) = self.made.at_holes.get(&o) {
+                self.made.at_holes.insert(c, at_hole);
+            }
+            let (from, to) = (self.tpd.children(o), self.tpd.children(c));
+            if from.len() == to.len() {
+                todo.extend(from.into_iter().zip(to));
+            }
         }
     }
 
@@ -114,7 +143,7 @@ impl Host {
 
     /// The path and the sizes of the lines of the library source with number `file`, refused for a
     /// number `quote_pos` gave no quote.
-    fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
+    pub fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
         let number = usize::try_from(file).ok().and_then(|f| f.checked_sub(self.sources.len()));
         let quoted = self.made.quote_files.values().find(|f| number == Some(f.0 as usize));
         match quoted.and_then(|&f| self.u.only_source(f)) {

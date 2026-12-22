@@ -11,6 +11,7 @@ mod members;
 mod params;
 mod patterns;
 mod prefixes;
+mod references;
 mod report;
 mod resolve;
 mod scoped;

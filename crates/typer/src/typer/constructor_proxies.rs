@@ -63,6 +63,9 @@ impl Typer<'_> {
             true if !self.is_exported_class(s) => {
                 self.package_class_alias(s).map(|c| (None, c)).or_else(|| self.proxy_class(&text, ctx))
             }
+            _ if !self.needs_constructor_proxies(s) && !self.is_exported_class(s) => {
+                self.proxy_class(&text, ctx)
+            }
             _ => Some((prefix, s)),
         });
         let found = found.filter(|&(_, c)| self.needs_constructor_proxies(c) || self.is_exported_class(c));

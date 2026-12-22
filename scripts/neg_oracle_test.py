@@ -1,7 +1,7 @@
 import unittest
 
 from neg_oracle import ACCEPTED, listed_outcomes, without_message_options
-from neg_outcomes import (NOPOS, WCONF_ERROR, WERROR, Compiled, baseline_rows, changed, classify, markers, problems,
+from neg_outcomes import (NOPOS, WARNED, WCONF_ERROR, WERROR, Compiled, baseline_rows, changed, classify, markers, problems,
                           refusal_counts, relabel, results_tsv, timed_out)
 
 TEXT = "val a: Int = b // error // error\nval c = d // error: not found\n//error\n// nopos-error\n"
@@ -34,7 +34,7 @@ class ProblemsTest(unittest.TestCase):
                   f"problem\terror\t\t\t\t\t\t\t{WERROR}\n"
                   f"problem\terror\t\t\t\t\t\t\t{WCONF_ERROR}\n")
         errors, refusals = problems(report, {"a.scala": TEXT})
-        self.assertEqual([k for k, _ in errors], [("a.scala", 2), ("a.scala", 4), NOPOS, NOPOS])
+        self.assertEqual([k for k, _ in errors], [("a.scala", 2), ("a.scala", 4), NOPOS, NOPOS, ("a.scala", 1, WARNED)])
         self.assertEqual(refusals, [("the typer does not support x", "dotty_error"),
                                     ("the JVM backend does not support y", ""), ("whole run", "")])
 
@@ -46,6 +46,15 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(outcome(MARKERS, one, two), ("missing errors", "a.scala:1 no position", ""))
         self.assertEqual(outcome(MARKERS, one, one, one, two, NOPOS)[0], "errors elsewhere")
         self.assertEqual(outcome(MARKERS, ("b.scala", 1))[0], "errors elsewhere")
+
+    def test_warn_markers_need_a_warning_under_werror(self):
+        expected = markers("val a = 1 // warn // warn\nval b = 2\n// nopos-error\n", "a.scala")
+        werror = [(NOPOS, WERROR)]
+        def run(*keys, errors=werror):
+            return classify(expected, [Compiled(1, "", errors + [(k, "w") for k in keys], [])])
+        self.assertEqual(run(("a.scala", 1, WARNED), ("a.scala", 2, WARNED)), ("passed", "", ""))
+        self.assertEqual(run(("a.scala", 2, WARNED)), ("missing errors", "a.scala:1 warning", ""))
+        self.assertEqual(run(errors=[(NOPOS, "E100")]), ("passed", "", ""))
 
     def test_anypos_takes_the_other_errors_if_as_many(self):
         anypos = markers("// anypos-error\n", "a.scala")
