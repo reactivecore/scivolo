@@ -307,7 +307,9 @@ jvm/prefixaliases	same
 jvm/privatecaseapply	same		
 jvm/privateobjects	same		
 jvm/privateopaques	same		
-jvm/privatestatics	same		
+jvm/privateselfnames	same
+jvm/privatestatics	same
+jvm/protectedselfinline	same
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
 jvm/quotepathtags	same		
@@ -466,7 +468,8 @@ jvm/wildcardassigns	same
 jvm/wildcardcopies	same		
 jvm/wildcardextensions	same		
 jvm/wildcardmembers	same		
-jvm/wildcardoverloads	same		
+jvm/wildcardoverloads	same
+jvm/wildcardproxies	same
 jvm/wildcardtrees	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
