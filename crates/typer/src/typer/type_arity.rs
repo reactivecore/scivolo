@@ -39,7 +39,10 @@ impl Typer<'_> {
                         return n;
                     }
                     let info = self.types().refined_info(pre, s);
-                    self.info_arity(info, depth)
+                    match self.info_arity(info, depth) {
+                        0 => self.seen_info_arity(pre, s, depth),
+                        n => n,
+                    }
                 }
                 _ => 0,
             },
@@ -164,6 +167,18 @@ impl Typer<'_> {
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return None };
         let Tree::LambdaTypeTree { tparams, .. } = *self.ast.tree(rhs) else { return None };
         Some(self.ast.items(tparams).len())
+    }
+
+    /// How many type parameters type member `s` of a class takes as seen from prefix `pre`, as
+    /// `List`'s one of `t.Y` for `t: T[List]` and `trait T[X <: AnyKind] { type Y = X }`.
+    fn seen_info_arity(&mut self, pre: Option<TypeId>, s: SymbolId, depth: u32) -> usize {
+        let Some(pre) = pre else { return 0 };
+        let class_member = self.u.symbol(s).owner.is_some_and(|o| self.u.is_class(o));
+        if self.u.symbol(s).kind != Kind::Type || !class_member || matches!(self.u.ty(pre), Type::This(_)) {
+            return 0;
+        }
+        let info = self.u.member_info(pre, s);
+        self.info_arity(info, depth)
     }
 
     /// How many type parameters a type member of info `info` takes.

@@ -187,6 +187,7 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
         ],
     ),
     ("annotatedskolems", &["AnnotatedSkolems"]),
+    ("kindsummon", &["KindSummon"]),
 ];
 
 /// The trees, positions and flag attributes of the classes of `DOTTY_TASTY` are dotty's: the
@@ -281,7 +282,8 @@ const DOTTY_TASTY: &[(&str, &[&str])] = &[
 /// `BoxedUnit`, the class's `hashCode` calls its value's (unitvalueclasses.scala), and the
 /// companion object of an `@experimental` class, also a nested one, carries a copy of that
 /// annotation with its message (experimentalcompanions.scala), and a trait's inline accessor of a
-/// default getter has dotty's derived name (`Steps` of inlineaccessors.scala).
+/// default getter has dotty's derived name (`Steps` of inlineaccessors.scala), and `Type` takes
+/// a type constructor with bounded parameters, `Tuple.Concat` (kindsummon.scala).
 /// Needs a JDK (java on the PATH), as dotty's did.
 #[test]
 fn probes_pickle_as_dotty_s() {

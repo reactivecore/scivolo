@@ -41,7 +41,8 @@ impl Typer<'_> {
     /// What about type arguments `args` of type constructor `tycon` taking `arity` is outside
     /// the subset: their number, an annotated `tycon`, an any-kinded type where a parameter of a
     /// type other than a class is not bounded by `AnyKind`, a constructor where a parameter of
-    /// another kind is, or a class constructor where the parameter's kind is unknown.
+    /// another kind is, a type lambda with bounded parameters unless the parameter is a class's
+    /// bounded by `AnyKind`, or a class constructor where the parameter's kind is unknown.
     pub fn type_args_problem(&mut self, tycon: TypeId, arity: usize, args: &[TypeId]) -> Option<Refusal> {
         if arity != args.len() {
             return Some("wrong number of type arguments".into());
@@ -69,6 +70,7 @@ impl Typer<'_> {
                     return Some("wildcard argument of a higher-kinded type parameter".into());
                 }
                 ParamKind::Arity(m) if m != n => return Some("type argument of another kind".into()),
+                ParamKind::AnyKind if class_tycon => {}
                 _ if n > 0 && (!arity_known || !class_tycon) && self.has_bounded_params(a) => {
                     return Some("type lambda argument with bounded parameters".into());
                 }
