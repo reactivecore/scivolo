@@ -9,7 +9,7 @@ use crate::typer::Typer;
 use crate::typer::irrefutable::check::{extractor_result, is_irrefutable_extractor};
 use names::nme;
 use syntax::ast::constant::Constant;
-use tasty::ANY;
+use tasty::{ANY, TypeId};
 
 /// The classes whose `unapply` tests a value's type, which dotty's `covers` counts as matching
 /// every value of that type.
@@ -28,7 +28,7 @@ impl Exhaustivity {
         Ok(match *t.tpd.tree(pat) {
             T::Bind { body, .. } => self.project(t, body)?,
             T::Ident { name } if t.text(name.name) == nme::WILDCARD => Space::Typ(ANY, false),
-            T::Literal { value: Constant::Null } => Space::Empty,
+            T::Literal { value: Constant::Null } if !t.explicit_nulls => Space::Empty,
             T::Literal { .. } => Space::Typ(t.tpd.tpe(pat), false),
             T::Typed { expr, .. } if matches!(t.tpd.tree(expr), T::UnApply { .. }) => {
                 self.project_unapply(t, expr, pat)?
@@ -37,6 +37,10 @@ impl Exhaustivity {
             T::Typed { tpt, .. } => {
                 let tpe = t.tpd.tpe(tpt);
                 let stripped = t.stripped(tpe);
+                let stripped = t.dealiased(stripped);
+                if is_raw_class(t, stripped) {
+                    return Err(Unsupported);
+                }
                 Space::Typ(t.erased_pattern_type(stripped), false)
             }
             T::Ident { .. } | T::Select { .. } => {
@@ -83,6 +87,13 @@ fn is_refutable_result(t: &mut Typer<'_>, fun: TNodeId) -> bool {
         return false;
     }
     t.u.class_symbol(result).is_some_and(|c| REFUTABLE_RESULTS.iter().any(|n| t.u.has_full_name(c, n)))
+}
+
+/// Whether `tpe` names a generic class without type arguments, as `RB` in the library's
+/// `case n: RB @unchecked`.
+fn is_raw_class(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let Some((_, cls)) = t.u.sym_ref(tpe) else { return false };
+    t.u.is_class(cls) && !t.u.type_params(cls).is_empty()
 }
 
 /// Whether `unapply` is the synthetic one of a case class's companion.

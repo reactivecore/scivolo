@@ -174,7 +174,11 @@ object M {
   def test(tagged: T[Int]): Int = tagged match { case T.I(Eq.Refl()) => 0 }
   def unpack(p: Pair) = p match { case Unpack(_, _) => 1 }
   def w(x: W[Int]): Int = x match { case B1(Eq.Refl()) => 0 }
+  def raw(n: Nd | Null): Int = n match { case null => 0; case _: RB @unchecked => 1; case _: LL @unchecked => 2 }
 }
+sealed abstract class Nd
+final class RB[K](k: K) extends Nd
+final class LL[K](k: K) extends Nd
 sealed trait W[A]
 case class A1[A](w: Eq[A, String]) extends W[A]
 case class B1[A](w: Eq[A, Int]) extends W[A]
@@ -182,6 +186,34 @@ case class C1[A](w: Eq[A, Int]) extends W[A]
 ";
     let warning = "match may not be exhaustive.\n\nIt would fail on pattern case: C1(_)";
     assert_eq!(warnings(&mut u, text), [(17, warning.to_owned())]);
+}
+
+#[test]
+fn matches_on_aliased_patterns_and_explicit_nulls_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "//> using options -Yexplicit-nulls
+class C[K, V](m: scala.collection.mutable.Map[K, (Int, V)]) {
+  private type LA = C.LL[K, V]
+  def find(k: K): C.Node | Null = null
+  def h(key: K): Int = m.getOrElse(key, null) match {
+    case (o, v) => 1
+    case null => 0
+  }
+  def get(key: K): V = find(key) match {
+    case null => ???
+    case nd => nd match {
+      case nd: LA @unchecked => nd.value
+      case nd: C.RB[K, V] @unchecked => nd.value
+    }
+  }
+}
+object C {
+  sealed abstract class Node
+  final class RB[K, V](var value: V) extends Node
+  final class LL[K, V](var value: V) extends Node
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
 }
 
 #[test]
