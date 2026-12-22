@@ -139,6 +139,7 @@ ty24dependent #669
 typershapes #670
 typetests3 #673
 uninitfields #671
+unionparamtests #673
 unsafelazy #669
 valuelambdas #670
 varargsforwarders #671
