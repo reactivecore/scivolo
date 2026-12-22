@@ -30,11 +30,12 @@ build: [tested.md](tested.md).
 | [x] | Runs `.scala` and `.sc` scripts, compiled once and cached, also with `#!/usr/bin/env scivolo` | #2 |
 | [x] | Libraries from Maven with `//> using dep` and `--dep`, no coursier needed | #118, #126 |
 | [x] | REPL with history, highlighting and commands | #37, #68 |
+| [x] | Fast start: a cached script runs in about 8 ms, an edited one in under 50 ms | #9 |
+| [x] | Demo in the browser: interpreter, REPL and file editor, as WebAssembly, [online](https://reactivecore.github.io/scivolo/) | #283, #309, #299 |
 | [~] | REPL tab completion: members and commands, not yet plain names, imports and types | #69 |
 | [ ] | Programs of several source files | #1108 |
 | [ ] | C libraries named by `@link` | #1045 |
 | [ ] | Virtual threads | #1019 |
-| [ ] | Faster start from a snapshot of the started runtime | #9 |
 | [ ] | JIT compiler | #13 |
 
 ## Native executables (`scivolo-aot`)
@@ -54,16 +55,14 @@ build: [tested.md](tested.md).
 | [x] | Class files for Java 17 or later, with TASTy, as directory or jar | #142 |
 | [x] | Mixed Java and Scala sources | #242 |
 | [x] | Compiles the Scala standard library and the Scala 3 compiler, also without an installed Scala | #222, #223, #330 |
-| [ ] | Libraries from Maven with `--dep`, also for `scivolo-js` | #598 |
 
-## JavaScript (`scivolo-js`) and the browser (`scivolo-web`)
+## JavaScript (`scivolo-js`)
 
 | Status | Feature | GitLab Issue Id |
 |---|---|---|
 | [x] | Scala.js IR, linked to JavaScript | #304 |
 | [x] | JavaScript interop: JS types and classes, imports, exports | #305 |
 | [ ] | Faster JavaScript linking, also on Linux arm64 | #306 |
-| [x] | Interpreter, REPL and file editor in the browser, as WebAssembly, [online](https://reactivecore.github.io/scivolo/) | #283, #309, #299 |
 
 ## Build tools
 
@@ -85,5 +84,5 @@ build: [tested.md](tested.md).
 | [x] | SoftwareMill libraries (Ox, Tapir, sttp) | #225 |
 | [~] | Typelevel libraries: Cats builds and passes its tests, doobie partly | [tested.md](tested.md) |
 | [~] | Typesafe libraries: Pekko and Play JSON build and pass their tests, Slick not yet | #224 |
-| [~] | Releases for macOS arm64, Linux x86-64 and Linux arm64; Linux needs glibc 2.43 | #232, #1278 |
+| [x] | Releases for macOS arm64, Linux x86-64 and Linux arm64 | #232 |
 | [ ] | Windows | #31 |
