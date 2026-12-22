@@ -1,11 +1,15 @@
 // Methods of local traits that capture values beside overloads with as many parameters as they
 // take values, in the class, a superclass, another trait, a subclass or a subtrait, beside a
-// `@targetName`, overriding a generic method, and final ones calling themselves (#1273).
+// `@targetName`, overriding a generic method, and final ones calling themselves (#1273); private
+// ones and overloads both taking values (#1276); lambdas for traits with a super call (#1271,
+// upstream bug 122).
 import scala.annotation.targetName
 
 trait TopI { def z(x: Int): Int = 100 }
 abstract class AC { def m(x: Int): Int = 50 }
 trait G[T] { def g(t: T): Int = 1 }
+trait SG { def apply(x: Int): Int = x }
+trait SF extends SG { override def apply(x: Int): Int = super.apply(x) + 1; def h(x: Int): Int }
 
 object liftedoverloads {
   def inClass(a: Int): String = {
@@ -85,6 +89,34 @@ object liftedoverloads {
     s"${new K().loop(1000000, 0)} ${new L().call} ${new L().loop(1, 2)}"
   }
 
+  def privateOverload(a: Int): String = {
+    trait B { private def z: Int = a; def z(x: Int): Int = x * 2; def t: Int = z }
+    class K extends B
+    val k = new K
+    s"${k.t} ${k.z(4)}"
+  }
+
+  def overloadsTakingValues(a: Int, b: Int): String = {
+    trait B {
+      def z(x: Int): Int = a + b + x
+      def z(x: Int, y: Int): Int = a * x * y
+      private def p(x: Int): Int = a + b + x
+      private def p(x: Int, y: Int): Int = a * x * y
+      def q: Int = p(1) + p(2, 3)
+    }
+    class K extends B
+    val k = new K
+    s"${k.z(1)} ${k.z(2, 3)} ${k.q}"
+  }
+
+  def superLambda(b: Int): Int = {
+    trait G { def apply(x: Int): Int = x }
+    trait F extends G { override def apply(x: Int): Int = super.apply(x) + 1; def h(x: Int): Int }
+    val f: F = x => x * b
+    val g: SF = x => x * b
+    f(1) + f.h(2) + 10 * (g(1) + g.h(2))
+  }
+
   def main(args: Array[String]): Unit = {
     println(inClass(4))
     println(twoValues(4, 5))
@@ -97,5 +129,8 @@ object liftedoverloads {
     println(target(4))
     println(generic(4))
     println(tailCalls(1))
+    println(privateOverload(4))
+    println(overloadsTakingValues(4, 5))
+    println(superLambda(3))
   }
 }

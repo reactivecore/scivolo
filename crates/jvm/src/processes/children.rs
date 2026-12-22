@@ -10,8 +10,9 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
-/// The options a group's process gets in place of the run's.
-const LEFT_OUT: [&str; 2] = ["--processes", "--report"];
+/// The options a group's process gets in place of the run's: the libraries from Maven become
+/// the `--cp` entries of their fetched jars.
+const LEFT_OUT: [&str; 4] = ["--processes", "--report", "--dep", "--repository"];
 
 /// The option that names a process's group.
 const FILE_GROUP: &str = "--file-group";
@@ -29,11 +30,12 @@ struct Started {
 }
 
 /// Compiles the run in `count` processes of this program, each given the command line of this
-/// one with `--file-group K/COUNT` and, if the run has the report `report`, a report of its own;
+/// one with `--file-group K/COUNT`, the jars `fetched` from Maven as `--cp` in place of `--dep`
+/// and `--repository`, and, if the run has the report `report`, a report of its own;
 /// when all groups' files are accepted each writes its output, else none does. Forwards the
 /// processes' stdout, prints their stderr as `messages::merge` does, and merges their reports
 /// into `report`, a problem an earlier one reported left out. Determines whether the run fails.
-pub fn fan_out(count: u16, report: Option<&Path>) -> Result<bool, String> {
+pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<bool, String> {
     let program = std::env::current_exe().map_err(|e| format!("finding this program: {e}"))?;
     let args = passed_on(std::env::args_os().skip(1).collect());
     let mut started: Vec<Started> = Vec::new();
@@ -43,6 +45,7 @@ pub fn fan_out(count: u16, report: Option<&Path>) -> Result<bool, String> {
         if let Some(report) = report {
             command.arg("--report").arg(part(report, index));
         }
+        command.args(fetched.iter().flat_map(|jar| ["--cp".as_ref(), jar.as_os_str()]));
         command.args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         match start(&mut command) {
             Ok(s) => started.push(s),
@@ -193,9 +196,10 @@ mod tests {
     }
 
     #[test]
-    fn passes_on_all_but_the_processes_and_the_report() {
+    fn passes_on_all_but_the_processes_the_report_and_the_libraries() {
         let args = ["--processes", "4", "--report=r", "-d", "out", "--report", "r", "A.scala"];
-        let kept = passed_on(args.iter().map(OsString::from).collect());
+        let args = args.into_iter().chain(["--dep", "a::b:1", "--repository=r", "--repository", "s"]);
+        let kept = passed_on(args.map(OsString::from).collect());
         assert_eq!(kept, ["-d", "out", "A.scala"]);
     }
 

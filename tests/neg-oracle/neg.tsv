@@ -454,7 +454,7 @@ i1255.scala	passed
 i12554a.scala	passed			
 i12554b.scala	refused	the typer does not support source version 3.0-migration	typer	gap
 i12555.scala	refused	the typer does not support call of a deferred inline method	typer	gap
-i12555b.scala	refused	the typer does not support single abstract method type of an inline method	typer	gap
+i12555b.scala	passed			
 i12555c.scala	refused	the typer does not support call of a deferred inline method	typer	gap
 i12557.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name	lowering	
 i12573.scala	refused	the typer does not support nesting too deep	typer	gap

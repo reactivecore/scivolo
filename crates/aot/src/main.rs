@@ -19,7 +19,7 @@ mod tables;
 mod timings;
 
 use clap::Parser;
-use libs::deps::Libraries;
+use libs::deps::{DepOptions, Platform};
 use std::path::{Path, PathBuf};
 
 pub type R<T> = Result<T, String>;
@@ -56,15 +56,8 @@ struct Args {
     /// The object or class whose `main` the executable runs; needed when several have one.
     #[arg(long)]
     main: Option<String>,
-    /// A Scala Native library from Maven, with what it depends on, fetched by scivolo-fetch:
-    /// `group::artifact::version` or `group::artifact:version` (the `_native0.5_3` artifact),
-    /// or `group:artifact:version` as named; repeatable.
-    #[arg(long = "dep", value_name = "COORDINATE")]
-    deps: Vec<String>,
-    /// A Maven repository libraries come from, after Maven Central, as scivolo-fetch's
-    /// `--repository` takes it; repeatable.
-    #[arg(long = "repository", value_name = "URL")]
-    repositories: Vec<String>,
+    #[command(flatten)]
+    libraries: DepOptions,
     /// An option passed to `cc` when linking the executable, such as `-L/opt/libpq/lib`, the
     /// directory of a library a `@link` names; before those of `//> using nativeLinking`;
     /// repeatable.
@@ -121,8 +114,7 @@ fn run(args: &Args) -> R<()> {
     });
     let (jars, dirs): (Vec<PathBuf>, Vec<PathBuf>) =
         args.classpath.iter().cloned().partition(|p| p.extension().is_some_and(|e| e == "jar"));
-    let mut libraries = Libraries::default();
-    libraries.add(&args.deps, &args.repositories, Path::new(""));
+    let mut libraries = args.libraries.libraries();
     let mut linking = args.linking.clone();
     let mut mode = args.mode;
     if let Some(u) = &unit {
@@ -134,7 +126,7 @@ fn run(args: &Args) -> R<()> {
     lib_jars.extend(jars);
     // Temporary until #115 (native code of dependencies): the C sources in dependency jars are
     // not compiled into the executable.
-    lib_jars.extend(libs::deps::fetch(&libraries)?);
+    lib_jars.extend(libs::deps::fetch(&libraries, Platform::Native)?);
     let image = libs::image(&lib_jars).map_err(|e| format!("library image: {e}"))?;
     if let (Some(out), Some(unit)) = (&args.out_dir, &unit) {
         let (report, zinc_api, timings) = (args.report.as_deref(), args.zinc_api, args.timings);
