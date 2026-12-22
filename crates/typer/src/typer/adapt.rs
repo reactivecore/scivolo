@@ -163,6 +163,9 @@ impl Typer<'_> {
             }
             Ok(None) => self.type_mismatch(tree, pt).unwrap_or_else(|| {
                 let what = match self.mismatch_uncertain(tree, pt) {
+                    _ if self.constraint.is_exhausted() => {
+                        super::Refusal::gap(crate::constraint::CHECKS_TOO_DEEP)
+                    }
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,
                 };
