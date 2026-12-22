@@ -21,10 +21,15 @@ const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
 impl ImplicitClause {
     /// Reports that the outermost search for parameter `param` of type `formal` found no implicit
     /// and returns an error tree (dotty's `Implicits.missingArgMsg`): in dotty's words where
-    /// `known_words` has them, else in plain ones.
+    /// `known_words` has them, else in plain ones, which `typeCheckErrors` does not list where
+    /// they replace an `implicitNotFound` message.
     pub fn unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> TNodeId {
         let formal = t.zonk(formal);
-        let text = self.known_words(t, param, formal).or_else(|| self.plain_words(t, param, formal));
+        let known = self.known_words(t, param, formal);
+        if known.is_none() && self.has_unshown_message(t, param, formal) {
+            t.unlisted_messages();
+        }
+        let text = known.or_else(|| self.plain_words(t, param, formal));
         self.report(t, text.unwrap_or_else(|| MISSING_GIVEN.text.to_owned()))
     }
 

@@ -11,6 +11,9 @@ use tasty::{NameId, TypeId};
 /// The arguments of a call aligned with the parameters, `None` where one gets none.
 pub type Aligned = Vec<Option<NodeId>>;
 
+/// The refusal of a named argument no parameter takes where a view of the call's qualifier may.
+pub const UNMATCHED_VIEWED: &str = "named argument without a parameter, beside a view of the qualifier";
+
 /// Why the arguments of a call do not align with its parameters.
 pub enum Misaligned {
     /// A construct outside the subset, or an error reported where the refusal ends typing.
@@ -151,7 +154,8 @@ impl Typer<'_> {
     /// Reports named argument `arg` of call `call` of `f`, whose parameters are `params`, that no
     /// parameter left takes (dotty's `handleNamed`): `method m in class Lone: (x: Int): String does
     /// not have a parameter q`, or `parameter x of ... is already instantiated` where a parameter
-    /// has its name, as `m(1, x = 2)`; the call's error tree.
+    /// has its name, as `m(1, x = 2)`; the call's error tree. `typeCheckErrors` does not list it,
+    /// where dotty also lists the missing argument of the parameter.
     pub fn unmatched_named_arg(
         &mut self,
         (call, arg): (NodeId, NodeId),
@@ -172,6 +176,7 @@ impl Typer<'_> {
             true => format!("parameter {name} of {shown} is already instantiated"),
             false => format!("{shown} does not have a parameter {name}"),
         };
+        self.unlisted_messages();
         self.error(arg, text);
         self.error_tree(self.ast.span(call))
     }

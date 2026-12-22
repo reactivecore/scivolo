@@ -11,6 +11,25 @@ const PRELUDE: &str = "import scala.compiletime.*\ntrait Show[T] { def show(t: T
 
 const CASES: &[(&str, &str)] = &[
     (
+        "object O { def n(x: Int, y: Int) = x; def g = testing.typeCheckErrors(\"n(1, x = 2)\") }",
+        "errors of typeChecks code",
+    ),
+    (
+        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
+         object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(if true then sh(new Plain) else 2)\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
+         object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(x = sh(new Plain))\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
+        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
+         object O { def c(x: Int)(y: Int) = x; def g = testing.typeCheckErrors(\"O.c(sh(new Plain))(sh(new Plain))\") }",
+        "typeCheckErrors of code with errors it cannot list",
+    ),
+    (
         "object O { given a: Show[String] = new Show[String] { def show(t: String) = \"\" }; \
          given b: Show[String] = a; inline def f: Boolean = summonFrom { case _: Show[String] => true }; \
          def g = f }",
@@ -990,7 +1009,9 @@ fn type_check_errors_in_an_inline_method_of_the_code() {
 
 /// `typeCheckErrors` lists a missing implicit argument also where our words differ from dotty's
 /// (#1214): dotty adds the `I found:` note to the first, and shows the `implicitNotFound` message
-/// `Sh of a.Box and b.Box²` with a `where:` clause for the second.
+/// as `Sh of a.Box and b.Box²` with a `where:` clause for the second; the `implicitNotFound`
+/// message of a parameter has the call's type arguments; a search of an argument's own call is
+/// listed once, as dotty does not retype it.
 #[test]
 fn type_check_errors_list_searches_worded_otherwise() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -1011,7 +1032,17 @@ fn type_check_errors_list_searches_worded_otherwise() {
             "object a { class Box }; object b { class Box }; \
              @annotation.implicitNotFound(\"Sh of ${A} and ${B}\") trait Sh[A, B]; \
              object O { def g = testing.typeCheckErrors(\"summon[Sh[a.Box, b.Box]]\") }",
-            "No given instance of type Sh[a.Box, b.Box] was found for parameter x of method summon",
+            "Sh of a.Box and b.Box",
+        ),
+        (
+            "trait Sh[A]; def k[A](x: A)(using @annotation.implicitNotFound(\"no Sh for ${A}\") s: Sh[A]) = 1; \
+             object O { def g = testing.typeCheckErrors(\"k(1)\") }",
+            "no Sh for Int",
+        ),
+        (
+            "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
+             object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(sh(new Plain))\") }",
+            "No given instance of type Sh[Plain] was found",
         ),
     ];
     for (case, message) in cases {
