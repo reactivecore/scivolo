@@ -1265,6 +1265,11 @@ pub const PROGRAMS: &[Program] = &[
     program("systemstreams", "systemstreams", "`System.out`, `err` and `in` read, imported and replaced"),
     program("packageimports", "zz.Test", "an imported class of the enclosing package"),
     program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
+    program(
+        "avoidparambound",
+        "Test",
+        "a local value's class type parameter avoided by its declared bound (#1282)",
+    ),
     program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
     program("tailrecviews", "Test", "tail calls of value class methods on another value"),
     program("refinedviews", "Refinedviews", "members of the refined results of views (#1221)"),
@@ -1386,5 +1391,20 @@ pub const PROGRAMS: &[Program] = &[
         "aliaslambdanesting",
         "Test",
         "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
+    ),
+    program(
+        "privateselfnames",
+        "Test",
+        "names private in parts of an intersection self type yield to public and outer ones (#1218)",
+    ),
+    program(
+        "wildcardproxies",
+        "Test",
+        "a wildcard's or outer class's constructor proxy past a type without one of that name (#1250)",
+    ),
+    program(
+        "protectedselfinline",
+        "Test",
+        "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
 ];

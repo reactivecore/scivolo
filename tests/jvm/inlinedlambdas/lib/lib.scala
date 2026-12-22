@@ -14,4 +14,10 @@ object Lib {
     val f: F = x => x + b
     f.twice(1)
   }
+  inline def superCall(inline b: Int): Int = {
+    trait G { def apply(x: Int): Int = x }
+    trait F extends G { override def apply(x: Int): Int = super.apply(x) + 1; def h(x: Int): Int }
+    val f: F = x => x * b
+    f(1) + f.h(2)
+  }
 }

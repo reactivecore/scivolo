@@ -18,6 +18,8 @@ pub struct Cli {
     /// exist, as dotty leaves out a missing class path entry.
     #[arg(long)]
     pub cp: Vec<PathBuf>,
+    #[command(flatten)]
+    pub libraries: libs::deps::DepOptions,
     /// A jar or directory of NIR files compiled before; macro calls run in a VM over the library's NIR,
     /// these, and the NIR lowered from the TASTy of the `--cp` jars for classes these lack.
     #[arg(long)]

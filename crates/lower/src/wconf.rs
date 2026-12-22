@@ -134,7 +134,8 @@ fn filter(filter: &str) -> Result<Filter, String> {
     let Some((key, conf)) = filter.split_once('=').filter(|(k, c)| !k.is_empty() && !c.is_empty()) else {
         return Err(format!("unknown filter: {filter}"));
     };
-    let regex = |conf: &str| Regex::new(conf).map_err(|e| format!("invalid pattern `{conf}`: {e}"));
+    let regex =
+        |conf: &str| Regex::new(&unquoted(conf)).map_err(|e| format!("invalid pattern `{conf}`: {e}"));
     Ok(match key {
         "msg" => Filter::Message(regex(conf)?),
         "src" => Filter::Source(regex(conf)?),
@@ -150,6 +151,26 @@ fn filter(filter: &str) -> Result<Filter, String> {
         }),
         _ => return Err(format!("unknown filter: {key}")),
     })
+}
+
+/// Rewrites the quotes `\Q…\E` of Java pattern `pattern`, which `regex-lite` lacks, as escaped text.
+fn unquoted(pattern: &str) -> String {
+    let mut out = String::new();
+    let mut rest = pattern;
+    while let Some(at) = rest.find('\\') {
+        let (before, escape) = rest.split_at(at);
+        out.push_str(before);
+        let Some(quoted) = escape.strip_prefix("\\Q") else {
+            let len = escape.chars().nth(1).map_or(1, |c| 1 + c.len_utf8());
+            out.push_str(&escape[..len]);
+            rest = &escape[len..];
+            continue;
+        };
+        let (text, after) = quoted.split_once("\\E").unwrap_or((quoted, ""));
+        out.push_str(&regex_lite::escape(text));
+        rest = after;
+    }
+    out + rest
 }
 
 /// The number of message id `conf`, `E` and digits or digits (dotty's `ErrorId`).
@@ -233,5 +254,8 @@ mod tests {
         assert_eq!(action("-Wconf:cat=unchecked&msg=List\\[Int\\]:e", "a"), Some(Action::Error));
         assert_eq!(action("-Wconf:any:s,src=gen/.*:w", "/p/gen/a.scala"), Some(Action::Warning));
         assert_eq!(action("-Wconf:cat=deprecation:s,id=E129:s", "a"), None);
+        assert_eq!(action("-Wconf:msg=\\Qtest for List[Int]\\E:s", "a"), Some(Action::Silent));
+        assert_eq!(action("-Wconf:msg=\\Qcannot be\\E\\schecked:s", "a"), Some(Action::Silent));
+        assert_eq!(action("-Wconf:msg=\\\\Qtest:s", "a"), None);
     }
 }

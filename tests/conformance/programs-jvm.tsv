@@ -96,6 +96,7 @@ cpu	passed
 ctorlambdas	passed		
 ctorlocalproxy	passed		
 ctornames	passed		
+ctxresultoverloads	passed		
 curried	passed		
 defshapes	passed		
 dependentconversion	passed		
@@ -337,6 +338,7 @@ specialized	passed
 staleslots	passed		
 staticinit	passed		
 staticlocal	passed		
+staticlocaldefs	passed		
 statics	passed		
 staticvallambdas	passed		
 stopped	passed		
@@ -355,6 +357,7 @@ tailcaptures	passed
 tailrec	passed		
 threads	passed		
 throws	passed		
+throwtraitargs	passed		
 topexports	passed		
 traces	passed		
 trackedparams	passed		
@@ -379,6 +382,7 @@ typetests	passed
 typetests3	passed		
 typetests4	passed		
 uninitfields	passed		
+unionparamtests	passed		
 unions	passed		
 uniquenames	passed		
 unitarrays	passed		

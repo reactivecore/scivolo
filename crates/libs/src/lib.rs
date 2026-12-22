@@ -21,6 +21,11 @@ pub const BUILD: &str = env!("SCIVOLO_BUILD");
 
 const LIBS: [&str; 6] = ["auxlib", "javalib", "nativelib", "clib", "posixlib", "scalalib"];
 
+/// The artifacts of group `org.scala-js` a Scala.js program links with, with their versions, in
+/// classpath order.
+const SCALA_JS_LIBS: [(&str, &str); 3] =
+    [("scalajs-javalib", SCALA_JS), ("scalajs-library_2.13", SCALA_JS), ("scalajs-scalalib_2.13", SCALA)];
+
 /// The file name of the TASTy of Scala Native's javalib.
 pub const JAVALIB_TASTY_JAR: &str = "javalib-tasty-0.5.13.jar";
 
@@ -70,9 +75,8 @@ pub fn scala_library() -> Result<PathBuf, String> {
 /// Locates the Scala.js libraries a Scala.js program links with, in classpath order: javalib,
 /// the Scala.js library and Scala's library built for Scala.js; or says which one is missing.
 pub fn scala_js_jars() -> Result<Vec<PathBuf>, String> {
-    let jars =
-        [("scalajs-javalib", SCALA_JS), ("scalajs-library_2.13", SCALA_JS), ("scalajs-scalalib_2.13", SCALA)];
-    jars.iter()
+    SCALA_JS_LIBS
+        .iter()
         .map(|(lib, version)| locate("org/scala-js", lib, version).ok_or_else(|| missing(lib, version)))
         .collect()
 }

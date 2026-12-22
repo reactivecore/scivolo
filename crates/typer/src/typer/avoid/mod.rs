@@ -6,6 +6,7 @@
 
 mod applied;
 mod class_bound;
+pub(crate) mod class_param;
 mod map;
 mod match_type;
 mod select;

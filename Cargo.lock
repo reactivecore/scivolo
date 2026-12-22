@@ -956,6 +956,7 @@ dependencies = [
 name = "scivolo-libs"
 version = "0.3.5"
 dependencies = [
+ "clap",
  "scivolo-dist",
  "scivolo-libimage",
  "scivolo-tasty",
