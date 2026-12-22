@@ -45,7 +45,8 @@ impl CheckUnused {
     }
 
     /// Resolves selection `t` of `name` from `qualifier` if the typer made it of an identifier,
-    /// the qualifier synthetic and a stable path; records a use of its symbol, of a selection
+    /// the qualifier synthetic and a stable path; a written type selection, `java.util.ArrayList`,
+    /// by its type alone, as dotty's type trees; records a use of its symbol, of a selection
     /// without one of its result's class, otherwise (dotty's `transformSelect`).
     pub fn select(&mut self, typer: &mut Typer, t: TNodeId, qualifier: TNodeId, name: &str) {
         let tpe = typer.tpd.get(t).tpe;
@@ -70,6 +71,8 @@ impl CheckUnused {
                 true => self.resolve_import(typer, sym, name, Some(q_tpe), true),
                 false => self.resolve_usage(typer, sym, name, Some(q_tpe), true),
             }
+        } else if typer.u.is_type_symbol(sym) && !typer.tpd.span(t).is_synthetic() {
+            self.resolve_usage(typer, sym, Some(name), None, true);
         } else if !target {
             self.ref_usage(typer, sym);
         }

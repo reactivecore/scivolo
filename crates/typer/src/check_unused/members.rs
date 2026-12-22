@@ -64,11 +64,32 @@ fn members(typer: &mut Typer, qual: TypeId, name: &str) -> Vec<SymbolId> {
 }
 
 /// Whether import path type `qual` and reference prefix `prefix` are the same path (dotty's
-/// `qtpe =:= prefix`): of the same object or package, or the same type.
+/// `qtpe =:= prefix`): of the same object or package, or the same type; a stable value of a
+/// singleton type stands for the value of that type.
 pub fn same_site(typer: &mut Typer, qual: TypeId, prefix: TypeId) -> bool {
-    let site = |typer: &mut Typer, t: TypeId| match *typer.u.ty(t) {
-        Type::This(c) => typer.u.class_symbol(c).map(|c| user_symbol(typer, c)),
-        _ => typer.import_site(t),
-    };
     qual == prefix || site(typer, qual).is_some_and(|s| site(typer, prefix) == Some(s))
+}
+
+/// How many stable values of singleton types `site` follows to the value they alias.
+const MAX_ALIASES: usize = 10;
+
+/// The object, package or value path type `t` refers to, through stable values of singleton
+/// types (`val o: O.type`).
+fn site(typer: &mut Typer, t: TypeId) -> Option<SymbolId> {
+    let mut s = match *typer.u.ty(t) {
+        Type::This(c) => return typer.u.class_symbol(c).map(|c| user_symbol(typer, c)),
+        _ => typer.import_site(t)?,
+    };
+    for _ in 0..MAX_ALIASES {
+        if !typer.u.symbol(s).is_term() || typer.u.is_module(s) || !typer.is_stable_member(s) {
+            break;
+        }
+        let info = typer.u.info(s);
+        let Type::Sym(_, aliased) = *typer.u.ty(info) else { break };
+        if !typer.u.symbol(aliased).is_term() {
+            break;
+        }
+        s = aliased;
+    }
+    Some(s)
 }
