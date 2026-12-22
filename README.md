@@ -13,7 +13,8 @@ It targets Scala 3.9.
 | [`scivolo-web`](#web-browser) | input in a web page | the program's output | trying Scala without an installation |
 | [`scivolo-fetch`](docs/scripts.md#libraries) | Maven coordinates | their jars with dependencies, as `coursier fetch` | libraries for the others |
 
-Test results are in [docs/conformance.md](docs/conformance.md), times in
+What works and what is planned: [docs/features.md](docs/features.md). Test results are in
+[docs/conformance.md](docs/conformance.md), times in
 [docs/performance.md](docs/performance.md), open-source projects built with Scivolo in
 [docs/tested.md](docs/tested.md).
 
@@ -201,8 +202,7 @@ A program outside these limits is usually refused with a reason. Details and kno
 
 - Language: Scala 3.9 only. The capture checker does not run; some constructs are refused.
 - Errors: not every program dotty rejects is rejected yet.
-- Macros: a subset of `scala.quoted`. They run on Scala Native's library, also for the JVM and
-  Scala.js.
+- Macros run on Scala Native's library, also for the JVM and Scala.js.
 - `scivolo` and `scivolo-aot`: the Java library is Scala Native's, without most of reflection.
 - `scivolo`: an interpreter without a JIT compiler; Java threads are green threads on one OS thread.
 - `scivolo-aot`: Java threads are OS threads and virtual threads run on them; multi-shot
