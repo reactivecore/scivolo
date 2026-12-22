@@ -69,6 +69,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 113 | Scala Native | not reported | yes (#1217) |
 | 119, 120 | dotty | not reported | no |
 | 121, 122 | dotty | not reported | no |
+| 135 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3223,3 +3224,31 @@ the release binaries, run from the repository root:
      - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable: a trait with a
        super accessor among its bases is no functional interface, its lambdas become anonymous
        classes (case 3, #1271).
+
+135. **A lambda for a local trait whose local parent has a super call crashes dotty in
+     erasure**: `Erasure.adaptClosure` expects one method in `possibleSamMethods` of the lambda's
+     type and finds two, the parent's outer accessor and the trait's abstract method.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 sublocal.scala`.
+
+       ```scala
+       // sublocal.scala
+       object sublocal {
+         def local(b: Int): Int = {
+           trait LG { def apply(x: Int): Int = x }
+           trait LF extends LG { override def apply(x: Int): Int = super.apply(x) + 1 }
+           trait LH extends LF { def h(x: Int): Int }
+           val f: LH = x => x * b
+           f(1) + f.h(2)
+         }
+         def main(args: Array[String]): Unit = println(local(3))
+       }
+       ```
+
+     - **Expected**: `8`.
+     - **Observed**: `unhandled exception while running erasure`, `scala.MatchError:
+       List(MethodType(List(), List(), …module class sublocal$)), MethodType(List(x), …))` at
+       `Erasure$Boxing$.adaptClosure(Erasure.scala:456)`.
+     - **Evidence**: a compiler crash on a program dotty's typer accepts; no upstream report found
+       (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable (case 3, #1271).
