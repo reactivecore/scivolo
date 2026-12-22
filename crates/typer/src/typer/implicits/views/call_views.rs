@@ -8,16 +8,16 @@ use super::super::super::{Pt, Typer};
 use super::super::candidates::Candidate;
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{member_applies, member_fits};
-use super::plain_args::is_plain_arg;
 use super::{Goal, ViewProto, ViewSearch};
 use crate::tpd::TNodeId;
-use tasty::{Type, TypeId};
+use tasty::TypeId;
 
 impl ViewSearch<'_> {
     /// Narrows ambiguous conversions `found` to those whose result's member `name` applies to the
     /// arguments of call `proto` and fits its expected result, as for `x.plus(1)` when two
     /// conversions give a `plus` (dotty's `deepenProto` after an ambiguous search); keeps `found`
-    /// when the arguments are not literals or paths, or when that is unknown for a conversion.
+    /// when an argument defines a class or has no type without an expected one, or when that is
+    /// unknown for a conversion.
     pub fn applying(
         &self,
         t: &mut Typer<'_>,
@@ -25,7 +25,7 @@ impl ViewSearch<'_> {
         name: &str,
         proto: usize,
     ) -> Vec<Candidate> {
-        let Some(args) = plain_arg_types(t, proto) else { return found };
+        let Some(args) = t.explored_arg_types(proto) else { return found };
         let result = match t.protos[proto].pt {
             Pt::Type(pt) => Some(pt),
             _ => None,
@@ -108,31 +108,4 @@ impl ViewSearch<'_> {
         let [c] = fitting[..] else { return None };
         self.try_conversion(t, c, false).ok()
     }
-}
-
-/// The types of the arguments of `proto` if all are literals or paths and none is a method,
-/// typed speculatively without diagnostics.
-fn plain_arg_types(t: &mut Typer<'_>, proto: usize) -> Option<Vec<TypeId>> {
-    let (args, arg_ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
-    if t.protos[proto].typed.is_some()
-        || !args.iter().all(|&a| is_plain_arg(t.ast, a) && !t.is_sequence_arg(a))
-    {
-        return None;
-    }
-    let tried = t.forgetting_definitions(&args, |t| {
-        t.explored(|t| {
-            let mut types = Vec::new();
-            for &a in &args {
-                let typed = t.typed(a, Pt::Any, arg_ctx);
-                let tpe = t.zonk(t.tpd.tpe(typed));
-                let info = t.method_info(tpe).unwrap_or(tpe);
-                if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
-                    return None;
-                }
-                types.push(tpe);
-            }
-            Some(types)
-        })
-    });
-    tried.result.filter(|_| tried.diags.is_empty())
 }

@@ -12,6 +12,23 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{Type, TypeId};
 
 impl Typer<'_> {
+    /// `f.apply` for applied value `f` of type `pre`, which only a term refinement declares as a
+    /// method, as `r(1)` for `def r: { def apply(i: Int): String }`, left for `structural_call`;
+    /// an error tree if its parameters depend on each other; `None` if no refinement declares one.
+    pub fn structural_apply(&mut self, f: TNodeId, pre: TypeId, ctx: Ctx) -> Option<TNodeId> {
+        let apply = self.u.intern_name(nme::APPLY);
+        let info = self.u.refinement_or_bound_named(pre, apply)?;
+        if !matches!(self.u.ty(info), Type::Method { .. }) {
+            return None;
+        }
+        let name = TName { name: self.name(nme::APPLY), is_type: false };
+        let span = self.tpd.span(f).to_synthetic();
+        if let Err(error) = self.structural_params(info, (name, span.end_pos()), false, ctx) {
+            return Some(error);
+        }
+        Some(self.structural_method(f, name, info, span))
+    }
+
     /// Selection `id` of member `name` of `qual`, which only a term refinement of its type `pre`
     /// declares, `qual` made a `Selectable`: a method left for `structural_call`, a value
     /// `qual.selectDynamic("name").$asInstanceOf$[T]`, as `pt` expects; an error if several

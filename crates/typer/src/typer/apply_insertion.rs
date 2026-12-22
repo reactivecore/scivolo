@@ -56,6 +56,11 @@ impl Typer<'_> {
             return Ok(apply);
         }
         let Some(found) = self.members_found(tpe, nme::APPLY, false) else {
+            if let Pt::Fun(_) = pt
+                && let Some(apply) = self.structural_apply(f, tpe, ctx)
+            {
+                return Ok(apply);
+            }
             let proxy = match pt {
                 Pt::Fun(_) | Pt::PolyFun(_) => self.proxy_companion(f, pt, ctx),
                 _ => None,

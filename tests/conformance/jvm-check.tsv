@@ -283,7 +283,11 @@ jvm/opaqueunions	same
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
-jvm/overloadedpolyvalue	same		
+jvm/overloadedpolyvalue	same
+jvm/overloadextmember	same
+jvm/overloadmemberargs	same
+jvm/overloadstructapply	same
+jvm/overloadtupledapply	same
 jvm/overloadvalueapplies	same		
 jvm/overriddenbounds	scalac failed		compiles against its lib
 jvm/ownerprefixes	same		
@@ -463,7 +467,8 @@ jvm/vcintersectionfields	same
 jvm/vcuniontags	same		
 jvm/viewargconstraints	same		
 jvm/viewargretyped	scalac failed		dotty rejects it, upstream bug (case 3)
-jvm/viewdivergence	same		
+jvm/viewdivergence	same
+jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic, #1285)
 jvm/viewoverloadaccess	same		
 jvm/viewparamclasses	same		
 jvm/viewscopeonce	scalac failed		compiles against its lib

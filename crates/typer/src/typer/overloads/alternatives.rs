@@ -5,7 +5,7 @@
 //! `narrowBySize` with `sizeFits`), before overload resolution.
 
 use super::mapped::leading_implicit;
-use super::{NO_SIZE, Resolution, Unchosen};
+use super::{NO_APPLICABLE, NO_SIZE, Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
 use tasty::tags::EXTENSION;
 use tasty::{SymbolId, TypeId};
@@ -47,7 +47,12 @@ impl Resolution {
         let by_member = syms.iter().any(|&s| self.applies_by_member(t, s));
         let extension = syms.iter().any(|&s| t.u.symbol(s).flags.has(EXTENSION));
         if !self.tupling || by_member || extension {
-            return self.choose_method(t, syms.to_vec(), proto);
+            return match self.choose_method(t, syms.to_vec(), proto) {
+                Err(e) if by_member && matches!(e.what, NO_APPLICABLE | NO_SIZE) => {
+                    self.with_inserted_apply(t, syms).ok_or(e)
+                }
+                chosen => chosen,
+            };
         }
 
         let dual = t.protos.len();

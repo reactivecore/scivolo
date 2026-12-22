@@ -30,8 +30,9 @@ pub struct FunProto {
     pub typed: Option<Vec<Option<TNodeId>>>,
     /// What the application's result is expected to be (dotty's `resultType`).
     pub pt: Pt,
-    /// The member selected of the application's result, as `by` of `f(1).by`.
-    pub member: Option<syntax::names::Name>,
+    /// The member selected of the application's result and what is expected of it, as `by` of
+    /// `f(1).by(2)` applied to `(2)`.
+    pub member: Option<(syntax::names::Name, Pt)>,
     /// Whether an expected result type or selected member takes part in the applicability of
     /// alternatives, not only ignored (dotty's `deepenProto` of an `IgnoredProto`).
     pub deep: bool,

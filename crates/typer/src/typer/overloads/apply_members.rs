@@ -57,9 +57,23 @@ impl Resolution {
         })
     }
 
+    /// Chooses among `syms`, none of which nor whose `apply` members take the arguments, the only
+    /// one that takes none itself and whose value has an `apply` member, which is then called
+    /// with them, as `op: R` beside `op(x: String)` for `s op (1, 2)` and `R`'s
+    /// `apply(t: (Int, Int))`, which takes them as a tuple (dotty's `tryInsertApplyOrImplicit`
+    /// in `adaptOverloaded`); `None` if there is not exactly one.
+    pub fn with_inserted_apply(self, t: &mut Typer, syms: &[SymbolId]) -> Option<SymbolId> {
+        let mut applied = syms.iter().copied().filter(|&alt| {
+            let info = self.alt_type(t, alt);
+            self.applies_by_member(t, alt) && !self.apply_members(t, alt, info).is_empty()
+        });
+        let (Some(only), None) = (applied.next(), applied.next()) else { return None };
+        Some(only)
+    }
+
     /// Finds the `apply` members of the value of `alt` of type `info`: those its class declares,
-    /// else that of a polymorphic function type, `[x] => List[x] => Int`, as a symbol without an
-    /// owner, entered nowhere.
+    /// else that of a polymorphic function type, `[x] => List[x] => Int`, or of a refinement,
+    /// `{ def apply(i: Int): String }`, as a symbol without an owner, entered nowhere.
     fn apply_members(self, t: &mut Typer, alt: SymbolId, info: TypeId) -> Vec<Apply> {
         let value = match *t.u.ty(info) {
             Type::Poly { .. } => params_approximated(t, info),
@@ -77,8 +91,13 @@ impl Resolution {
             }
             return seen;
         }
-        let Some(info) = t.u.poly_function_apply_of(value) else { return Vec::new() };
-        vec![(refinement_apply(t.u), info)]
+        let apply = t.u.intern_name(nme::APPLY);
+        let refined =
+            t.u.poly_function_apply_of(value).or_else(|| t.u.refinement_or_bound_named(value, apply));
+        match refined {
+            Some(info) if t.u.method(t.u.strip_poly(info)).is_some() => vec![(refinement_apply(t.u), info)],
+            _ => Vec::new(),
+        }
     }
 }
 

@@ -1,12 +1,12 @@
-//! Arguments a view search types speculatively before the application types them: literals,
-//! paths and the like, whose local definitions are entered anew when typed again.
+//! Arguments a view search or overload resolution types speculatively before the application
+//! types them, whose local definitions are entered anew when typed again.
 
-use super::super::super::Typer;
+use super::super::super::{Pt, Typer};
 use crate::ctx::Ctx;
 use names::nme;
 use syntax::ast::{Ast, NodeId, Tree};
 use syntax::config::Features;
-use tasty::{SymbolId, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
@@ -57,6 +57,39 @@ impl Typer<'_> {
             });
         }
         fresh
+    }
+
+    /// Types the arguments of `proto` speculatively without expected types, as dotty's
+    /// `FunProto.typedArgs` in `isMatchedBy` does to decide between conversions or alternatives:
+    /// their types, or `None` if one defines a class, is a sequence argument or a method, or
+    /// typing them reports or refuses something. Their definitions and fresh names are given
+    /// back, so that typing them again gives the same ones.
+    pub fn explored_arg_types(&mut self, proto: usize) -> Option<Vec<TypeId>> {
+        let (args, arg_ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
+        if self.protos[proto].typed.is_some()
+            || !args.iter().all(|&a| is_explorable_arg(self.ast, a) && !self.is_sequence_arg(a))
+        {
+            return None;
+        }
+
+        let names = self.fresh.counters();
+        let tried = self.forgetting_definitions(&args, |t| {
+            t.explored(|t| {
+                let mut types = Vec::new();
+                for &a in &args {
+                    let typed = t.typed(a, Pt::Any, arg_ctx);
+                    let tpe = t.zonk(t.tpd.tpe(typed));
+                    let info = t.method_info(tpe).unwrap_or(tpe);
+                    if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+                        return None;
+                    }
+                    types.push(tpe);
+                }
+                Some(types)
+            })
+        });
+        self.fresh.reset_counters(names);
+        tried.result.filter(|_| tried.diags.is_empty() && tried.clean)
     }
 
     /// Forgets the definitions entered for `trees`, so that typing them again defines them anew.
@@ -117,6 +150,15 @@ fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usiz
 /// `{ val x = 5; W(x) }` (dotty's `FunProto.typedArgs` of an argument not cached).
 pub fn is_retypable_arg(ast: &Ast, a: NodeId) -> bool {
     is_plain_arg(ast, a) || defines_no_member(ast, a)
+}
+
+/// Tells whether argument `a` may be typed speculatively without an expected type: one that
+/// defines no class, object or type, as
+/// `{ def f(s: String) = s; f("a") }` (dotty's `FunProto.typedArgs` in `isMatchedBy`).
+fn is_explorable_arg(ast: &Ast, a: NodeId) -> bool {
+    !ast.exists_subtree(a, &|ast, n| {
+        matches!(ast.tree(n), Tree::Template { .. } | Tree::TypeDef { .. } | Tree::ModuleDef { .. })
+    })
 }
 
 /// Tells whether `t` defines no class, object, type or method.
