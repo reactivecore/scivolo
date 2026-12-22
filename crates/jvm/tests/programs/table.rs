@@ -1387,4 +1387,29 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
     ),
+    program(
+        "viewmemberargs",
+        "viewmemberargs",
+        "ambiguous conversions decided by the arguments of the member, a block defining a method (#1182)",
+    ),
+    program(
+        "overloadmemberargs",
+        "overloadmemberargs",
+        "an overloaded call decided by the arguments of the member selected of its result (#1216)",
+    ),
+    program(
+        "overloadextmember",
+        "overloadextmember",
+        "an overloaded call decided by an extension method selected of its result (#1216)",
+    ),
+    program(
+        "overloadstructapply",
+        "overloadstructapply",
+        "an overload without parameters applied by the `apply` of its structural type (#1216)",
+    ),
+    program(
+        "overloadtupledapply",
+        "overloadtupledapply",
+        "an overload without parameters whose `apply` takes the arguments as a tuple (#1228)",
+    ),
 ];

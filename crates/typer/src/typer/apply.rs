@@ -23,7 +23,7 @@ impl Typer<'_> {
         let proto = self.protos.len();
         let dual = self.infix_tuple_elems(id, &arg_ids);
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
-        let member = self.selected_members.get(&id).map(|&(name, _)| name);
+        let member = self.selected_members.get(&id).copied();
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, member, deep: false, dual, using };
         self.protos.push(fun_proto);

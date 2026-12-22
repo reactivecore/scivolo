@@ -9,7 +9,10 @@ use super::named::applicable_to_proto;
 use super::normalized::normalized;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
+use crate::tpd::Tree as T;
+use crate::typer::implicits::Goal;
 use crate::typer::{Pt, Refusal, Typer};
+use syntax::ast::Span;
 use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
@@ -66,16 +69,51 @@ impl Resolution {
 }
 
 impl Resolution {
-    /// Checks whether the result of method `alt` after its first clause has a term member `name`,
-    /// its type parameters made type variables; the constraint unchanged.
-    pub fn result_has_member(self, t: &mut Typer, alt: SymbolId, name: Name) -> Result<bool, Refusal> {
+    /// Checks whether the result of method `alt` after its first clause, its type parameters
+    /// made type variables, has the term member `name` that `expected` applies or types, also by
+    /// an implicit conversion or an extension method, as `by` of `p(1).by(2)` for
+    /// `trait X { def by(i: Int) }` (dotty's `SelectionProto.isMatchedBy` or `viewExists` with
+    /// the deepened prototype); the constraint unchanged. Where the arguments of `expected` are
+    /// not typed speculatively (`explored_arg_types`), a member of that name suffices.
+    pub fn result_has_member(
+        self,
+        t: &mut Typer,
+        alt: SymbolId,
+        (name, expected): (Name, Pt),
+    ) -> Result<bool, Refusal> {
         let text = t.text(name).to_owned();
+        let applied = match expected {
+            Pt::Fun(proto) => t.explored_arg_types(proto).map(|args| (proto, args)),
+            _ => None,
+        };
         t.unconstrained(|t| {
             let info = self.alt_type(t, alt);
             let info = poly_instance(t, info, alt, false);
             let Some(result) = t.u.method(info).map(|m| m.result) else { return Ok(true) };
-            has_term_member(t, (alt, result), &text, None, self.ctx)
+            let named = has_term_member(t, (alt, result), &text, None, self.ctx)?;
+            let applies = match (&applied, named) {
+                (Some((proto, args)), true) => {
+                    has_term_member(t, (alt, result), &text, Some((*proto, args)), self.ctx)?
+                }
+                (_, named) => named,
+            };
+            if applies {
+                return Ok(true);
+            }
+            view_member(t, result, &text, expected, self.ctx)
         })
+    }
+}
+
+/// Checks whether an implicit conversion or an extension method in the implicit scope gives a
+/// value of type `result` a member `text` that `expected` applies or types (dotty's
+/// `viewExists` with a `SelectionProto`); refuses an unsure search.
+fn view_member(t: &mut Typer, result: TypeId, text: &str, expected: Pt, ctx: Ctx) -> Result<bool, Refusal> {
+    let dummy = t.tpd.node(T::TypeTree { inferred: true }, Span::NONE, Some(result), None);
+    let (found, clean, _) = t.speculatively(|t| t.viewed(dummy, Goal::of_select(text, expected), ctx));
+    match found {
+        Ok(found) if clean => Ok(found.is_some()),
+        _ => Err(UNDECIDED),
     }
 }
 

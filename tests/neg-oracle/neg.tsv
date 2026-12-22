@@ -47,8 +47,8 @@
 6709.scala	passed			
 6890.scala	passed			
 7043.scala	passed			
-7380.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
-7380a.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+7380.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
+7380a.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
 7722.scala	passed			
 8702.scala	passed			
 9107.scala	passed			
@@ -152,7 +152,7 @@ deptypes-badsyntax.scala	passed
 deptypes.scala	skipped	option `-language:experimental.dependent`		
 derive-eq.scala	passed			
 deriving-duplicate.scala	passed			
-deriving-from-product-typed.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+deriving-from-product-typed.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
 deriving.scala	refused	the typer does not support import of a missing member	typer	gap
 doubleDefinition-late.scala	passed			
 doubleDefinition.scala	passed			
@@ -275,7 +275,7 @@ exports1.scala	passed
 exports2.scala	passed			
 exports3.scala	passed			
 extend-java-enum-migration.scala	refused	the typer does not support source version 3.0-migration	typer	gap
-extend-java-enum-nonstatic.scala	refused	the typer does not support reference to TestSuite$.E	typer	gap
+extend-java-enum-nonstatic.scala	refused	the typer does not support enum extending java.lang.Enum outside a static scope	typer	gap
 extend-java-enum.scala	passed			
 extend-matchable.scala	refused	the typer does not support member not found	typer	gap
 extendsTest.scala	passed			
@@ -572,7 +572,7 @@ i15177.ub.scala	errors elsewhere	i15177.ub.scala:11 Type argument B does not con
 i15190.scala	passed			
 i15264.scala	passed			
 i15266.scala	passed			
-i15272.scala	dotty limit	docs/upstream-bugs.md 47: toE bounded by EdgeN[Cons[?, ?, ?]#NT] (case 3)
+i15272.scala	dotty limit	docs/upstream-bugs.md 47: toE bounded by EdgeN[Cons[?, ?, ?]#NT] (case 3)		
 i15287.scala	passed			
 i15301.scala	passed			
 i1531.scala	passed			
@@ -703,7 +703,7 @@ i17981.scala	passed
 i1802.scala	missing errors	i1802.scala:20		
 i18020.scala	missing errors	i18020.scala:10 i18020.scala:16 i18020.scala:28 i18020.scala:32 i18020.scala:33 i18020.scala:34 i18020.scala:37 i18020.scala:38 i18020.scala:39 i18020.scala:40 		
 i18020b.scala	missing errors	i18020b.scala:8		
-i18035.scala	refused	the typer does not support application of a non-method	typer	error
+i18035.scala	passed			
 i18047.scala	passed			
 i18058.scala	refused	the typer does not support function type parameter of a wildcard type	typer	gap
 i1806.scala	passed			
@@ -879,7 +879,7 @@ i22721	passed
 i22734.scala	passed			
 i22752.scala	passed			
 i22792.scala	passed			
-i22851.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+i22851.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
 i22890	refused	caps is already defined as package scala.caps (dotty's E161)	other	
 i22903.scala	refused	the typer does not support named pattern of a type that is no case class	typer	gap
 i22906.scala	missing errors	i22906.scala:6		
@@ -922,7 +922,7 @@ i24168.scala	refused	the typer does not support not an extractor	typer	gap
 i2421.scala	passed			
 i24249.scala	refused	the typer does not support secondary constructor calling a later constructor	typer	gap
 i24250.scala	missing errors	i24250.scala:7		
-i24355.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+i24355.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
 i24371.scala	missing errors	i24371.scala:2		
 i24375.scala	passed			
 i24460.scala	passed			
@@ -1204,7 +1204,7 @@ i6622c.scala	passed
 i6622d.scala	passed			
 i6622e.scala	passed			
 i6635a.scala	passed			
-i6716-source-3.4.scala	refused	the typer does not support an implicit defined after the search below Scala 3.6	typer	gap
+i6716-source-3.4.scala	refused	the typer does not support an implicit defined after the search in Scala 3.4 or 3.5	typer	gap
 i6716.scala	passed			
 i6724.scala	passed			
 i6762b.scala	passed			
@@ -1533,7 +1533,7 @@ named-tuple-selectable.scala	passed
 named-tuples-2.scala	passed			
 named-tuples-3.scala	passed			
 named-tuples-4.scala	refused	the typer does not support named and unnamed patterns	typer	gap
-named-tuples-mirror.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	gap
+named-tuples-mirror.scala	refused	the typer does not support Mirror whose element types or labels mismatch the expected ones	typer	misfit
 named-tuples.scala	refused	the typer does not support a regular tuple selector `_N` as the name of a tuple element	typer	gap
 namedTypeParams.scala	missing errors	namedTypeParams.scala:11 namedTypeParams.scala:12 namedTypeParams.scala:14 namedTypeParams.scala:15 namedTypeParams.scala:19 namedTypeParams.scala:20 namedTypeP		
 nested-module-no-inits.scala	refused	the lowering does not support right-hand side of an erased value that is not pure	lowering	
