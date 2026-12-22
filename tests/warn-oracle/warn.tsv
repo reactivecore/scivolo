@@ -20,7 +20,7 @@ applied_constructor_types.scala	all	1	0	0			E212:1
 avoid-warn-deprecation.scala	none	1	1	0	-feature	11	-:1	
 conditionalWarnings.scala	some	2	1	0	-deprecation	14	-:2	
 context-bounds-migration-3.4.scala	all	1	0	0	-source 3.4		-:1	
-convertible.scala	all+extra	5	0	1	-feature		-:12	
+convertible.scala	all	5	0	0	-feature		-:11	
 deprecated-origin-verbose.scala	all	2	0	0	-deprecation -Wconf:any:verbose		-:2	
 deprecated-origin.scala	all	1	0	0	-deprecation -Wconf:origin=p\.C$:s		-:1	
 deprecated-override.scala	some	4	1	0	-deprecation	20	-:3	

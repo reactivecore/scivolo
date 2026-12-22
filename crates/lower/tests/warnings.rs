@@ -147,6 +147,7 @@ fn conversion_uses_warn_but_into_targets() {
     let text = "import Conversion.into
 class Text(val s: String)
 object M { given Conversion[String, Text] = Text(_); def f(t: Text) = t; def g(t: into[Text]) = t; f(\"a\"); g(\"b\") }
+object N { given Conversion[String, Text] = Text(_); def h1[X](x: X)(y: X) = (); def h(x: into[Text]) = { val y = h1(x); y(\"c\") } }
 ";
     let warning = "- Use of implicit conversion given instance given_Conversion_String_Text in object M should be enabled
 by adding the import clause 'import scala.language.implicitConversions'
@@ -168,11 +169,15 @@ object M {
   implicit def a: Int = a
   extension (x: Int) def twice: Int = x.twice
   extension (x: Int) def safe: Int = if x > 0 then (x - 1).safe else 0
+  given c: Boolean = true.||(c)
+  given d: Boolean = false.&&(d)
 }
+class B { def &&(b: Boolean): Boolean = b }
+object L { given b: B = B(); given e: Boolean = b.&&(e) }
 ";
     let loop_ = "- Infinite loop in function body";
     let anon = "E197 New anonymous class definition will be duplicated at each inline site";
-    assert_eq!(shown(&[], text).0, [anon, loop_, loop_]);
+    assert_eq!(shown(&[], text).0, [anon, loop_, loop_, loop_]);
 }
 
 #[test]

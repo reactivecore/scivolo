@@ -17,8 +17,6 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
-/// The type `into[T]` that marks a conversion's target.
-const INTO_TYPE: &str = "scala.Conversion.into";
 /// How deep `is_conversion_target` looks into a type.
 const MAX_INTO_DEPTH: u32 = 32;
 
@@ -63,19 +61,25 @@ impl Typer<'_> {
         self.check_feature(description, None, self.tpd.span(converted), ctx);
     }
 
-    /// Whether `pt` is a class or opaque type declared `into`, an `into[T]`, or an application of,
-    /// refinement of, or intersection or union of such types (dotty's `isConversionTargetType`).
+    /// Whether `pt` is a class or opaque type declared `into`, an `into[T]` or `T @$into`, or an
+    /// application of, refinement of, or intersection or union of such types (dotty's
+    /// `isConversionTargetType`, where `T @$into` is revealed as `into[T]`).
     fn is_conversion_target(&mut self, pt: TypeId, depth: u32) -> bool {
         let pt = self.zonk(pt);
+        let into = self.conversion_into();
+        if let Some((_, annot)) = self.u.annotated(pt)
+            && into.is_some_and(|(_, silent)| self.u.class_symbol(annot) == Some(silent))
+        {
+            return true;
+        }
         let pt = self.u.dealias(pt);
         if depth == 0 {
             return false;
         }
         match *self.u.ty(pt) {
             Type::Applied(tycon, _) => {
-                let into = self.u.sym_of(tycon).or_else(|| self.u.resolve_ref(tycon));
-                into.is_some_and(|s| self.u.full_name(s).replace('$', "") == INTO_TYPE)
-                    || self.is_conversion_target(tycon, depth - 1)
+                let s = self.u.sym_of(tycon).or_else(|| self.u.resolve_ref(tycon));
+                into.is_some_and(|(into, _)| s == Some(into)) || self.is_conversion_target(tycon, depth - 1)
             }
             Type::And(a, b) | Type::Or(a, b, _) => {
                 self.is_conversion_target(a, depth - 1) && self.is_conversion_target(b, depth - 1)
