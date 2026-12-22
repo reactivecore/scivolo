@@ -1273,6 +1273,12 @@ pub const PROGRAMS: &[Program] = &[
     program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
     program("anykindalias", "anykindalias", "an alias of a type constructor seen from a prefix (#1235)"),
     program("anykindbound", "anykindbound", "a type bounded by a type constructor of its prefix (#1286)"),
+    program(
+        "anykindprefix",
+        "anykindprefix",
+        "a pattern and a cast on a type bounded as its prefix gives (#1293, #1294)",
+    ),
+    program("prefixvalueclass", "prefixvalueclass", "a type member bounded by a value class in a refinement"),
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticlocalclasses", "Test", "local classes and partial functions using `@static` members"),

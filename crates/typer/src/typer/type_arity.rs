@@ -39,7 +39,7 @@ impl Typer<'_> {
                     }
                     let info = self.types().refined_info(pre, s);
                     match self.info_arity(info, depth) {
-                        0 => self.seen_info_arity(pre, s, depth),
+                        0 => self.seen_info_arity(pre, s, info, depth),
                         n => n,
                     }
                 }
@@ -136,8 +136,8 @@ impl Typer<'_> {
 
     /// How many type parameters type member `s` of a class takes as seen from prefix `pre` other
     /// than the class's `this`, as `List`'s one of `t.Y` for `t: T[List]`, or of `Y` in a subclass
-    /// of `T[List]`, with `trait T[X <: AnyKind] { type Y = X }`.
-    fn seen_info_arity(&mut self, pre: Option<TypeId>, s: SymbolId, depth: u32) -> usize {
+    /// of `T[List]`, with `trait T[X <: AnyKind] { type Y = X }`; 0 if that info is `checked`.
+    fn seen_info_arity(&mut self, pre: Option<TypeId>, s: SymbolId, checked: TypeId, depth: u32) -> usize {
         let (Some(pre), Some(owner)) = (pre, self.u.symbol(s).owner) else { return 0 };
         let this_class = match *self.u.ty(pre) {
             Type::This(c) => self.u.class_symbol(c),
@@ -148,6 +148,9 @@ impl Typer<'_> {
             return 0;
         }
         let info = self.u.member_info(pre, s);
+        if info == checked {
+            return 0;
+        }
         self.info_arity(info, depth)
     }
 

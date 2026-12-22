@@ -20,6 +20,15 @@ impl Universe {
         self.joint_info(prefix, m).unwrap_or_else(|| self.own_member_info(prefix, m))
     }
 
+    /// Finds the type of `m` referred to with `prefix`: `member_info` with a prefix, else its
+    /// declared type (dotty's `NamedType.info`).
+    pub fn named_info(&mut self, prefix: Option<TypeId>, m: SymbolId) -> TypeId {
+        match prefix {
+            Some(p) => self.member_info(p, m),
+            None => self.info(m),
+        }
+    }
+
     /// Erases the parameter types of method `m` as a member of `prefix`, as `erased_method` does
     /// for its declared type, as dotty's signature of a member seen from a prefix: `x: T` of a
     /// `Base[T]` member erases to `K` in a subclass of `Base[K]`.

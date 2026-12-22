@@ -37,10 +37,7 @@ impl Typer<'_> {
         let seen_from_prefix = prefix.filter(|&p| inherited || self.u.package_of(p).is_none());
         let seen_from_prefix = seen_from_prefix.map(|p| self.aliased_object(p));
         let seen_from_prefix = seen_from_prefix.map(|p| self.qual_skolem(p, s));
-        let info = match seen_from_prefix {
-            Some(p) => self.u.member_info(p, s),
-            None => self.u.info(s),
-        };
+        let info = self.u.named_info(seen_from_prefix, s);
         let info = self.resolve_class_params(info);
         let info = effective_constructor_info(self.u, s, info, prefix);
         Some(self.with_repeated_class(info))
