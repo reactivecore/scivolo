@@ -99,7 +99,7 @@ i17753.scala	no-markers	0	0	0	-Wunused:all
 i17762.scala	none	2	2	0	-Wunused:all	28,32		
 i18234.scala	some	61	3	0	-source:3.9	151,155,159	E230:59	
 i18313.scala	no-markers	0	0	0	-Werror -Wunused:imports			
-i18341.scala	some	2	1	3	-Wunused:params,nowarn	10	-:4	
+i18341.scala	none	2	2	0	-Wunused:params,nowarn	10,12		
 i18366.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i18559a.scala	none	3	3	0	-Wall	4,8,11		
 i18559b.scala	none	1	1	0	-Wall	8		
@@ -222,7 +222,7 @@ i23369.scala	none	1	1	0		13
 i23494.scala	no-markers	0	0	0	-Wunused:implicits			
 i23541.scala	none	3	3	0	-Wrecurse-with-default	5,9,29		
 i23620b.scala	none	3	3	0		20,23,37		
-i23651.scala	all+extra	3	0	4	-deprecation -Wunused:nowarn		-:7	
+i23651.scala	none	3	3	0	-deprecation -Wunused:nowarn	11,14,22		
 i23693.scala	none	5	5	0	-Wtostring-interpolated	11,13,15,17,19		
 i23694.scala	none	1	1	0	-Wunused:privates	21		
 i23704.scala	none	6	6	0	-Wunused:all	9,16,22,26,33,39		
@@ -311,7 +311,7 @@ manifest-summoning-b.scala	none	2	2	0	-deprecation	3,4
 matchable.scala	none	6	6	0	-source future	7,10,14,17,20,23		
 newline-braces.scala	refused	1	1	0	-source 3.0-migration	5		the typer does not support option `-source`
 nonunit-statement.scala	some	20	10	1	-Wnonunit-statement -Wvalue-discard -source:3.3	58,62,73,81,86,126,132,135,141,146	E129:1 E176:10	
-nowarn.scala	some	19	3	9	-deprecation -Wunused:nowarn	33,43,57	-:20 E002:5 E092:1 E129:2	
+nowarn.scala	some	19	10	1	-deprecation -Wunused:nowarn	33,36,43,44,56,57,62,63,66,71	-:4 E002:5 E092:1 E129:2	
 old-syntax.scala	all	2	0	0	-deprecation		-:2	
 opaque-match.scala	all	4	0	0			E092:4	
 or-type-trees.scala	some	3	1	0		28	E092:2	
