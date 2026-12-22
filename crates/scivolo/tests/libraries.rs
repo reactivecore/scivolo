@@ -31,7 +31,8 @@ fn run_script(name: &str, as_flags: bool, options: &[&str]) -> Option<std::proce
     wanted.add(&deps, &[], Path::new(""));
     let code: Vec<&str> =
         program.lines().map(|l| if as_flags && l.starts_with("//>") { "" } else { l }).collect();
-    if let Err(e) = libs::jars().and_then(|_| libs::deps::fetch(&wanted).map_err(|e| e.to_string()))
+    if let Err(e) = libs::jars()
+        .and_then(|_| libs::deps::fetch(&wanted, libs::deps::Platform::Native).map_err(|e| e.to_string()))
         && std::env::var_os("CI").is_none()
     {
         eprintln!("skipped: {e}");
