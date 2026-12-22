@@ -16,13 +16,13 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 10 | dotty | not reported; not a bug: no observable effect | n/a |
 | 11–14 | dotty | not reported | no |
 | 15 | dotty | not reported | n/a |
-| 16 | dotty | not reported | yes (#1086) |
+| 16 | dotty | not reported | no |
 | 17, 18 | dotty | not reported | no |
 | 19 | dotty | not reported | yes (#1092) |
 | 20–27 | dotty | not reported | no |
 | 28 | dotty, Scala.js | not reported | no |
 | 29, 30 | dotty | not reported | no |
-| 31 | dotty | not reported | partly (#1087) |
+| 31 | dotty | not reported | no |
 | 32 | dotty | not reported | no |
 | 33 | dotty, Scala.js | not reported | no |
 | 34 | dotty, Scala.js | not reported | yes (#1089) |
@@ -43,7 +43,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 58 | dotty | not reported | no |
 | 59 | dotty, Scala Native | not reported | no |
 | 60 | dotty | not reported | no |
-| 61 | dotty | scala/scala3#19833 | yes (#1088) |
+| 61 | dotty | scala/scala3#19833 | no |
 | 62 | dotty | not reported; related: scala/scala3#25204 | no |
 | 63 | dotty | not reported | no |
 | 64 | dotty | scala/scala3#27009 | no |
@@ -527,7 +527,8 @@ the release binaries, run from the repository root:
     - **Expected**: `Node(V(1))`.
     - **Observed**: `java.lang.ClassCastException: Cannot cast to scala.Nothing`.
     - **Checked**: 2026-12-18, reproduces.
-    - **scivolo**: yes — the JVM and the VM throw the same `ClassCastException`; #1086.
+    - **scivolo**: no — the JVM and the VM print `Node(V(1))`: `T` is instantiated to `Ordered[?]`
+      (`tests/jvm/fboundedfromproduct`, a case 3 difference in `fromProduct`'s cast).
 17. **`+=` on another object's `@static var` crashes the backend** (dotty 3.9.0).
     - `object Counter { @static var a: Int = 1 }` with `Counter.a += 5` elsewhere: `AssertionError:
       an unexpected type representation reached the compiler backend … NoType`;
@@ -969,9 +970,9 @@ the release binaries, run from the repository root:
     - **Observed**: on the JVM dotty fails with `java.lang.NoSuchMethodError: 'java.lang.Object
       Copies.clone()'`; Scala Native prints `Sheep`; Scala 2.13.16 refuses it.
     - **Checked**: 2026-12-18, reproduces, also on Scala Native and Scala 2.13.16.
-    - **scivolo**: partly — `scivolo-jvm`'s program fails with the same `NoSuchMethodError`
-      (`tests/programs/protectedaccess`, `.jvm.check`), #1087; the VM prints `Sheep`, as Scala
-      Native.
+    - **scivolo**: no — `scivolo-jvm` refuses the call, as Scala 2.13.16 does (`the JVM backend
+      does not support a call of Object's protected method in a concrete trait method on the
+      JVM`); the VM prints `Sheep`, as Scala Native (`tests/vm/traitclone`).
 32. **An outer test inside an object compares with that object, not the pattern's prefix**
     (dotty 3.9.0).
     - `PatternMatcher`'s outer test builds the prefix `other.O` with `tpd.ref`, which takes the
@@ -1723,10 +1724,11 @@ the release binaries, run from the repository root:
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
       also for a `val`, a method with `()` and a member of a type parameter's bound.
     - **Checked**: 2026-12-18, reproduces.
-    - **scivolo**: yes — the JVM and the VM throw the same `ClassCastException`; ours copies dotty
-      (#749): boxing there breaks a member that holds the value class itself, `val v: A` of a
-      `Box[A]` read as `{ val v: V }`, which dotty's cast reads (`tests/jvm/structuralvalueclass`);
-      #1088.
+    - **scivolo**: no — the JVM and the VM print `42`: through a conversion to `Selectable` the
+      result is cast if it is a `V` already, as of a member `val v: A` of a `Box[A]` read as
+      `{ val v: V }`, else boxed (`tests/jvm/structuralvalueclass`); refused where the underlying
+      value may be a boxed `V` (`class V(val a: Any) extends AnyVal`), for which dotty's cast takes
+      the underlying value for the result.
 62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
     `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
     application).

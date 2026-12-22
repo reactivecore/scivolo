@@ -11,7 +11,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 46] = [
+const JVM_PROGRAMS: [(&str, &str); 49] = [
+    ("guardclasses", "guardclasses"),
+    ("fboundedfromproduct", "fboundedfromproduct"),
+    ("structuralvalueclass", "structuralvalueclass"),
     ("liftedoverloads", "liftedoverloads"),
     ("nestedlocaltraits", "nestedlocaltraits"),
     ("traitoverridecaptures", "traitoverridecaptures"),
@@ -119,6 +122,12 @@ fn allocations_in_a_safe_zone_go_to_the_zone() {
         "vm-programs-cache",
         &[("safezone", "scala.scalanative.safezone")],
     );
+}
+
+#[test]
+fn a_trait_calls_object_s_protected_clone() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(&root.join("tests/vm"), "vm-clone-cache", &[("traitclone", "traitclone")]);
 }
 
 #[test]

@@ -99,6 +99,7 @@ jvm/extbesidenullary	same
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
+jvm/fboundedfromproduct	differ	FbNode$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
 jvm/flexibleavoid	same		
@@ -114,6 +115,7 @@ jvm/gadtmatchtypes	same
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
+jvm/guardclasses	differ	guardclasses$$anon$6.class	numbers of local classes in copied guards (cosmetic); members of capturing local traits (#1271)
 jvm/handlershapes	same		
 jvm/hardunionvars	same		
 jvm/hello	same		
@@ -396,7 +398,7 @@ jvm/structuralnew	same
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
 jvm/structuralrecbound	same		
-jvm/structuralvalueclass	same		
+jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
 jvm/structuralvarargs	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/substitutedlambdas	scalac failed		compiles against its lib

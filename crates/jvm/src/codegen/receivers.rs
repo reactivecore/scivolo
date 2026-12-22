@@ -174,6 +174,14 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// Determines whether `m` is a protected method of `Object` (`clone`, `finalize`), which
+    /// neither interface method resolution finds nor an interface may call.
+    pub fn is_protected_of_object(&self, m: SymbolId) -> bool {
+        let s = self.l.u.symbol(m);
+        s.flags.has(tasty::tags::PROTECTED)
+            && s.owner.is_some_and(|o| self.l.u.binary_name(o) == tasty::defn::OBJECT)
+    }
+
     /// Whether method `m` overrides a method of `Object` with its erased signature, as a method
     /// whose result erases to another class than `Object`'s does not.
     fn overrides_object(&mut self, m: SymbolId) -> bool {
