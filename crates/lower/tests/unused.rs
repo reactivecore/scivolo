@@ -210,3 +210,45 @@ object test {
 ";
     assert_eq!(unused(&["-Wunused:imports"], quoted), []);
 }
+
+#[test]
+fn a_written_type_path_uses_the_import_of_its_type() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object T1 {
+  import java.util.ArrayList
+  val v = new java.util.ArrayList[String]()
+}
+
+object T2 {
+  import java.util.HashMap
+  val x: java.util.HashMap[String, Int] = null
+}
+
+object T3 {
+  import scala.collection.mutable.ListBuffer
+  def w = scala.collection.mutable.ListBuffer(1)
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], text), [at(12, 34)]);
+}
+
+#[test]
+fn of_imports_from_values_of_the_same_singleton_type_the_innermost_is_used() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object O {
+  val a = 0
+}
+
+object test {
+  val O1: O.type = O
+  val O2: O.type = O
+  import O1.a, O2.a
+  println(a)
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], text), [at(8, 12)]);
+}

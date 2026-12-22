@@ -62,7 +62,7 @@ i15503e.scala	none	7	7	0	-Wunused:explicits	10,12,13,36,55,57,65
 i15503f.scala	none	9	9	0	-Wunused:implicits	9,10,13,15,60,75,87,90,106		
 i15503g.scala	none	6	6	0	-Wunused:params	8,9,10,11,23,29		
 i15503h.scala	some	6	5	0	-Wunused:linted	6,9,10,13,14	E198:1	
-i15503i.scala	some	37	34	0	-Wunused:all -Wconf:name=InlinedAnonClassWarning:s	8,16,20,23,25,28,29,40,53,58,70,90,92,100,102,117,118,120,122,139,141,143,148,152,158,159,161,163,168,172,208,349,351,353	E198:3	
+i15503i.scala	some	37	35	0	-Wunused:all -Wconf:name=InlinedAnonClassWarning:s	8,16,20,23,25,28,29,40,53,58,70,90,92,100,102,117,118,120,122,139,141,143,148,152,158,159,161,163,168,172,208,279,349,351,353	E198:2	
 i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		the typer does not support implicit candidate outside the subset: ambiguous implicit arguments at ref/dotty/tests/warn/i15503j.scala:59:21
 i15503k.scala	no-markers	0	0	0	-Wunused:imports			
 i15661.scala	all	1	0	0			E092:1	
@@ -311,7 +311,7 @@ manifest-summoning-b.scala	none	2	2	0	-deprecation	3,4
 matchable.scala	none	6	6	0	-source future	7,10,14,17,20,23		
 newline-braces.scala	refused	1	1	0	-source 3.0-migration	5		the typer does not support option `-source`
 nonunit-statement.scala	some	20	10	1	-Wnonunit-statement -Wvalue-discard -source:3.3	58,62,73,81,86,126,132,135,141,146	E129:1 E176:10	
-nowarn.scala	some	19	10	1	-deprecation -Wunused:nowarn	33,36,43,44,56,57,62,63,66,71	-:4 E002:5 E092:1 E129:2	
+nowarn.scala	some	19	11	1	-deprecation -Wunused:nowarn	11,33,36,43,44,56,57,62,63,66,71	-:1 E002:5 E092:1 E129:2	
 old-syntax.scala	all	2	0	0	-deprecation		-:2	
 opaque-match.scala	all	4	0	0			E092:4	
 or-type-trees.scala	some	3	1	0		28	E092:2	
