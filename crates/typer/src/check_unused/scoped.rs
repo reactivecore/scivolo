@@ -20,7 +20,8 @@ impl CheckUnused {
             match self.scopes[i] {
                 Scope::Owner(c) if typer.u.is_class(c) => {
                     let members = typer.implicits_of_this(c);
-                    if members.into_iter().any(|m| conforms(typer, m, pt)) {
+                    if let Some(m) = members.into_iter().find(|&m| conforms(typer, m, pt)) {
+                        self.ref_usage(typer, m);
                         return;
                     }
                 }
@@ -61,6 +62,7 @@ impl CheckUnused {
             if let Some(s) = found {
                 self.use_selector(s.span);
             }
+            self.ref_usage(typer, m);
             return true;
         }
         false

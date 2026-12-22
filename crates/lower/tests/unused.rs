@@ -212,6 +212,183 @@ object test {
 }
 
 #[test]
+fn definitions_dotty_does_not_report_are_not_reported() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "final class Ops(e: Int) extends AnyVal:
+  def minus(other: Seq[Int]) = List(1)
+class K(k: Int)(s: String = \"*\" * k):
+  def use = s
+object N:
+  def f(x: Int): List[Int] = Nil
+  def g(x: Int): Option[Int] = None
+  val h = (x: Int, y: Int) ?=> 1
+class A(self1: Int):
+  def self1(x: Int) = x
+trait Tr:
+  @volatile private var state = 0
+  def bump(): Int = { state += 1; state }
+trait Task[V]
+trait Scheduled[V <: AnyRef] { self: Task[V] => }
+class Marker(s: String) extends scala.annotation.StaticAnnotation
+class Main:
+  def main(args: Array[String]): Unit = println(1)
+trait Face:
+  def call(a: Int, b: String): Int
+trait Impl:
+  self: Face =>
+  def call(a: Int, b: String): Int = a
+def untuple(t: Tuple) = t match
+  case h *: t => 1
+  case _ => 0
+";
+    assert_eq!(unused(&["-Wunused:all"], text), []);
+}
+
+fn w(line: usize, column: usize, message: &str) -> (usize, usize, String) {
+    (line, column, message.to_owned())
+}
+
+#[test]
+fn unused_private_members_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "class A:
+  private def unusedDef = 1
+  private def usedDef = 2
+  private var unset = 3
+  private var written = 4
+  private def rec(n: Int): Int = if n == 0 then 0 else rec(n - 1)
+  def f: Int = usedDef + unset
+  def g(): Unit = written = 1
+
+class D(private val p: Int, q: Int, val r: Int)
+
+trait T:
+  @volatile private var state = 0
+  def bump(): Int = { state += 1; state }
+
+class S extends Serializable:
+  private def writeReplace(): AnyRef = this
+";
+    let expected = [
+        w(2, 14, "unused private member"),
+        w(4, 14, "unset private variable, consider using an immutable val instead"),
+        w(5, 14, "private variable was mutated but not read"),
+        w(6, 14, "unused private member"),
+        w(10, 20, "unused private member"),
+        w(10, 28, "unused explicit parameter"),
+    ];
+    assert_eq!(unused(&["-Wunused:all"], text), expected);
+    assert_eq!(unused(&["-Wunused:privates"], text), [&expected[..5]].concat());
+    assert_eq!(unused(&["-Wunused:imports"], text), []);
+}
+
+#[test]
+fn unused_locals_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object L:
+  def a(): Int =
+    val unused = 1
+    val used = 2
+    var mutated = 3
+    mutated = 4
+    var unset = 5
+    var counter = 0
+    counter += 1
+    val _ = 6
+    object O
+    used + unset + counter
+  def b(xs: List[Int]): Unit =
+    var acc = 0
+    for x <- xs do acc = acc + x
+    println(acc)
+";
+    let expected = [
+        w(3, 8, "unused local definition"),
+        w(5, 8, "local variable was mutated but not read"),
+        w(7, 8, "unset local variable, consider using an immutable val instead"),
+        w(11, 11, "unused local definition"),
+    ];
+    assert_eq!(unused(&["-Wunused:locals"], text), expected);
+}
+
+#[test]
+fn unused_parameters_warn_but_where_dotty_exempts_them() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.annotation.unused
+trait Base:
+  def m(x: Int): Int
+class Impl extends Base:
+  def m(x: Int): Int = 2
+object P:
+  def explicit(x: Int, y: Int): Int = y
+  def trivial(x: Int): Int = ???
+  def literal(x: Int): Int = 42
+  def implicitly(x: Int)(using s: String): Int = x
+  def bound[T: Ordering](x: T): T = x
+  def annotated(@unused x: Int): Int = x + 1 - x
+  def main(args: Array[String]): Unit = println(1)
+  def dummy(x: Int)(implicit d: DummyImplicit): Int = x
+  val f = (y: Int) => 1
+  def refined(f: (x: Int) => Int, g: { def h(k: Int): Int }): Int = f(1) + g.hashCode
+extension (s: String) def ext(n: Int): Int = n + 1
+class Cls(x: Int, y: Int):
+  def use = y
+case class CaseCls(a: Int)(b: Int)
+class Marker(s: String) extends scala.annotation.StaticAnnotation
+";
+    let expected = [
+        w(7, 15, "unused explicit parameter"),
+        w(10, 31, "unused implicit parameter"),
+        w(11, 23, "unused implicit parameter"),
+        w(15, 11, "unused explicit parameter"),
+        w(18, 10, "unused explicit parameter"),
+        w(20, 27, "unused explicit parameter"),
+    ];
+    assert_eq!(unused(&["-Wunused:params"], text), expected);
+}
+
+#[test]
+fn unused_pattern_variables_warn_but_canonical_names() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "case class Pt(x: Int, y: Int)
+object Pv:
+  def a(p: (Int, Int)): Int = p match
+    case (x, y) => x
+  def b(p: Pt): Int = p match
+    case Pt(x, y) => 1
+  def c(o: Option[Int]): Int = o match
+    case o @ Some(v) => 1
+    case _ => 0
+  def d: Int =
+    val (k, l) = (1, 2)
+    k
+  def e(xs: List[Int]): List[Int] =
+    for x <- xs yield 1
+  def g(o: Any): Int = o match
+    case _: List[t] => 1
+    case _ => 0
+";
+    let expected = [
+        w(4, 13, "unused pattern variable"),
+        w(8, 18, "unused pattern variable"),
+        w(11, 12, "unused pattern variable"),
+        w(14, 8, "unused pattern variable"),
+    ];
+    assert_eq!(unused(&["-Wunused:patvars"], text), expected);
+    assert_eq!(unused(&["-Wunused:explicits"], text), []);
+}
+
+#[test]
 fn a_written_type_path_uses_the_import_of_its_type() {
     if universe().is_none() {
         return;

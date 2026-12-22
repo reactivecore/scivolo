@@ -108,6 +108,9 @@ impl Typer<'_> {
             let info = self.suppress_into(tpe);
             self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
+            if self.ast.attrs(p).contains(syntax::ast::Attrs::PATTERN_VAR) {
+                self.syms.by_tree.insert(p, sym);
+            }
             let hidden = self.hidden_params.get(&p).copied();
             if let Some(num) = hidden {
                 self.tpd.mark_context_param(sym, num);

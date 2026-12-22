@@ -38,14 +38,23 @@ impl CheckUnused {
             }
         }
         let prefix = self.import_prefix(typer, tpe);
-        self.resolve_usage(typer, sym, Some(name), prefix, imports);
+        match self.targets.contains(&t) {
+            true => self.resolve_import(typer, sym, Some(name), prefix, imports),
+            false => self.resolve_usage(typer, sym, Some(name), prefix, imports),
+        }
     }
 
     /// Resolves selection `t` of `name` from `qualifier` if the typer made it of an identifier,
-    /// the qualifier synthetic and a stable path (dotty's `transformSelect`); a written type
-    /// selection, `java.util.ArrayList`, by its type alone, as dotty's type trees.
+    /// the qualifier synthetic and a stable path; a written type selection, `java.util.ArrayList`,
+    /// by its type alone, as dotty's type trees; records a use of its symbol, of a selection
+    /// without one of its result's class, otherwise (dotty's `transformSelect`).
     pub fn select(&mut self, typer: &mut Typer, t: TNodeId, qualifier: TNodeId, name: &str) {
-        let Some(sym) = typer.tpd.sym(t) else { return };
+        let tpe = typer.tpd.get(t).tpe;
+        let result = tpe.map(|tpe| typer.final_result(tpe));
+        let Some(sym) = typer.tpd.sym(t).or_else(|| result.and_then(|r| type_symbol(typer, r))) else {
+            return;
+        };
+        let target = self.targets.contains(&t);
         let q = typer.tpd.get(qualifier);
         let (q_span, q_tpe) = (q.span, q.tpe);
         let Some(q_tpe) = q_tpe else { return };
@@ -58,9 +67,14 @@ impl CheckUnused {
         let renamed = typer.u.symbol(sym).name != name;
         if importable || renamed {
             let name = renamed.then_some(name);
-            self.resolve_usage(typer, sym, name, Some(q_tpe), true);
+            match target {
+                true => self.resolve_import(typer, sym, name, Some(q_tpe), true),
+                false => self.resolve_usage(typer, sym, name, Some(q_tpe), true),
+            }
         } else if typer.u.is_type_symbol(sym) && !typer.tpd.span(t).is_synthetic() {
             self.resolve_usage(typer, sym, Some(name), None, true);
+        } else if !target {
+            self.ref_usage(typer, sym);
         }
     }
 

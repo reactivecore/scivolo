@@ -4,12 +4,12 @@
 //! The imports of a source file: their scopes, which of them may be reported, and the warnings
 //! on their unused selectors (dotty's `RefInfos.register` of an `Import`, `checkImports`).
 
+use super::report::Warning;
 use super::{CheckUnused, Scope};
 use crate::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
-use syntax::diag::{Diagnostics, ErrorMessageId, Message, MessageId, Phase};
 use tasty::TypeId;
 
 /// The package whose imports make dotty drop the checks of a file (`isCompiletimeTesting`).
@@ -79,22 +79,15 @@ impl CheckUnused {
         self.scopes.push(Scope::Import(self.imports.len() - 1));
     }
 
-    /// Warns about each selector of a reported import no reference resolved to, in the order of
-    /// their positions, as dotty's phase after the pattern matcher (dotty's `checkImports` and
-    /// `UnusedSymbol.imports`).
-    pub fn report_imports(&self, typer: &mut Typer) {
-        let mut unused: Vec<&Warnable> =
-            self.warnable.iter().filter(|w| !self.used.contains(&(w.span.start(), w.span.end()))).collect();
-        unused.sort_by_key(|w| w.span.point());
-        let id = MessageId { code: ErrorMessageId::UnusedSymbol, kind: "Unused Symbol", explained: false };
-        let mut warnings = Diagnostics::default();
-        for w in unused {
-            let message = Message { text: "unused import".into(), id: Some(id) };
-            warnings.warning_at(w.span.start(), w.span.end(), w.span.point(), message);
-            warnings.items.last_mut().expect("just reported").origin = Some(w.origin.clone());
-        }
-        warnings.items.iter_mut().for_each(|d| d.phase = Phase::PatternMatcher);
-        typer.late.erasure.items.append(&mut warnings.items);
+    /// Adds to `out` a warning on each selector of a reported import no reference resolved to
+    /// (dotty's `checkImports` and `UnusedSymbol.imports`).
+    pub fn unused_imports(&self, out: &mut Vec<Warning>) {
+        let unused = self.warnable.iter().filter(|w| !self.used.contains(&(w.span.start(), w.span.end())));
+        out.extend(unused.map(|w| Warning {
+            span: w.span,
+            text: "unused import".to_owned(),
+            origin: Some(w.origin.clone()),
+        }));
     }
 }
 

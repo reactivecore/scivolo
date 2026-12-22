@@ -65,6 +65,7 @@ impl CheckUnused {
         let mut children = typer.tpd.children(t).to_vec();
         children.extend(typer.tpd.evidence(t));
         children.extend(typer.tpd.adapted(t));
+        self.record(typer, t);
         match typer.tpd.tree(t).clone() {
             T::Ident { name } => {
                 let name = typer.text(name.name).to_owned();
@@ -75,7 +76,6 @@ impl CheckUnused {
                 self.select(typer, t, qualifier, &name);
             }
             T::TypeTree { inferred } => self.type_tree(typer, t, inferred),
-            T::Apply { fun, args } => self.comparison(typer, fun, args),
             T::Match { selector: None, .. } => self.resolve_compiletime(typer, SUMMON_FROM),
             T::This { .. } | T::Super { .. } | T::ImportSelector { .. } => return,
             T::Import { expr, selectors, export } => {
@@ -90,6 +90,7 @@ impl CheckUnused {
                     self.inlineds.push(typer.tpd.span(t));
                 }
                 children = typer.tpd.items(bindings).to_vec();
+                self.quiet.extend(children.iter().copied());
                 children.push(expansion);
             }
             T::SingletonTypeTree { reference } if self.is_module_self(typer, reference) => return,
@@ -132,24 +133,12 @@ impl CheckUnused {
         if typer.is_deferred_given(s) {
             self.resolve_compiletime(typer, nme::DEFERRED);
         }
+        self.register_definition(typer, t, s);
         self.scopes.push(Scope::Owner(s));
         let annots = typer.tpd.annotations(s).iter().copied();
         children.extend(annots.filter(|&a| !typer.tpd.has_mark(a, Mark::InternalAnnotation)));
         children.extend(typer.tpd.derived_type_classes(s));
         matches!(typer.tpd.tree(t), T::DefDef { .. }) && typer.u.symbol(s).flags.has(INLINE)
-    }
-
-    /// Resolves the `CanEqual` of comparison `fun(args)`, `left == right` or `left != right`.
-    fn comparison(&mut self, typer: &mut Typer, fun: TNodeId, args: List) {
-        let T::Select { qualifier, name } = *typer.tpd.tree(fun) else { return };
-        let [right] = *typer.tpd.items(args) else { return };
-        if !matches!(typer.text(name.name), nme::EQ | nme::NE) {
-            return;
-        }
-        let (Some(left), Some(right)) = (typer.tpd.get(qualifier).tpe, typer.tpd.get(right).tpe) else {
-            return;
-        };
-        self.resolve_can_equal(typer, left, right);
     }
 
     /// Resolves a use of `scala.compiletime.name`, which the typed trees of `summonFrom` and of
