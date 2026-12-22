@@ -5,6 +5,7 @@
 //! goes: a tree that fits as it is, a numeric constant converted, a value discarded for `Unit`.
 
 use super::implicits::Goal;
+use super::literals::lossy_widening;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{Mark, TNodeId, Tree as T};
@@ -209,11 +210,7 @@ impl Typer<'_> {
             _ => false,
         };
         if lossy {
-            let short = converted.tag();
-            let msg = format!(
-                "Widening conversion from {} to {short} loses precision.\nWrite `.to{short}` instead.",
-                value.tag()
-            );
+            let msg = lossy_widening(value.tag(), converted.tag());
             let span = self.tpd.span(tree);
             self.diags.warning_at(span.start(), span.end(), span.point(), msg);
         }

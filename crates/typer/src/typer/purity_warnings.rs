@@ -7,6 +7,10 @@ use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::constant::Constant;
+use syntax::diag::{ErrorMessageId, Message};
+
+/// Dotty's `MessageKind.PotentialIssue`, as shown.
+const POTENTIAL_ISSUE: &str = "Potential Issue";
 
 impl Typer<'_> {
     /// Warns at `at` about pure statement `tree`, unless it is an inline call expanding to `()`.
@@ -19,7 +23,9 @@ impl Typer<'_> {
             if self.tpd.items(bindings).is_empty()
                 && matches!(self.tpd.tree(expansion), T::Literal { value: Constant::Unit }));
         if self.is_pure_expr(tree) && !constr_call && !unit_inline {
-            let msg = "A pure expression does nothing in statement position";
+            let text = "A pure expression does nothing in statement position";
+            let msg =
+                Message::of_kind(ErrorMessageId::PureExpressionInStatementPosition, POTENTIAL_ISSUE, text);
             self.diags.warning_at(at.start(), at.end(), at.point(), msg);
         }
     }
@@ -30,7 +36,8 @@ impl Typer<'_> {
             let tpe = self.tpd.tpe(tree);
             let widened = self.u.widen(tpe);
             let shown = self.plain_text(widened).unwrap_or_else(|| self.types().show_type(widened));
-            let msg = format!("Discarded non-Unit value of type {shown}. Add `: Unit` to discard silently.");
+            let text = format!("Discarded non-Unit value of type {shown}. Add `: Unit` to discard silently.");
+            let msg = Message::of_kind(ErrorMessageId::PureUnitExpression, POTENTIAL_ISSUE, text);
             let at = self.tpd.span(tree).point();
             self.diags.warning(at, msg);
         }

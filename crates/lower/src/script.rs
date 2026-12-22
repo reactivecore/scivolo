@@ -68,6 +68,7 @@ export `{base}_sc`.script as `{base}`
     pub fn unwrap(&self, diags: &mut Diagnostics) {
         let at = |o: Offset| (o as usize).saturating_sub(self.header).min(self.len) as Offset;
         diags.items.iter_mut().for_each(|d| d.moved(at));
+        diags.nowarns.iter_mut().for_each(|n| n.moved(at));
     }
 }
 

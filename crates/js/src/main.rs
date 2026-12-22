@@ -16,7 +16,6 @@ use lower::driver;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use syntax::ast::Span;
-use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -94,7 +93,7 @@ fn main() {
     let (Isolated { out: mut unit, refused, diags, .. }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
     let suspended::Learned { mut dependencies, semanticdb } = learned;
-    let mut warnings = checked.shown_warnings(diags);
+    let mut warnings = checked.shown_warnings(diags, &sources);
     if let Some(group) = &group {
         let sources_of: HashMap<&str, usize> =
             unit.classes.iter().map(|c| (c.name.as_str(), c.source)).collect();
@@ -109,8 +108,7 @@ fn main() {
         group.keep_classes(&mut unit.classes, &mut dependencies);
         group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
     }
-    let warned = warnings.items.iter().any(|d| d.level == Level::Warning);
-    let fatal = checked.fatal_refusal(&warnings).filter(|_| warned);
+    let fatal = checked.fatal_refusal(&warnings);
     let run =
         driver::Refused { refused: if whole { &[] } else { &refused }, typings: 0, leave_out_refused: false };
     let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));

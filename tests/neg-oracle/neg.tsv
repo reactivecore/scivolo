@@ -531,7 +531,7 @@ i1430.scala	passed
 i14303	skipped	other compiler		
 i14363.scala	passed			
 i14367.scala	passed			
-i14386.scala	skipped	warnings as errors		
+i14386.scala	passed			
 i14401.scala	passed			
 i14401b.scala	passed			
 i14401c.scala	passed			
@@ -713,7 +713,7 @@ i18109.scala	refused	the typer does not support package used as a value	typer	ga
 i18122.scala	refused	the typer does not support positional after named argument	typer	gap
 i18171.scala	passed			
 i18188.scala	refused	the typer does not support parameter type left open by the expected type	typer	gap
-i18234.scala	skipped	warnings as errors		
+i18234.scala	missing errors	i18234.scala:101 i18234.scala:103 i18234.scala:105 i18234.scala:107 i18234.scala:109 i18234.scala:113 i18234.scala:12 i18234.scala:120 i18234.scala:121 i18234.s		
 i18244.scala	passed			
 i18265.scala	passed			
 i18274.scala	passed			
@@ -739,7 +739,7 @@ i18545.scala	passed
 i18552.scala	passed			
 i18584	refused	i18584/T.java: the Java parser does not support a class declaration expected, `int` found	other	
 i18588.scala	passed			
-i18632.scala	skipped	warnings as errors		
+i18632.scala	passed			
 i18650.min.scala	passed			
 i18650.min2.scala	passed			
 i18650.scala	passed			
@@ -835,7 +835,7 @@ i21239.scala	passed
 i21303	refused	the typer does not support implicit priority change between Scala 3.6 and 3.7	typer	gap
 i21321.scala	missing errors	i21321.scala:2 i21321.scala:4		
 i21335.scala	passed			
-i21351.scala	skipped	warnings as errors		
+i21351.scala	missing errors	i21351.scala:9		
 i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
 i2142.scala	passed			
 i2146.scala	passed			
@@ -873,7 +873,7 @@ i22589c.scala	passed
 i22592.scala	passed			
 i22620.scala	passed			
 i22660.scala	passed			
-i22670	skipped	warnings as errors		
+i22670	passed			
 i22671.scala	passed			
 i22721	passed			
 i22734.scala	passed			
@@ -948,7 +948,7 @@ i2492b.scala	refused	the typer does not support refinement of a type constructor
 i2494.scala	passed			
 i24990.scala	refused	the lowering does not support argument of an erased parameter that is not pure	lowering	
 i24995.scala	refused	the typer does not support unresolved name Mop	typer	gap
-i25077.scala	skipped	warnings as errors		
+i25077.scala	passed			
 i25095.scala	missing warning error	#110 warnings as errors		
 i2512.scala	passed			
 i2514.scala	missing errors	i2514.scala:10 i2514.scala:18		
@@ -958,7 +958,7 @@ i25260.scala	passed
 i2533.scala	refused	the typer does not support refinement alias referring to itself	typer	gap
 i2539.scala	passed			
 i25442	missing errors	protected-constructors.scala:10 protected-constructors.scala:18 protected-constructors.scala:7		
-i25456.scala	skipped	warnings as errors		
+i25456.scala	passed			
 i25500.scala	passed			
 i25531.scala	passed			
 i25531b.scala	passed			
@@ -1308,7 +1308,7 @@ i8632.scala	passed
 i866.scala	passed			
 i8681.scala	missing errors	no position		
 i871.scala	passed			
-i8711.scala	skipped	warnings as errors		
+i8711.scala	passed			
 i8715.scala	passed			
 i8730.scala	refused	the typer does not support not an extractor	typer	gap
 i8731.scala	passed			
@@ -1403,8 +1403,8 @@ imports.scala	passed
 indent-colons.scala	missing errors	indent-colons.scala:11 indent-colons.scala:18 indent-colons.scala:24 indent-colons.scala:33 indent-colons.scala:35 indent-colons.scala:5		
 indent-experimental.scala	passed			
 indent.scala	missing errors	indent.scala:5 indent.scala:5		
-indentLeft.scala	skipped	warnings as errors		
-indentRight.scala	skipped	warnings as errors		
+indentLeft.scala	passed			
+indentRight.scala	missing errors	indentRight.scala:27 warning indentRight.scala:28 warning		
 infer-tracked-explicit-witness.scala	passed			
 infer-union-warning-id.scala	missing warning error	#110 warnings as errors		
 infix-named-args.scala	passed			
@@ -1417,7 +1417,7 @@ inline-overload.scala	passed
 inline-override.scala	passed			
 inline-param-unstable-path.scala	refused	the typer does not support singleton type of an unstable reference	typer	gap
 inline-parameter-override.scala	passed			
-inline-unstable-accessors.scala	skipped	warnings as errors		
+inline-unstable-accessors.scala	missing errors	inline-unstable-accessors.scala:10 warning inline-unstable-accessors.scala:11 warning inline-unstable-accessors.scala:15 warning inline-unstable-accessors.scala		
 inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inlineAccess	passed			
@@ -1630,10 +1630,10 @@ private-this-future.scala	passed
 privates.scala	refused	the typer does not support unresolved name foo	typer	gap
 prod-mirror-inacessible-ctor.scala	passed			
 product-to-tuple.scala	passed			
-publicInBinary-not-accessible.scala	skipped	warnings as errors		
+publicInBinary-not-accessible.scala	errors elsewhere	no position No warnings can be incurred under -Werror		
 publicInBinary.scala	passed			
 publicInBinaryOverride.scala	passed			
-pureStatement.scala	skipped	warnings as errors		
+pureStatement.scala	passed			
 puretest.scala	passed			
 quote-MacroOverride.scala	passed			
 realizability.scala	passed			
@@ -1647,8 +1647,8 @@ repeatable	refused	the JVM backend does not support repeated Java annotations be
 repeatedArgs213.scala	passed			
 rightassoc-extmethod.scala	passed			
 rootImplicits.scala	refused	the typer does not support unresolved name any2stringadd	typer	gap
-runtimeChecked-2.scala	skipped	warnings as errors		
-runtimeChecked.scala	skipped	warnings as errors		
+runtimeChecked-2.scala	passed			
+runtimeChecked.scala	passed			
 safe-setting.scala	skipped	option `-language:experimental.safe`		
 safeThrowsStrawman.scala	passed			
 saferExceptions.scala	refused	the typer does not support throw without a CanThrow capability	typer	gap
@@ -1820,7 +1820,7 @@ typedIdents	refused	the typer does not support ambiguous reference	typer	gap
 typedapply.scala	passed			
 unary-with-type-params.scala	passed			
 unboundWildcard.scala	passed			
-unchecked-patterns.scala	skipped	warnings as errors		
+unchecked-patterns.scala	passed			
 undet-classtag.scala	refused	the typer does not support class tag of a bottom type	typer	gap
 unicodeEscapes-interpolations.scala	refused	the lowering does not support interpolations with invalid escapes	lowering	
 unicodeEscapes.scala	passed			

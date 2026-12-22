@@ -141,13 +141,15 @@ mod tests {
             &["-Xkind-projector:other"],
             &["-Werror"],
             &["-Wconf:any:e"],
-            &["-deprecation"],
+            &["-Wunused:foo"],
         ];
         for options in bad {
             assert_eq!(Config::checked(options).err().as_deref(), Some(options[0]), "{options:?}");
         }
         let good = [
             "-nowarn",
+            "-deprecation",
+            "-Wunused:imports,privates",
             "-language:implicitConversions,postfixOps",
             "-language:experimental.macros",
             "-Xkind-projector:disable",

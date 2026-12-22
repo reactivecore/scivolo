@@ -7,7 +7,7 @@ use super::{Pt, Typer};
 use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
-use syntax::diag::{ErrorMessageId, Message, MessageId};
+use syntax::diag::{Category, ErrorMessageId, Message, MessageId};
 use tasty::{ANY, NOTHING, Type, TypeId};
 
 const ABSTRACT: &str = "it refers to an abstract type member or type parameter";
@@ -31,7 +31,8 @@ impl Typer<'_> {
         let id =
             MessageId { code: ErrorMessageId::UncheckedTypePattern, kind: "Pattern Match", explained: true };
         let message = Message { text, id: Some(id) };
-        self.late.erasure.warning_at(span.start(), span.end(), span.point(), message);
+        let (start, end, at) = (span.start(), span.end(), span.point());
+        self.late.erasure.conditional_warning_at(Category::Unchecked, start, end, at, message, None);
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,

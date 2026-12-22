@@ -6,6 +6,7 @@ use super::Desugar;
 use crate::ast::flags;
 use crate::ast::span::Span;
 use crate::ast::{NodeId, TName, Tree};
+use crate::diag::{ErrorMessageId, Message};
 use crate::names::to_utf16;
 use names::java_chars::is_java_identifier_part;
 use names::nme;
@@ -138,8 +139,9 @@ pub fn will_be_encoded(name: &str) -> bool {
 }
 
 /// The warning that the class path encodes package name `name` (dotty's `EncodedPackageName`).
-pub fn encoded_package_name(name: &str) -> String {
-    format!(
+pub fn encoded_package_name(name: &str) -> Message {
+    let text = format!(
         "The package name `{name}` will be encoded on the classpath, and can lead to undefined behaviour."
-    )
+    );
+    Message::syntax(ErrorMessageId::EncodedPackageName, text)
 }

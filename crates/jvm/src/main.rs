@@ -123,7 +123,7 @@ fn main() {
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
     }
-    let mut warnings = checked.shown_warnings(diags);
+    let mut warnings = checked.shown_warnings(diags, &sources);
     if !nowarn && !tasty_only {
         output::warn_case_collisions(&classes, &sources, &mut warnings);
     }
@@ -131,7 +131,7 @@ fn main() {
         group.keep_classes(&mut classes, &mut dependencies);
         group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
     }
-    let fatal = (checked.fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
+    let fatal = checked.fatal_refusal(&warnings);
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
     let accepted = group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));

@@ -197,7 +197,7 @@ fn scripts_run_or_fail_with_their_errors() {
     fails(&["-Werror"], "warn.scala", "1 warning found\nscivolo: ");
     fails(&["-Werror"], "warn.scala", werror);
     fails(&[], "fatal.scala", werror);
-    fails(&["-Wconf:any:e"], "warn.scala", lower::UNSUPPORTED_FATAL_WARNINGS);
+    fails(&["-Wconf:any:e"], "warn.scala", lower::WCONF_ERROR);
 
     for option in ["-Wfoo", "-Yfuture-lazy-vals"] {
         let r = scivolo_with(&dir, &[option], "good.scala", &[]);

@@ -96,7 +96,7 @@ pub fn compile_program(
         Ok(Ok(lowered)) => lowered,
     };
 
-    let warnings = checked.shown_warnings(warnings);
+    let warnings = checked.shown_warnings(warnings, std::slice::from_ref(&source));
     let mut shown = report::compile_errors(&source, &warnings, width);
     if let Some(refusal) = checked.fatal_refusal(&warnings) {
         shown.push(refusal.into());
