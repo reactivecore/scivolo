@@ -104,10 +104,7 @@ impl Typer<'_> {
                             .or_else(|| self.u.opaque_underlying(s, prefix))
                             .or_else(|| prefix.and_then(|p| self.u.overriding_alias(p, s)))
                             .or_else(|| prefix.and_then(|p| self.u.overriding_bounds(p, s)))
-                            .unwrap_or_else(|| match prefix {
-                                Some(p) => self.u.member_info(p, s),
-                                None => self.u.info(s),
-                            }),
+                            .unwrap_or_else(|| self.u.named_info(prefix, s)),
                     };
                     let info = self.u.by_name(info).unwrap_or(info);
                     self.members_within(info, name, within)

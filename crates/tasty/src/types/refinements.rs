@@ -125,10 +125,7 @@ impl Universe {
         if !matches!(self.symbol(s).kind, Kind::Type | Kind::TypeParam) {
             return None;
         }
-        let info = match prefix {
-            Some(p) => self.member_info(p, s),
-            None => self.info(s),
-        };
+        let info = self.named_info(prefix, s);
         self.bounds(info).map(|(_, hi)| hi)
     }
 
