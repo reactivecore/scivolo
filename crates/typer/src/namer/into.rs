@@ -38,8 +38,8 @@ impl Typer<'_> {
         })
     }
 
-    /// `scala.Conversion.into` and `scala.annotation.internal.$into`.
-    fn conversion_into(&mut self) -> Option<(SymbolId, SymbolId)> {
+    /// Finds `scala.Conversion.into` and `scala.annotation.internal.$into`.
+    pub fn conversion_into(&mut self) -> Option<(SymbolId, SymbolId)> {
         let into = self.resolve_full_name("scala.Conversion$.into", true)?;
         Some((into, self.resolve_full_name("scala.annotation.internal.$into", true)?))
     }

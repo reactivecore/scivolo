@@ -2,6 +2,8 @@
 //   compiler/src/dotty/tools/dotc/config/ScalaSettings.scala
 //! The warning settings: `-nowarn`, the categories of conditional warnings and the `-W` lints.
 
+use crate::diag::Category;
+
 /// The warning settings of a run.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Warnings {
@@ -24,6 +26,18 @@ impl Default for Warnings {
             feature: false,
             unchecked: true,
             lints: Lints::default(),
+        }
+    }
+}
+
+impl Warnings {
+    /// Determines whether the warnings of `category` are shown, not only counted in a summary.
+    pub fn shows(&self, category: Category) -> bool {
+        match category {
+            Category::Configuration => true,
+            Category::Deprecation => self.deprecation,
+            Category::Feature => self.feature,
+            Category::Unchecked => self.unchecked,
         }
     }
 }

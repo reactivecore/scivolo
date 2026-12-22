@@ -153,6 +153,39 @@ fn reports_a_dollar_in_a_val_pattern_once() {
 }
 
 #[test]
+fn reports_uses_of_deprecated_jdk_members() {
+    let source = "object H:\n  def d = new java.util.Date(2020, 1, 1)\n  def n = new java.util.Date()\n  \
+                  def i = Thread.currentThread.getId\n";
+    let (run, records, _, _) =
+        report("jdk-deprecated", &["--scalac-option", "-deprecation"], &[("H.scala", source)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[8].as_str()])
+        .collect();
+    let date =
+        "constructor Date in class Date is deprecated: see corresponding Javadoc for more information.";
+    let id = "method getId in class Thread is deprecated: see corresponding Javadoc for more information.";
+    assert_eq!(problems, [["warning", "2", "14", date], ["warning", "4", "31", id]], "{records:?}");
+}
+
+#[test]
+fn reports_no_looping_or_deprecation_warnings_beside_errors_of_illegal_paths() {
+    let source = "//> using options -source future -deprecation\nobject N:\n  \
+                  trait Sub { type M; type L <: M; type U >: M; type M2 >: L <: U }\n  class Box[V](val v: V)\n  \
+                  class Caster[LL, UU]:\n    trait S2 { type L = LL; type U = UU }\n    \
+                  final lazy val nothing: Nothing = nothing\n    final lazy val sub: S2 & Sub = nothing\n    \
+                  final lazy val box: Box[S2 & Sub] = new Box(nothing)\n    def upcast(t: box.v.M2): box.v.M2 = t\n    \
+                  @deprecated(\"d\", \"1\") def d = 1\n    def e = d\n";
+    let (run, records, _, _) = report("legal-paths", &[], &[("N.scala", source)]);
+    assert!(!run.status.success());
+    let warnings = records.iter().filter(|r| r[0] == "problem" && r[1] == "warning").count();
+    let errors = (records.iter().filter(|r| r[0] == "problem" && r[1] == "error"))
+        .filter(|r| r[8].contains("is not a legal path"))
+        .count();
+    assert_eq!((warnings, errors > 0), (0, true), "{records:?}");
+}
+
+#[test]
 fn reports_unchecked_type_tests_unless_unchecked() {
     let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
                  case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \

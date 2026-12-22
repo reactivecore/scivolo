@@ -1,10 +1,10 @@
 12974.scala	none	1	1	0		26		
-14034b.scala	none	8	8	0	-deprecation	6,7,9,10,11,12,14,15		
+14034b.scala	all	8	0	0	-deprecation		-:8	
 15981.scala	none	1	1	0		4		
 17284.scala	none	3	3	0	-explain	4,8,11		
 1828.scala	all	1	0	0			E092:1	
 18493.scala	all	2	0	0			E030:2	
-21557.scala	some	4	1	2	-Wvalue-discard -Wnonunit-statement	15	E176:2 E190:3	
+21557.scala	all	4	0	0	-Wvalue-discard -Wnonunit-statement		E175:1 E176:2 E190:1	
 21681.scala	none	1	1	0		3		
 21681b.scala	none	1	1	0		3		
 21681c.scala	none	1	1	0		5		
@@ -17,23 +17,23 @@ JavaSeqLiteral.scala	none	1	1	0		13
 alphanumeric-infix-operator-3.4.scala	all	1	0	0			-:1	
 alphanumeric-infix-operator.scala	all	1	0	0			-:1	
 applied_constructor_types.scala	all	1	0	0			E212:1	
-avoid-warn-deprecation.scala	none	1	1	0	-feature	11		
-conditionalWarnings.scala	none	2	2	0	-deprecation	8,14		
+avoid-warn-deprecation.scala	none	1	1	0	-feature	11	-:1	
+conditionalWarnings.scala	some	2	1	0	-deprecation	14	-:2	
 context-bounds-migration-3.4.scala	all	1	0	0	-source 3.4		-:1	
-convertible.scala	none	5	5	0	-feature	14,15,16,35,38		
-deprecated-origin-verbose.scala	none	2	2	0	-deprecation -Wconf:any:verbose	12,13		
-deprecated-origin.scala	none	1	1	0	-deprecation -Wconf:origin=p\.C$:s	13		
-deprecated-override.scala	none	4	4	0	-deprecation	13,14,20,30		
+convertible.scala	all	5	0	0	-feature		-:11	
+deprecated-origin-verbose.scala	all	2	0	0	-deprecation -Wconf:any:verbose		-:2	
+deprecated-origin.scala	all	1	0	0	-deprecation -Wconf:origin=p\.C$:s		-:1	
+deprecated-override.scala	some	4	1	0	-deprecation	20	-:3	
 enum-approx2.scala	some	3	1	0		8	E092:2	
 ext-override.scala	no-markers	0	0	0	-Werror			
-feature-shadowing.scala	none	1	1	0	-feature	11		
+feature-shadowing.scala	all	1	0	0	-feature		-:1	
 gadt-contradictory-pattern.scala	none	2	2	0	-Wimplausible-patterns	8,9		
 gadt.scala	all	1	0	0			E092:1	
 html.scala	all	1	0	0			E030:1	
-i10247.scala	none	4	4	0	-deprecation	3,21,22,27		
+i10247.scala	all	4	0	0	-deprecation		-:4	
 i10930.scala	none	4	4	0		12,13,14,15		
 i10994.scala	all	1	0	0			-:1	
-i11022.scala	none	5	5	0	-deprecation	10,11,12,14,19		
+i11022.scala	all	5	0	0	-deprecation		-:7	
 i11097.scala	all	2	0	0			E092:2	
 i11178.scala	some	4	1	0		14	E092:3	
 i11333.scala	all	6	0	0			E167:6	
@@ -41,19 +41,19 @@ i11344.scala	all	1	0	0	-deprecation		-:1
 i11963a.scala	all	1	0	0			E147:1	
 i11963b.scala	all	1	0	0			E147:1	
 i11963c.scala	none	1	1	0		5		
-i12253.scala	some	2	1	0		31	E092:1	
+i12253.scala	some	2	1	0		31	-:1 E092:1	
 i12460.scala	refused	2	2	0	-explain -Ystop-after:refchecks	3,5		the typer does not support option `-Ystop-after:refchecks`
-i12597.scala	none	1	1	0	-deprecation	6		
-i13011.scala	none	5	5	0		4,6,9,15,17		
+i12597.scala	all	1	0	0	-deprecation		-:1	
+i13011.scala	some	5	1	0		9	-:4	
 i13440.scala	refused	3	0	0			-:3	the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i13440.scala:3:0
-i13542.scala	none	4	4	0		19,24,34,39		
+i13542.scala	all	4	0	0			-:4	
 i14579.scala	none	1	1	0		7		
 i14705.scala	refused	1	1	0		4		the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i14705.scala:4:27
 i14721.scala	all	1	0	0			-:1	
 i15226.scala	no-markers	0	0	0	-Werror			
 i15264.scala	refused	2	2	0		49,56		the typer does not support implicit priority change between Scala 3.6 and 3.7
 i15474.scala	refused	2	2	0	-source 3.4	6,12		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at ref/dotty/tests/warn/i15474.scala:6:41
-i15479.scala	none	1	1	0	-source future -deprecation	11		
+i15479.scala	all	1	0	0	-source future -deprecation		-:1	
 i15503a.scala	all	37	0	0	-Wunused:imports -Wconf:origin=Suppressed.*:s		E198:38	
 i15503b.scala	all	23	0	0	-Wunused:locals		E198:23	
 i15503c.scala	some	10	1	0	-Wunused:privates -source:3.3	44	E198:9	
@@ -76,8 +76,8 @@ i16610.scala	none	1	1	0	-Wenum-comment-discard	12
 i16639a.scala	some	40	2	0	-Wunused:all -source:3.3	4,148	E198:38	
 i16639false-pos-on-trait.scala	no-markers	0	0	0	-Wunused:all			
 i16649-refutable.scala	none	1	1	0		6		
-i16723.scala	none	1	1	0		3		
-i16723a.scala	none	1	1	0		5		
+i16723.scala	all	1	0	0			E197:1	
+i16723a.scala	all	1	0	0			E197:1	
 i16728.scala	none	1	1	0		18		
 i16743.scala	refused	13	13	0		31,33,34,36,37,39,40,41,42,45,47,48,92		the typer does not support arguments not matching the clause's using at ref/dotty/tests/warn/i16743.scala:112:13
 i16930.scala	all	2	0	0	-Wunused:imports		E198:3	
@@ -104,14 +104,14 @@ i18366.scala	no-markers	0	0	0	-Werror -Wunused:all
 i18559a.scala	all	3	0	0	-Wall		E198:3	
 i18559b.scala	none	1	1	0	-Wall	8		
 i18559c.scala	all	3	0	0	-Wall -Wunused:locals		E198:3	
-i18564.scala	none	1	1	0	-Wunused:imports	31		
+i18564.scala	all	1	0	0	-Wunused:imports		E197:1	
 i18661.scala	no-markers	0	0	0				
 i18722.scala	all	4	0	0	-explain		E190:4	
 i18862-3.4.scala	all	1	0	0			-:1	
 i18862-future-migration.scala	all	1	0	0			-:1	
 i18867-3.4.scala	all	1	0	0			-:1	
 i18867.scala	all	1	0	0			-:1	
-i19002.scala	none	9	9	0	-deprecation	5,6,7,11,12,13,17,18,19		
+i19002.scala	all	9	0	0	-deprecation		-:9	
 i19013-a.scala	all	1	0	0			E092:1	
 i19013-b.scala	all	1	0	0			E092:1	
 i19031.ci-reg1.scala	no-markers	0	0	0				
@@ -121,7 +121,7 @@ i19031b.scala	no-markers	0	0	0
 i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		method f in object empty: (x: Int): Int does not have a parameter y
 i19252.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i19275.scala	no-markers	0	0	0				
-i19302.scala	none	5	5	0	-deprecation	8,9,10,13,18		
+i19302.scala	all	5	0	0	-deprecation		-:5	
 i19359.scala	no-markers	0	0	0				
 i19416.scala	none	1	1	0		2		
 i19505.scala	none	1	1	0		5		
@@ -132,7 +132,7 @@ i19687.scala	all	1	0	0			E029:1
 i19687a.scala	all	1	0	0			E029:1	
 i19687b.scala	all	1	0	0			E029:1	
 i19687c.scala	all	1	0	0			E029:1	
-i19913.scala	none	2	2	0	-deprecation	12,13		
+i19913.scala	all	2	0	0	-deprecation		-:2	
 i20105.scala	none	1	1	0		6		
 i20121.scala	none	1	1	0		8		
 i20122.scala	none	1	1	0		10		
@@ -205,7 +205,7 @@ i22969.scala	no-markers	0	0	0	-Werror -Wunused:all
 i22971.scala	no-markers	0	0	0	-Wunused:imports			
 i22981.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i22983.scala	no-markers	0	0	0	-Werror -Wunused:imports			
-i23018.scala	some	6	2	2	-Wvalue-discard	19,24	E129:1 E190:5	
+i23018.scala	all	6	0	0	-Wvalue-discard		E129:1 E175:2 E190:3	
 i23033.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i23047.scala	all	2	0	0	-Wunused:imports		E198:2	
 i23049.scala	no-markers	0	0	0				
@@ -215,7 +215,7 @@ i23250.scala	all	1	0	0	-Wunused:all		E129:1
 i23250b.scala	none	1	1	0	-Wunused:all	14		
 i23277.scala	none	2	2	0		8,10		
 i23323.scala	all	2	0	0	-Wunused:all		E198:2	
-i2333.scala	none	2	2	0	-deprecation	9,10		
+i2333.scala	all	2	0	0	-deprecation		-:2	
 i23347.scala	all	1	0	0	-Wunused:all		E198:1	
 i23349.scala	all	2	0	0	-Wunused:explicits,implicits		E198:2	
 i23369.scala	none	1	1	0		13		
@@ -249,8 +249,8 @@ i25100.scala	no-markers	0	0	0	-language:strictEquality -Werror -Wunused:all
 i25158.scala	none	5	5	0		13,42,43,56,57		
 i25227.scala	all	1	0	0	-Wunused:all		E198:1	
 i25347.scala	none	2	2	0	-deprecation -feature	30,39		
-i25548.scala	none	1	1	0	-Wconf:cat=deprecation:warning	5		
-i25548b.scala	none	2	2	0	-Wconf:cat=deprecation&msg=bruh:warning	5,10		
+i25548.scala	all	1	0	0	-Wconf:cat=deprecation:warning		-:1	
+i25548b.scala	some	2	1	0	-Wconf:cat=deprecation&msg=bruh:warning	5	-:2	
 i25553.scala	no-markers	0	0	0	-Werror -Wvalue-discard			
 i25595.scala	all	3	0	0			-:3	
 i25928.scala	no-markers	0	0	0				
@@ -299,19 +299,19 @@ i9740c.scala	all	1	0	0	-Wimplausible-patterns		E030:1
 i9740d.scala	some	2	1	0	-Wimplausible-patterns	11	E030:1	
 i9751.scala	all	2	0	0			E129:2	
 i9776.scala	none	2	2	0		15,40		
-i9880.scala	none	2	2	0		6,23		
-implicit-conversions-old.scala	none	3	3	0	-feature	8,10,16		
-implicit-conversions.scala	none	3	3	0	-feature	28,29,30		
+i9880.scala	all	2	0	0			-:2	
+implicit-conversions-old.scala	all	3	0	0	-feature		-:3	
+implicit-conversions.scala	all	3	0	0	-feature		-:3	
 infer-or-type.scala	none	2	2	0	-Winfer-union	6,7		
 infix-named-args-migration.scala	refused	4	0	0	-source:3.7-migration		E204:4	None of the overloaded alternatives match the arguments
 inline-givens.scala	all	3	0	0			E174:3	
-into-as-mod.scala	none	1	1	0	-feature	18		
+into-as-mod.scala	all	1	0	0	-feature		-:1	
 looping-givens.scala	refused	3	3	0	-source 3.4	9,10,11		the typer does not support an implicit defined after the search in Scala 3.4 or 3.5 at ref/dotty/tests/warn/looping-givens.scala:9:16
 manifest-summoning-b.scala	none	2	2	0	-deprecation	3,4		
 matchable.scala	none	6	6	0	-source future	7,10,14,17,20,23		
 newline-braces.scala	refused	1	1	0	-source 3.0-migration	5		the typer does not support option `-source`
-nonunit-statement.scala	some	20	10	1	-Wnonunit-statement -Wvalue-discard -source:3.3	58,62,73,81,86,126,132,135,141,146	E129:1 E176:10	
-nowarn.scala	some	19	11	1	-deprecation -Wunused:nowarn	11,33,36,43,44,56,57,62,63,66,71	-:1 E002:5 E092:1 E129:2	
+nonunit-statement.scala	all+extra	20	0	1	-Wnonunit-statement -Wvalue-discard -source:3.3		E129:1 E175:10 E176:10	
+nowarn.scala	some	19	8	1	-deprecation -Wunused:nowarn	11,44,56,57,62,63,66,71	-:4 E002:5 E092:1 E129:2	
 old-syntax.scala	all	2	0	0	-deprecation		-:2	
 opaque-match.scala	all	4	0	0			E092:4	
 or-type-trees.scala	some	3	1	0		28	E092:2	
@@ -337,7 +337,7 @@ t11620.scala	no-markers	0	0	0
 t11681.scala	all	9	0	0	-Wunused:params		E198:9	
 t13095.scala	no-markers	0	0	0	-Wunused:patvars -Werror			
 t2755.scala	some	2	1	0		22	E121:1	
-t3235-minimal.scala	some	4	2	0	-deprecation	6,8	E167:2	
+t3235-minimal.scala	all	4	0	0	-deprecation		-:2 E167:2	
 t5830.scala	all	1	0	0			E030:1	
 tostring-interpolated.scala	none	14	14	0	-Wtostring-interpolated	8,9,10,12,17,21,23,25,36,37,53,65,75,76		
 tuple-exhaustivity.scala	no-markers	0	0	0	-Werror -deprecation -feature			
@@ -352,6 +352,6 @@ unused-can-equal.scala	all	1	0	0	-Wunused:all		E198:1
 unused-locals.scala	all	7	0	0	-Wunused:locals		E198:7	
 unused-params.scala	some	16	1	0	-Wunused:params	103	E198:15	
 unused-privates.scala	some	42	6	2	-deprecation -Wunused:privates,locals	5,278,280,283,285,287	E198:36 E222:2	
-warn-value-discard.scala	none	5	5	0	-Wvalue-discard	15,18,27,37,57		
+warn-value-discard.scala	some	5	2	0	-Wvalue-discard	37,57	E175:3	
 with-type-operator-future-migration.scala	all	1	0	0			E003:1	
 xfatalWarnings.scala	all	1	0	0			E029:1	

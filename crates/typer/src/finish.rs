@@ -54,6 +54,7 @@ impl<S: SyntheticMembers> Units<S> {
         self.suspend_readers(&mut typer, files);
         let typed_diags = typer.diags.items.len();
         let mut unused = crate::check_unused::UnusedChecks::default();
+        let mut late_checks = typed_diags..typed_diags;
         if !typer.diags.has_errors()
             && let Some(root) = self.kept_root(&mut typer, typed, files)
         {
@@ -62,8 +63,12 @@ impl<S: SyntheticMembers> Units<S> {
             typer.check_poly_function_types(root);
             typer.check_legal_paths(root);
             typer.check_missing_types(root);
-            if !self.typer_only {
+            let late = !self.typer_only && !self.stops_after_inlining;
+            if late && !typer.diags.has_errors() && typer.late.post_typer.is_empty() {
+                late_checks.start = typer.diags.items.len();
                 typer.check_cross_versions(root);
+                typer.check_looping_implicits(root);
+                late_checks.end = typer.diags.items.len();
             }
             typer.check_stage_levels(root);
             if let Some(kept) = self.kept_files(&typer, files) {
@@ -75,6 +80,9 @@ impl<S: SyntheticMembers> Units<S> {
         let (expanding, own_suspensions) = (self.refused.len(), self.suspend_own_files(self.refused.len()));
         let expanded = (!self.typer_only).then(|| self.expand(&mut typer, (typed, files), &mut pickles));
         typer.report_post_typer_errors(typed_diags);
+        if typer.diags.items[late_checks.end..].iter().any(|d| d.level == syntax::diag::Level::Error) {
+            typer.diags.items.drain(late_checks);
+        }
         typer.report_refchecks_errors(!self.refused.is_empty());
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();

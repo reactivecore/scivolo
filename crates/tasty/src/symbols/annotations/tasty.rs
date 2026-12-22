@@ -2,7 +2,7 @@
 
 use crate::symbols::entries::{annotations, first_int, first_string, names_ref};
 use crate::symbols::{FileId, SymbolId, Universe};
-use crate::tags::{NEW, STRINGconst};
+use crate::tags::{NAMEDARG, NEW, STRINGconst};
 use crate::{Ast, NodeId, View, view};
 
 /// How many aliases the type of an annotation is followed through for its meta-annotations.
@@ -94,7 +94,11 @@ impl Universe {
         let (ast, names) = self.file(file);
         let View::Apply { args, .. } = view(ast, ast.deref(call)) else { return Vec::new() };
         let string = |arg: NodeId| {
-            let node = ast.node(ast.deref(arg));
+            let mut arg = ast.deref(arg);
+            if ast.node(arg).tag == NAMEDARG {
+                arg = ast.deref(*ast.kids(arg).last()?);
+            }
+            let node = ast.node(arg);
             (node.tag == STRINGconst).then(|| names.get(node.a as usize).cloned()).flatten()
         };
         args.iter().map(|&arg| string(arg)).collect()

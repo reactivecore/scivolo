@@ -113,6 +113,7 @@ mod extension_setters;
 mod extractor_members;
 mod failing_candidates;
 mod false_deps;
+mod feature_checks;
 mod features;
 mod find_ref;
 mod format_views;
@@ -144,6 +145,7 @@ mod infer;
 mod inferred_type_checks;
 mod infix_tuples;
 mod inline_accessors;
+mod inline_anon_classes;
 mod inline_host;
 mod inline_refs;
 mod inlined_access;
@@ -163,6 +165,7 @@ mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
+mod looping_implicits;
 mod macro_args;
 mod macro_calls;
 mod match_trace;
@@ -425,6 +428,11 @@ pub struct Typer<'a> {
     pub lints: Lints,
     /// Whether `$` in a definition's name is warned about (source 3.9 and later).
     pub dollar_names_warned: bool,
+    /// The use sites a feature warning has explained the feature for (dotty's
+    /// `reportNewFeatureUseSite`).
+    pub feature_sites: FxHashSet<Option<SymbolId>>,
+    /// The ranges, `start..end`, of the expressions ascribed `Unit` (dotty's `AscribedToUnit`).
+    pub unit_ascribed: FxHashSet<(syntax::source::Offset, syntax::source::Offset)>,
     /// Whether the unit behaves as the Scala 2 library (`language.\`2.13\``).
     pub scala2: bool,
     /// The source version of the file being typed.
@@ -611,6 +619,8 @@ impl<'a> Typer<'a> {
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
             dollar_names_warned: v.is_at_least(SourceVersion::V3_9),
+            feature_sites: FxHashSet::default(),
+            unit_ascribed: FxHashSet::default(),
             scala2: v.is_scala2(),
             source_version: v,
             interactive: cfg.interactive,

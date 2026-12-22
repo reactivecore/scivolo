@@ -117,7 +117,7 @@ impl<'a> Reporting<'a> {
             Some(Action::Info) => d.level = Level::Info,
             Some(Action::Warning | Action::Verbose) => {}
             None => {
-                if let Some(c) = d.category.filter(|&c| !self.shows(c)) {
+                if let Some(c) = d.category.filter(|&c| !self.warnings.shows(c)) {
                     match counted.iter_mut().find(|(k, _)| *k == c) {
                         Some((_, n)) => *n += 1,
                         None => counted.push((c, 1)),
@@ -127,16 +127,6 @@ impl<'a> Reporting<'a> {
             }
         }
         out.items.push(d);
-    }
-
-    /// Whether the warnings of `category` are shown, not counted.
-    fn shows(&self, category: Category) -> bool {
-        match category {
-            Category::Configuration => true,
-            Category::Deprecation => self.warnings.deprecation,
-            Category::Feature => self.warnings.feature,
-            Category::Unchecked => self.warnings.unchecked,
-        }
     }
 
     /// Finds the path of the file of `d`, `""` without a position.

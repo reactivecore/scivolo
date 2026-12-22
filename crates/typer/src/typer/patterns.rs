@@ -60,6 +60,10 @@ impl Typer<'_> {
             self.warn_unchecked_type_test(pt, tpe, span);
             self.check_reachable_type_test(pt, tpe, span.start(), ctx);
         }
+        if !pattern && crate::defn::referenced_class(self.u, tpe) == Some(self.defn.unit) {
+            let span = self.ast.span(expr);
+            self.unit_ascribed.insert((span.start(), span.end()));
+        }
         let expr = match *self.ast.tree(expr) {
             Tree::Ident { name } if pattern && self.text(name.name) == nme::WILDCARD => {
                 self.wildcard_pattern(expr, name, Pt::Type(tpe))

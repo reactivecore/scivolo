@@ -51,24 +51,7 @@ pub fn report_override_error(
     span: Span,
     reason: &str,
 ) {
-    let shown = |t: &mut Typer<'_>, s: SymbolId| {
-        let kind = t.u.symbol(s).kind;
-        if t.u.symbol(s).flags.has(OBJECT) || kind == Kind::Class {
-            return String::new();
-        }
-        let info = t.u.member_info(site, s);
-        if kind == Kind::Type {
-            let bounds = t.u.show_user(info).trim().to_string();
-            return match *t.u.ty(info) {
-                tasty::Type::Bounds(..) if !bounds.is_empty() => format!(" with bounds {bounds}"),
-                _ => String::new(),
-            };
-        }
-        let parameterless = t.u.symbol(s).kind == Kind::Def && t.u.param_clauses(info).is_empty();
-        let info = if parameterless { t.u.intern_type(tasty::Type::ByName(info)) } else { info };
-        format!(" of type {}", t.u.show_user(info))
-    };
-    let (other, member) = (shown(t, m), shown(t, d));
+    let (other, member) = (of_type(t, site, m), of_type(t, site, d));
     let own = t.u.symbol(d).owner.is_some_and(|o| t.u.class_symbol(site) == Some(o));
     let located_m = located(t, m);
     let described = if own { t.syms.described(t.u, d) } else { located(t, d) };
@@ -87,6 +70,26 @@ pub fn report_override_error(
     let at = definition_span(t, d).filter(|_| own).unwrap_or(span).focus();
     let id = MessageId { code: ErrorMessageId::OverrideError, kind: "Declaration", explained: false };
     t.refchecks_error(at, Message { text, id: Some(id) });
+}
+
+/// Shows the type of member `s` seen from `site` as dotty's `infoString` appends it to the
+/// member: ` of type => Int`, ` with bounds <: Int`, nothing for an object or a class.
+pub fn of_type(t: &mut Typer<'_>, site: TypeId, s: SymbolId) -> String {
+    let kind = t.u.symbol(s).kind;
+    if t.u.symbol(s).flags.has(OBJECT) || kind == Kind::Class {
+        return String::new();
+    }
+    let info = t.u.member_info(site, s);
+    if kind == Kind::Type {
+        let bounds = t.u.show_user(info).trim().to_string();
+        return match *t.u.ty(info) {
+            tasty::Type::Bounds(..) if !bounds.is_empty() => format!(" with bounds {bounds}"),
+            _ => String::new(),
+        };
+    }
+    let parameterless = t.u.symbol(s).kind == Kind::Def && t.u.param_clauses(info).is_empty();
+    let info = if parameterless { t.u.intern_type(tasty::Type::ByName(info)) } else { info };
+    format!(" of type {}", t.u.show_user(info))
 }
 
 /// Determines the span of the definition of member `d`, or of the export selector that defines it.

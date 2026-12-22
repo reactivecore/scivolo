@@ -585,7 +585,7 @@ i15381.scala	passed
 i15414.scala	passed			
 i15448.scala	refused	the typer does not support structural selection without reflectiveSelectable	typer	gap
 i15468.scala	refused	the typer does not support import of a missing member	typer	gap
-i15474b.scala	missing warning error	#110 warnings as errors		
+i15474b.scala	passed			
 i15507.scala	passed			
 i15525.scala	passed			
 i15567.scala	passed			
@@ -949,7 +949,7 @@ i2494.scala	passed
 i24990.scala	refused	the lowering does not support argument of an erased parameter that is not pure	lowering	
 i24995.scala	refused	the typer does not support unresolved name Mop	typer	gap
 i25077.scala	passed			
-i25095.scala	missing warning error	#110 warnings as errors		
+i25095.scala	passed			
 i2512.scala	passed			
 i2514.scala	missing errors	i2514.scala:10 i2514.scala:18		
 i2514a.scala	passed			
@@ -962,7 +962,7 @@ i25456.scala	passed
 i25500.scala	passed			
 i25531.scala	passed			
 i25531b.scala	passed			
-i25548.scala	missing warning error	#110 warnings as errors		
+i25548.scala	passed			
 i25571.scala	missing warning error	#110 warnings as errors		
 i25595.scala	passed			
 i2564.scala	refused	the typer does not support private constructor in an inline method	typer	gap
@@ -1390,7 +1390,7 @@ if-error.scala	passed
 illegal-depmeth.scala	passed			
 illegal-match-types.scala	refused	the typer does not support match type pattern outside the subset	typer	gap
 illegal-refinements.scala	passed			
-impl-conv	missing warning error	#110 warnings as errors		
+impl-conv	passed			
 implicit-funs.scala	passed			
 implicit-migration.scala	missing errors	implicit-migration.scala:11 implicit-migration.scala:12 implicit-migration.scala:14 implicit-migration.scala:16 implicit-migration.scala:3 implicit-migration.sc		
 implicit-package-object.scala	passed			
