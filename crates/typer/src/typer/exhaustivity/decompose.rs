@@ -3,7 +3,7 @@
 //! The parts a type splits into (dotty's `decompose`).
 
 use super::fields::has_uninhabited_field;
-use super::space::{Space, is_sub};
+use super::space::Space;
 use super::{Exhaustivity, Res, Unsupported};
 use crate::typer::Typer;
 use crate::typer::implicits::synthesis::mirrors::children::child_type;
@@ -94,7 +94,7 @@ impl Exhaustivity {
         leaf_children(t, direct, &mut leaves)?;
         let mut parts = Vec::new();
         for c in leaves {
-            let child = child_type(t, c, tp, None).ok().filter(|&child| is_sub(t, child, tp));
+            let child = child_type(t, c, tp, None).ok().filter(|&child| t.u.is_subtype(child, tp));
             let Some(child) = child else {
                 if has_abstract_part(t, tp) {
                     return Err(Unsupported);

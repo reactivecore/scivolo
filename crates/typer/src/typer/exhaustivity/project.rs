@@ -8,7 +8,6 @@ use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::Typer;
 use crate::typer::irrefutable::check::{extractor_result, is_irrefutable_extractor};
 use names::nme;
-use syntax::ast::constant::Constant;
 use tasty::{ANY, TypeId};
 
 /// The classes whose `unapply` tests a value's type, which dotty's `covers` counts as matching
@@ -19,7 +18,7 @@ const REFUTABLE_RESULTS: [&str; 2] = ["scala.Option", "scala.Boolean"];
 
 impl Exhaustivity {
     /// Projects pattern `pat` to the values it matches (dotty's `project`): a wildcard or variable
-    /// to all values, `null` to none, a literal or a stable identifier to its singleton type, a
+    /// to all values, a literal (`null` among them) or a stable identifier to its singleton type, a
     /// typed pattern `x: T` to `T` with wildcard type arguments, alternatives to their union and
     /// an extractor pattern to a product of its arguments. Refuses other patterns, `unapplySeq`
     /// ones among them, and an extractor whose `unapply` is irrefutable but not a case class's.
@@ -28,7 +27,6 @@ impl Exhaustivity {
         Ok(match *t.tpd.tree(pat) {
             T::Bind { body, .. } => self.project(t, body)?,
             T::Ident { name } if t.text(name.name) == nme::WILDCARD => Space::Typ(ANY, false),
-            T::Literal { value: Constant::Null } if !t.explicit_nulls => Space::Empty,
             T::Literal { .. } => Space::Typ(t.tpd.tpe(pat), false),
             T::Typed { expr, .. } if matches!(t.tpd.tree(expr), T::UnApply { .. }) => {
                 self.project_unapply(t, expr, pat)?

@@ -217,6 +217,33 @@ object C {
 }
 
 #[test]
+fn null_patterns_cover_the_null_of_a_union() {
+    let Some(mut u) = universe() else { return };
+    let text = "object M {
+  def a(x: Int | Null): Int = x match { case i: Int => i; case null => 0 }
+  def b(x: Boolean | Null): Int = x match { case true => 1; case false => 0; case null => 2 }
+  def c(x: Int | Null): Int = x match { case i: Int => i }
+}
+";
+    let warning = "match may not be exhaustive.\n\nIt would fail on pattern case: _: Null";
+    assert_eq!(warnings(&mut u, text), [(4, warning.to_owned())]);
+}
+
+#[test]
+fn matches_on_children_with_higher_kinded_parameters_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait Cmd
+case class HK[F[_]](f: F[Int]) extends Cmd
+case object Ob extends Cmd
+object M {
+  def a(x: Cmd): Int = x match { case HK(_) => 1; case Ob => 2 }
+  def b(x: (Cmd, Boolean)): Int = x match { case (_: HK[?], _) => 1; case (Ob, _) => 2 }
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
+}
+
+#[test]
 fn failed_primitive_conversions_warn_with_the_source_type() {
     let Some(mut u) = universe() else { return };
     let source = "type B = Boolean\nobject O { def f(b: B): Int = b.asInstanceOf[Int]; def g = ().asInstanceOf[Char] }";

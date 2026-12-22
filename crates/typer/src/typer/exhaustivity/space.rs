@@ -2,9 +2,9 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! Spaces of values and their difference (dotty's `Space`, `simplify`, `isSubspace`, `minus`).
 
-use super::{Exhaustivity, Res};
+use super::{Exhaustivity, Res, Unsupported};
 use crate::typer::Typer;
-use tasty::{SymbolId, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// A set of values (dotty's `Space`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -90,7 +90,7 @@ impl Exhaustivity {
                 self.simplify(t, &rest)? == Space::Empty
             }
             (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => {
-                if is_sub(t, tp1, tp2) || self.decomposed_subspace(t, &a, &b)? {
+                if is_sub(t, tp1, tp2)? || self.decomposed_subspace(t, &a, &b)? {
                     return Ok(true);
                 }
                 match self.decompose(t, tp2)? {
@@ -98,9 +98,9 @@ impl Exhaustivity {
                     _ => false,
                 }
             }
-            (Space::Prod(p), &Space::Typ(tp2, _)) => is_sub(t, p.tpe, tp2),
+            (Space::Prod(p), &Space::Typ(tp2, _)) => is_sub(t, p.tpe, tp2)?,
             (&Space::Typ(tp1, _), Space::Prod(p)) => {
-                if is_sub(t, tp1, p.tpe) && p.fun.irrefutable {
+                if is_sub(t, tp1, p.tpe)? && p.fun.irrefutable {
                     let expanded = Space::Prod(self.expand(t, p.tpe, tp1, p)?);
                     if self.is_subspace(t, &expanded, &b)? {
                         return Ok(true);
@@ -181,9 +181,20 @@ impl Exhaustivity {
     }
 }
 
-/// Whether `a <: b`, `null` only below itself (dotty's `isSubType`).
-pub fn is_sub(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> bool {
-    t.u.is_subtype(a, b)
+/// Whether `a <: b` (dotty's `isSubType`). Refuses when the class of `a` derives from class type
+/// `b` but `a` is not found below `b`, as `HK[F]` of `case class HK[F[_]](f: F[Int])` and its
+/// pattern `HK(_)`.
+pub fn is_sub(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> Res<bool> {
+    if t.u.is_subtype(a, b) {
+        return Ok(true);
+    }
+    if t.is_term_ref(b) || matches!(t.u.ty(b), Type::Constant(..) | Type::Str(_)) {
+        return Ok(false);
+    }
+    match (t.u.class_symbol(a), t.u.class_symbol(b)) {
+        (Some(ca), Some(cb)) if t.u.derives_from(ca, cb) => Err(Unsupported),
+        _ => Ok(false),
+    }
 }
 
 /// Whether `tp` is a type parameter or an abstract type member, which a pattern's type does
