@@ -59,12 +59,22 @@ impl Host {
         Ok(([at(start), at(end)].concat(), code))
     }
 
+    /// `SourceFile.path` of source file number `file`: a source of the run or the path a library
+    /// quote's TASTy records.
     pub fn source_path(&self, file: i32) -> Fallible<String> {
-        Ok(self.source(file)?.name.clone())
+        match self.source(file) {
+            Ok(f) => Ok(f.name.clone()),
+            Err(_) => Ok(self.library_source(file)?.0),
+        }
     }
 
+    /// `SourceFile.content` of source file number `file`; empty for a library source that is
+    /// missing.
     pub fn source_content(&self, file: i32) -> Fallible<String> {
-        Ok(self.source(file)?.text.clone())
+        match self.source(file) {
+            Ok(f) => Ok(f.text.clone()),
+            Err(_) => Ok(std::fs::read_to_string(self.library_source(file)?.0).unwrap_or_default()),
+        }
     }
 
     /// Determines the index of the source file of the unit the expansion is in.

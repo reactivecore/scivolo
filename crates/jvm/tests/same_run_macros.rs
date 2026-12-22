@@ -757,6 +757,63 @@ object M:
     }
 }
 
+/// A class path macro's quote tree has its source file, also copied by `changeOwner`, and a block
+/// built around it is at the expansion, as with dotty (#1257, #1258).
+#[test]
+fn positions_of_library_quotes_keep_their_source() {
+    let mac = "package pq
+import scala.quoted.*
+object M:
+  inline def lines: String = ${ linesImpl }
+  def linesImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = '{ val z = 3; z }.asTerm
+    val owned = q.changeOwner(Symbol.spliceOwner).pos.startLine
+    val wrapped = Block(Nil, q).pos.startLine
+    Expr(s\"$owned $wrapped ${q.pos.sourceFile.name} ${q.changeOwner(Symbol.spliceOwner).pos.sourceFile.name}\")
+";
+    let code = "object Use:\n  def main(args: Array[String]): Unit = println(pq.M.lines)\n";
+    let (dir, run) = compile_against("macro-library-quote-positions", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "6 1 Mac.scala Mac.scala\n");
+    }
+}
+
+/// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
+/// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
+/// placed twice in an expansion runs twice (#1267).
+#[test]
+fn quotes_without_holes_are_unpickled_once() {
+    let mac = "package pe
+import scala.quoted.*
+object M:
+  inline def eqs: String = ${ eqsImpl }
+  def mk(using Quotes): Expr[Int] = '{ println(\"x\"); 1 + 2 }
+  def eqsImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val (m1, m2) = (mk, mk)
+    val t = '{ 1 + 2 }.asTerm
+    Expr(List(m1 == m2, m1.asTerm == m2.asTerm, t.changeOwner(Symbol.spliceOwner) == t).mkString(\" \"))
+  inline def twice: Int = ${ twiceImpl }
+  def twiceImpl(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val (a, b) = (mk, mk)
+    val t = '{ println(\"t\"); 4 }.asTerm
+    Block(List(a.asTerm, b.asTerm, t, t.changeOwner(Symbol.spliceOwner)), '{ $a + $b }.asTerm).asExprOf[Int]
+";
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(pe.M.eqs)
+    println(pe.M.twice)
+";
+    let (dir, run) = compile_against("macro-quote-cache", mac, code);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "true true true\nx\nx\nt\nt\nx\nx\n6\n");
+    }
+}
+
 /// A value, parameter or class of a quote or an argument used outside the tree that defines it is
 /// dotty's error at the macro call (`Splicer.checkEscapedVariables`).
 #[test]

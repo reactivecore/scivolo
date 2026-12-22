@@ -53,6 +53,34 @@ impl Host {
         }
     }
 
+    /// Notes for `copy`, a copy of `original` of the same shape, the quote files, fillings and
+    /// positions at holes of `original`'s trees, so that the copy keeps their positions as dotty's
+    /// copies keep their source.
+    pub fn note_copied(&mut self, original: TNodeId, copy: TNodeId) {
+        if original == copy {
+            return;
+        }
+        if let Some(file) = self.quote_file(original) {
+            self.made.quote_files.entry(copy).or_insert(file);
+        }
+        let mut todo = vec![(original, copy)];
+        while let Some((o, c)) = todo.pop() {
+            if let Some(&file) = self.made.quote_files.get(&o) {
+                self.made.quote_files.insert(c, file);
+            }
+            if self.made.fillings.contains(&o) {
+                self.made.fillings.insert(c);
+            }
+            if let Some(&at_hole) = self.made.at_holes.get(&o) {
+                self.made.at_holes.insert(c, at_hole);
+            }
+            let (from, to) = (self.tpd.children(o), self.tpd.children(c));
+            if from.len() == to.len() {
+                todo.extend(from.into_iter().zip(to));
+            }
+        }
+    }
+
     /// Whether the copy of a tree filling a hole of a quote of file `outer` is placed at the hole,
     /// in `outer`'s source, as dotty's `spliceTerms` places a filling of another source; none for
     /// a quote of `own` file with `outer`'s source, which keeps its own position; `Some(false)`
@@ -114,7 +142,7 @@ impl Host {
 
     /// The path and the sizes of the lines of the library source with number `file`, refused for a
     /// number `quote_pos` gave no quote.
-    fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
+    pub fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
         let number = usize::try_from(file).ok().and_then(|f| f.checked_sub(self.sources.len()));
         let quoted = self.made.quote_files.values().find(|f| number == Some(f.0 as usize));
         match quoted.and_then(|&f| self.u.only_source(f)) {
