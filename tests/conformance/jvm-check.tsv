@@ -254,7 +254,8 @@ jvm/namedvarargs	same
 jvm/nestedanonouter	same		
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
-jvm/nestedintersections	same		
+jvm/nestedintersections	same
+jvm/nestedlocaltraits	differ	nestedlocaltraits$.class nestedlocaltraits$H2C.class nestedlocaltraits$H2C$L$3.class nestedlocaltraits$H2C$L2$2.class nestedlocaltraits$H2C$R$3.class nestedlocaltraits$M$1.class nestedlocaltraits$M2$1.class nestedlocaltraits$Q$2.class nestedlocaltraits$Q$2$K$2.class nestedlocaltraits$Q$2$L$2.class nestedlocaltraits$Q$2$R$2.class nestedlocaltraits$Q$5.class nestedlocaltraits$Q$5$R$5.class nestedlocaltraits$Q$5$R$5$S$1.class nestedlocaltraits$Q$5$R$5$T$1.class nestedlocaltraits$Q$5$U$1.class nestedlocaltraits$Q$5$U2$1.class nestedlocaltraits$Q$6.class nestedlocaltraits$Q$6$R$6.class nestedlocaltraits$Q$6$R$6$T$2.class nestedlocaltraits$Q$6$U$2.class nestedlocaltraits$Q$6$U2$2.class nestedlocaltraits$Q$7.class nestedlocaltraits$Q$7$R$7.class nestedlocaltraits$Q$7$R$7$T$3.class nestedlocaltraits$Q$7$U$3.class nestedlocaltraits$Q$7$U2$3.class nestedlocaltraits$V$1.class nestedlocaltraits$V$2.class nestedlocaltraits$V$3.class nestedlocaltraits$V2$1.class nestedlocaltraits$V2$2.class nestedlocaltraits$V2$3.class	class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121); local methods of nested local traits lifted into the outer trait (#1284)
 jvm/nestedmacrocalls	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
