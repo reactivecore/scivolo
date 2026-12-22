@@ -134,12 +134,17 @@ impl Typer<'_> {
         Some(self.ast.items(tparams).len())
     }
 
-    /// How many type parameters type member `s` of a class takes as seen from prefix `pre`, as
-    /// `List`'s one of `t.Y` for `t: T[List]` and `trait T[X <: AnyKind] { type Y = X }`.
+    /// How many type parameters type member `s` of a class takes as seen from prefix `pre` other
+    /// than the class's `this`, as `List`'s one of `t.Y` for `t: T[List]`, or of `Y` in a subclass
+    /// of `T[List]`, with `trait T[X <: AnyKind] { type Y = X }`.
     fn seen_info_arity(&mut self, pre: Option<TypeId>, s: SymbolId, depth: u32) -> usize {
-        let Some(pre) = pre else { return 0 };
-        let class_member = self.u.symbol(s).owner.is_some_and(|o| self.u.is_class(o));
-        if self.u.symbol(s).kind != Kind::Type || !class_member || matches!(self.u.ty(pre), Type::This(_)) {
+        let (Some(pre), Some(owner)) = (pre, self.u.symbol(s).owner) else { return 0 };
+        let this_class = match *self.u.ty(pre) {
+            Type::This(c) => self.u.class_symbol(c),
+            _ => None,
+        };
+        let own_this = this_class == Some(owner);
+        if self.u.symbol(s).kind != Kind::Type || !self.u.is_class(owner) || own_this {
             return 0;
         }
         let info = self.u.member_info(pre, s);

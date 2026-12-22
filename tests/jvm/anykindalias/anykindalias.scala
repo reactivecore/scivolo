@@ -1,4 +1,5 @@
 trait T[X <: AnyKind] { type Y = X }
+class C extends T[List] { def x: Y[Int] = List(3) }
 
 object anykindalias {
   def f(t: T[List]): t.Y[Int] = List(1)
@@ -9,5 +10,6 @@ object anykindalias {
     println(f(new T[List] {}))
     println(g(new T[Map] {}))
     println(h(new T[List] {})(List(1, 2)))
+    println(new C().x)
   }
 }
