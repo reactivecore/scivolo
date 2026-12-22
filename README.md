@@ -93,7 +93,7 @@ Without a file, `scivolo` starts the REPL, with completion, highlighting and his
 `scivolo --dep COORDINATE` adds a library to it.
 
 ```
-Welcome to Scivolo 0.3.4 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
+Welcome to Scivolo 0.3.5 (target Scala 3.9.0). Type in expressions for evaluation. Or try :help.
 > case class P(x: Int)
 // defined case class P
 > P(1)
@@ -180,7 +180,7 @@ The sbt plugin replaces the Scala compiler of a build with Scivolo:
 
 ```scala
 // project/plugins.sbt
-addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.4")
+addSbtPlugin("net.reactivecore" % "sbt-scivolo" % "0.3.5")
 ```
 
 - Compiles the Scala 3.9.x projects of the build: Scala (JVM), Scala.js and Scala Native.
