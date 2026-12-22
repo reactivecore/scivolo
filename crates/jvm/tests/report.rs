@@ -154,15 +154,18 @@ fn reports_a_dollar_in_a_val_pattern_once() {
 
 #[test]
 fn reports_uses_of_deprecated_jdk_members() {
-    let source = "object H:\n  def d = new java.util.Date(2020, 1, 1)\n  def n = new java.util.Date()\n";
+    let source = "object H:\n  def d = new java.util.Date(2020, 1, 1)\n  def n = new java.util.Date()\n  \
+                  def i = Thread.currentThread.getId\n";
     let (run, records, _, _) =
         report("jdk-deprecated", &["--scalac-option", "-deprecation"], &[("H.scala", source)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
         .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[8].as_str()])
         .collect();
-    let message = "constructor Date in class Date is deprecated: see corresponding Javadoc for more information.";
-    assert_eq!(problems, [["warning", "2", "14", message]], "{records:?}");
+    let date =
+        "constructor Date in class Date is deprecated: see corresponding Javadoc for more information.";
+    let id = "method getId in class Thread is deprecated: see corresponding Javadoc for more information.";
+    assert_eq!(problems, [["warning", "2", "14", date], ["warning", "4", "31", id]], "{records:?}");
 }
 
 #[test]

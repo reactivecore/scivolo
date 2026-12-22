@@ -3,16 +3,12 @@ cc-fresh-levels.scala	deferred	#45 capture checking
 i12188	missing warning error	#110 warnings as errors
 i13946	missing warning error	#110 warnings as errors
 i15272.scala	dotty limit	docs/upstream-bugs.md 47: toE bounded by EdgeN[Cons[?, ?, ?]#NT] (case 3)
-i15474b.scala	missing warning error	#110 warnings as errors
 i16876	missing warning error	#110 warnings as errors
 i17612b	missing warning error	#110 warnings as errors
 i17613b	missing warning error	#110 warnings as errors
 i20245	dotty limit	docs/upstream-bugs.md 65: E046 only when recompiled alone (case 3)
-i25095.scala	missing warning error	#110 warnings as errors
-i25548.scala	missing warning error	#110 warnings as errors
 i25571.scala	missing warning error	#110 warnings as errors
 i25644.scala	deferred	#45 capture checking
-impl-conv	missing warning error	#110 warnings as errors
 infer-union-warning-id.scala	missing warning error	#110 warnings as errors
 localReaches.scala	deferred	#45 capture checking
 mixed_cc	deferred	#45 capture checking

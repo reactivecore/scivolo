@@ -192,7 +192,8 @@ pub fn member(
     Ok(Some(s))
 }
 
-/// Whether `annotations` has `@java.lang.Deprecated` (dotty reads its `Deprecated` attribute).
-fn is_deprecated(annotations: &[Annotation]) -> bool {
+/// Determines whether `annotations` has `@java.lang.Deprecated` (dotty reads its `Deprecated`
+/// attribute).
+pub fn is_deprecated(annotations: &[Annotation]) -> bool {
     annotations.iter().any(|a| a.descriptor == "Ljava/lang/Deprecated;")
 }

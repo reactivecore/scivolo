@@ -1,6 +1,7 @@
 //! The members of the library's JDK classes as the JDK's class files declare them (ADR 0118).
 
 use super::super::{Kind, SymbolId, Universe};
+use super::class::is_deprecated;
 use super::descriptor_erasure;
 use super::javalib::library_owners;
 use super::method_type::method_type;
@@ -58,6 +59,9 @@ impl Universe {
         for &m in &fresh {
             match declaration(self, m, &info) {
                 Some(member) => {
+                    if is_deprecated(&member.annotations) {
+                        self.loaders.classfile_deprecated.insert(m);
+                    }
                     self.take_jdk_type(m, member, &info);
                     visibility::widen(self, m, member.access);
                     if is_signature_polymorphic(self, owner, member) {
