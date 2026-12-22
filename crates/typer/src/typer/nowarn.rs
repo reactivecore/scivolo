@@ -14,9 +14,10 @@ const NOT_CONSTANT: &str = "filter needs to be a compile-time constant string";
 
 impl Typer<'_> {
     /// Records `@nowarn` annotation `annot` on the definition or expression `annotated`: its
-    /// filter is the string literal argument, `""` without one; another argument is warned about
-    /// and matches no warning (dotty's `Typer.registerNowarn` and `Suppression`). An annotated
-    /// tree without extent, and an annotation recorded before, are left out.
+    /// filter is the string literal argument, `""` without one; another argument matches no
+    /// warning and is warned about, but a reference or operation, which may be a constant
+    /// (dotty's `Typer.registerNowarn` and `Suppression`). An annotated tree without extent, and
+    /// an annotation recorded before, are left out.
     pub fn register_nowarn(&mut self, annot: NodeId, annotated: NodeId) {
         let (at, range) = (self.ast.span(annot), self.ast.span(annotated));
         let args = match *self.ast.tree(annot) {
@@ -27,7 +28,7 @@ impl Typer<'_> {
             [] => (Some(String::new()), at),
             [arg, ..] => (self.string_value(arg), self.ast.span(arg)),
         };
-        if filter.is_none() {
+        if filter.is_none() && !args.first().is_some_and(|&a| self.may_be_constant(a)) {
             self.warning_at(filter_at, NOT_CONSTANT);
         }
         let nowarn = Nowarn {
@@ -38,6 +39,15 @@ impl Typer<'_> {
         };
         if range.start() < range.end() {
             self.diags.add_nowarn(nowarn);
+        }
+    }
+
+    /// Whether argument `arg` is a reference or an operation, which may be a constant string.
+    fn may_be_constant(&self, arg: NodeId) -> bool {
+        match *self.ast.tree(arg) {
+            Tree::NamedArg { arg, .. } | Tree::Parens { t: arg } => self.may_be_constant(arg),
+            Tree::Ident { .. } | Tree::Select { .. } | Tree::InfixOp { .. } => true,
+            _ => false,
         }
     }
 }

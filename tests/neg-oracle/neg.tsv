@@ -1404,7 +1404,7 @@ indent-colons.scala	missing errors	indent-colons.scala:11 indent-colons.scala:18
 indent-experimental.scala	passed			
 indent.scala	missing errors	indent.scala:5 indent.scala:5		
 indentLeft.scala	passed			
-indentRight.scala	passed			
+indentRight.scala	missing errors	indentRight.scala:27 warning indentRight.scala:28 warning
 infer-tracked-explicit-witness.scala	passed			
 infer-union-warning-id.scala	missing warning error	#110 warnings as errors		
 infix-named-args.scala	passed			
@@ -1417,7 +1417,7 @@ inline-overload.scala	passed
 inline-override.scala	passed			
 inline-param-unstable-path.scala	refused	the typer does not support singleton type of an unstable reference	typer	gap
 inline-parameter-override.scala	passed			
-inline-unstable-accessors.scala	passed			
+inline-unstable-accessors.scala	missing errors	inline-unstable-accessors.scala:10 warning inline-unstable-accessors.scala:11 warning inline-unstable-accessors.scala:15 warning inline-unstable-accessors.scala
 inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inlineAccess	passed			
