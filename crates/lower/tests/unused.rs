@@ -511,5 +511,6 @@ import a.b
 object X
 ";
     assert_eq!(unused(&["-Wunused:all"], own_package), []);
+    assert_eq!(unused(&["-Wunused:all"], &own_package.replace("package a.b", "package a.b.c")), []);
     assert_eq!(unused(&["-Wunused:all"], &own_package.replace("object X", "class C")), [at(3, 9)]);
 }

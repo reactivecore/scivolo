@@ -16,6 +16,7 @@ pub fn prefix_of(typer: &mut Typer, tpe: TypeId) -> Option<TypeId> {
             Some(typer.u.intern_type(Type::Package(owner)))
         }
         Type::Applied(tycon, _) => prefix_of(typer, tycon),
+        Type::This(inner) => prefix_of(typer, inner),
         _ => None,
     }
 }
