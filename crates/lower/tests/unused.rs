@@ -486,3 +486,30 @@ fn parameters_of_a_method_whose_body_is_of_type_nothing_are_not_reported() {
 ";
     assert_eq!(unused(&["-Wunused:all"], text), []);
 }
+
+#[test]
+fn the_child_annotations_of_a_sealed_class_and_the_self_type_of_an_object_use_imports() {
+    if universe().is_none() {
+        return;
+    }
+    let sealed = "package p
+
+import p.Node.Wrapper
+
+sealed trait Node
+
+object Node:
+  case class Wrapper(s: String) extends Node
+  def wrap(s: String): Node = Wrapper(s)
+";
+    assert_eq!(unused(&["-Wunused:all"], sealed), []);
+    assert_eq!(unused(&["-Wunused:all"], &sealed.replace("sealed ", "")), [at(3, 14)]);
+    let own_package = "package a.b
+
+import a.b
+
+object X
+";
+    assert_eq!(unused(&["-Wunused:all"], own_package), []);
+    assert_eq!(unused(&["-Wunused:all"], &own_package.replace("object X", "class C")), [at(3, 9)]);
+}

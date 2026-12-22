@@ -6,8 +6,10 @@
 use super::CheckUnused;
 use super::prefixes::{class_of, is_effective_root, prefix_of, type_symbol};
 use crate::Typer;
+use crate::sealed::is_accessible_child;
 use crate::tpd::TNodeId;
-use tasty::{Type, TypeId};
+use tasty::tags::SEALED;
+use tasty::{SymbolId, Type, TypeId};
 
 /// How many prefixes of a synthetic reference are resolved (dotty's `loopOverPrefixes`).
 const MAX_PREFIXES: usize = 10;
@@ -29,18 +31,24 @@ impl CheckUnused {
         };
         let imports = self.is_user_code(span) || synthetic_point;
         if synthetic_point {
-            let mut prefix = prefix_of(typer, tpe);
-            for _ in 0..MAX_PREFIXES {
-                let Some(p) = prefix else { break };
-                let Some(class) = class_of(typer, p).filter(|&c| !is_effective_root(typer, c)) else { break };
-                self.resolve_usage(typer, class, None, None, imports);
-                prefix = prefix_of(typer, p);
-            }
+            self.prefixes(typer, tpe, imports);
         }
         let prefix = self.import_prefix(typer, tpe);
         match self.targets.contains(&t) {
             true => self.resolve_import(typer, sym, Some(name), prefix, imports),
             false => self.resolve_usage(typer, sym, Some(name), prefix, imports),
+        }
+    }
+
+    /// Resolves the classes of the prefixes of `tpe`, the type of a synthetic reference, up to the
+    /// root (dotty's `loopOverPrefixes`).
+    pub fn prefixes(&mut self, typer: &mut Typer, tpe: TypeId, imports: bool) {
+        let mut prefix = prefix_of(typer, tpe);
+        for _ in 0..MAX_PREFIXES {
+            let Some(p) = prefix else { break };
+            let Some(class) = class_of(typer, p).filter(|&c| !is_effective_root(typer, c)) else { break };
+            self.resolve_usage(typer, class, None, None, imports);
+            prefix = prefix_of(typer, p);
         }
     }
 
@@ -118,6 +126,23 @@ impl CheckUnused {
                 self.resolve_usage(typer, sym, Some(&name), prefix, imports);
                 next = prefix_of(typer, p);
             }
+        }
+    }
+
+    /// Resolves the type argument of each `@Child[C]` annotation sealed class `s` gets: its
+    /// children, the class itself for a child it cannot name (dotty's `traverseAnnotations` of
+    /// the annotations `Namer.addChild` adds).
+    pub fn sealed_children(&mut self, typer: &mut Typer, s: SymbolId) {
+        if !typer.u.is_class(s) || !typer.u.symbol(s).flags.has(SEALED) {
+            return;
+        }
+        let Ok(children) = typer.sealed_children(s) else { return };
+        for c in children {
+            let child = if is_accessible_child(typer.u, c, s) { c } else { s };
+            let module_class = typer.u.is_module(child).then(|| typer.u.module_class(child)).flatten();
+            let class = module_class.unwrap_or(child);
+            let name = typer.u.symbol(class).name.clone();
+            self.resolve_usage(typer, class, Some(&name), None, true);
         }
     }
 
