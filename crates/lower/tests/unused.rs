@@ -239,6 +239,9 @@ trait Face:
 trait Impl:
   self: Face =>
   def call(a: Int, b: String): Int = a
+def untuple(t: Tuple) = t match
+  case h *: t => 1
+  case _ => 0
 ";
     assert_eq!(unused(&["-Wunused:all"], text), []);
 }
