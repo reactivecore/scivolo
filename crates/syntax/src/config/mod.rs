@@ -41,6 +41,8 @@ impl Features {
     pub const UNSAFE_NULLS: Features = Features(1 << 16);
     pub const PACKAGE_OBJECT_VALUES: Features = Features(1 << 17);
     pub const STRICT_EQUALITY_PATTERN_MATCHING: Features = Features(1 << 18);
+    /// Silences the feature warnings on implicit conversions.
+    pub const IMPLICIT_CONVERSIONS: Features = Features(1 << 19);
 
     /// The feature a `-language:` option or `import scala.language.` path names.
     pub fn named(name: &str) -> Option<Features> {
@@ -66,6 +68,7 @@ impl Features {
             nme::UNSAFE_NULLS => Features::UNSAFE_NULLS,
             "experimental.packageObjectValues" => Features::PACKAGE_OBJECT_VALUES,
             nme::STRICT_EQUALITY_PATTERN_MATCHING => Features::STRICT_EQUALITY_PATTERN_MATCHING,
+            nme::IMPLICIT_CONVERSIONS => Features::IMPLICIT_CONVERSIONS,
             _ => return None,
         })
     }

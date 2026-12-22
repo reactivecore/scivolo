@@ -153,6 +153,19 @@ fn reports_a_dollar_in_a_val_pattern_once() {
 }
 
 #[test]
+fn reports_uses_of_deprecated_jdk_members() {
+    let source = "object H:\n  def d = new java.util.Date(2020, 1, 1)\n  def n = new java.util.Date()\n";
+    let (run, records, _, _) =
+        report("jdk-deprecated", &["--scalac-option", "-deprecation"], &[("H.scala", source)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let problems: Vec<[&str; 4]> = (records.iter().filter(|r| r[0] == "problem"))
+        .map(|r| [r[1].as_str(), r[3].as_str(), r[4].as_str(), r[8].as_str()])
+        .collect();
+    let message = "constructor Date in class Date is deprecated: see corresponding Javadoc for more information.";
+    assert_eq!(problems, [["warning", "2", "14", message]], "{records:?}");
+}
+
+#[test]
 fn reports_unchecked_type_tests_unless_unchecked() {
     let tests = "object W:\n  def quiet[T](x: Any): Option[T] = x match\n    case v: T @unchecked => Some(v)\n    \
                  case _ => None\n  def warned[T](x: Any): Option[T] = x match\n    case v: T => Some(v)\n    \

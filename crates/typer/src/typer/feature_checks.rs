@@ -1,0 +1,153 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Checking.scala
+//   compiler/src/dotty/tools/dotc/core/SymUtils.scala
+//   compiler/src/dotty/tools/dotc/report.scala
+//! The feature warnings on implicit conversions not enabled by `scala.language`.
+
+use super::Typer;
+use super::experimental::deprecation::located;
+use crate::ctx::Ctx;
+use crate::tpd::TNodeId;
+use names::nme;
+use syntax::ast::Span;
+use syntax::config::Features;
+use syntax::diag::Category;
+use tasty::tags::{GIVEN, IMPLICIT, INTO, SYNTHETIC};
+use tasty::{Kind, SymbolId, Type, TypeId};
+
+/// The class of given conversions.
+const CONVERSION: &str = "scala.Conversion";
+/// The type `into[T]` that marks a conversion's target.
+const INTO_TYPE: &str = "scala.Conversion.into";
+/// How deep `is_conversion_target` looks into a type.
+const MAX_INTO_DEPTH: u32 = 32;
+
+impl Typer<'_> {
+    /// Warns at `span` of the definition of `sym` if it is an old-style implicit conversion, an
+    /// `implicit def` with one explicit parameter but that of an implicit class, where implicit
+    /// conversions are not enabled in `ctx` (dotty's `checkImplicitConversionDefOK`).
+    pub fn check_implicit_conversion_def(&mut self, sym: SymbolId, span: Span, ctx: Ctx) {
+        if !self.u.symbol(sym).flags.has(IMPLICIT) || !self.is_old_style_conversion(sym) {
+            return;
+        }
+        let site = self.top_level_class(sym);
+        let description = format!("Definition of implicit conversion {}", self.syms.described(self.u, sym));
+        self.check_feature(description, site, span, ctx);
+    }
+
+    /// Warns at `converted`, a tree converted by implicit value `conversion` to `pt` if given, if it
+    /// calls the `apply` of a `scala.Conversion` and implicit conversions are not enabled in
+    /// `ctx`; not if `pt` is an `into` type (dotty's `checkImplicitConversionUseOK`).
+    pub fn check_implicit_conversion_use(
+        &mut self,
+        conversion: SymbolId,
+        converted: TNodeId,
+        pt: Option<TypeId>,
+        ctx: Ctx,
+    ) {
+        if pt.is_some_and(|pt| self.is_conversion_target(pt, MAX_INTO_DEPTH)) {
+            return;
+        }
+        let apply =
+            self.tpd.sym(self.tpd.meth_part(converted)).filter(|&a| self.u.symbol(a).name == nme::APPLY);
+        let owner = apply.and_then(|a| self.u.symbol(a).owner);
+        let class = self.u.class_ref(CONVERSION);
+        let applies = match (owner, self.u.class_symbol(class)) {
+            (Some(o), Some(c)) => self.u.derives_from(o, c),
+            _ => false,
+        };
+        if !applies {
+            return;
+        }
+        let description = format!("Use of implicit conversion {}", located(self, conversion));
+        self.check_feature(description, None, self.tpd.span(converted), ctx);
+    }
+
+    /// Whether `pt` is a class or opaque type declared `into`, an `into[T]`, or an application of,
+    /// refinement of, or intersection or union of such types (dotty's `isConversionTargetType`).
+    fn is_conversion_target(&mut self, pt: TypeId, depth: u32) -> bool {
+        let pt = self.zonk(pt);
+        let pt = self.u.dealias(pt);
+        if depth == 0 {
+            return false;
+        }
+        match *self.u.ty(pt) {
+            Type::Applied(tycon, _) => {
+                let into = self.u.sym_of(tycon).or_else(|| self.u.resolve_ref(tycon));
+                into.is_some_and(|s| self.u.full_name(s).replace('$', "") == INTO_TYPE)
+                    || self.is_conversion_target(tycon, depth - 1)
+            }
+            Type::And(a, b) | Type::Or(a, b, _) => {
+                self.is_conversion_target(a, depth - 1) && self.is_conversion_target(b, depth - 1)
+            }
+            Type::Refined(parent, ..) => self.is_conversion_target(parent, depth - 1),
+            Type::Sym(..) | Type::TypeRef(..) => {
+                let s = self.u.sym_of(pt).or_else(|| self.u.resolve_ref(pt));
+                s.is_some_and(|s| self.u.symbol(s).kind.is_type() && self.u.symbol(s).flags.has(INTO))
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether implicit method `sym` takes one parameter in a clause that is not implicit, first,
+    /// and is not the conversion of an implicit class (dotty's
+    /// `isOldStyleImplicitConversion(directOnly = true)`).
+    fn is_old_style_conversion(&mut self, sym: SymbolId) -> bool {
+        if self.u.symbol(sym).kind != Kind::Def {
+            return false;
+        }
+        let info = self.u.info(sym);
+        let clauses = self.u.param_clauses(info);
+        if !matches!(clauses.first(), Some((false, params)) if params.len() == 1) {
+            return false;
+        }
+        let result = self.u.result_type(info);
+        let Some(class) = self.u.class_symbol(result) else { return true };
+        let (s, c) = (self.u.symbol(sym), self.u.symbol(class));
+        let co_defined = (s.flags.has(SYNTHETIC) || c.flags.has(IMPLICIT) || c.flags.has(GIVEN))
+            && s.name == c.name
+            && s.owner == c.owner;
+        !co_defined
+    }
+
+    /// The class owning `sym` that a package owns.
+    fn top_level_class(&self, sym: SymbolId) -> Option<SymbolId> {
+        let mut s = sym;
+        loop {
+            let owner = self.u.symbol(s).owner?;
+            if self.u.symbol(owner).kind == Kind::Package {
+                return self.u.is_class(s).then_some(s);
+            }
+            s = owner;
+        }
+    }
+
+    /// Warns at `span` that `description` should be enabled where implicit conversions are not
+    /// enabled in `ctx`, explaining the feature at the first warning for `site`; once for a tree
+    /// typed again (dotty's `checkFeature`, `report.featureWarning`).
+    fn check_feature(&mut self, description: String, site: Option<SymbolId>, span: Span, ctx: Ctx) {
+        let (start, end, point) = (span.start(), span.end(), span.point());
+        let warned = |d: &syntax::diag::Diagnostic| {
+            d.category == Some(Category::Feature) && (d.start, d.end, d.offset) == (start, end, Some(point))
+        };
+        if !span.exists()
+            || self.diags.items.iter().any(warned)
+            || self.feature_enabled(Features::IMPLICIT_CONVERSIONS, nme::IMPLICIT_CONVERSIONS, ctx)
+        {
+            return;
+        }
+        let feature = format!("scala.language.{}", nme::IMPLICIT_CONVERSIONS);
+        let explain = match self.feature_sites.insert(site) {
+            true => format!(
+                "\nSee the Scala docs for value {feature} for a discussion\nwhy the feature should be explicitly enabled."
+            ),
+            false => String::new(),
+        };
+        let text = format!(
+            "{description} should be enabled\nby adding the import clause 'import {feature}'\nor by setting \
+             the compiler option -language:{}.{explain}",
+            nme::IMPLICIT_CONVERSIONS
+        );
+        self.diags.conditional_warning_at(Category::Feature, start, end, point, text, None);
+    }
+}

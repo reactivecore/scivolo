@@ -135,6 +135,7 @@ impl Typer<'_> {
             .is_some_and(|c| c == self.defn.unit || self.u.full_name(c) == crate::defn::UNIT)
         {
             self.check_unit_purity(tree);
+            self.check_value_discard(tree);
             return self.discarded(tree, span);
         }
         if let T::Block { expr, .. } = *self.tpd.tree(tree)

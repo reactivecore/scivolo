@@ -63,6 +63,7 @@ impl<S: SyntheticMembers> Units<S> {
             typer.check_missing_types(root);
             if !self.typer_only {
                 typer.check_cross_versions(root);
+                typer.check_looping_implicits(root);
             }
             typer.check_stage_levels(root);
             self.note(&mut typer);

@@ -127,6 +127,10 @@ impl ViewSearch<'_> {
         {
             return Err(TO_OTHER);
         }
+        if kind == ViewKind::Value {
+            let pt = if let Goal::Conform(pt) = goal { Some(pt) } else { None };
+            t.check_implicit_conversion_use(c.sym, converted, pt, ctx);
+        }
         Ok(converted)
     }
 

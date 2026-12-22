@@ -108,6 +108,7 @@ impl Typer<'_> {
         let result = self.def_result(sym);
         let tpt = self.typed_tpt(tpt, Some(result), mctx);
         self.place_default_getter_annotation(sym, tpt);
+        self.check_implicit_conversion_def(sym, self.ast.span(id), ctx);
         let owner = self.u.symbol(sym).owner;
         if rhs.is_some()
             && self.u.symbol(sym).name == nme::CONSTRUCTOR
