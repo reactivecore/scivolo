@@ -1,5 +1,4 @@
 use std::path::Path;
-use syntax::config::Config;
 use syntax::diag::ErrorMessageId;
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -14,12 +13,14 @@ fn universe() -> Option<Universe> {
     Some(Universe::open(&jars).unwrap())
 }
 
-/// The E198 warnings of compiling `text` alone under `options`, each as dotty prints its position:
+/// The E198 warnings shown on compiling `text` alone under `options`, each as dotty prints its position:
 /// the 1-based line and the 0-based column of its point, and its message.
 fn unused(options: &[&str], text: &str) -> Vec<(usize, usize, String)> {
     let mut u = universe().unwrap();
     let source = SourceFile::new("case.scala", text);
-    let (_, diags) = lower::compile_with(&mut u, &source, Config::from_options(options), None).unwrap();
+    let options = lower::Options::checked(options).unwrap();
+    let (_, diags) = lower::compile_with(&mut u, &source, options.config, None).unwrap();
+    let diags = options.shown_warnings(diags, std::slice::from_ref(&source));
     let e198 = diags.items.iter().filter(|d| d.id.is_some_and(|id| id.code == ErrorMessageId::UnusedSymbol));
     e198.map(|d| {
         let at = d.offset.unwrap() as usize;
@@ -140,4 +141,16 @@ object Main {
     assert_eq!(unused(&["-Wunused:imports"], text), []);
     let path = "class C:\n  object N:\n    type U\nobject Test:\n  val c: C = ???\n  import c.N.*\n  def k3: U = ???\n";
     assert_eq!(unused(&["-Wunused:imports"], path), []);
+}
+
+#[test]
+fn wconf_origin_matches_the_import_of_the_selector() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object Suppressed:\n  val suppressed = 42\nobject Suppressing:\n  import Suppressed.*\n  import scala.collection.{mutable as m}\n  def f = 42\n";
+    assert_eq!(unused(&["-Wunused:imports"], text), [at(4, 20), at(5, 35)]);
+    assert_eq!(unused(&["-Wunused:imports", "-Wconf:origin=Suppressed.*:s"], text), [at(5, 35)]);
+    let renamed = "-Wconf:origin=scala.collection.\\{mutable as m\\}:s";
+    assert_eq!(unused(&["-Wunused:imports", renamed], text), [at(4, 20)]);
 }

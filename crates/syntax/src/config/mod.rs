@@ -7,7 +7,6 @@
 mod file_group;
 mod migration;
 mod options;
-mod unused;
 mod version;
 mod warnings;
 
@@ -15,7 +14,6 @@ use names::nme;
 
 pub use file_group::FileGroup;
 pub use migration::{Migration, Severity};
-pub use unused::Unused;
 pub use version::SourceVersion;
 pub use warnings::{Lint, Lints, Warnings};
 
@@ -120,8 +118,6 @@ pub struct Config {
     pub experimental: Option<&'static str>,
     pub kind_projector: KindProjector,
     pub warnings: Warnings,
-    /// The `-Wunused` choices.
-    pub unused: Unused,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
     /// The REPL compiles the unit (dotty's `Mode.Interactive`).
@@ -166,7 +162,6 @@ impl Default for Config {
             experimental: None,
             kind_projector: KindProjector::Disabled,
             warnings: Warnings::default(),
-            unused: Unused::default(),
             explicit_nulls: false,
             interactive: false,
             force_forwarders: true,

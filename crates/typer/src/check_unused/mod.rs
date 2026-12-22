@@ -13,9 +13,10 @@ mod walk;
 
 use crate::Typer;
 use crate::tpd::TNodeId;
-use imports::Import;
+use imports::{Import, Warnable};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
+use syntax::config::Lint;
 use syntax::source::Offset;
 use tasty::SymbolId;
 
@@ -46,7 +47,7 @@ pub struct CheckUnused {
     /// Whether the walk records the selectors to report: on the trees as typed.
     registering: bool,
     /// The selectors that may be reported, of the imports outside inline code.
-    warnable: Vec<Span>,
+    warnable: Vec<Warnable>,
     /// The import selectors some reference resolves to, by their start and end.
     used: FxHashSet<(Offset, Offset)>,
     /// The file imports `scala.compiletime.testing`, whose code dotty erases: nothing is reported.
@@ -68,7 +69,7 @@ impl Typer<'_> {
     /// Resolves the references of typed source files `files` to the imports around them under
     /// `-Wunused:imports` (or `linted`, `all`, `-Wall`), as typed; none outside it or in the REPL.
     pub fn check_unused(&mut self, files: &[TNodeId]) -> UnusedChecks {
-        if !self.unused.imports() || self.interactive {
+        if !self.lints.has(Lint::UnusedImports) || self.interactive {
             return UnusedChecks::default();
         }
         let mut checks = Vec::new();

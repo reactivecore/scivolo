@@ -105,12 +105,6 @@ impl Config {
                     _ => unknown(arg),
                 },
                 "-Xcheck-macros" => cfg.check_macros = true,
-                "-Wunused" => {
-                    if !cfg.unused.apply(value()) {
-                        unknown(arg)
-                    }
-                }
-                "-Wall" => cfg.unused.apply_wall(),
                 "-Xmax-inlines" => match value().parse() {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),
