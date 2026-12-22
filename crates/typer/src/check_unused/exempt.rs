@@ -46,8 +46,10 @@ pub fn is_effectively_override(typer: &mut Typer, s: SymbolId) -> bool {
     }
     let Some(owner) = typer.u.symbol(s).owner.filter(|&o| typer.u.is_class(o)) else { return false };
     let name = typer.u.symbol(s).name.clone();
-    let bases = typer.u.linearization(owner);
-    bases.into_iter().skip(1).any(|b| {
+    let mut bases = typer.u.linearization(owner);
+    bases.extend(typer.u.self_type_bases(owner));
+    bases.retain(|&b| b != owner);
+    bases.into_iter().any(|b| {
         let found = typer.u.decls_named(b, name.as_str());
         found.into_iter().any(|m| !typer.u.symbol(m).is_private())
     }) || name == nme::APPLY && is_named(typer, owner, "PolyFunction")
@@ -110,8 +112,8 @@ pub fn is_marker_trait(typer: &mut Typer, c: SymbolId) -> bool {
     })
 }
 
-/// Whether method `m` may be a program's `main` method: `main` of an object.
+/// Whether method `m` may be a program's `main` method, by its name (dotty's `isMainMethod`, by
+/// name only).
 pub fn is_main_method(typer: &Typer, m: SymbolId) -> bool {
-    let owner = typer.u.symbol(m).owner;
-    typer.u.symbol(m).name == "main" && owner.is_some_and(|o| typer.u.is_module_class(o))
+    typer.u.symbol(m).name == "main"
 }

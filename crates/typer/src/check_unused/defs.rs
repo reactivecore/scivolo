@@ -58,7 +58,7 @@ impl CheckUnused {
     /// inline expansion (dotty's `RefInfos.register`).
     fn register(&mut self, typer: &mut Typer, t: TNodeId, s: SymbolId) {
         let span = typer.tpd.span(t);
-        if !span.is_source_derived() || !self.is_user_code(span) {
+        if !is_own_source(span) || !self.is_user_code(span) {
             return;
         }
         let name = typer.u.symbol(s).name.clone();
@@ -85,7 +85,7 @@ impl CheckUnused {
     pub fn register_bind(&mut self, typer: &mut Typer, t: TNodeId, s: SymbolId) {
         let span = typer.tpd.span(t);
         let sym = typer.u.symbol(s);
-        if !self.registering || !span.is_source_derived() || !self.is_user_code(span) {
+        if !self.registering || !is_own_source(span) || !self.is_user_code(span) {
             return;
         }
         if sym.name_kind != NameKind::Simple || sym.name == nme::WILDCARD || !sym.is_term() {
@@ -120,6 +120,11 @@ impl CheckUnused {
             }
         }
     }
+}
+
+/// Whether a definition at `span` was written in the source file checked.
+fn is_own_source(span: Span) -> bool {
+    span.is_source_derived() && !span.is_in_other_source() && !span.is_inlined_call()
 }
 
 /// The span of name `name` of a definition at `span`, from its point.

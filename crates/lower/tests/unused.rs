@@ -232,6 +232,13 @@ trait Tr:
 trait Task[V]
 trait Scheduled[V <: AnyRef] { self: Task[V] => }
 class Marker(s: String) extends scala.annotation.StaticAnnotation
+class Main:
+  def main(args: Array[String]): Unit = println(1)
+trait Face:
+  def call(a: Int, b: String): Int
+trait Impl:
+  self: Face =>
+  def call(a: Int, b: String): Int = a
 ";
     assert_eq!(unused(&["-Wunused:all"], text), []);
 }
