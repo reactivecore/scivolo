@@ -42,6 +42,7 @@ pub struct OnFirstUse {
     command_line_parser: Option<SymbolId>,
     comparable: Option<SymbolId>,
     java_serializable: Option<SymbolId>,
+    boolean: Option<SymbolId>,
 }
 
 impl Defn {
@@ -71,6 +72,7 @@ impl Defn {
                 command_line_parser: None,
                 comparable: None,
                 java_serializable: None,
+                boolean: None,
             },
         }
     };
@@ -89,6 +91,7 @@ impl Defn {
             first_use.command_line_parser,
             first_use.comparable,
             first_use.java_serializable,
+            first_use.boolean,
         ];
         known.into_iter().chain(more).chain(library).any(|k| k == s)
             || resolved.into_iter().chain([self.any_val]).any(|k| k == Some(s))
@@ -125,6 +128,7 @@ impl Defn {
             &mut first_use.command_line_parser,
             &mut first_use.comparable,
             &mut first_use.java_serializable,
+            &mut first_use.boolean,
         ];
         for s in resolved.into_iter().filter(|s| **s == Some(old)) {
             *s = Some(new);
@@ -166,6 +170,11 @@ impl Defn {
         }
         let io = u.package("java.io").ok_or("package java.io missing from the library")?;
         resolved(slot, u, io, "Serializable", Kind::Class)
+    }
+
+    /// The `scala.Boolean` class.
+    pub fn boolean(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
+        resolved(&mut self.on_first_use.boolean, u, self.scala, "Boolean", Kind::Class)
     }
 }
 

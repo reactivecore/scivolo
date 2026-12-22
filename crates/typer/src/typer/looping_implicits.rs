@@ -96,8 +96,11 @@ impl Typer<'_> {
     /// Whether an argument in `args` of `fun` refers to `sym`, but one of a by-name parameter or of
     /// `Boolean`'s `&&` and `||`.
     fn strict_args_call(&mut self, sym: SymbolId, fun: TNodeId, args: &[TNodeId]) -> bool {
-        let name = self.tpd.sym(fun).map(|f| self.u.symbol(f).name.clone());
-        if matches!(name.as_deref(), Some("&&" | "||")) {
+        let boolean = self.defn.boolean(self.u).ok();
+        if let Some(f) = self.tpd.sym(fun)
+            && self.u.symbol(f).owner == boolean
+            && matches!(self.u.symbol(f).name.as_str(), nme::ZAND | nme::ZOR)
+        {
             return false;
         }
         let tpe = self.tpd.tpe(fun);
