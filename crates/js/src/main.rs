@@ -39,14 +39,14 @@ fn main() {
         files,
         quirks,
     } = Cli::parse();
-    let mut cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
-    cp.extend(libraries.fetch(Platform::Js).unwrap_or_else(|e| fail(&e)));
+    let fetched = libraries.fetch(Platform::Js).unwrap_or_else(|e| fail(&e));
     let single = file_group.is_some() || link.is_some() || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
         std::process::exit(i32::from(failed));
     }
+    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let class_path = library::class_path(&cp, dependency_classpath).unwrap_or_else(|e| fail(&e));
     let jars = &class_path.jars;

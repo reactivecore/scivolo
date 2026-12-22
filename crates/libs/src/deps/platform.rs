@@ -7,6 +7,10 @@ const NOT_FETCHED: [&str; 2] = ["scala3lib", "windowslib"];
 /// The Scala versions of the Scala Native libraries a Scala 3 library may depend on.
 const SCALA_BINARIES: [&str; 2] = ["3", "2.13"];
 
+/// The artifacts of group `org.scala-lang` that hold Scala's standard library, which a program
+/// takes in the interpreter's version: Scala 2.13's, Scala 3's, and Scala 3's for Scala.js.
+const SCALA_LIBRARY: [&str; 3] = ["scala-library", "scala3-library_3", "scala3-library_sjs1_3"];
+
 /// The platform a program runs on, whose build of a Scala library it links.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Platform {
@@ -61,7 +65,7 @@ impl Platform {
                 .flat_map(|lib| SCALA_BINARIES.map(|b| format!("org.scala-native:{lib}_native0.5_{b}")))
                 .collect(),
         };
-        let excluded = std::iter::once("org.scala-lang:*".to_owned()).chain(platform);
+        let excluded = SCALA_LIBRARY.iter().map(|lib| format!("org.scala-lang:{lib}")).chain(platform);
         excluded.flat_map(|e| ["--exclude".to_owned(), e]).collect()
     }
 
@@ -107,7 +111,10 @@ mod tests {
     #[test]
     fn fetching_leaves_out_the_libraries_each_platform_links_anyway() {
         let excluded = |p: Platform| p.fetch_options().into_iter().skip(1).step_by(2).collect::<Vec<_>>();
-        assert_eq!(excluded(Jvm), ["org.scala-lang:*"]);
+        let scala = ["org.scala-lang:scala-library", "org.scala-lang:scala3-library_3"];
+        assert!(scala.iter().all(|s| excluded(Jvm).contains(&s.to_string())));
+        let toolkit = |e: &String| e.ends_with(":*") || e.starts_with("org.scala-lang:toolkit");
+        assert!([Jvm, Js, Native].into_iter().all(|p| !excluded(p).iter().any(toolkit)));
         assert!(excluded(Js).contains(&"org.scala-js:scalajs-library_2.13".to_owned()));
         assert!(excluded(Native).contains(&"org.scala-native:nativelib_native0.5_3".to_owned()));
     }

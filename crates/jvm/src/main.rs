@@ -4,10 +4,11 @@ mod output;
 
 use clap::Parser;
 use cli::Cli;
-use inputs::{class_path, library_jars};
+use inputs::library_jars;
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::processes::{self, Group};
 use jvmgen::{ClassBytes, files, javac, report, suspended};
+use libs::deps::Platform;
 use lower::Isolated;
 use lower::driver::{self, Refused};
 use std::path::PathBuf;
@@ -42,15 +43,16 @@ fn main() {
         files,
         quirks,
     } = Cli::parse();
-    let cp = class_path(cp, &libraries).unwrap_or_else(|e| fail(&e));
+    let fetched = libraries.fetch(Platform::Jvm).unwrap_or_else(|e| fail(&e));
     let to_jar = out.extension().is_some_and(|e| e == "jar");
     let javac_runs = !no_javac && !tasty_only && files.iter().any(|f| javac::is_java(f));
     let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
         std::process::exit(i32::from(failed));
     }
+    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));

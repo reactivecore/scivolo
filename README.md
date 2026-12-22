@@ -142,8 +142,8 @@ java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, 
 
 - `--cp` names jars and directories to compile against.
 - `--dep` works as in `scivolo` and takes the JVM library (`_3`); for `java -cp`,
-  `scivolo-fetch --classpath --exclude 'org.scala-lang:*' com.lihaoyi:upickle_3:4.4.3` lists its
-  jars.
+  `scivolo-fetch --classpath --exclude org.scala-lang:scala-library --exclude
+  org.scala-lang:scala3-library_3 com.lihaoyi:upickle_3:4.4.3` lists its jars.
 - `.java` files among the inputs are compiled by `javac`.
 - `--threads` compiles on several threads.
 - `--processes 4` (experimental) compiles in four processes, each writing the classes of a
