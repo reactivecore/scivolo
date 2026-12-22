@@ -116,7 +116,7 @@ impl Resolution {
     ) -> Result<bool, Refusal> {
         let ctx = t.protos[proto].ctx;
         if let Some(member) = t.protos[proto].member {
-            return self.result_has_member(t, alt, member);
+            return self.result_has_member(t, alt, member, views);
         }
         let Pt::Type(pt) = t.protos[proto].pt else { return Ok(true) };
         Ok(self.result_conforms(t, alt, pt, (views, ctx), ParamRefs::TypeVars) != Some(false))
