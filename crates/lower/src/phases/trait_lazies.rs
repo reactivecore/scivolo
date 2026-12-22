@@ -25,8 +25,8 @@ use tasty::tags::{FIELDaccessor, FINAL, LAZY, SYNTHETIC};
 use tasty::{Erased, Flags, Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
-/// The suffix of the method computing a lazy value, object or non-private method of a local trait
-/// that uses local values.
+/// The suffix that the fresh name of the method computing a lazy value, object or non-private
+/// method of a local trait that uses local values starts with.
 const CAPTURING: &str = "$capturing";
 
 /// Whether class `class` gets a lazy value for member `getter` of a trait of the unit.
@@ -130,9 +130,8 @@ pub fn lazy_forwarder(
 }
 
 /// Moves the parameters and right-hand side of lazy value, object or method `member`, defined by
-/// `stat` in local trait definition `td`, into a method of the trait after it, of a fresh name
-/// `m$capturing$N`, leaving `member`
-/// deferred with parameters of its own; the method's definition and symbol.
+/// `stat` in local trait definition `td`, into a method `m$capturing$N` of a fresh name after it,
+/// leaving `member` deferred with parameters of its own; the method's definition and symbol.
 pub fn split(l: &mut Lower, td: TNodeId, stat: TNodeId, member: SymbolId) -> (TNodeId, SymbolId) {
     let trait_ = l.tpd.sym(td).expect("a trait's symbol");
     let Tree::DefDef { paramss, tpt, rhs, .. } = *l.tpd.tree(stat) else { unreachable!("a method") };

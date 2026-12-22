@@ -70,11 +70,11 @@ pub fn extends_js_function(l: &mut Lower, c: SymbolId) -> bool {
 }
 
 /// Whether closures of single abstract method class `c` stay closures (dotty's
-/// `JavaPlatform.isSam`): a trait without initialization, fields nor super accessors, of superclass `Object`,
-/// needing no outer instance, whose directly inherited traits have no initialization and no
-/// abstract methods but its method, whose erasure needs no adapting to that of a method it
-/// overrides (`samExpansionNotNeeded`). On Scala.js, a `FunctionN` class or a class whose superclass
-/// is `js.Function` (`SJSPlatform.isSam`).
+/// `JavaPlatform.isSam`): a trait without initialization, fields nor super accessors, of
+/// superclass `Object`, needing no outer instance, whose directly inherited traits have no
+/// initialization and no abstract methods but its method, whose erasure needs no adapting to that
+/// of a method it overrides (`samExpansionNotNeeded`). On Scala.js, a `FunctionN` class or a class
+/// whose superclass is `js.Function` (`SJSPlatform.isSam`).
 pub fn is_platform_sam(l: &mut Lower, c: SymbolId) -> bool {
     if l.backend == crate::Backend::Js {
         return extends_js_function(l, c) || super::function_classes::function_class_arity(l, c).is_some();

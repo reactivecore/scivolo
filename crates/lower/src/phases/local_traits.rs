@@ -23,9 +23,10 @@ use typer::tpd::{TNodeId, Template, Tree};
 
 /// Gives each method of local trait definitions `traits` that uses local values by `deps`
 /// leading parameters standing for them, put in `pending` to name, and makes its calls in unit
-/// `root` pass the values. A lazy value, object or non-private method using some keeps its
-/// accessor or method, deferred, its parameters and right-hand side moved into a method taking
-/// them (`trait_lazies::split`), which only `super` calls call directly.
+/// `root` pass the values. A private one gets a fresh name `m$N`. A lazy value, object or
+/// non-private method using some keeps its accessor or method, deferred, its parameters and
+/// right-hand side moved into a method taking them (`trait_lazies::split`), which only `super`
+/// calls call directly.
 pub fn transform(
     l: &mut Lower,
     root: TNodeId,
