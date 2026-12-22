@@ -3216,5 +3216,10 @@ the release binaries, run from the repository root:
      - **Evidence**: dotty accepts the program and it fails at run time; the comment in
        `JavaPlatform.isSam` contradicts `possibleSamMethods`; no upstream report found (2026-12-22).
      - **Checked**: 2026-12-22, reproduces.
-     - **scivolo**: no — prints `8` on the VM and on the JVM: a trait with a super accessor is no
-       functional interface, its lambdas become anonymous classes (case 3, #1271).
+     - **Also**: Scala Native 0.5.13 (`scala-cli --power run --server=false --native
+       --native-version 0.5.13 -S 3.9.0 bug.scala`) prints `7`, a wrong value without error. The
+       same on both with `trait H extends F` declaring `h` instead of `F`, and on the JVM with `F`
+       read from a library's TASTy.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable: a trait with a
+       super accessor among its bases is no functional interface, its lambdas become anonymous
+       classes (case 3, #1271).
