@@ -15,13 +15,13 @@ native executables; licenses/ the licence texts, licenses/crates/ those of the R
 import json
 import os
 import platform
-import re
 import shutil
 import sys
 import tarfile
 from pathlib import Path
 
 import crate_licences
+import glibc
 from harness import RELEASE, ROOT, output
 from versions import NATIVE, SCALA, SCALAJS
 
@@ -51,8 +51,6 @@ TRIPLES = {
     "linux-x86_64": "x86_64-unknown-linux-gnu",
     "linux-arm64": "aarch64-unknown-linux-gnu",
 }
-# The latest glibc the Linux programs and libraries may need: that of Debian 12.
-MAX_GLIBC = (2, 36)
 HELLO = "hello"
 EXPECTED = "Hello, world!\n"
 TIMEOUT = 30  # seconds per compile or run, as the test programs
@@ -184,23 +182,11 @@ def check():
         print("dist-check: scivolo-js: linked; no node to run it")
 
 
-def needed_glibc(file):
-    """The latest glibc version whose symbols the ELF file `file` needs."""
-    needs = output(["objdump", "-p", file]).partition("Version References:")[2]
-    return max(((int(a), int(b)) for a, b in re.findall(r"GLIBC_(\d+)\.(\d+)", needs)), default=(0, 0))
-
-
-def glibc():
+def check_glibc():
     dist = DIST / name()
-    files = [*(dist / "bin").iterdir(), dist / "lib/libsnrt.so"]
-    if target() in LINKER_TARGETS:
-        files.append(dist / "lib" / LINKER)
-    needed = {f.name: needed_glibc(f) for f in files}
-    for file, (major, minor) in needed.items():
-        print(f"dist-glibc-check: {file}: glibc {major}.{minor}")
-    if max(needed.values()) > MAX_GLIBC:
-        sys.exit("dist-glibc-check: later than glibc {}.{}".format(*MAX_GLIBC))
+    linker = [dist / "lib" / LINKER] if target() in LINKER_TARGETS else []
+    glibc.check([*sorted((dist / "bin").iterdir()), dist / "lib/libsnrt.so", *linker])
 
 
 if __name__ == "__main__":
-    {"build": build, "check": check, "glibc": glibc, "licences": licences, "path": lambda: print(DIST / name())}[sys.argv[1]]()
+    {"build": build, "check": check, "glibc": check_glibc, "licences": licences, "path": lambda: print(DIST / name())}[sys.argv[1]]()
