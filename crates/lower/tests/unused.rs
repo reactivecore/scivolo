@@ -154,3 +154,59 @@ fn wconf_origin_matches_the_import_of_the_selector() {
     let renamed = "-Wconf:origin=scala.collection.\\{mutable as m\\}:s";
     assert_eq!(unused(&["-Wunused:imports", renamed], text), [at(4, 20)]);
 }
+
+#[test]
+fn a_renamed_import_from_an_instance_counts_in_a_subclass() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "class Base {
+  val pv = 5
+  protected val qv = 6
+}
+
+class Sub extends Base {
+  def a(b: Sub): Int = {
+    import b.pv as bpv
+    bpv
+  }
+  def c(b: Sub): Int = {
+    import b.qv as bqv
+    bqv
+  }
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], text), []);
+}
+
+#[test]
+fn imports_of_types_tested_by_a_type_test_or_bounding_a_quoted_type_are_used() {
+    if universe().is_none() {
+        return;
+    }
+    let tested = "trait A {
+  type B
+  type C <: B
+  given instance: scala.reflect.TypeTest[B, C]
+}
+
+def f(a: A, b: a.B): Boolean = {
+  import a.C
+  b match {
+    case _: C => true
+    case _ => false
+  }
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], tested), []);
+    let quoted = "import scala.quoted.*
+
+object test {
+  import scala.concurrent.duration.FiniteDuration
+
+  def applyImpl[A: Type](using Quotes): Expr[Unit] =
+    Type.of[A] match { case '[type d <: FiniteDuration; d] => '{ () } }
+}
+";
+    assert_eq!(unused(&["-Wunused:imports"], quoted), []);
+}

@@ -68,6 +68,7 @@ impl CheckUnused {
         let mut inliner = false;
         let mut children = typer.tpd.children(t).to_vec();
         children.extend(typer.tpd.evidence(t));
+        children.extend(typer.tpd.adapted(t));
         match typer.tpd.tree(t).clone() {
             T::Ident { name } => {
                 let name = typer.text(name.name).to_owned();
@@ -80,7 +81,6 @@ impl CheckUnused {
             T::TypeTree { inferred } => self.type_tree(typer, t, inferred),
             T::Apply { fun, args } => self.comparison(typer, fun, args),
             T::Match { selector: None, .. } => self.resolve_compiletime(typer, SUMMON_FROM),
-            T::Literal { .. } => children.extend(typer.tpd.adapted(t)),
             T::This { .. } | T::Super { .. } | T::ImportSelector { .. } => return,
             T::Import { expr, selectors, export } => {
                 self.import(typer, t, (expr, selectors), export, todo);
@@ -182,6 +182,8 @@ impl CheckUnused {
             && q_span.is_synthetic()
             && !matches!(typer.u.ty(q_tpe), Type::This(_) | Type::Super(..))
             && typer.is_stable_path(qualifier);
+        let written = typer.tpd.original_name(t).map(|n| typer.text(n.name).to_owned());
+        let name = written.as_deref().unwrap_or(name);
         let renamed = typer.u.symbol(sym).name != name;
         if importable || renamed {
             let name = renamed.then_some(name);
@@ -230,7 +232,8 @@ impl CheckUnused {
             return;
         }
         if let Some(s) = type_symbol(typer, tpe) {
-            let name = typer.u.symbol(s).name.clone();
+            let written = typer.tpd.original_name(t).map(|n| typer.text(n.name).to_owned());
+            let name = written.unwrap_or_else(|| typer.u.symbol(s).name.clone());
             self.resolve_usage(typer, s, Some(&name), None, true);
         }
     }
