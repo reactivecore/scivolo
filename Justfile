@@ -1394,6 +1394,11 @@ licences-check:
 dist-check:
     python3 scripts/dist.py check
 
+# Check that no Linux program or library of the distribution needs a glibc later than Debian 12's.
+[group('distribution')]
+dist-glibc-check:
+    python3 scripts/dist.py glibc
+
 # sbt's global base for building the sbt plugin: without the user's global sbt settings and
 # plugins (tmp/sbt-global instead of ~/.sbt/1.0).
 sbt_plugin_global := justfile_directory() / "tmp/sbt-global"

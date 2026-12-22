@@ -30,8 +30,8 @@ use:
 ## Install
 
 The [GitHub releases](https://github.com/reactivecore/scivolo/releases) hold
-`scivolo-<version>-<target>.tar.gz` for macos-arm64, linux-x86_64 and linux-arm64. Windows is not
-supported.
+`scivolo-<version>-<target>.tar.gz` for macos-arm64, linux-x86_64 and linux-arm64. Linux needs
+glibc 2.36 or later (Debian 12, Ubuntu 24.04). Windows is not supported.
 
 ```sh
 tar xzf scivolo-<version>-<target>.tar.gz

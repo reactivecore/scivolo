@@ -25,16 +25,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04, ubuntu-26.04-arm, macos-26]
+        # The Linux programs need the glibc of the system they are built on, or a later one.
+        include:
+          - os: ubuntu-26.04
+            container: debian:12
+          - os: ubuntu-26.04-arm
+            container: debian:12
+          - os: macos-26
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     timeout-minutes: 60
+    env:
+      # Part of the key of the Rust cache, as every variable RUST*: one cache per base system.
+      RUST_BASE_SYSTEM: ${{ matrix.container }}
     steps:
+      - name: Install what GitHub's runners have
+        if: matrix.container
+        run: |
+          apt-get update -qq
+          apt-get install -yqq --no-install-recommends build-essential ca-certificates curl \
+            default-jre-headless git nodejs python3 sudo
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/setup
 
       - name: Build and check
         run: just dist dist-check
+
+      - name: Check the glibc version needed
+        if: runner.os == 'Linux'
+        run: just dist-glibc-check
 
       - uses: actions/upload-artifact@v7
         with:
