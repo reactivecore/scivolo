@@ -113,7 +113,8 @@ pub fn dump_with(
             if std::mem::take(&mut u.budgets.erasure_exhausted) {
                 return format!("== unsupported {} @ -\n", tasty::ARRAY_OF_ITSELF);
             }
-            p.s.diags.items.extend(typed.diags.items.iter().cloned());
+            let shown = typed.diags.items.iter().filter(|d| d.category.is_none_or(|c| cfg.warnings.shows(c)));
+            p.s.diags.items.extend(shown.cloned());
             diagnostics(&p.s.diags, &mut b);
         }
         Err(Fallback::Unsupported { at, what, .. }) => {
