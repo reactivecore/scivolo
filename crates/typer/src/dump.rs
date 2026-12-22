@@ -91,6 +91,7 @@ pub fn dump_with(
     let mut b = String::new();
     let mut units = if errors_first { crate::Units::errors_first() } else { crate::Units::default() };
     units.set_typer_only(!inlined);
+    units.stops_after_inlining = true;
     units.sources = vec![(SourceFile::new(source.name.clone(), source.text.clone()), 0)];
     match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => {

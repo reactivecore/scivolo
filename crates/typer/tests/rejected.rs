@@ -5078,8 +5078,13 @@ fn unused_values_of_package_types_are_warnings() {
          identity(scala.util.Try(1))\n    ()\n"
     );
     let Some(got) = warnings(&library) else { return };
-    let expected =
-        [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
+    let force = "method force in trait View is deprecated since 2.13.0: Views no longer know about their \
+                 underlying collection type; .force always returns an IndexedSeq";
+    let expected = [
+        unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"),
+        unused(6, "scala.util.Try[Int]"),
+        (5, 0, force.to_owned()),
+    ];
     assert_eq!(got, expected);
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
     let Some(got) = warnings(&unstable) else { return };
