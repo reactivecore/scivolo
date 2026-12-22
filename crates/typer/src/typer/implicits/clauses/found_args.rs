@@ -90,10 +90,10 @@ fn applied_tree(
     let mut size = 2 + if targs.is_empty() { 0 } else { 1 + targs.len() };
     let params: Vec<TypeId> = std::iter::once(a.first).chain(a.rest).collect();
     let (mut args, mut reason) = (Vec::new(), None);
-    for (i, &p) in params.iter().enumerate() {
-        let p = t.zonk(p);
+    for (i, &declared) in params.iter().enumerate() {
+        let p = t.zonk(declared);
         if reason.is_some() {
-            if matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..)) {
+            if matches!(t.u.ty(declared), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..)) {
                 return None;
             }
             args.push(Text::from("???"));
