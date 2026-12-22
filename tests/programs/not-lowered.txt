@@ -8,6 +8,8 @@ nir lastrefusals/Locked evaluates the receivers of synchronized once, Scala Nati
 nir locallazy/Locks$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
 nir stopped/Locked$ evaluates the receivers of synchronized once, Scala Native three times (#1112)
 nir recursivegivens/recursivegivens$ the position of a lazy given with an inline call (#1145)
+nir staticlocaldefs/R the positions of calls of local methods of @static methods (#1283)
+nir staticlocaldefs/S the positions of calls of local methods of @static methods (#1283)
 nir locallifts/locallifts$ keeps trait methods that use captured values deferred, with a body taking them (case 3, upstream bug 121, #1273)
 nir locallifts/locallifts$C1$3 keeps trait methods that use captured values deferred, with a body taking them (case 3, upstream bug 121, #1273)
 nir locallifts/locallifts$C2$2 keeps trait methods that use captured values deferred, with a body taking them (case 3, upstream bug 121, #1273)
