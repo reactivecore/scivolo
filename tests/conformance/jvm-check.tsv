@@ -31,6 +31,7 @@ jvm/arith	same
 jvm/arityviews	same		
 jvm/attributes	differ	IntOrd$.class	#1030
 jvm/avoidedapplications	same		
+jvm/avoidparambound	same
 jvm/backquotedbinds	same		
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
