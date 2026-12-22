@@ -9,7 +9,8 @@ mod variables;
 use super::levels::LOCAL_REF_DEPTH;
 use super::unify::meet;
 use super::{At, Constraint};
-use classes::{class_param_bounds, declares_members};
+use crate::typer::avoid::class_param::class_param_bounds;
+use classes::declares_members;
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
 
 impl Constraint {
