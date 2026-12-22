@@ -10,9 +10,6 @@ use names::nme;
 use syntax::ast::flags as f;
 use tasty::SymbolId;
 
-/// The object of the tuple cons extractor `*:`.
-const PAIR: &str = "scala.*:";
-
 impl CheckUnused {
     /// Quiets each variable of pattern `pat` that an extractor binds to its canonical name at its
     /// place: of a case class the name of its parameter, as `x` in `case Point(x, _)`; of `*:` the
@@ -63,8 +60,8 @@ fn pair_param_names(typer: &mut Typer, fun: TNodeId) -> Vec<String> {
         _ => fun,
     };
     let Some(m) = typer.tpd.sym(fun) else { return Vec::new() };
-    let owner = typer.u.symbol(m).owner;
-    let of_pair = owner.is_some_and(|o| typer.u.full_name(o).trim_end_matches('$') == PAIR);
+    let pair = typer.defn.pair_module(typer.u).ok().and_then(|o| typer.u.module_class(o));
+    let of_pair = pair.is_some() && typer.u.symbol(m).owner == pair;
     if typer.u.symbol(m).name != nme::UNAPPLY || !of_pair {
         return Vec::new();
     }

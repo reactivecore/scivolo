@@ -6,13 +6,11 @@ use super::prefixes::class_of;
 use crate::Typer;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
+use tasty::defn::PREDEF_CLASS;
 use tasty::{SymbolId, Type, TypeId};
 
 /// The method whose body leaves the parameters of a method unchecked.
 const UNDEFINED: &str = "???";
-
-/// The object of `???`.
-const PREDEF: &str = "scala.Predef";
 
 /// Whether `rhs` is `???`.
 pub fn is_undefined(typer: &Typer, rhs: TNodeId) -> bool {
@@ -20,9 +18,9 @@ pub fn is_undefined(typer: &Typer, rhs: TNodeId) -> bool {
     sym.is_some_and(|s| typer.u.symbol(s).name == UNDEFINED && is_predef(typer, typer.u.symbol(s).owner))
 }
 
-/// Whether `owner` is `scala.Predef`'s class or object.
+/// Whether `owner` is `scala.Predef`'s class.
 fn is_predef(typer: &Typer, owner: Option<SymbolId>) -> bool {
-    owner.is_some_and(|o| typer.u.full_name(o).trim_end_matches('$') == PREDEF)
+    owner.is_some_and(|o| typer.u.full_name(o) == PREDEF_CLASS)
 }
 
 /// Whether method body `rhs` is too trivial to use the parameters: `???`, of type `Nothing`, a

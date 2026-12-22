@@ -7,9 +7,8 @@ use crate::Typer;
 use names::nme;
 use syntax::ast::flags as f;
 use tasty::SymbolId;
-
-/// The annotation that marks a definition as unused on purpose.
-pub const UNUSED: &str = "scala.annotation.unused";
+pub use tasty::defn::UNUSED;
+use tasty::defn::{ANNOTATION, CAN_EQUAL};
 
 /// The annotation of deprecated definitions.
 pub const DEPRECATED: &str = "scala.deprecated";
@@ -17,12 +16,6 @@ pub const DEPRECATED: &str = "scala.deprecated";
 /// The methods of Java serialization a class may define.
 const SERIALIZATION: [&str; 5] =
     ["readResolve", "readObject", "readObjectNoData", "writeObject", "writeReplace"];
-
-/// The base class of annotations.
-const ANNOTATION: &str = "scala.annotation.Annotation";
-
-/// The class of `CanEqual` instances.
-const CAN_EQUAL: &str = "scala.CanEqual";
 
 /// Whether `s` is private, but a class parameter, or a member of an anonymous class that
 /// overrides nothing (dotty's `isEffectivelyPrivate`).
