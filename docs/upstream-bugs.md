@@ -2945,8 +2945,28 @@ the release binaries, run from the repository root:
 
      - **Expected**: `7`.
      - **Observed**: `java.lang.StackOverflowError`.
-     - **Checked**: 2026-12-21, reproduces.
-     - **scivolo**: no — prints `7` on the VM, as an executable and on the JVM: a method of a local trait that uses
+     - **Also**: an anonymous class outside the trait does not override it either; a named class
+       does. `scala-cli run -S 3.9.0 ov.scala`, also with `--native`, prints `K:L1 L1 L1 L1`;
+       expected `K:L1 A:L1 B B`.
+
+       ```scala
+       // ov.scala
+       object ov {
+         def mk(c: Int): String = {
+           trait L { def l: String = s"L$c" }
+           class K extends L { override def l: String = "K:" + super.l }
+           val a = new L { override def l: String = "A:" + super.l }
+           val b = new L { override def l: String = "B" }
+           s"${new K().l} ${a.l} ${b.l} ${(b: L).l}"
+         }
+         def main(args: Array[String]): Unit = println(mk(1))
+       }
+       ```
+
+     - **Checked**: 2026-12-21, reproduces; `ov.scala` 2026-12-22, reproduces on the JVM and Scala
+       Native.
+     - **scivolo**: no — prints `7` (and `K:L1 A:L1 B B` for `ov.scala`) on the VM, as an
+       executable and on the JVM: a method of a local trait that uses
        values and that a member of the unit overrides stays deferred, its body moved to a method taking them, which
        only `super` calls and the classes' forwarders call (case 3, #1144).
 101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
