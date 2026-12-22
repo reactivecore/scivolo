@@ -158,11 +158,15 @@ impl Typer<'_> {
         match self.converted(tree, Goal::Conform(pt), ctx) {
             Ok(Some(converted)) => converted,
             Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_in(tree, pt),
+            Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
             Ok(None) => self.type_mismatch(tree, pt).unwrap_or_else(|| {
                 let what = match self.mismatch_uncertain(tree, pt) {
+                    _ if self.constraint.is_exhausted() => {
+                        super::Refusal::gap(crate::constraint::CHECKS_TOO_DEEP)
+                    }
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,
                 };

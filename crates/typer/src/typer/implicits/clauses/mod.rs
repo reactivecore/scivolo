@@ -5,8 +5,10 @@
 mod deepen;
 mod defaults;
 mod failed_expansions;
+mod found_args;
 mod found_candidate;
 mod found_tree;
+mod laid_text;
 mod largest_failure;
 mod missing_given;
 mod not_found;

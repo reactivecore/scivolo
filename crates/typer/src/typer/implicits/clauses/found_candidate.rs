@@ -1,22 +1,21 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
-//! Missing implicit arguments whose one possible candidate lacks its own first argument, which
+//! Missing implicit arguments whose one possible candidate lacks an argument of its own, which
 //! dotty's `MissingImplicitArgument` shows after `I found:`.
 
 use super::super::super::Typer;
 use super::ImplicitClause;
-use super::found_tree::{laid_out, negated_given_exists};
+use super::found_args::{ArgSite, FailedTree, failed_candidate};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
-use syntax::ast::Span;
 use tasty::tags::HASDEFAULT;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{SymbolId, TypeId, TypeVars};
 
 impl ImplicitClause {
     /// Words that no implicit supplies parameter `param` of type `formal` where its one possible
-    /// candidate `s`, a given or implicit method of an object, takes an implicit argument first
-    /// that no implicit supplies, as for `given (using Bar): Foo` and `summon[Foo]`
-    /// (`Foo.given_Foo(/* missing */summon[Bar])`).
+    /// candidate `s`, a given or implicit method of an object, takes an implicit argument that
+    /// no implicit supplies, also through its own candidates (`failed_candidate`), as for
+    /// `given (using Bar): Foo` and `summon[Foo]` (`Foo.given_Foo(/* missing */summon[Bar])`).
     pub fn candidate_unsupplied(
         &self,
         t: &mut Typer<'_>,
@@ -24,19 +23,30 @@ impl ImplicitClause {
         formal: TypeId,
         s: SymbolId,
     ) -> Option<String> {
-        let path = candidate_path(t, s, formal, self.ctx)?;
-        let mark = t.constraint.mark();
-        let found = applied_text(t, s, formal, self.ctx, Some(self.at));
-        t.constraint.rollback(mark);
-        let (args, missing) = found?;
-        let applied = laid_out(&path, &args)?;
+        let failed = self.failed_tree(t, s, formal)?;
         let headline = match self.place(t, param) {
             Some(place) => self.not_found_text(t, param, formal, &place)?,
             None => self.custom_text(t, param, formal)?,
         };
-        Some(format!(
-            "{headline}.\nI found:\n\n    {applied}\n\nBut no implicit values were found that match type {missing}."
-        ))
+        Some(format!("{headline}.\nI found:\n\n    {}\n\nBut {}.", failed.shown(), failed.reason))
+    }
+
+    /// Candidate `s` of the search for `formal` applied to its implicit arguments, one of which
+    /// fails (`failed_candidate`).
+    pub fn failed_tree(&self, t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<FailedTree> {
+        let path = candidate_path(t, s, formal, self.ctx)?;
+        let site = ArgSite { ctx: self.ctx, at: self.at, negation_at: Some(self.at) };
+        failed_candidate(t, &path, (s, formal), site, 0)
+    }
+
+    /// The one implicit the search for `formal` sees that may supply it, where no implicit of the
+    /// context may be converted to it and no import suggestion names one.
+    pub fn one_candidate(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<SymbolId> {
+        let s = t.suppliers_of(formal, self.ctx.into())?;
+        match (&s.found[..], &s.bounded[..]) {
+            (&[(c, true)], []) if !s.convertible && !s.suggested => Some(c),
+            _ => None,
+        }
     }
 
     /// Words that no implicit supplies parameter `param` of type `formal` where its one possible
@@ -97,37 +107,6 @@ pub fn out_of_bounds(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<S
     }
     let shown: Vec<String> = names.iter().map(|&n| t.u.name(n).to_owned()).collect();
     violated.then(|| shown.join(", "))
-}
-
-/// The type arguments and arguments of candidate `s` applied for `formal` as dotty prints them,
-/// `[A](/* missing */summon[B], ???)`, and the type `B` of its first implicit parameter, which no
-/// implicit of `ctx` supplies or, given `negation_at`, a `NotGiven[X]` where an `X` exists at
-/// that span (dotty's `negateIfNot` fails it as not found); `None` for type arguments `formal`
-/// does not determine and for a later parameter of a named type, which dotty shows instead of
-/// `???`.
-pub fn applied_text(
-    t: &mut Typer<'_>,
-    s: SymbolId,
-    formal: TypeId,
-    ctx: Ctx,
-    negation_at: Option<Span>,
-) -> Option<(String, String)> {
-    let found = t.applied_candidate(s, formal)?;
-    let named =
-        |t: &Typer<'_>, p: TypeId| matches!(t.u.ty(p), Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..));
-    if found.rest.iter().any(|&p| named(t, p))
-        || !t.unsuppliable(found.first, ctx.into()) && !negated_given_exists(t, found.first, negation_at, ctx)
-    {
-        return None;
-    }
-    let targs = found.targs.into_iter().map(|a| t.message_text(a)).collect::<Option<Vec<_>>>()?;
-    let missing = t.message_text(found.first)?;
-    let targs = match targs.is_empty() {
-        true => String::new(),
-        false => format!("[{}]", targs.join(", ")),
-    };
-    let rest = ", ???".repeat(found.rest.len());
-    Some((format!("{targs}(/* missing */summon[{missing}]{rest})"), missing))
 }
 
 /// A candidate with one implicit clause applied for a type.

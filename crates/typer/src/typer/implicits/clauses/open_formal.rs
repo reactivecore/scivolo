@@ -4,7 +4,9 @@
 //! `where:` clause on them.
 
 use super::super::super::Typer;
+use super::super::unsettled::var_upper_bound;
 use super::ImplicitClause;
+use super::found_args::FailedTree;
 use crate::tpd::Tree as T;
 use tasty::{ANY, SymbolId, Type, TypeId, Universe, VarId};
 
@@ -21,7 +23,9 @@ impl ImplicitClause {
     /// open type variables of the method's type parameters, as `Conversion[UC, P]` for
     /// `def tw[T, P <: Product](pure: T)(using conv: Conversion[T, P])` applied to a `UC`, with
     /// dotty's `where:` clause, or by an `implicitNotFound` message, which shows none of them;
-    /// `None` where dotty may show a variable otherwise.
+    /// with the `I found:` note of the one candidate for the upper bound the search looks for,
+    /// as `Show.l[Plain](/* missing */summon[Show[Plain]])` for `T <: Show[List[Plain]]`; `None`
+    /// where dotty may show a variable otherwise.
     pub fn open_unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let vars = t.open_vars(formal);
         let clause = self.where_clause(t, &vars)?;
@@ -31,7 +35,21 @@ impl ImplicitClause {
             default = true;
             self.open_formal_text(t, formal)
         })?;
-        Some(if default { format!("{text}\n\n{clause}") } else { text })
+        if !default {
+            return Some(text);
+        }
+        Some(match self.bound_failure(t, formal) {
+            Some(f) => format!("{text}.\nI found:\n\n    {}\n\nBut {}\n\n{clause}.", f.shown(), f.reason),
+            None => format!("{text}\n\n{clause}"),
+        })
+    }
+
+    /// The one candidate for the upper bound of open `formal` the search looks for
+    /// (`var_upper_bound`), applied to its implicit arguments, one of which fails.
+    fn bound_failure(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<FailedTree> {
+        let bound = var_upper_bound(&mut t.types(), formal).filter(|&b| t.is_fully_defined(b))?;
+        let s = self.one_candidate(t, bound)?;
+        self.failed_tree(t, s, bound)
     }
 
     /// `formal` as dotty's message shows it, its open type variables of the method's type
