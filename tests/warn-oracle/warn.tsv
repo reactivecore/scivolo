@@ -118,7 +118,7 @@ i19031.ci-reg1.scala	no-markers	0	0	0
 i19031.ci-reg2.scala	no-markers	0	0	0				
 i19031.scala	no-markers	0	0	0				
 i19031b.scala	no-markers	0	0	0				
-i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		the typer does not support named argument without a parameter at ref/dotty/tests/warn/i19077.scala:26:11
+i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		method f in object empty: (x: Int): Int does not have a parameter y
 i19252.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i19275.scala	no-markers	0	0	0				
 i19302.scala	none	5	5	0	-deprecation	8,9,10,13,18		
@@ -128,10 +128,10 @@ i19505.scala	none	1	1	0		5
 i19506.scala	no-markers	0	0	0	-source 3.4			
 i19657-mega.scala	some	2	1	0	-Wshadow:type-parameter-shadow -Wunused:all	3	E198:1	
 i19657.scala	refused	1	1	0	-Wunused:imports -Ystop-after:checkUnusedPostInlining	26		the typer does not support option `-Ystop-after:checkUnusedPostInlining`
-i19687.scala	none	1	1	0		10		
-i19687a.scala	none	1	1	0		11		
-i19687b.scala	none	1	1	0		12		
-i19687c.scala	none	1	1	0		9		
+i19687.scala	all	1	0	0			E029:1	
+i19687a.scala	all	1	0	0			E029:1	
+i19687b.scala	all	1	0	0			E029:1	
+i19687c.scala	all	1	0	0			E029:1	
 i19913.scala	none	2	2	0	-deprecation	12,13		
 i20105.scala	none	1	1	0		6		
 i20121.scala	none	1	1	0		8		
@@ -150,7 +150,7 @@ i20132.stream-Tuple2.safeNulls.scala	refused	1	1	0	-Yexplicit-nulls -Yno-flexibl
 i20132.stream-Tuple2.scala	refused	0	0	0	-Yexplicit-nulls -Yno-flexible-types			the typer does not support option `-Yno-flexible-types`
 i20132.wo.scala	no-markers	0	0	0				
 i20146.scala	all	2	0	0	-Wunused:imports		E198:2	
-i20372.scala	none	1	1	0		8		
+i20372.scala	all	1	0	0			E029:1	
 i20420.scala	refused	1	1	0	-source 3.6-migration	26		the typer does not support implicit priority change between Scala 3.6 and 3.7
 i20520.scala	all	2	0	0	-Wunused:all		E198:2	
 i20536.scala	all	1	0	0	-Wunused:all		E198:1	
@@ -187,8 +187,8 @@ i22439.scala	some	3	2	0		8,9	-:1
 i22440.scala	all	1	0	0	-source 3.7		-:1	
 i22507.scala	no-markers	0	0	0	-Werror -Wunused:privates			
 i22527.scala	all	1	0	0			E190:1	
-i22590.arity2.scala	none	1	1	0		11		
-i22590.scala	none	1	1	0		6		
+i22590.arity2.scala	all	1	0	0			E029:1	
+i22590.scala	all	1	0	0			E029:1	
 i22629.scala	refused	0	0	0	-Wunused:all -Yno-deep-subtypes "-Wconf:msg=set repeatedly:s"			the typer does not support option `-Yno-deep-subtypes`
 i22670-test.scala	no-markers	0	0	0	-Werror -Wconf:id=E222:e			
 i22681.scala	all	1	0	0	-Wunused:all		E198:1	
@@ -221,7 +221,7 @@ i23349.scala	all	2	0	0	-Wunused:explicits,implicits		E198:2
 i23369.scala	none	1	1	0		13		
 i23494.scala	no-markers	0	0	0	-Wunused:implicits			
 i23541.scala	none	3	3	0	-Wrecurse-with-default	5,9,29		
-i23620b.scala	none	3	3	0		20,23,37		
+i23620b.scala	some	3	1	0		37	E029:2	
 i23651.scala	none	3	3	0	-deprecation -Wunused:nowarn	11,14,22		
 i23693.scala	none	5	5	0	-Wtostring-interpolated	11,13,15,17,19		
 i23694.scala	all	1	0	0	-Wunused:privates		E198:1	
@@ -260,7 +260,7 @@ i25929c.scala	none	1	1	0		11
 i25929d.scala	no-markers	0	0	0				
 i25929e.scala	none	1	1	0		12		
 i25929f.scala	none	1	1	0		11		
-i25977.scala	none	1	1	0		4		
+i25977.scala	all	1	0	0			E029:1	
 i26620-1.scala	no-markers	0	0	0	-Wunused:all			
 i26620-2.scala	all	1	0	0	-Wunused:all		E198:1	
 i26620.scala	some	4	3	0	-Wunused:all	21,25,32	E198:1	
@@ -327,12 +327,12 @@ refined-types.scala	none	4	4	0		21,22,23,24
 refinements-this.scala	all	1	0	0			-:1	
 rewrite-messages.scala	all	2	0	0	-source:future-migration -deprecation		-:2	
 strict-pattern-bindings-3.2.scala	all	16	0	0			-:17	
-sub-cases-exhaustivity.scala	some	3	2	0		15,24	E030:1	
+sub-cases-exhaustivity.scala	all	3	0	0			E029:2 E030:1	
 supertraits-b.scala	some	5	1	0		19	E030:4	
 suppressed-type-test-warnings.scala	none	3	3	0		14,19,24		
 switches.scala	none	6	6	0		41,49,72,77,85,95		
 symbolic-packages.scala	all	3	0	0	-Wconf:id=E222:w		E222:4	
-t10373.scala	none	1	1	0	-deprecation -feature	10		
+t10373.scala	all	1	0	0	-deprecation -feature		E029:1	
 t11620.scala	no-markers	0	0	0				
 t11681.scala	all	9	0	0	-Wunused:params		E198:9	
 t13095.scala	no-markers	0	0	0	-Wunused:patvars -Werror			
@@ -354,4 +354,4 @@ unused-params.scala	some	16	1	0	-Wunused:params	103	E198:15
 unused-privates.scala	some	42	6	2	-deprecation -Wunused:privates,locals	5,278,280,283,285,287	E198:36 E222:2	
 warn-value-discard.scala	none	5	5	0	-Wvalue-discard	15,18,27,37,57		
 with-type-operator-future-migration.scala	all	1	0	0			E003:1	
-xfatalWarnings.scala	none	1	1	0		6		
+xfatalWarnings.scala	all	1	0	0			E029:1	
