@@ -4,8 +4,13 @@ ThisBuild / organization := "net.reactivecore"
 ThisBuild / sonatypeCredentialHost := xerial.sbt.Sonatype.sonatypeCentralHost
 ThisBuild / licenses               := Seq("Apache-2.0" -> url("https://www.apache.org/licenses/LICENSE-2.0.txt"))
 ThisBuild / homepage               := Some(url("https://github.com/reactivecore/scivolo"))
-ThisBuild / sonatypeProjectHosting :=
-  Some(xerial.sbt.Sonatype.GitHubHosting("reactivecore", "scivolo", "contact@reactivecore.de"))
+ThisBuild / scmInfo                := Some(
+  ScmInfo(
+    url("https://github.com/reactivecore/scivolo"),
+    "scm:git:https://github.com/reactivecore/scivolo.git",
+    "scm:git:git@github.com:reactivecore/scivolo.git"
+  )
+)
 ThisBuild / credentials ++= (for {
   user     <- sys.env.get("SONATYPE_USERNAME")
   password <- sys.env.get("SONATYPE_PASSWORD")

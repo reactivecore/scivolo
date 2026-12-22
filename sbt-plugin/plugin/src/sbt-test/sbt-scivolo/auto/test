@@ -18,7 +18,8 @@
 > nativeplugin/checkCompiledByScivolo false
 > nativeplugin/checkNir
 
-# A Scala 3.9 project without a distribution fails to compile.
+# A Scala 3.9 project without a distribution, installed or released, fails to compile.
 > scivolo/clean
 > set scivolo / scivoloHome := None
+> set scivolo / scivoloVersion := "0.0.0-none"
 -> scivolo/compile
