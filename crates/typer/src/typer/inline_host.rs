@@ -254,7 +254,9 @@ impl Host for Typer<'_> {
     fn warning(&mut self, at: Span, msg: String, call: Span, nowarn_at: Option<&[Span]>) {
         let from = self.diags.items.len();
         self.warning_at(at, msg);
-        if let (Some(spans), Some(d)) = (nowarn_at, self.diags.items.get_mut(from).filter(|d| d.offset.is_some())) {
+        if let (Some(spans), Some(d)) =
+            (nowarn_at, self.diags.items.get_mut(from).filter(|d| d.offset.is_some()))
+        {
             if let Some(inner) = spans.first().filter(|s| s.exists()) {
                 d.logged = (inner.start(), inner.end());
             }
