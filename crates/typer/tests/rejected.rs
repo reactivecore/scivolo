@@ -3958,7 +3958,8 @@ fn local_classes_of_inline_expansions_clashing_after_erasure_are_e120_errors() {
 
 /// A member of an anonymous class of an inline method that, once its type parameter is bound,
 /// overrides a final member or one without `override` is E164 at the call, as dotty reports it;
-/// one that overrides with `override` beside one that overrides nothing is accepted (#1331).
+/// one that overrides with `override` beside one that overrides nothing is accepted (#1331). Both
+/// anonymous classes are E197 warnings.
 #[test]
 fn local_classes_of_inline_expansions_overriding_wrongly_are_e164_errors() {
     let program = "abstract class Fin { final def f(x: Int): String = \"Fin\" }
@@ -3973,7 +3974,7 @@ object T:
   val a = fin(2)
   val b = over(3)
 ";
-    check_codes(&[(program, &[(164, "(2)"), (164, "(3)")])]);
+    check_codes(&[(program, &[(197, "new Fin"), (197, "new Foo"), (164, "(2)"), (164, "(3)")])]);
     let correct = "trait Foo { def f(x: Int): String = \"Foo\" }
 inline def over[V](v: V): String =
   val o: Foo = new Foo { override def f(x: Int): String = \"I\"; def f(x: V, y: Int): String = \"V\" }
