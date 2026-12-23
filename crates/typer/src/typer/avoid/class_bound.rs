@@ -156,6 +156,7 @@ fn needs_refinement(t: &mut Typer, c: SymbolId, d: SymbolId, parent: TypeId, sel
         let own = type_info(t.u, d);
         t.complete(inherited[0]);
         let theirs = t.u.member_info(parent, inherited[0]);
+        let theirs = t.u.lambda_bounds(theirs);
         let Some((lo, hi)) = t.u.bounds(theirs) else { return false };
         let (own_lo, own_hi) = match *t.u.ty(own) {
             Type::Alias(a) => (a, a),

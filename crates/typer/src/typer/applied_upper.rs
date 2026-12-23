@@ -76,7 +76,8 @@ impl Typer<'_> {
     /// Finds the upper bound of `t` as a member lookup sees it: `F[args]` for an abstract type `F`
     /// bounded by a type lambda, applied to `args`; for `p.F`, the bounds of `F` and of the members
     /// overriding it in `p`'s class met, as `md.ThisTree[U]` of an `md: MemberDef[U]` is bounded by
-    /// `MemberDef[U]`; for a `p.F` only a refinement declares, the bounds it gives; for an `F`
+    /// `MemberDef[U]`; for a `p.F` a refinement of `p`'s type declares or bounds, as `t.F[Int]`
+    /// for `t: T { type F[x] <: List[x] }`, `Universe::expand_upper`'s bound; for an `F`
     /// whose declared bound is no type lambda, `Universe::expand_upper`'s bound, as
     /// `List[Int]` of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
     pub fn abstract_applied_upper(&mut self, t: TypeId) -> Option<TypeId> {
@@ -87,6 +88,14 @@ impl Typer<'_> {
         }
         self.complete(s);
         self.complete_overriders(tycon);
+        let prefix = match *self.u.ty(tycon) {
+            Type::Sym(p, _) => p,
+            Type::TypeRef(p, _) => Some(p),
+            _ => None,
+        };
+        if prefix.is_some_and(|p| self.u.refinement_info(p, s).is_some()) {
+            return self.u.expand_upper(tycon, &args);
+        }
         let info = match *self.u.ty(tycon) {
             Type::Sym(Some(p), _) => self.u.overriding_bounds(p, s),
             _ => None,

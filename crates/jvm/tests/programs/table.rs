@@ -1492,4 +1492,9 @@ pub const PROGRAMS: &[Program] = &[
         "NestTyped",
         "a type lambda substituted into itself conforms to the same type written out (#1154)",
     ),
+    program(
+        "hkrefinedpatterns",
+        "Test",
+        "members of `t.F[Int]` for `t: T { type F[x] <: List[x] }` are those of the refined bound (#1301)",
+    ),
 ];
