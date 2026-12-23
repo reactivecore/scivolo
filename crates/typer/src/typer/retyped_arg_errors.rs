@@ -4,7 +4,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 
 use super::overloads::unknown_param_function;
-use super::{Pt, Typer};
+use super::{Pt, Typer, state::TyperMark};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
@@ -41,7 +41,8 @@ impl Typer<'_> {
     /// function value with a parameter without a type or a case lambda, also in braces; of a
     /// sequence argument `xs*` only `xs` (dotty's
     /// `typedApply` with an `ErrorType` function, `FunProto.typedArgs`). Not after a refusal,
-    /// which may have left `f` erroneous without an error.
+    /// which may have left `f` erroneous without an error. An argument refused outside the code
+    /// of `typeCheckErrors` leaves its messages and the arguments after it out, not refused.
     pub fn type_args_of_erroneous(&mut self, f: TNodeId, proto: usize) {
         let erroneous_qualifier = match *self.tpd.tree(f) {
             T::Select { qualifier, .. } => {
@@ -70,7 +71,13 @@ impl Typer<'_> {
                 Tree::Typed { expr, .. } if self.is_sequence_arg(arg) => expr,
                 _ => arg,
             };
+            let before = TyperMark::trial(self);
             self.typed(arg, Pt::Any, ctx);
+            if self.unsupported.is_some() && self.checked_code.is_none() {
+                before.abandon(self);
+                return;
+            }
+            before.commit();
         }
     }
 

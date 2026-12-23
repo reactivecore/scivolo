@@ -534,7 +534,8 @@ fn error_codes(text: &str) -> Vec<(Option<u16>, Option<usize>)> {
 /// The arguments of a call whose function is erroneous are typed for their errors (#1291): E172
 /// at both `sh(new Plain)`, E006 and E008 with the E172 of their argument; not the body of a
 /// function value without a parameter type, which dotty leaves without errors there, nor those
-/// of a call of a definition of an erroneous type.
+/// of a call of a definition of an erroneous type; an argument the typer refuses leaves the
+/// program with its errors, not refused.
 #[test]
 fn arguments_of_erroneous_functions_report_their_errors() {
     if universe().is_none() {
@@ -558,6 +559,13 @@ fn arguments_of_erroneous_functions_report_their_errors() {
 
     let erroneous_def = format!("{prelude}def b = undefinedZ\ndef m = b(sh(new Plain))\n");
     assert_eq!(error_codes(&erroneous_def), [(Some(6), erroneous_def.find("undefinedZ"))]);
+
+    let refused_arg =
+        "class P:\n  type B = Undef.L[Unit]\n  var b: B | Null = null\n  def m = nope(b.asInstanceOf[B])\n";
+    assert_eq!(
+        error_codes(refused_arg),
+        [(Some(6), refused_arg.find("Undef")), (Some(6), refused_arg.find("nope"))]
+    );
 }
 
 /// A member no conversion or extension gives (E008, dotty's `i1640.scala` at 3:15), an unbound
