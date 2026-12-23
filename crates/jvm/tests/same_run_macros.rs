@@ -974,8 +974,8 @@ object N {
 const NEST_USE: &str =
     "object Use { def main(args: Array[String]): Unit = { println(N.near); println(N.far) } }\n";
 
-/// A macro warning at a tree of a quote of an inline method of another file warns at the macro
-/// call, as dotty's (#1320).
+/// A macro warning at a tree of a quote of an inline method of another file, or at an argument in
+/// the body of an inline method, warns at the outermost inline call, as dotty's (#1320).
 #[test]
 fn reports_inside_quotes_of_other_files_are_at_the_inline_call() {
     let m = "import scala.quoted.*
@@ -996,16 +996,27 @@ object N {
     report.warning(\"here\", at.get)
     Expr(\"ok\")
   inline def where: String = ${ impl }
+  def argImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    report.warning(\"arg\", x.asTerm.pos)
+    x
+  inline def arg(inline x: Int): Int = ${ argImpl('x) }
 }
 ";
-    let use_ = "object Use { def main(args: Array[String]): Unit = println(N.where) }\n";
+    let use_ = "object Use {
+  inline def a: Int = N.arg(41 + 1)
+  def main(args: Array[String]): Unit = println((N.where, a))
+}
+";
     let sources = [("M.scala", m), ("U.scala", u), ("Use.scala", use_)];
     let (dir, run) = compile_sources("samerunmacro-report-in-quote", &sources);
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(run.status.success(), "{stderr}");
-    assert!(stderr.contains("warning: ") && stderr.contains("Use.scala:1:61: here"), "{stderr}");
+    for at in ["warning: ", "Use.scala:3:51: here", "Use.scala:3:58: arg"] {
+        assert!(stderr.contains(at), "{stderr}");
+    }
     if let Some(out) = run_use(&dir) {
-        assert_eq!(out, "ok\n");
+        assert_eq!(out, "(ok,42)\n");
     }
 }
 
