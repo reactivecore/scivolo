@@ -72,6 +72,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 135 | dotty | not reported | no |
 | 137 | dotty | not reported | no |
 | 146 | dotty | not reported | no |
+| 150 | dotty | scala/scala3#25245, fixed by scala/scala3#26307 in 3.10.0 | no |
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
 
@@ -3344,6 +3345,39 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — prints `3` on the VM and the JVM; a private method of a class that is
        not final is refused (`@unroll on a parameter of a private or inline method`), #765.
+
+150. **A quoted local class whose members mention a spliced type keeps them unspliced**: 3.9's
+     `PickledQuotes.spliceTypes` maps a class only in its parents (`ReplaceSplicedTyped`), so a
+     local class whose block mentions the spliced type `V` only in its members is not copied: its
+     methods erase by `V`'s hole type (`Object`) while their bodies use the spliced type.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object M:
+         inline def param[V](v: V): String = ${ paramImpl[V]('v) }
+         def paramImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+           '{
+             class B { def f(a: V): String = { val b: V = a; List[V](b, a).toString } }
+             new B().f($v)
+           }
+       ```
+
+       ```scala
+       // Use.scala
+       object Use:
+         def main(args: Array[String]): Unit =
+           println(M.param(2))
+       ```
+
+     - **Expected**: `List(2, 2)`.
+     - **Observed**: `java.lang.VerifyError: Bad local variable type` in
+       `Use$B$1.f(Ljava/lang/Object;)Ljava/lang/String;` (`iload_1` of an `Object` slot).
+     - **Evidence**: upstream report scala/scala3#25245, fixed by scala/scala3#26307 (3.10.0): such
+       a class is copied, its members spliced, and members that then clash are refused with E120.
+     - **Checked**: 2026-12-23, reproduces with 3.9.0; 3.10.1 prints `List(2, 2)`.
+     - **scivolo**: no — prints `List(2, 2)` on the VM and the JVM, as 3.10.1 (case 3, #1076).
 
 152. **A type variable of a pattern bound by both halves of an intersection of a contravariant
      class is `Any`, which makes the selected case ill-typed**: matching `Sink[Int] & Sink[String]`

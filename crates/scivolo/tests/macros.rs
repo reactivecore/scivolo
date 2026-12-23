@@ -309,6 +309,40 @@ case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark
   println(SubAnnotations.marked[C])
 ";
 
+const SPLICED_MEMBERS: &str = "import macrolib.SplicedMembers.*
+@main def run(): Unit =
+  println(param(2))
+  println(cell((1, \"x\")))
+";
+
+const SPLICED_CLASHES: &str = "import macrolib.SplicedMembers.*
+@main def run(): Unit =
+  println(overload((1, \"x\")))
+  println(shaped((1, \"x\")))
+";
+
+/// Quotes' local classes with members of the spliced type `V`, from macros.jar: those used as
+/// `V` and as the spliced type print what dotty 3.10.1 prints; two methods that clash once `V`
+/// is spliced are refused with E120 at the calls, as 3.10.1 refuses them (#1076, #1318).
+#[test]
+fn quoted_local_classes_take_their_spliced_member_types_as_in_dotty_3_10() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("spliced_members", SPLICED_MEMBERS);
+    assert_eq!(stdout, "List(2, 2)\n(1,x)\n", "{stderr}");
+
+    let (stdout, stderr) = run_script("spliced_clashes", SPLICED_CLASHES);
+    assert_eq!(stdout, "", "{stderr}");
+    let clash = "|Conflicting definitions:\n  |def f(a: (Int, String)): String in class Box and\n";
+    for call in ["3 |  println(overload((1, \"x\")))\n", "4 |  println(shaped((1, \"x\")))\n"] {
+        let at = stderr.find(call).unwrap_or_else(|| panic!("{stderr}"));
+        let header = stderr[..at].lines().last().unwrap_or_default();
+        assert!(header.starts_with("-- [E120] Naming Error: "), "{stderr}");
+        assert!(stderr[at..].contains(clash), "{stderr}");
+    }
+}
+
 #[test]
 fn get_annotation_finds_an_annotation_of_a_subclass() {
     if libs_missing() {

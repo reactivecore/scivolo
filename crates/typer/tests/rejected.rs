@@ -4014,6 +4014,22 @@ fn double_definitions_are_e120_and_e161_errors() {
     );
 }
 
+/// A local class of an inline method whose members clash once its type parameter is bound is
+/// reported at the outermost call (E120), also when a nested inline call defines it, as dotty
+/// reports it; it runs where they do not clash (#1076).
+#[test]
+fn local_classes_of_inline_expansions_clashing_after_erasure_are_e120_errors() {
+    let lib = "inline def plain[V](v: V): String =\n  \
+               class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }\n  \
+               new Box().f(v) + new Box().f((1, \"y\"))\n";
+    let direct = format!("{lib}object T:\n  val a = plain((1, \"x\"))\n");
+    let nested = format!(
+        "{lib}inline def outer[W](w: W): String = plain[W](w)\nobject T:\n  val a = outer((1, \"x\"))\n"
+    );
+    check_codes(&[(&direct, &[(120, "((1, \"x")]), (&nested, &[(120, "((1, \"x")])]);
+    check(&[], &[&format!("{lib}object T:\n  val a = plain(2)\n")]);
+}
+
 #[test]
 fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     if universe().is_none() {
