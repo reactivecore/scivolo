@@ -68,6 +68,7 @@ impl Typer<'_> {
                 }
             };
             let Some(typed) = typed else { continue };
+            self.register_definition_nowarn(sym, annot, typed);
             if let Err(refusal) = self.zonk_subtree(typed) {
                 self.unsupported_at(self.tpd.span(typed), refusal);
             }

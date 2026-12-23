@@ -55,6 +55,121 @@ object Warned { final val F = \"id=E129\"; @nowarn(F) def f = 1; @nowarn(\"msg=\
     assert_eq!(shown(&["-Werror"], constant), (Vec::new(), None));
 }
 
+/// A `@nowarn` filter is the constant string its typed argument denotes; another argument is
+/// warned about and silences nothing (#1298).
+#[test]
+fn nowarn_filters_are_constant_strings_of_the_typed_argument() {
+    if universe().is_none() {
+        return;
+    }
+    let reference = "import scala.annotation.nowarn
+object Conf:
+  final val Quiet = \"msg=unused\"
+object Use:
+  @nowarn(Conf.Quiet)
+  def f(x: Int): Int = 1 + \"a\".length
+  @nowarn(\"msg=\" + \"unused\")
+  def g(x: Int): Int = 2
+";
+    assert_eq!(shown(&["-Wunused:all", "-Werror"], reference), (Vec::new(), None));
+    let object = "import scala.annotation.nowarn
+@deprecated case object A { def use: Any = A }
+@nowarn object Test { A.use }
+";
+    assert_eq!(shown(&["-deprecation", "-Werror"], object), (Vec::new(), None));
+    let not_constant = "import scala.annotation.nowarn
+object Use:
+  def t = 1
+  @nowarn(t.toString)
+  def f = { 1; 2 }
+";
+    let expected = [
+        "E129 A pure expression does nothing in statement position",
+        "- filter needs to be a compile-time constant string",
+    ];
+    assert_eq!(shown(&[], not_constant).0, expected);
+}
+
+/// The warnings of compiling `text` alone, in a universe of its own, each as `line:column` and the
+/// first line of its message.
+fn positioned(text: &str) -> Vec<String> {
+    let source = SourceFile::new("case.scala", text);
+    let compiled = lower::compile_with(&mut universe().unwrap(), &source, Config::from_options(&[]), None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let at = |d: &syntax::diag::Diagnostic| {
+        let before = &text[..d.start as usize];
+        let column = before.len() - before.rfind('\n').map_or(0, |i| i + 1);
+        format!("{}:{}", before.matches('\n').count() + 1, column)
+    };
+    diags.items.iter().map(|d| format!("{} {}", at(d), d.message.lines().next().unwrap_or(""))).collect()
+}
+
+/// E184 is warned about in a class parent at the constructor, for a case with captures, for a
+/// match type only a reduction reaches (#792), and for a `Selectable` field of a parameter (#1302).
+#[test]
+fn match_types_matching_no_case_warn_in_parents_captures_reductions_and_fields() {
+    if universe().is_none() {
+        return;
+    }
+    let parents = "type M[X] = X match { case Int => String }
+class Box[T]
+class D extends Box[M[Boolean]]
+val h: Tuple.Head[EmptyTuple] = ???
+";
+    let no_match = |s: &str| format!("Match type reduction failed since selector {s}");
+    assert_eq!(
+        positioned(parents),
+        [format!("3:16 {}", no_match("Boolean")), format!("4:4 {}", no_match("EmptyTuple"))]
+    );
+    let ctor = "type M[X] = X match { case Int => String }\nclass Box[T]\nclass J[A](using x: Int) extends Box[M[Boolean]]\n";
+    assert_eq!(positioned(ctor), [format!("3:7 {}", no_match("Boolean"))]);
+    let nested = "@main def Test(): Unit =
+  val n: Tuple.Elem[(Int, Int), 5] = null.asInstanceOf[Tuple.Elem[(Int, Int), 5]]
+  println(\"ok\")
+";
+    assert_eq!(positioned(nested), [format!("2:6 {}", no_match("EmptyTuple.type"))]);
+    let field = "class Gen[T](vals: Map[String, Any]) extends Selectable:
+  type Wrap[X] = X match
+    case Int => Long
+  type Fields = NamedTuple.Map[(x: T, y: Int), Wrap]
+  def selectDynamic(name: String): Any = vals(name)
+
+def viaAbstract[T](g: Gen[T]): Unit =
+  val x = g.x
+  println(x)
+
+def viaStuck(g: Gen[String]): Unit =
+  val x = g.x
+  println(x)
+";
+    assert_eq!(positioned(field), [format!("12:6 {}", no_match("String"))]);
+}
+
+/// No E184 for a match type in a case of a match type that reduces to an earlier case, inside a
+/// match type that does not reduce (#1309, dotty's tests/pos/10747-onnxmin.scala).
+#[test]
+fn match_types_in_cases_a_reduction_skips_do_not_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let skipped = "sealed trait Shape
+final case class #:[+H <: Int, +T <: Shape](head: H, tail: T) extends Shape
+sealed trait SNil extends Shape
+sealed trait INil
+final case class Cons(i: Int)
+type Has[I] <: Boolean = I match
+  case 0 => true
+type Loop[First <: Shape, Second <: Shape, Axis, I] <: Shape = First match
+  case head #: tail => Has[I] match
+    case true => Second match
+      case h #: t => head #: tail
+      case SNil => Axis match
+        case INil => SNil
+def concat: Loop[Int #: Shape, Int #: Shape, Cons, Int & Singleton] = ???
+";
+    assert_eq!(positioned(skipped), Vec::<String>::new());
+}
+
 #[test]
 fn wconf_acts_on_warnings_by_code_category_and_message() {
     if universe().is_none() {
@@ -68,6 +183,20 @@ fn wconf_acts_on_warnings_by_code_category_and_message() {
     assert_eq!(shown(&["-Wconf:name=PureExpressionInStatementPosition:e"], pure).1, Some(lower::WCONF_ERROR));
     let unchecked = "object Warned { def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }\n";
     assert_eq!(shown(&["-Werror", "-Wconf:cat=unchecked:s"], unchecked), (Vec::new(), None));
+    let assertion = "package lib:
+  trait Assertion
+  object Succeeded extends Assertion
+  extension (x: Long) infix def should(y: Long): Assertion = Succeeded
+object o3:
+  import lib.should
+  def main(args: Array[String]): Unit =
+    val t = 3L
+    t.should(4L)
+    println(\"done\")
+";
+    let silenced = ["-Wnonunit-statement", "-Werror", "-Wconf:msg=unused value of type lib.Assertion:s"];
+    assert_eq!(shown(&silenced, assertion), (Vec::new(), None));
+    assert_eq!(shown(&silenced[..1], assertion).0, ["E176 unused value of type lib.Assertion"]);
 }
 
 #[test]

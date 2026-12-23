@@ -8,7 +8,6 @@
 use crate::ctx::Ctx;
 use crate::defn::PUBLIC_IN_BINARY;
 use crate::typer::Typer;
-use crate::typer::nowarn::NOWARN_ANNOT;
 use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::nme;
 use syntax::ast::constant::Constant;
@@ -51,7 +50,6 @@ impl Typer<'_> {
                 "scala.annotation.targetName" => self.enter_target_name(sym, tree, annot),
                 tasty::defn::UNROLL => self.check_unroll(sym, tree, annot),
                 PUBLIC_IN_BINARY => self.check_public_in_binary(sym, tree),
-                NOWARN_ANNOT => self.register_nowarn(annot, tree),
                 _ => {}
             }
             metas.into_iter().for_each(|m| self.u.annotate_meta(sym, class, m));
