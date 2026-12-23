@@ -68,7 +68,7 @@ abstract-inline-val.scala	refused	the typer does not support inline value of a t
 abstract-override.scala	refused	the lowering does not support super calls of abstract members	lowering	
 abstract-tracked-1.scala	passed			
 abstract-tracked.scala	passed			
-adhoc-extension	missing warning error	#110 warnings as errors		
+adhoc-extension	passed			
 aliasing-subtypes.scala	refused	the typer does not support new of a class not conforming to its self type	typer	gap
 alloc-abstract.scala	missing errors	alloc-abstract.scala:12		
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside	typer	gap
@@ -514,7 +514,7 @@ i13851b.scala	refused	the typer does not support inline value of a type that is 
 i13852.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 i13864.scala	passed			
 i1392.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM	JVM backend	
-i13946	missing warning error	#110 warnings as errors		
+i13946	passed			
 i13960.scala	refused	the typer does not support extractor result type	typer	gap
 i13991.scala	passed			
 i13997.scala	passed			

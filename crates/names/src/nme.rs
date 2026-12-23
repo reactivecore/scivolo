@@ -97,6 +97,8 @@ pub const RETAINS_BY_NAME: &str = "retainsByName";
 
 /// The language feature `implicitConversions`.
 pub const IMPLICIT_CONVERSIONS: &str = "implicitConversions";
+/// The language feature `adhocExtensions`.
+pub const ADHOC_EXTENSIONS: &str = "adhocExtensions";
 /// The language feature `higherKinds`.
 pub const HIGHER_KINDS: &str = "higherKinds";
 /// The language feature `postfixOps`.

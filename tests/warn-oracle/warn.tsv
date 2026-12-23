@@ -23,7 +23,7 @@ context-bounds-migration-3.4.scala	all	1	0	0	-source 3.4		-:1
 convertible.scala	all	5	0	0	-feature		-:11	
 deprecated-origin-verbose.scala	all	2	0	0	-deprecation -Wconf:any:verbose		-:2	
 deprecated-origin.scala	all	1	0	0	-deprecation -Wconf:origin=p\.C$:s		-:1	
-deprecated-override.scala	some	4	1	0	-deprecation	20	-:3	
+deprecated-override.scala	all	4	0	0	-deprecation		-:4	
 enum-approx2.scala	some	3	1	0		8	E092:2	
 ext-override.scala	no-markers	0	0	0	-Werror			
 feature-shadowing.scala	all	1	0	0	-feature		-:1	
@@ -124,7 +124,7 @@ i19275.scala	no-markers	0	0	0
 i19302.scala	all	5	0	0	-deprecation		-:5	
 i19359.scala	no-markers	0	0	0				
 i19416.scala	none	1	1	0		2		
-i19505.scala	none	1	1	0		5		
+i19505.scala	all	1	0	0			-:1	
 i19506.scala	no-markers	0	0	0	-source 3.4			
 i19657-mega.scala	some	2	1	0	-Wshadow:type-parameter-shadow -Wunused:all	3	E198:1	
 i19657.scala	refused	1	1	0	-Wunused:imports -Ystop-after:checkUnusedPostInlining	26		the typer does not support option `-Ystop-after:checkUnusedPostInlining`
@@ -177,10 +177,10 @@ i21860.scala	no-markers	0	0	0
 i21860.unenum.scala	no-markers	0	0	0				
 i21917.scala	all	1	0	0	-Wunused:imports		E198:1	
 i22051.scala	none	2	2	0		4,17		
-i22232.scala	none	4	4	0		3,9,13,17		
-i22233.scala	none	1	1	0		1		
+i22232.scala	all	4	0	0			E194:4	
+i22233.scala	all	1	0	0			E194:1	
 i22267.scala	refused	1	1	0	-explain	13		Found:    ("hello, world" : String)\nRequired: Double
-i22279.scala	none	1	1	0		18		
+i22279.scala	all	1	0	0			E194:1	
 i22371.scala	refused	0	0	0	-Werror -Wunused:all			the typer does not support deferred given at ref/dotty/tests/warn/i22371.scala:8:24
 i22412.scala	all	1	0	0			E002:1	
 i22439.scala	some	3	2	0		8,9	-:1	
@@ -213,7 +213,7 @@ i23164.scala	no-markers	0	0	0
 i23200.scala	all	2	0	0	-Wunused:all		E198:2	
 i23250.scala	all	1	0	0	-Wunused:all		E129:1	
 i23250b.scala	none	1	1	0	-Wunused:all	14		
-i23277.scala	none	2	2	0		8,10		
+i23277.scala	all	2	0	0			-:2	
 i23323.scala	all	2	0	0	-Wunused:all		E198:2	
 i2333.scala	all	2	0	0	-deprecation		-:2	
 i23347.scala	all	1	0	0	-Wunused:all		E198:1	
@@ -246,7 +246,7 @@ i24750.scala	none	1	1	0		6
 i24825.scala	none	2	2	0	-deprecation	9,10		
 i25094.scala	none	1	1	0	-Winfer-union	6		
 i25100.scala	no-markers	0	0	0	-language:strictEquality -Werror -Wunused:all			
-i25158.scala	none	5	5	0		13,42,43,56,57		
+i25158.scala	all	5	0	0			E194:5	
 i25227.scala	all	1	0	0	-Wunused:all		E198:1	
 i25347.scala	none	2	2	0	-deprecation -feature	30,39		
 i25548.scala	all	1	0	0	-Wconf:cat=deprecation:warning		-:1	
@@ -283,7 +283,7 @@ i5422.scala	no-markers	0	0	0
 i5826.scala	some	5	2	0		21,27	E092:3	
 i6190b.scala	all	1	0	0			-:1	
 i7314.scala	none	1	1	0	-source future	8		
-i7821.scala	none	1	1	0		19		
+i7821.scala	all	1	0	0			-:1	
 i7821b.scala	all	7	0	0			E129:7	
 i8427.scala	none	1	1	0		3		
 i8781b.scala	none	1	1	0		7		

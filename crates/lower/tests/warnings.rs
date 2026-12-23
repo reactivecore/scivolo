@@ -348,10 +348,196 @@ object M {
 }
 class B { def &&(b: Boolean): Boolean = b }
 object L { given b: B = B(); given e: Boolean = b.&&(e) }
+object I { lazy val x: Int = x + 1; val b = true; given e: Boolean = b && e; given g: Int = g + 1 }
 ";
     let loop_ = "- Infinite loop in function body";
     let anon = "E197 New anonymous class definition will be duplicated at each inline site";
-    assert_eq!(shown(&[], text).0, [anon, loop_, loop_, loop_]);
+    assert_eq!(shown(&[], text).0, [anon, loop_, loop_, loop_, loop_, loop_]);
+}
+
+#[test]
+fn methods_calling_themselves_with_their_arguments_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import scala.annotation.tailrec
+object R {
+  @tailrec def foo: Int = foo
+  def swap(x: Int, y: Int): Int = swap(y, x)
+  final def same(x: Int): Int = same(x)
+  def grow(x: Int): Int = if x > 10 then x else grow(x + 1)
+  def step(x: Int): Int = grow(x + 1)
+  private def pp(s: String): String = { val t = s; pp(t) }
+}
+";
+    let warning = "- Infinite recursive call";
+    assert_eq!(shown(&[], text).0, [warning; 4]);
+    let unused = "object Q { private def bippy(x: Int): Int = bippy(x) }\n";
+    let shown = shown(&["-Wunused:privates"], unused).0;
+    assert!(matches!(&shown[..], [w] if w.starts_with("E198")), "{shown:?}");
+}
+
+#[test]
+fn deprecated_overriding_warns_at_a_class_inheriting_the_overriding_member() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "trait A { def f: Int; def g(): Unit }
+class B extends A { @deprecatedOverriding def f = 1; @deprecatedOverriding(\"no\", \"1\") def g() = () }
+trait D extends A { override def f = 3; override def g() = () }
+object E extends B, D
+@deprecated object F extends B, D
+class B2 { @deprecatedOverriding def h = 1 }
+trait D2 extends B2 { override def h = 2 }
+object E2 extends D2
+trait T { @deprecatedOverriding def g: Int }
+trait U { def g: Int = 3 }
+object E4 extends T, U
+object E5 extends B, D { @deprecated def old = 1; def k = old }
+";
+    let f = "- overriding method f in class B of type => Int is deprecated;
+  method f in trait D of type => Int should be removed or renamed.";
+    let warnings = [
+        "- overriding method f in class B of type => Int is deprecated;
+  method f in trait D of type => Int should be removed or renamed.",
+        "- overriding method h in class B2 of type => Int is deprecated;
+  method h of type => Int should be removed or renamed.",
+        "- overriding method g in trait T of type => Int is deprecated;
+  method g in trait U of type => Int should be removed or renamed.",
+        f,
+        "- method old in object E5 is deprecated",
+    ];
+    assert_eq!(shown(&["-deprecation"], text).0, warnings);
+}
+
+/// The diagnostics a run with compiler options `options` shows of `files`, compiled together, each
+/// as its code and message.
+fn shown_files(options: &[&str], files: &[&str]) -> Vec<String> {
+    let options = lower::Options::checked(options).unwrap();
+    let sources: Vec<SourceFile> =
+        files.iter().enumerate().map(|(i, &text)| SourceFile::new(format!("f{i}.scala"), text)).collect();
+    let compiled = lower::compile_sources(&mut universe().unwrap(), &sources, options.config, None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let shown = options.shown_warnings(diags, &sources);
+    let code = |d: &syntax::diag::Diagnostic| d.id.map_or("-".into(), |id| id.code.to_string());
+    shown.items.iter().map(|d| format!("{} {}", code(d), d.message)).collect()
+}
+
+#[test]
+fn extensions_of_classes_not_open_of_other_files_warn_under_source_future() {
+    if universe().is_none() {
+        return;
+    }
+    let a = "package adhoc\nclass A\nopen class O\n";
+    let b = "package adhoc
+class B extends A
+abstract class Ab
+class C extends Ab, Serializable
+class D extends O
+class X extends Exception
+object M { val a = new A {}; object E extends A }
+";
+    let explained = "- Unless class A is declared 'open', its extension in a separate file should be enabled
+by adding the import clause 'import scala.language.adhocExtensions'
+or by setting the compiler option -language:adhocExtensions.
+See the Scala docs for value scala.language.adhocExtensions for a discussion
+why the feature should be explicitly enabled.";
+    let plain = explained.split_once("\nSee").unwrap().0;
+    assert_eq!(shown_files(&["-source", "future", "-feature"], &[a, b]), [explained, explained, plain]);
+    let enabled = ["-source", "future", "-feature", "-language:adhocExtensions"];
+    assert_eq!(shown_files(&enabled, &[a, b]), Vec::<String>::new());
+    assert_eq!(shown_files(&["-feature"], &[a, b]), Vec::<String>::new());
+}
+
+#[test]
+fn ad_hoc_extensions_of_qualified_classes_warn_at_the_start_of_the_parent() {
+    if universe().is_none() {
+        return;
+    }
+    let options = lower::Options::checked(&["-source", "future", "-feature"]).unwrap();
+    let a = SourceFile::new("a.scala", "package adhoc\nobject H { class I }\n");
+    let b = SourceFile::new("b.scala", "package adhoc\nclass B extends adhoc.H.I\n");
+    let sources = [a, b];
+    let compiled = lower::compile_sources(&mut universe().unwrap(), &sources, options.config, None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let shown = options.shown_warnings(diags, &sources);
+    let at: Vec<_> = shown.items.iter().map(|d| (d.offset, d.start)).collect();
+    assert!(matches!(&at[..], [(Some(point), start)] if point == start), "{at:?}");
+}
+
+#[test]
+fn extension_methods_hidden_by_members_of_their_receivers_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "class C { def f(x: Int): Int = x; def g(using s: String): Int = 1 }
+object C:
+  extension (c: C) def equals(that: Any): Boolean = false
+  extension (c: C) def f(x: Int): Int = 2
+  extension (c: C) def f(x: String): Int = 3
+  extension (c: C) def g(using s: String): Int = 4
+  extension (c: C) def g(x: Int): Int = 5
+  extension (c: C) def hashCode: Int = 6
+  extension (s: String) def length: Int = 7
+  extension (s: String) def charAt(i: Long): Char = 'c'
+  extension [T](x: T) def toString(i: Int): String = \"\"
+  extension (x: List[Int]) def map(f: Int => Int): List[Int] = x
+  extension (c: C)(using s: String) def f(x: Int): Int = 2
+object X:
+  opaque type D <: C = C
+  object D:
+    extension (d: D) def equals(that: Any): Boolean = false
+object U1:
+  opaque type S[+T] <: String = String
+  extension (arr: S[Byte]) def length: Int = 0
+object U2:
+  opaque type S[+T] <: String = String
+  extension [T <: S[Byte]](arr: T) def length: Int = 0
+object N1:
+  opaque type N = String
+  extension (arr: N) def length: Int = 0
+";
+    let hidden = |name: &str, receiver: &str| {
+        format!(
+            "E194 Extension method {name} will never be selected from type {receiver}\nbecause {receiver} already has \
+             a member with the same name and compatible parameter types."
+        )
+    };
+    let expected = [
+        hidden("equals", "C"),
+        hidden("f", "C"),
+        hidden("g", "C"),
+        hidden("g", "C"),
+        hidden("hashCode", "C"),
+        hidden("length", "String"),
+        hidden("f", "C"),
+        hidden("equals", "D"),
+        hidden("length", "S"),
+        hidden("length", "S"),
+    ];
+    assert_eq!(shown(&[], text).0, expected);
+}
+
+#[test]
+fn extension_methods_on_singleton_receivers_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "class C { def f(x: Int): Int = x }
+object O { def f(x: Int): Int = x }
+val c: C = C()
+trait S { self: C => extension (s: this.type) def f(x: Int): Int = 0 }
+object X1 { extension (o: O.type) def f(x: Int): Int = 0 }
+object X2 { extension (o: c.type) def f(x: Int): Int = 0 }
+object X3 { extension (o: 1) def +(x: Int): Int = 0 }
+object X4 { extension (o: O.type) def f(x: String): Int = 0 }
+";
+    let shown: Vec<String> =
+        shown(&[], text).0.iter().map(|w| w.split_once('\n').map_or(w.clone(), |(l, _)| l.into())).collect();
+    let hidden = |name: &str, receiver: &str| {
+        format!("E194 Extension method {name} will never be selected from type {receiver}")
+    };
+    assert_eq!(shown, [hidden("f", "O$"), hidden("f", "C"), hidden("+", "Int")]);
 }
 
 #[test]

@@ -315,6 +315,7 @@ fn lower_with_rules<R>(
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(&mut l, root));
     phases::recache_given_aliases(&mut l);
+    phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();
     l.u.elide_opaques(false);
