@@ -63,6 +63,7 @@ impl Typer<'_> {
                     if t.is_some() {
                         self.check_annot_args(typed);
                         self.witness_names_literal(annot, typed);
+                        self.register_definition_nowarn(sym, annot, typed);
                     }
                     *typed_trees.entry(annot).or_insert(t)
                 }

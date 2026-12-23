@@ -55,6 +55,87 @@ object Warned { final val F = \"id=E129\"; @nowarn(F) def f = 1; @nowarn(\"msg=\
     assert_eq!(shown(&["-Werror"], constant), (Vec::new(), None));
 }
 
+/// A `@nowarn` filter is the constant string its typed argument denotes; another argument is
+/// warned about and silences nothing (#1298).
+#[test]
+fn nowarn_filters_are_constant_strings_of_the_typed_argument() {
+    if universe().is_none() {
+        return;
+    }
+    let reference = "import scala.annotation.nowarn
+object Conf:
+  final val Quiet = \"msg=unused\"
+object Use:
+  @nowarn(Conf.Quiet)
+  def f(x: Int): Int = 1 + \"a\".length
+  @nowarn(\"msg=\" + \"unused\")
+  def g(x: Int): Int = 2
+";
+    assert_eq!(shown(&["-Wunused:all", "-Werror"], reference), (Vec::new(), None));
+    let not_constant = "import scala.annotation.nowarn
+object Use:
+  def t = 1
+  @nowarn(t.toString)
+  def f = { 1; 2 }
+";
+    let expected = [
+        "- filter needs to be a compile-time constant string",
+        "E129 A pure expression does nothing in statement position",
+    ];
+    assert_eq!(shown(&[], not_constant).0, expected);
+}
+
+/// The warnings of compiling `text` alone, each as `line:column` and the first line of its message.
+fn positioned(u: &mut Universe, text: &str) -> Vec<String> {
+    let source = SourceFile::new("case.scala", text);
+    let (_, diags) = lower::compile_with(u, &source, Config::from_options(&[]), None).unwrap();
+    let at = |d: &syntax::diag::Diagnostic| {
+        let before = &text[..d.start as usize];
+        let column = before.len() - before.rfind('\n').map_or(0, |i| i + 1);
+        format!("{}:{}", before.matches('\n').count() + 1, column)
+    };
+    diags.items.iter().map(|d| format!("{} {}", at(d), d.message.lines().next().unwrap_or(""))).collect()
+}
+
+/// E184 is warned about in a class parent at the constructor, for a case with captures, for a
+/// match type only a reduction reaches (#792), and for a `Selectable` field of a parameter (#1302).
+#[test]
+fn match_types_matching_no_case_warn_in_parents_captures_reductions_and_fields() {
+    let Some(mut u) = universe() else { return };
+    let parents = "type M[X] = X match { case Int => String }
+class Box[T]
+class D extends Box[M[Boolean]]
+val h: Tuple.Head[EmptyTuple] = ???
+";
+    let no_match = |s: &str| format!("Match type reduction failed since selector {s}");
+    assert_eq!(
+        positioned(&mut u, parents),
+        [format!("3:16 {}", no_match("Boolean")), format!("4:4 {}", no_match("EmptyTuple"))]
+    );
+    let ctor = "type M[X] = X match { case Int => String }\nclass Box[T]\nclass J[A](using x: Int) extends Box[M[Boolean]]\n";
+    assert_eq!(positioned(&mut u, ctor), [format!("3:7 {}", no_match("Boolean"))]);
+    let nested = "@main def Test(): Unit =
+  val n: Tuple.Elem[(Int, Int), 5] = null.asInstanceOf[Tuple.Elem[(Int, Int), 5]]
+  println(\"ok\")
+";
+    assert_eq!(positioned(&mut u, nested), [format!("2:6 {}", no_match("EmptyTuple.type"))]);
+    let field = "class Gen[T](vals: Map[String, Any]) extends Selectable:
+  type Wrap[X] = X match
+    case Int => Long
+  type Fields = NamedTuple.Map[(x: T, y: Int), Wrap]
+  def selectDynamic(name: String): Any = vals(name)
+
+def viaAbstract[T](g: Gen[T]): Unit =
+  val x = g.x
+  println(x)
+
+def viaStuck(g: Gen[String]): Unit =
+  val x = g.x
+  println(x)
+";
+    assert_eq!(positioned(&mut u, field), [format!("12:6 {}", no_match("String"))]);
+}
+
 #[test]
 fn wconf_acts_on_warnings_by_code_category_and_message() {
     if universe().is_none() {
