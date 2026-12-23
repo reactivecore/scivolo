@@ -1,6 +1,6 @@
-//! tests/jvm/inlinequotetags: quotes of inline methods with a `Type[T]` using parameter, inlined
-//! into macro implementations, find the caller's `Type[T]` with the inline methods on the class
-//! path and in the same run (#1313). The check is dotty 3.9.0's output.
+//! tests/jvm/inlinequotetags: quotes of inline methods with a `Type[T]` using parameter (#1313)
+//! or without one (#1326), inlined into macro implementations, find the caller's `Type[T]` with
+//! the inline methods on the class path and in the same run. The check is dotty 3.9.0's output.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,4 +62,42 @@ fn inlined_type_quotes_find_the_type_of_the_macro_in_one_run() {
     let _ = std::fs::remove_dir_all(&out);
     compile(&out, None, &["Lib.scala", "Macros.scala", "Use.scala"]);
     assert_prints_the_check(&[&out]);
+}
+
+/// The type quote of `listOf` and the term quotes of `emptyOf` and `typed` inlined where no
+/// `Type[T]` is given are dotty 3.9.0's E202s: at the call, and at the call's type argument; so is
+/// the type quote of `passed`, whose explicitly passed `Type` is not in scope of the expansion.
+#[test]
+fn inlined_quotes_without_a_type_at_the_call_are_e202s_there() {
+    let dir = root().join("tmp/jvm-test/inlinequotetags-missing");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let source = dir.join("Missing.scala");
+    let text = "import scala.quoted.*\n\
+                object M {\n  inline def listOf[T](using Quotes): String =\n    Type.show[List[T]]\n\
+                \x20 inline def emptyOf[T](using Quotes): Expr[Option[T]] =\n    '{ Option.empty[T] }\n\
+                \x20 inline def typed[T](using Quotes): Expr[List[T]] =\n    '{ (Nil: List[T]) }\n\
+                \x20 inline def passed[T](using Type[T], Quotes): String =\n    Type.show[List[T]]\n}\n\
+                object Z {\n  def noneImpl[T](using Quotes): Expr[String] = Expr(M.listOf[T])\n\
+                \x20 def termImpl[T](using Quotes): Expr[Option[T]] = M.emptyOf[T]\n\
+                \x20 def typedImpl[T](using Quotes): Expr[List[T]] = M.typed[T]\n\
+                \x20 def passedImpl[T](t: Type[T])(using Quotes): Expr[String] =\n    Expr(M.passed[T](using t, summon[Quotes]))\n}\n";
+    std::fs::write(&source, text).expect("a source");
+    let report = dir.join("report.tsv");
+    let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .args(["--no-javac", "--report"])
+        .arg(&report)
+        .arg("-d")
+        .arg(dir.join("out"))
+        .arg(&source)
+        .output()
+        .expect("running scivolo-jvm");
+    assert!(!run.status.success());
+    let records = std::fs::read_to_string(&report).expect("a report");
+    let problems: Vec<Vec<&str>> =
+        records.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|r| r[0] == "problem").collect();
+    let positions: Vec<&[&str]> = problems.iter().map(|p| &p[3..5]).collect();
+    assert_eq!(positions, [["13", "53"], ["14", "61"], ["15", "58"], ["17", "20"]], "{records}");
+    let text = "Reference to T within quotes requires a given scala.quoted.Type[T] in scope";
+    assert!(problems.iter().all(|p| p[7] == "E202" && p[8].starts_with(text)), "{records}");
 }

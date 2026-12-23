@@ -79,7 +79,7 @@ impl Host for NoHost {
         arg
     }
 
-    fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
+    fn inlined_error(&mut self, _: Span, _: Span, _: syntax::diag::Message) {}
 
     fn warning(&mut self, _: Span, _: String, _: Span) {}
 

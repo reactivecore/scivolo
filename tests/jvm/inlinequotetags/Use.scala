@@ -7,5 +7,8 @@ object inlinequotetags {
     println(Macros.explicit[String])
     println(Macros.pattern[Char])
     println(Macros.nested[Long])
+    println(Macros.healed[String])
+    println(Macros.viaGiven[Char])
+    println(Macros.local[String])
   }
 }

@@ -20,6 +20,19 @@ object Macros {
       Type.show[1e10], Type.show[1.0e-5], Type.show[-0.0], Type.show[4.9e-324], Type.show[1.4e-45f])
     Expr(shown.mkString(" "))
   }
+  def healedImpl[T: Type](using Quotes): Expr[String] = {
+    val e = Lib.healedEmptyOf[T]
+    '{ $e.toString + " " + ${ Expr(Lib.healedListOf[T] + " " + e.show) } }
+  }
+  def givenImpl[T](t: Type[T])(using Quotes): Expr[String] = {
+    given Type[T] = t
+    Expr(Lib.healedListOf[T])
+  }
+  def localImpl[T: Type](using Quotes): Expr[String] =
+    Expr(Lib.localDef[T] + " " + Lib.localGiven[T] + " " + Lib.localClass[T])
+  inline def local[T]: String = ${ localImpl[T] }
+  inline def healed[T]: String = ${ healedImpl[T] }
+  inline def viaGiven[T]: String = ${ givenImpl(Type.of[T]) }
   inline def list[T]: String = ${ listImpl[T] }
   inline def consts: String = ${ constsImpl }
   inline def map[T]: String = ${ mapImpl[T] }

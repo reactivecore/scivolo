@@ -6,11 +6,14 @@
 
 mod evidence;
 mod quotes;
+mod used_types;
 
-use crate::tpd::{TNodeId, TaggedType, Tpd, Tree as T, tagged_type};
-use quotes::Quotes;
-use rustc_hash::FxHashSet;
-use tasty::{Kind, SymbolId, TypeId, Universe};
+pub use evidence::{class_evidence, evidence_type};
+pub use quotes::Quotes;
+pub use used_types::{called, level_zero_types};
+
+use crate::tpd::{TNodeId, TaggedType, Tpd, Tree as T};
+use tasty::{SymbolId, TypeId, Universe};
 
 /// Records the tags of the quotes at level 0 of unit `root` read from TASTy (`Tpd::quote_tags`):
 /// for each abstract type `T` or `p.T` (`tagged_type`) of level 0 a quote's body refers to
@@ -99,14 +102,9 @@ impl Healer<'_> {
         self.evidence.truncate(scope);
     }
 
-    /// The method `t` calls with one type argument, `m[T](arg)` or `m[T]`.
+    /// The method `t` calls with one type argument, `m[T](arg)`.
     fn called(&self, t: TNodeId) -> Option<SymbolId> {
-        let fun = match *self.tpd.tree(t) {
-            T::Apply { fun, .. } => fun,
-            _ => return None,
-        };
-        let T::TypeApply { fun, .. } = *self.tpd.tree(fun) else { return None };
-        self.tpd.sym(fun)
+        called(self.tpd, t)
     }
 
     /// Records the tags of quote `t` applied to its `Quotes` (`'{ e }.apply(quotes)`) on that
@@ -141,55 +139,13 @@ impl Healer<'_> {
         self.record_all(quote, vec![body]);
     }
 
-    /// Records the tags of `quote` of the trees `todo`: the types of their trees, aliases
-    /// dealiased, and the bounds of the type variables they bind.
-    fn record_all(&mut self, quote: TNodeId, mut todo: Vec<TNodeId>) {
-        let (mut defined, mut used, mut seen) = (FxHashSet::default(), Vec::new(), FxHashSet::default());
-        while let Some(t) = todo.pop() {
-            let node = self.tpd.get(t);
-            let mut types: Vec<TypeId> = node.tpe.into_iter().collect();
-            if matches!(node.tree, T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
-                defined.extend(node.sym);
-                let bound = node.sym.filter(|&s| self.u.symbol(s).kind == Kind::Type);
-                types.extend(bound.map(|s| self.u.info(s)));
-            }
-            while let Some(tpe) = types.pop() {
-                let mut aliased = Vec::new();
-                self.u.any_part_mut(tpe, &mut |u, x| {
-                    if let Some(tagged) = tagged_type(u, x)
-                        && !used.iter().any(|t: &TaggedType| t.tpe == tagged.tpe)
-                    {
-                        used.push(tagged);
-                    }
-                    aliased.extend(u.referenced_alias(x));
-                    false
-                });
-                types.extend(aliased.into_iter().filter(|&a| seen.insert(a)));
-            }
-            if self.called(t) != Some(self.quotes.splice) {
-                todo.extend(self.tpd.children(t).iter().rev());
-            }
-        }
-        let used: Vec<TypeId> = used
-            .into_iter()
-            .filter(|t| self.is_level_zero_type(t.sym) && !self.defined_within(t.root, &defined))
-            .map(|t| t.tpe)
-            .collect();
-        let found = |tpe| self.evidence.iter().rev().find(|&&(t, _)| t == tpe).copied();
+    /// Records the tags of `quote` of the trees `todo` (`level_zero_types`).
+    fn record_all(&mut self, quote: TNodeId, todo: Vec<TNodeId>) {
+        let used = level_zero_types(self.u, self.tpd, self.quotes.splice, todo);
+        let found = |t: TaggedType| self.evidence.iter().rev().find(|&&(e, _)| e == t.tpe).copied();
         let tags: Vec<(TypeId, TypeId)> = used.into_iter().filter_map(found).collect();
         if !tags.is_empty() {
             self.tpd.set_quote_tags(quote, tags);
         }
-    }
-
-    /// Whether `s` or an owner of it is among `defined`.
-    fn defined_within(&self, s: SymbolId, defined: &FxHashSet<SymbolId>) -> bool {
-        std::iter::successors(Some(s), |&o| self.u.symbol(o).owner).any(|o| defined.contains(&o))
-    }
-
-    fn is_level_zero_type(&mut self, s: SymbolId) -> bool {
-        matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
-            && !self.u.is_static_symbol(s)
-            && self.u.alias_of(s).is_none()
     }
 }

@@ -15,7 +15,7 @@ use crate::inlining::{
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
-use syntax::diag::{Pass, ReportedAt};
+use syntax::diag::{Message, Pass, ReportedAt};
 use tasty::tags::{INLINE, MACRO};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -240,9 +240,9 @@ impl Host for Typer<'_> {
         self.on_lent(lent, |t| t.macro_vararg(arg, param, meth))
     }
 
-    fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: Message) {
         let noted = if inner.exists() { inner } else { at };
-        self.late.expansions.push(NotedText { at: noted, text: msg.clone() });
+        self.late.expansions.push(NotedText { at: noted, text: msg.text.clone() });
         self.inlined_error_at(at, inner, msg);
     }
 
