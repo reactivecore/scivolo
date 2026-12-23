@@ -18,7 +18,8 @@ impl Typer<'_> {
     /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is
     /// `@unchecked`, also as the selector of the match whose case's pattern this is;
     /// pattern-bound and `@unchecked` arguments count as determined. The GADT bounds of the
-    /// cases being typed do not count, as erasure sees none.
+    /// cases being typed do not count, as erasure sees none. A `span` in another source than the
+    /// unit's gives no position.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
         if self.is_unchecked(p) || self.pattern.unchecked_selector == Some(p) {
@@ -35,8 +36,19 @@ impl Typer<'_> {
         let id =
             MessageId { code: ErrorMessageId::UncheckedTypePattern, kind: "Pattern Match", explained: true };
         let message = Message { text, id: Some(id) };
-        let (start, end, at) = (span.start(), span.end(), span.point());
-        self.late.erasure.conditional_warning_at(Category::Unchecked, start, end, at, message, None);
+        let span = span.without_inlined_call();
+        let erasure = &mut self.late.erasure;
+        match span.exists() && !span.is_in_other_source() {
+            true => erasure.conditional_warning_at(
+                Category::Unchecked,
+                span.start(),
+                span.end(),
+                span.point(),
+                message,
+                None,
+            ),
+            false => erasure.conditional_warning_unpositioned(Category::Unchecked, message),
+        }
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,

@@ -4,6 +4,7 @@ use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
+use syntax::ast::Span;
 use syntax::source::Offset;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -11,7 +12,9 @@ impl Typer<'_> {
     /// Reports type application `t` of `owner` if it is `x.isInstanceOf[T]` with `Singleton`,
     /// `Null` or `Nothing` in `T` (see `untestable_class`), and warns if `x` cannot be tested for
     /// `T` at runtime (see `warn_unchecked_type_test`), outside inline methods, as erasure does.
-    pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId) {
+    /// A test in code from another source is reported at `call`, the outermost inline call around
+    /// it in the unit, or unpositioned (dotty's `SourcePosition.nonInlined`).
+    pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId, call: Span) {
         let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
         let any = self.u.defn().any;
         let is_test = self.tpd.sym(fun).is_some_and(|f| {
@@ -27,12 +30,14 @@ impl Typer<'_> {
             && !self.is_unchecked_selector(qualifier)
         {
             let x = self.tpd.tpe(qualifier);
-            let at = self.tpd.span(qualifier);
+            let at = in_unit(self.tpd.span(qualifier), call);
             self.warn_unchecked_type_test(Pt::Type(x), tested, at);
         }
         if let Some(c) = self.untestable_class(tested) {
-            let span = self.tpd.span(t);
-            self.report_untestable(c, (span.start(), span.end(), span.point()));
+            match in_unit(self.tpd.span(t), call) {
+                span if span.exists() => self.report_untestable(c, (span.start(), span.end(), span.point())),
+                _ => self.late.erasure.error_unpositioned(self.untestable_message(c)),
+            }
         }
     }
 
@@ -50,8 +55,12 @@ impl Typer<'_> {
 
     /// Reports class `c` used in a runtime type test at `(start, end, point)`.
     pub fn report_untestable(&mut self, c: SymbolId, (start, end, point): (Offset, Offset, Offset)) {
-        let msg = format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c));
+        let msg = self.untestable_message(c);
         self.late.erasure.error_at(start, end, point, msg);
+    }
+
+    fn untestable_message(&self, c: SymbolId) -> String {
+        format!("{} cannot be used in runtime type tests", self.syms.described(self.u, c))
     }
 
     /// Whether `t` is a class type, possibly applied, without wildcard arguments.
@@ -102,4 +111,10 @@ impl Typer<'_> {
             _ => None,
         }
     }
+}
+
+/// `at`, or `call` where `at` is in another source than the unit.
+fn in_unit(at: Span, call: Span) -> Span {
+    let at = at.without_inlined_call();
+    if at.is_in_other_source() { call } else { at }
 }

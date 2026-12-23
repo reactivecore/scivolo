@@ -36,6 +36,7 @@
 use crate::{ApiKind, ClassApi};
 use lower::FileRefusal;
 use std::path::{Path, PathBuf};
+use syntax::ast::span::MAX_SOURCE_LEN;
 use syntax::diag::{Diagnostic, Level};
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
@@ -146,7 +147,7 @@ fn problem(out: &mut String, run: &Run, sources: &Sources, d: &Diagnostic) {
         Level::Info => "info",
     };
     let code = d.id.map_or_else(String::new, |id| id.code.to_string());
-    let Some(offset) = d.offset else {
+    let Some(offset) = d.offset.filter(|&o| (o as usize) < MAX_SOURCE_LEN) else {
         return record(out, &[PROBLEM, severity, "", "", "", "", "", &code, &d.message]);
     };
     let (file, at) = sources.locate(offset);

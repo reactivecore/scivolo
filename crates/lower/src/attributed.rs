@@ -1,6 +1,7 @@
 //! Refusals of a unit attributed to its source files, and positions as refusals print them.
 
 use crate::Refusal;
+use syntax::ast::span::MAX_SOURCE_LEN;
 use syntax::diag::{Diagnostic, Diagnostics, Level};
 use syntax::source::{Offset, SourceFile, Sources};
 
@@ -52,7 +53,8 @@ pub fn refusal(what: &str, diags: &Diagnostics, sources: &Sources) -> Refusal {
     let shown = diags.unique().into_iter().filter(|d| d.level == Level::Error);
     let items: Vec<Diagnostic> = shown.cloned().collect();
     let listed = items.iter().map(|d| {
-        let at = d.offset.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
+        let located = d.offset.filter(|&o| (o as usize) < MAX_SOURCE_LEN);
+        let at = located.map_or_else(String::new, |o| format!("{}: ", position(sources, o)));
         format!("\n  {at}{}", d.message)
     });
     let what = format!("{what}:{}", listed.collect::<String>());
