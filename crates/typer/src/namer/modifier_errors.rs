@@ -70,7 +70,7 @@ impl Typer<'_> {
     /// - `transparent` on a method that is not inline, a type, an object or a final class;
     /// - `abstract`, `sealed` or `open` on a definition other than a class (E063);
     /// - `abstract override` outside a trait (E064), a final trait (E065);
-    /// - no body outside a class (E067), or with `private` or `final` (E060);
+    /// - no body outside a class (E067), or with `private` or `final` (E060), but `@native`;
     /// - `inline` on a class, type, object or variable and `lazy` on a method (E156);
     /// - `erased` on a definition other than a strict value (E218);
     /// - `inline` on a parameter of a class (E118), `implicit` on a type or trait (E062);
@@ -99,7 +99,9 @@ impl Typer<'_> {
         }
         self.check_transparent(at, d);
         self.check_class_modifiers(at, d);
-        self.check_declared_modifiers(at, d);
+        if !self.written_native(tree) {
+            self.check_declared_modifiers(at, d);
+        }
         self.check_applicable(tree, d);
         self.check_combinations(at, d);
     }

@@ -1,4 +1,7 @@
 n public native
 p public native
 plain public
+o public static
+o public native
+h private native
 UnsatisfiedLinkError

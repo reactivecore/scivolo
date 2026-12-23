@@ -5,11 +5,21 @@ class Natives:
   @native protected def p(x: Long): String
   def plain(): Int = 1
 
+object Natives:
+  @native def o(): Int
+
+class Hidden:
+  @native private def h(): Unit
+
 object nativemethods:
+  def show(c: Class[?], name: String): Unit =
+    val m = c.getDeclaredMethods.find(_.getName == name).get
+    println(s"$name ${Modifier.toString(m.getModifiers)}")
+
   def main(args: Array[String]): Unit =
-    for name <- List("n", "p", "plain") do
-      val m = classOf[Natives].getDeclaredMethods.find(_.getName == name).get
-      println(s"$name ${Modifier.toString(m.getModifiers)}")
+    List("n", "p", "plain", "o").foreach(show(classOf[Natives], _))
+    show(Natives.getClass, "o")
+    show(classOf[Hidden], "h")
     val failed =
       try { new Natives().n(); "no error" }
       catch case e: UnsatisfiedLinkError => "UnsatisfiedLinkError"

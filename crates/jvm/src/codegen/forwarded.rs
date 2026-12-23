@@ -10,6 +10,7 @@ use names::name_kinds;
 use names::name_order::{NameKey, name_key};
 use std::collections::HashSet;
 use syntax::names::Names;
+use tasty::defn::NATIVE_ANNOT;
 use tasty::tags::{
     FIELDaccessor, INLINE, MACRO, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, STATIC,
 };
@@ -122,7 +123,7 @@ impl Gen<'_, '_> {
         s.tree.is_none() && s.owner.is_some_and(made_in)
     }
 
-    /// Tells whether a forwarder calls member method `m`: neither deferred, a constructor, private,
+    /// Tells whether a forwarder calls member method `m`: neither deferred but `@native`, a constructor, private,
     /// protected, Java package-private, static, a macro, inline, erased, lifted, nor, but on
     /// Scala.js, of an expanded name (a trait setter's name is not one, though the name of its
     /// value may be).
@@ -135,7 +136,7 @@ impl Gen<'_, '_> {
         let package_private = s.flags.has(PRIVATEqualified) && self.l.u.is_java_defined(m);
         let excluded = excluded.iter().any(|&f| s.flags.has(f)) || expanded || package_private;
         !excluded
-            && !forwarders::is_deferred(self.l, m)
+            && (!forwarders::is_deferred(self.l, m) || self.l.u.is_annotated(m, NATIVE_ANNOT))
             && !self.l.u.is_constructor(m)
             && !lower::is_erased(self.l.u, m)
             && !self.l.is_lifted(m)

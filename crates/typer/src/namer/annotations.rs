@@ -13,7 +13,6 @@ use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Tree};
-use tasty::defn::NATIVE_ANNOT;
 use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -41,7 +40,7 @@ impl Typer<'_> {
                 continue;
             };
             let name = self.u.full_name(class);
-            if name == NATIVE_ANNOT && !self.check_native(sym, tree, annot) {
+            if !self.check_native(sym, tree, annot, &name) {
                 continue;
             }
             self.check_java_annotation_args(annot, class);
