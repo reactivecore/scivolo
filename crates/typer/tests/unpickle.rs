@@ -169,7 +169,7 @@ fn pattern_type_variables_of_closures_are_owned_by_the_innermost_closure() {
 }
 
 /// `legacy.CipherOps.blockSize` names `javax.crypto.Cipher`, which javalib lacks, and is left
-/// out; `legacy.Givens.random`, a given naming `java.security.SecureRandom`, refuses its file.
+/// out; `legacy.Givens.random`, a given naming `java.security.KeyStore`, refuses its file.
 #[test]
 fn only_a_member_that_can_be_left_out_is_left_out() {
     let Some((mut u, _)) = with_jar("tests/macros/lib/legacy33.jar") else { return };

@@ -283,6 +283,13 @@ fn extern_runtime_overloads_convert_their_arguments_as_their_bodies() {
 }
 
 #[test]
+fn uuids_and_secure_randoms_read_the_os() {
+    let (dir, bin) = build_sources("securerandom");
+    let expected = std::fs::read_to_string(dir.join("securerandom.check")).expect("the .check file");
+    assert_eq!(run_bin(&bin, &[]), expected);
+}
+
+#[test]
 fn the_unwind_procedure_name_lookup_links() {
     let (dir, bin) = build_sources("unwindprocname");
     let expected = std::fs::read_to_string(dir.join("unwindprocname.check")).expect("the .check file");

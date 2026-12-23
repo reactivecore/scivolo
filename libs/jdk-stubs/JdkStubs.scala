@@ -238,9 +238,6 @@ package java.time.temporal {
 }
 
 package java.security {
-  class SecureRandom extends java.util.Random {
-    override def nextBytes(bytes: Array[Byte]): Unit = ()
-  }
   trait PrivilegedAction[T] { def run(): T }
   trait PrivilegedExceptionAction[T] { def run(): T }
   class PrivilegedActionException extends Exception { def getException(): Exception = null }

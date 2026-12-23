@@ -162,6 +162,12 @@ fn stackalloc_allocates_at_least_its_computed_size() {
     );
 }
 
+#[test]
+fn uuids_and_secure_randoms_read_the_os() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(&root.join("tests/aot"), "secure-random-cache", &[("securerandom", "securerandom")]);
+}
+
 /// Requires no `failures` of `programs`.
 fn prints_the_checks(dir: &Path, cache: &str, programs: &[(&str, &str)]) {
     let failures = failures(dir, cache, programs).unwrap_or_default();

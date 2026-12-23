@@ -14,13 +14,13 @@ class Plain:
   def make(): Object = "plain"
 
 class Maker extends Plain:
-  override def make(): java.security.SecureRandom = null
+  override def make(): java.security.KeyStore = null
 
 class Keyed:
-  val random: java.security.SecureRandom = { Made.count += 1; null }
+  val random: java.security.KeyStore = { Made.count += 1; null }
 
 class Givens:
-  given random(using n: Int): java.security.SecureRandom = null
+  given random(using n: Int): java.security.KeyStore = null
 
 object Sealing:
   inline def size: Int = ${ sizeImpl }

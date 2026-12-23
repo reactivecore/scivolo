@@ -1,0 +1,10 @@
+36 4 true
+NativePRNG true
+true
+5 0 true
+NativePRNGBlocking
+sha1prng
+NoSuch SecureRandom not available
+NativePRNG | Blocking | NonBlocking | SecureRandom | Hash_DRBG,SHA-256,128,reseed_only
+SHA1PRNG seeded before its first use (repeatable output)
+true
