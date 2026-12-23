@@ -870,6 +870,110 @@ object M:
     }
 }
 
+/// Inline methods of another file of the run whose bodies hold quotes, one with a quote in a
+/// splice, at offsets beyond the end of the file of the macro implementations that call them: the
+/// implementations, read from their TASTy, keep the quotes in the inline methods' source, and the
+/// program prints dotty's output, the quote's position that of the macro call (#1305).
+#[test]
+fn quotes_inlined_from_another_file_of_the_run_keep_their_source() {
+    let pad =
+        "// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
+    let m = format!("import scala.quoted.*\n{}{M_BODY}", pad.repeat(4));
+    let sources = [("M.scala", m.as_str()), ("U.scala", U_IMPLS), ("Use.scala", U_USE)];
+    let expected =
+        "(scala.collection.immutable.List[scala.Int],scala.List.apply[scala.Int](1),Use.scala:0:78)\n";
+    compiles_and_prints("samerunmacro-inlined-quotes", &sources, expected);
+}
+
+/// The inline methods with quotes of `quotes_inlined_from_another_file_of_the_run_keep_their_source`.
+const M_BODY: &str = "object M {
+  transparent inline def direct(inline x: Any)(using q: Quotes): String =
+    Type.show[List[Int]]
+  inline def nested(using Quotes): String =
+    '{ List(${ val one = '{ 1 }; one }) }.show
+  inline def where(using q: Quotes): String =
+    import q.reflect.*
+    val p = '{ 1 }.asTerm.pos
+    s\"${p.sourceFile.name}:${p.startLine}:${p.startColumn}\"
+}
+";
+
+/// The macros whose implementations call the methods of [`M_BODY`].
+const U_IMPLS: &str = "import scala.quoted.*
+object N {
+  def impl(using Quotes): Expr[String] = Expr(M.direct(0))
+  inline def name: String = ${ impl }
+  def nestedImpl(using Quotes): Expr[String] = Expr(M.nested)
+  inline def nested: String = ${ nestedImpl }
+  def whereImpl(using Quotes): Expr[String] = Expr(M.where)
+  inline def where: String = ${ whereImpl }
+}
+";
+
+/// Calls the macros of [`U_IMPLS`].
+const U_USE: &str =
+    "object Use { def main(args: Array[String]): Unit = println((N.name, N.nested, N.where)) }\n";
+
+/// Quotes of an inline method that inlines one of a third file, its argument a quote, read by a
+/// macro implementation from its TASTy: the argument lies in the source of the calling method,
+/// not the called one; the spans lie inside the file of the implementation (`K`, `M`) or past its
+/// end (`FarK`, `FarM`), where they are on its last line. The program prints dotty's output.
+#[test]
+fn nested_inlined_quotes_keep_the_sources_of_their_parts() {
+    let pad = format!("// {}\n", "0".repeat(90)).repeat(12);
+    let far = |text: &str| text.replacen('\n', &format!("\n{pad}"), 1).replace("object ", "object Far");
+    let (far_k, far_m) = (far(NEST_K), far(NEST_M).replace("K.k", "FarK.k"));
+    let sources = [
+        ("K.scala", NEST_K),
+        ("M.scala", NEST_M),
+        ("FarK.scala", far_k.as_str()),
+        ("FarM.scala", far_m.as_str()),
+        ("U.scala", NEST_IMPLS),
+        ("Use.scala", NEST_USE),
+    ];
+    let expected = "K.scala:3:13 7@M.scala:3:18 3@M.scala:3:22 2@K.scala:3:22\n\
+        FarK.scala:17:467 7@FarM.scala:17:475 3@FarM.scala:17:479 2@FarK.scala:17:476\n";
+    compiles_and_prints("samerunmacro-nested-quote-sources", &sources, expected);
+}
+
+/// The inner inline method of `nested_inlined_quotes_keep_the_sources_of_their_parts`.
+const NEST_K: &str = "import scala.quoted.*
+object K {
+  inline def k(e: Expr[Int])(using Quotes): Expr[List[Int]] = '{ List($e, 2) }
+}
+";
+
+/// The outer inline method of `nested_inlined_quotes_keep_the_sources_of_their_parts`.
+const NEST_M: &str = "import scala.quoted.*
+object M {
+  inline def m(e: Expr[Int])(using Quotes): Expr[List[Int]] = K.k('{ $e + 3 })
+}
+";
+
+/// The macros printing the positions of the quotes of [`NEST_M`] and its far copy.
+const NEST_IMPLS: &str = "import scala.quoted.*
+object N {
+  def lits(using q: Quotes)(e: Expr[Any]): String =
+    import q.reflect.*
+    def at(t: Tree): String = s\"${t.pos.sourceFile.name}:${t.pos.startLine}:${t.pos.startColumn}\"
+    val out = scala.collection.mutable.ListBuffer(at(e.asTerm))
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case Literal(c) => out += s\"${c.value}@${at(t)}\"; case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(e.asTerm)(Symbol.spliceOwner)
+    out.mkString(\" \")
+  def nearImpl(using Quotes): Expr[String] = Expr(lits(M.m('{ 7 })))
+  inline def near: String = ${ nearImpl }
+  def farImpl(using Quotes): Expr[String] = Expr(lits(FarM.m('{ 7 })))
+  inline def far: String = ${ farImpl }
+}
+";
+
+/// Calls the macros of [`NEST_IMPLS`].
+const NEST_USE: &str =
+    "object Use { def main(args: Array[String]): Unit = { println(N.near); println(N.far) } }\n";
+
 /// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
 /// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
 /// placed twice in an expansion runs twice (#1267).

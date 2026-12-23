@@ -66,8 +66,11 @@ fn pickle_all(l: &mut Lower, root: TNodeId, owner: SymbolId, at: &Place) -> Resu
         if matches!(l.tpd.tree(t), Tree::DefDef { .. }) && l.tpd.sym(t).is_some_and(|s| has(l.u, s, INLINE)) {
             return Walk::Skip;
         }
-        if let Some((inner, parts)) = at.of_expansion(l, t) {
-            result = parts.into_iter().try_for_each(|p| pickle_all(l, p, owner, &inner));
+        if let Some((inner, expansion)) = at.of_expansion(l, t) {
+            let Tree::Inlined { bindings, .. } = *l.tpd.tree(t) else { return Walk::Children };
+            let bindings = l.tpd.items(bindings).to_vec();
+            let done = bindings.into_iter().try_for_each(|b| pickle_all(l, b, owner, at));
+            result = done.and_then(|()| pickle_all(l, expansion, owner, &inner));
             return if result.is_ok() { Walk::Skip } else { Walk::Stop };
         }
         let done = match (quoted(l, t), type_quotes::quoted(l, t)) {
