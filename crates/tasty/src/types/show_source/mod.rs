@@ -6,6 +6,7 @@
 
 mod annotated;
 mod binders;
+mod constants;
 mod highlight;
 mod paths;
 mod refinements;
@@ -16,7 +17,6 @@ pub use highlight::Highlight;
 use super::{Binder, NO_TYPE, NameId, Type, TypeId};
 use crate::Universe;
 use crate::tags::INFIX;
-use crate::view::{Const, constant};
 use names::nme;
 
 /// `NoType` as `Printer.TypeReprStructure` shows it.
@@ -64,21 +64,7 @@ impl SourcePrinter<'_> {
     fn print(&mut self, t: TypeId) -> Shown {
         match *self.u.ty(t) {
             Type::Constant(tag, bits) => {
-                let text = match constant(tag, bits) {
-                    Some(Const::Int(n)) => n.to_string(),
-                    Some(Const::Byte(n)) => n.to_string(),
-                    Some(Const::Short(n)) => n.to_string(),
-                    Some(Const::Char(c)) => {
-                        let mut text = String::from("'");
-                        annotated::escape(&mut text, c);
-                        text + "'"
-                    }
-                    Some(Const::Long(n)) => format!("{n}L"),
-                    Some(Const::Bool(b)) => b.to_string(),
-                    Some(Const::Null) => "null".into(),
-                    Some(Const::Unit) => "()".into(),
-                    _ => return Err(REFUSED),
-                };
+                let text = constants::constant_text(tag, bits).ok_or(REFUSED)?;
                 self.paint(Highlight::Literal, &text);
             }
             Type::Str(s) => {

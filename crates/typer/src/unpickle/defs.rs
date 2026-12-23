@@ -10,17 +10,18 @@ use tasty::tags::*;
 use tasty::{Kind, NodeId, SymbolId, View, view};
 
 impl Unpickler<'_> {
-    /// The definition of the inline method at `id`.
+    /// The definition of the inline method at `id`, with the tags of its quotes.
     pub fn inline_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
         if !matches!(view(self.ast(), id), View::DefDef { .. }) {
             return Err("inline method of another kind");
         }
         let def = self.def_def(id, self.meth)?;
         self.read_local_annotations();
-        match self.tpd.tree(def) {
-            T::DefDef { rhs: Some(_), .. } => Ok(def),
-            _ => Err("inline method without a body"),
-        }
+        let T::DefDef { rhs: Some(_), .. } = self.tpd.tree(def) else {
+            return Err("inline method without a body");
+        };
+        super::heal::member_quote_tags(self.u, self.tpd, def, self.meth);
+        Ok(def)
     }
 
     /// The definition of the value or method at `id`.

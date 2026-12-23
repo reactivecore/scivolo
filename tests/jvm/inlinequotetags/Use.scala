@@ -1,0 +1,11 @@
+object inlinequotetags {
+  def main(args: Array[String]): Unit = {
+    println(Macros.list[String])
+    println(Macros.map[Int])
+    println(Macros.empty[Boolean])
+    println(Macros.consts)
+    println(Macros.explicit[String])
+    println(Macros.pattern[Char])
+    println(Macros.nested[Long])
+  }
+}
