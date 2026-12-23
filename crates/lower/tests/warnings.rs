@@ -427,7 +427,12 @@ object O {
   def b(x: Any) = (x: @unchecked).isInstanceOf[List[String]]
   def foo[T](x: C[T]) = x match { case _: D[T] => 1; case _: C[Int] => 2 }
   def again(from: Iterator[Int]): Boolean = from.isInstanceOf[Iterable[?]]
+  type AnyC[X] = Any
+  def co(x: Any) = x.isInstanceOf[Ops[?, AnyC, ?]]
+  def inv(x: Any) = x.isInstanceOf[Inv[?, AnyC, ?]]
 }
+trait Ops[+A, +CC[_], +C]
+trait Inv[A, CC[_], C]
 ";
     let warned = |what: &str, why: &str| {
         format!("the type test for {what} cannot be checked at runtime because {why}")
@@ -440,6 +445,7 @@ object O {
             (4, warned("List[String]", "its type arguments can't be determined from Any")),
             (6, warned("D[T]", "its type arguments can't be determined from C[T]")),
             (6, warned("C[Int]", "its type arguments can't be determined from C[T]")),
+            (10, warned("Inv[?, O.AnyC, ?]", "its type arguments can't be determined from Any")),
         ]
     );
 }
