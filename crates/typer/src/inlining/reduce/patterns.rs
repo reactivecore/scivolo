@@ -141,7 +141,7 @@ impl Reducer<'_, '_> {
         if !synthetic || !self.i.u.is_subtype(scrut, param) {
             return Ok(false);
         }
-        let at = Span::at(self.i.call_span.point());
+        let at = Span::at(self.i.call_span().point());
         let mut selectors = Vec::new();
         for a in self.param_accessors(cls) {
             let qual = self.reference(scrut, at)?;

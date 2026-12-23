@@ -974,6 +974,81 @@ object N {
 const NEST_USE: &str =
     "object Use { def main(args: Array[String]): Unit = { println(N.near); println(N.far) } }\n";
 
+/// An inline method of a quote holding a `2`.
+const REPORT_QUOTE: &str = "import scala.quoted.*
+object M {
+  inline def w(using Quotes): Expr[List[Int]] = '{ List(1, 2) }
+}
+";
+
+/// Macros warning at the `2` of the quote of `REPORT_QUOTE` and at their argument.
+const REPORT_MACROS: &str = "import scala.quoted.*
+object N {
+  def impl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    var at: Option[Position] = None
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case Literal(IntConstant(2)) => at = Some(t.pos); case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(M.w.asTerm)(Symbol.spliceOwner)
+    report.warning(\"here\", at.get)
+    Expr(\"ok\")
+  inline def where: String = ${ impl }
+  def argImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    report.warning(\"arg\", x.asTerm.pos)
+    x
+  inline def arg(inline x: Int): Int = ${ argImpl('x) }
+}
+";
+
+/// A macro warning at a tree of a quote of an inline method of another file, or at an argument in
+/// the body of an inline method, warns at the outermost inline call, as dotty's (#1320).
+#[test]
+fn reports_inside_quotes_of_other_files_are_at_the_inline_call() {
+    let use_ = "object Use {
+  inline def a: Int = N.arg(41 + 1)
+  def main(args: Array[String]): Unit = println((N.where, a))
+}
+";
+    let sources = [("M.scala", REPORT_QUOTE), ("U.scala", REPORT_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-report-in-quote", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    for at in ["warning: ", "Use.scala:3:51: here", "Use.scala:3:58: arg"] {
+        assert!(stderr.contains(at), "{stderr}");
+    }
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(ok,42)\n");
+    }
+}
+
+/// A macro warning moved to the outermost inline call is silenced by a `@nowarn` around its
+/// position in the file or around an inline call around it in that file, not by one around the
+/// call alone when the position is in another file's quote; it hides a later warning at that
+/// position, as dotty's (#1320).
+#[test]
+fn nowarn_silences_reports_in_inlined_code_as_dotty() {
+    let use_ = "import scala.annotation.nowarn
+object Use {
+  inline def b: Int = N.arg(1 + 1)
+  @nowarn inline def a: Int = N.arg(41 + 1)
+  @nowarn inline def c: Int = b
+  @nowarn def d: Int = b
+  @nowarn def e: String = N.where
+  def g: String = N.where
+  def main(args: Array[String]): Unit = println((a, c, d, e, g))
+}
+";
+    let sources = [("M.scala", REPORT_QUOTE), ("U.scala", REPORT_MACROS), ("Use.scala", use_)];
+    let (_, run) = compile_sources("samerunmacro-report-nowarn", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:7:28: here"), "{stderr}");
+    assert!(!stderr.contains(": arg") && !stderr.contains("Use.scala:8"), "{stderr}");
+}
+
 /// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
 /// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
 /// placed twice in an expansion runs twice (#1267).

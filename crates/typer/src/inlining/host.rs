@@ -117,8 +117,10 @@ pub trait Host {
     ) -> TNodeId;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
     fn inlined_error(&mut self, at: Span, inner: Span, msg: Message);
-    /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`.
-    fn warning(&mut self, at: Span, msg: String, call: Span);
+    /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`; a
+    /// `@nowarn` silences it by enclosing one of `nowarn_at` if given, else `at`. The first of
+    /// `nowarn_at`, the position in inlined code, hides later diagnostics there.
+    fn warning(&mut self, at: Span, msg: String, call: Span, nowarn_at: Option<&[Span]>);
     /// Whether an error has been reported.
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
@@ -345,15 +347,29 @@ impl Inlining<'_> {
         self.host.error(at, msg);
     }
 
-    /// Reports the errors and warnings `reports` of a macro.
+    /// Reports the errors and warnings `reports` of a macro; one at a position outside the
+    /// outermost inline call, in inlined code, at that call (dotty's `SourcePosition.nonInlined`),
+    /// silenced by a `@nowarn` around that position, or around a call around it in its file. One
+    /// in the code of `typeChecks` stays where it is.
     pub fn report(&mut self, reports: Reports) {
+        let call = self.outermost_span;
         for (level, at, msg) in reports {
+            let inside = call.without_inlined_call().contains(at.without_inlined_call());
+            let moved = at.is_in_other_source() || !inside;
+            let inlined = self.depth > 0 && call.exists() && !call.is_in_other_source() && moved;
+            let shown = if inlined { call } else { at };
             match level {
                 Level::Error => {
                     self.count_speculative_error();
-                    self.host.error(at, msg);
+                    self.host.error(shown, msg);
                 }
-                Level::Warning | Level::Info => self.host.warning(at, msg, self.outermost_span),
+                Level::Warning | Level::Info => {
+                    let in_file =
+                        !at.is_in_other_source() && self.host.file_of(at) == self.host.file_of(call);
+                    let calls = self.typer_calls.iter().map(|&(s, _)| s).chain(self.calls.iter().copied());
+                    let stack: Vec<Span> = std::iter::once(at).chain(calls.filter(|_| in_file)).collect();
+                    self.host.warning(shown, msg, call, inlined.then_some(&stack));
+                }
             }
         }
     }
