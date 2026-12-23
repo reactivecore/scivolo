@@ -26,6 +26,21 @@ class Local(p: AnyRef):
       case _ => "-"
     g(Nil) + g(None)
 
+class Over(val p: AnyRef, s: Any):
+  val r = s match
+    case _: p.type => "r"
+    case _ => "-"
+  val f = (x: Any) => x match
+    case _: p.type => "f"
+    case _ => "-"
+  val pf: PartialFunction[Any, String] = { case _: p.type => "pf" }
+  def m(x: Any) = x match
+    case _: p.type => "m"
+    case _ => "-"
+
+class Overriding(a: AnyRef) extends Over(a, a):
+  override val p: AnyRef = Nil
+
 object Superargparams:
   def fields(c: Class[?]): String = c.getDeclaredFields.map(_.getName).sorted.mkString(",")
 
@@ -36,6 +51,8 @@ object Superargparams:
     val m = new InMethod(Nil)
     println((m.t("s"), m.t(1), m.t(Nil)))
     println(new Local(Nil).r)
+    val o = new Overriding(None)
+    println((o.r, o.f(None), o.f(Nil), o.pf.isDefinedAt(None), o.pf.isDefinedAt(Nil), o.m(None), o.m(Nil)))
     println(fields(classOf[Pinned]))
     println(fields(classOf[Ctor]))
     println(fields(classOf[InMethod]))

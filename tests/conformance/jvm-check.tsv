@@ -412,7 +412,7 @@ jvm/summonfromfailing	same
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
-jvm/superargparams	differ	Ctor.class	line of the getter of a value initialized by a match (cosmetic, #1306)
+jvm/superargparams	differ	Ctor.class Over$$anon$2.class Over.class	line of the getter of a value initialized by a match (cosmetic, #1306); singleton pattern of a partial function (cosmetic, #1312)
 jvm/syncvalue	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
