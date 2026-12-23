@@ -353,12 +353,14 @@ impl Inlining<'_> {
 
     /// Reports the errors and warnings `reports` of a macro; one at a position outside the
     /// outermost inline call, in inlined code, at that call (dotty's `SourcePosition.nonInlined`),
-    /// silenced by a `@nowarn` around that position, or around a call around it in its file.
+    /// silenced by a `@nowarn` around that position, or around a call around it in its file. One
+    /// in the code of `typeChecks` stays where it is.
     pub fn report(&mut self, reports: Reports) {
         let call = self.outermost_span;
         for (level, at, msg) in reports {
             let inside = call.without_inlined_call().contains(at.without_inlined_call());
-            let inlined = self.depth > 0 && call.exists() && (at.is_in_other_source() || !inside);
+            let moved = at.is_in_other_source() || !inside;
+            let inlined = self.depth > 0 && call.exists() && !call.is_in_other_source() && moved;
             let shown = if inlined { call } else { at };
             match level {
                 Level::Error => {
