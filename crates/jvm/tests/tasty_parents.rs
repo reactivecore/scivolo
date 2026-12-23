@@ -265,3 +265,11 @@ fn lambdas_implement_inlined_local_traits() {
 fn lambdas_implement_library_traits_with_super_accessors() {
     runs_against_tasty("tastysamsuper", "Main");
 }
+
+/// A curried library method whose second clause selects a higher-kinded alias refinement of its
+/// first parameter, `(t: T1 { type F[x] = List[x] })(x: t.F[Int])`, takes `List[Int]`, also of a
+/// value class, by name, of a contravariant alias and nested ten times (#1315).
+#[test]
+fn clauses_selecting_higher_kinded_alias_refinements_of_tasty_parameters_take_the_alias() {
+    runs_against_tasty("dependenthkaliases", "dependenthkaliases");
+}
