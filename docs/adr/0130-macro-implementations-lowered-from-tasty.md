@@ -55,6 +55,10 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   NIR, so an expansion that runs the class's code misses it, a `NoClassDefFoundError` that
   suspends the calling file as dotty's `Interpreter.suspendOnMissing` does. Any other file has
   no outline, and its classes stay missing.
+- **Classes of earlier runs**: a later run's typer reads the classes an earlier run compiled from
+  the TASTy it wrote, with projections `C#A` to an alias of class type `C` reduced to the alias,
+  as dotty's suspended run sees the symbols typed from source (`reduceProjection`); class path
+  TASTy keeps them, as dotty's `TreeUnpickler.makeSelect` does (#1062).
 - **Lazy VM**: `scivolo-jvm` starts the macro VM on the first macro call, with or without
   `--macro-cp`, whose NIR comes first and is preferred; a compile without macro calls starts none.
 - Scripts, the REPL and AOT type against the library image only: no JVM-only jar reaches their
@@ -79,6 +83,9 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
 - Classes of suspended files as placeholders the unpickler makes from the signatures it reads:
   rejected, member types beyond the erased signature, extractors and quotes need the real
   declarations.
+- The earlier runs' typed symbols kept for the later runs: rejected, each run types in a new
+  universe; their TASTy differs from the typed symbols only where dotty's unpickler skips a
+  reduction the typer makes.
 - NIR of the run's classes lowered in the run that typed them, as `scivolo-aot` has it: rejected,
   that universe has the JVM's view of the library, not Scala Native's (ADR 0112).
 

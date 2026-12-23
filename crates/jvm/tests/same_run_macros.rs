@@ -1469,3 +1469,35 @@ object Use:
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(String::from_utf8_lossy(&run.stdout), "made\n");
 }
+
+const PROJECTION_MAC: &str = "package lib
+import scala.quoted.*
+class C:
+  type Pair[X] = (X, X)
+class D:
+  def k(c: C#Pair[Int]): Unit = ()
+object M:
+  inline def probe: String = ${ probeImpl }
+  def probeImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val d = TypeRepr.of[D]
+    Expr(d.memberType(d.typeSymbol.methodMember(\"k\").head).show)
+";
+
+const PROJECTION_USE: &str = "object Use { def main(args: Array[String]): Unit = println(lib.M.probe) }\n";
+
+/// A macro shows the type of a parameter declared with a projection to an alias of a class: in
+/// the run that typed its source, the declaration the suspended file reads has the alias's
+/// right-hand side; from the class path the projection stays; both as with dotty (#1062).
+#[test]
+fn projections_of_the_run_are_reduced_and_those_of_the_class_path_kept() {
+    let sources = [("P.scala", PROJECTION_MAC), ("Use.scala", PROJECTION_USE)];
+    let one_run = "(c: scala.Tuple2[scala.Int, scala.Int])scala.Unit\n";
+    compiles_and_prints("samerunmacro-projection", &sources, one_run);
+
+    let (dir, run) = compile_against("samerunmacro-projection-cp", PROJECTION_MAC, PROJECTION_USE);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(c: lib.C#Pair[scala.Int])scala.Unit\n");
+    }
+}
