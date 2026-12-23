@@ -258,3 +258,9 @@ fn lambdas_implement_inlined_local_traits() {
 fn lambdas_implement_library_traits_with_super_accessors() {
     runs_against_tasty("tastysamsuper", "Main");
 }
+
+/// Implicits `private[lib]` in package `org.lib.util` are no candidates outside `org.lib` (#1311).
+#[test]
+fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
+    runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
+}
