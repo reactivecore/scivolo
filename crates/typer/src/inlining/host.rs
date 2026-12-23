@@ -161,7 +161,7 @@ pub trait Host {
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId);
-    /// Reports two members of one of `classes`, defined by the expansion of the macro call at
+    /// Reports two members of one of `classes`, defined by the expansion of the inline call at
     /// `at`, that clash after erasure (E120).
     fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _at: Span) {}
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).

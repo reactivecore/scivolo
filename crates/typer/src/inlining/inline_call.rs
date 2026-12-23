@@ -23,6 +23,9 @@ impl Inlining<'_> {
         self.lift_bindings(call, &mut lifted, None);
         let expanded = self.recorded_expansion(call, def, |i| i.expand_call(call, def, owner));
         let expanded = expanded.map_err(|e| self.at_call(e, span))?;
+        if self.depth == 0 {
+            self.check_expanded_classes(expanded);
+        }
         if lifted.is_empty() {
             return Ok(expanded);
         }

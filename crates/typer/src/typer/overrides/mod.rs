@@ -80,10 +80,10 @@ impl Typer<'_> {
         OverrideChecks { cls, span, site, bases }.run(self);
     }
 
-    /// Reports two members of class `cls`, defined by the macro expansion at `span`, that clash
+    /// Reports two members of class `cls`, defined by the inline expansion at `span`, that clash
     /// after erasure (E120), at once, as dotty's `ElimErasedValueType` checks the classes of
-    /// expansions, as for a quoted `class Box { def f(a: V); def f(a: (Int, String)) }` with `V`
-    /// spliced as `(Int, String)`.
+    /// expansions, as for a local `class Box { def f(a: V); def f(a: (Int, String)) }` of an
+    /// inline method or a quote with `V` bound to `(Int, String)`.
     pub fn check_expanded_name_clashes(&mut self, cls: SymbolId, span: Span) {
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
