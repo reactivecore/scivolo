@@ -127,6 +127,7 @@ mod owners;
 mod package_objects;
 mod package_order;
 mod param_forwarding;
+mod param_singletons;
 mod parent_calls;
 mod patmat;
 mod pickle_quotes;

@@ -412,6 +412,7 @@ jvm/summonfromfailing	same
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
+jvm/superargparams	differ	Ctor.class	line of the getter of a value initialized by a match (cosmetic, #1306)
 jvm/syncvalue	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
@@ -877,7 +878,7 @@ programs/typetests	same
 programs/typetests3	same		
 programs/typetests4	same		
 programs/uninitfields	same		
-programs/unionparamtests	differ	Ctor.class	constructor parameter named by a type pattern keeps a field (#1303)
+programs/unionparamtests	differ	Ctor.class	line of the getter of a value initialized by a match (cosmetic, #1306)
 programs/unions	same		
 programs/uniquenames	same		
 programs/unitarrays	same		
