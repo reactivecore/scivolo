@@ -93,7 +93,7 @@ impl Typer<'_> {
             if !self.is_erased_test_type(own) {
                 return Err(Refusal::gap("extractor of a type that needs a type test"));
             }
-            self.warn_unchecked_type_test(Pt::Type(sel), own, span);
+            self.warn_unchecked_pattern(Pt::Type(sel), own, span, ctx);
         }
         let tpt = self.type_tree(own, span.end_pos(), false);
         Ok(self.tpd.node(T::Typed { expr: tree, tpt }, span.to_synthetic(), Some(own), None))

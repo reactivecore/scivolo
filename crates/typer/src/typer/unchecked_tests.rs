@@ -4,6 +4,7 @@
 
 use super::irrefutable::UNCHECKED;
 use super::{Pt, Typer};
+use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
@@ -13,6 +14,14 @@ use tasty::{ANY, NOTHING, Type, TypeId};
 const ABSTRACT: &str = "it refers to an abstract type member or type parameter";
 
 impl Typer<'_> {
+    /// Warns as `warn_unchecked_type_test` about a pattern typed in context `ctx`, unless it is in
+    /// a quote.
+    pub fn warn_unchecked_pattern(&mut self, pt: Pt, tpe: TypeId, span: Span, ctx: Ctx) {
+        if ctx.staging <= 0 {
+            self.warn_unchecked_type_test(pt, tpe, span);
+        }
+    }
+
     /// Warns at `span`, as dotty's unchecked warning, about testing a value of type `pt` for
     /// `tpe` that refers to an abstract type, is a refinement or has type arguments the value's
     /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is

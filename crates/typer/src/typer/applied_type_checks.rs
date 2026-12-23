@@ -58,10 +58,13 @@ impl Typer<'_> {
         let mut patterns = FxHashSet::default();
         let owner = self.u.root();
         let mut enter = |tpd: &mut Tpd, t: TNodeId, owner| {
+            quotes.set(quotes.get() + stage_change(self.u, tpd, t));
+            if let T::Inlined { call: Some(_), .. } = *tpd.tree(t) {
+                calls.borrow_mut().push(tpd.span(t).without_inlined_call());
+            }
             if patterns.contains(&t) {
                 return Walk::Skip;
             }
-            quotes.set(quotes.get() + stage_change(self.u, tpd, t));
             match *tpd.tree(t) {
                 T::CaseDef { pat, .. } => {
                     patterns.insert(pat);
@@ -71,9 +74,6 @@ impl Typer<'_> {
                     steps.borrow_mut().extend(extractors);
                 }
                 T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
-                T::Inlined { call: Some(_), .. } => {
-                    calls.borrow_mut().push(tpd.span(t).without_inlined_call())
-                }
                 T::TypeApply { args, .. } => {
                     let inferred =
                         tpd.items(args).iter().filter(|&&a| is_inferred(tpd, a)).map(|&a| Step::Inferred(a));

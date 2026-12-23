@@ -42,10 +42,10 @@ impl Typer<'_> {
     }
 
     /// Reports a typed pattern's test for `tpe` at `at` if `tpe` has `Singleton`, `Null` or
-    /// `Nothing` (see `untestable_class`), outside inline matches and methods of context `ctx`;
-    /// tells whether it did.
+    /// `Nothing` (see `untestable_class`), outside inline matches, inline methods and quotes of
+    /// context `ctx`; tells whether it did.
     pub fn check_untestable_pattern(&mut self, tpe: TypeId, at: Offset, ctx: Ctx) -> bool {
-        if ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some() {
+        if ctx.mode.is(Mode::INLINE_CASE) || ctx.staging > 0 || self.enclosing_inline(ctx.owner).is_some() {
             return false;
         }
         let Some(c) = self.untestable_class(tpe) else { return false };

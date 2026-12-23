@@ -449,13 +449,15 @@ fn reports_the_kind_of_a_refusal() {
 }
 
 /// An unchecked type test inside the expansion of a transparent macro of a library warns at the
-/// outermost inline call of the unit, as dotty's `nonInlined` position, and none in the quote of
-/// the library (#1351).
+/// outermost inline call of the unit, as dotty's `nonInlined` position, and none in the quotes of
+/// the library, also for type patterns (#1351).
 #[test]
 fn reports_unchecked_type_tests_in_library_macro_expansions_at_the_call() {
     let macros = "import scala.quoted.*\nobject Macros:\n  transparent inline def test[From, To]: From => Boolean = \
                   ${ testImpl[From, To] }\n  def testImpl[From: Type, To: Type](using Quotes): \
-                  Expr[From => Boolean] =\n    '{ (from: From) => from.isInstanceOf[To] }\n";
+                  Expr[From => Boolean] =\n    '{ (from: From) => from.isInstanceOf[To] }\n  \
+                  def matchImpl[A: Type](x: Expr[Any])(using Quotes): Expr[Boolean] =\n    \
+                  '{ $x match { case _: A => true; case _: List[Int] => false; case _ => false } }\n";
     let (run, records, lib, _) = report("macro-lib", &[], &[("Macros.scala", macros)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
