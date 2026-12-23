@@ -551,6 +551,9 @@ fn arguments_of_erroneous_functions_report_their_errors() {
     let errors = error_codes(&missing);
     assert_eq!(errors.iter().map(|e| e.0).collect::<Vec<_>>(), [Some(6), Some(172), Some(8), Some(172)]);
     assert_eq!((errors[1].1, errors[3].1), (ends[0], ends[1]));
+
+    let sequence = "val s = \"s\"\ndef m = nope(s*)\n";
+    assert_eq!(error_codes(sequence), [(Some(6), sequence.find("nope"))]);
 }
 
 /// A member no conversion or extension gives (E008, dotty's `i1640.scala` at 3:15), an unbound

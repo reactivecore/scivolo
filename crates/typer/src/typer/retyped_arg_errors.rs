@@ -37,7 +37,8 @@ impl Typer<'_> {
     /// expected type for their errors, as the second `sh(new Plain)` of
     /// `w.c(sh(new Plain))(sh(new Plain))` or `missing` of `nope(missing)`; dotty reports none
     /// where `f` selects a member of an erroneous qualifier, as `f(1).g(missing)`, nor in a
-    /// function value with a parameter without a type or a case lambda, also in braces (dotty's
+    /// function value with a parameter without a type or a case lambda, also in braces; of a
+    /// sequence argument `xs*` only `xs` (dotty's
     /// `typedApply` with an `ErrorType` function, `FunProto.typedArgs`). Not after a refusal,
     /// which may have left `f` erroneous without an error.
     pub fn type_args_of_erroneous(&mut self, f: TNodeId, proto: usize) {
@@ -59,10 +60,11 @@ impl Typer<'_> {
             if unknown_param_function(self, arg).is_some() {
                 continue;
             }
-            match self.is_sequence_arg(arg) {
-                true => self.sequence_arg(arg, None, ctx),
-                false => self.typed(arg, Pt::Any, ctx),
+            let arg = match *self.ast.tree(arg) {
+                Tree::Typed { expr, .. } if self.is_sequence_arg(arg) => expr,
+                _ => arg,
             };
+            self.typed(arg, Pt::Any, ctx);
         }
     }
 
