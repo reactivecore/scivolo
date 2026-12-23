@@ -2996,6 +2996,25 @@ fn givens_bounded_by_two_abstract_types_fit_unchecked() {
     check(&[], &[&given(">: L")]);
 }
 
+/// A given with a `using` clause whose result fits only once its type variable is instantiated
+/// does not fit, so `NotGiven` of it holds and a given of lower priority is taken.
+#[test]
+fn givens_with_using_clauses_bounded_by_two_abstract_types_do_not_fit() {
+    let program = |using: &str| {
+        format!(
+            "import scala.util.NotGiven\ntrait TC[A] {{ def name: String }}\n\
+             trait Show[A] {{ def show: String }}\ntrait T[L, U] {{\n  object Lib {{\n    \
+             given lo[A >: L <: U](using s: Show[{using}]): TC[A] = new TC[A] {{ def name = s.show }}\n  }}\n  \
+             given showL: Show[L] = new Show[L] {{ def show = \"showL\" }}\n  \
+             def o: String = {{\n    given direct: TC[L] = new TC[L] {{ def name = \"direct\" }}\n    \
+             import Lib.given\n    summon[TC[L]].name\n  }}\n  \
+             def m(using NotGiven[TC[L]]): String = \"none\"\n  \
+             def p: String = {{\n    import Lib.given\n    m\n  }}\n}}\n"
+        )
+    };
+    check(&[], &[&program("A"), &program("L")]);
+}
+
 #[test]
 fn higher_kinded_abstract_types_applied_to_wildcards() {
     let error = "unreducible application of higher-kinded type";
