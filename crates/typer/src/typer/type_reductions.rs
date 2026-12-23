@@ -113,7 +113,7 @@ impl Typer<'_> {
     /// with distinct bounds, and to no capture of an enclosing case, as `Tuple.Elem[xs, n]` in a
     /// case body.
     pub fn is_closed_match(&mut self, t: TypeId) -> bool {
-        if has_free_param(&self.u, t, &mut Vec::new()) {
+        if has_free_param(self.u, t, &mut Vec::new()) {
             return false;
         }
         let dealiased = self.u.dealias(t);
