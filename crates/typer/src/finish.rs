@@ -114,9 +114,10 @@ impl<S: SyntheticMembers> Units<S> {
         }
         let mut diags = typer.diags;
         if !self.typer_only {
-            let late = typer.late.erasure.items.iter_mut();
-            late.filter(|d| d.phase == Phase::Typer).for_each(|d| d.phase = Phase::Erasure);
-            diags.items.append(&mut typer.late.erasure.items);
+            let (late, stop) = (&mut typer.late.erasure.items, self.stops_after_inlining);
+            late.iter_mut().filter(|d| d.phase == Phase::Typer).for_each(|d| d.phase = Phase::Erasure);
+            late.retain(|d| !stop || d.phase != Phase::PatternMatcher);
+            diags.items.append(late);
         }
         let late = typer.late.refusals.take().and_then(|late| late.into_iter().next());
         let late_refusal = late.map(|r| (r.at, r.text));

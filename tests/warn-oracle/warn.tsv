@@ -24,7 +24,7 @@ convertible.scala	all	5	0	0	-feature		-:11
 deprecated-origin-verbose.scala	all	2	0	0	-deprecation -Wconf:any:verbose		-:2	
 deprecated-origin.scala	all	1	0	0	-deprecation -Wconf:origin=p\.C$:s		-:1	
 deprecated-override.scala	all	4	0	0	-deprecation		-:4	
-enum-approx2.scala	some	3	1	0		8	E092:2	
+enum-approx2.scala	all	3	0	0			E030:1 E092:1 E121:1	
 ext-override.scala	no-markers	0	0	0	-Werror			
 feature-shadowing.scala	all	1	0	0	-feature		-:1	
 gadt-contradictory-pattern.scala	none	2	2	0	-Wimplausible-patterns	8,9		
@@ -57,7 +57,7 @@ i15479.scala	all	1	0	0	-source future -deprecation		-:1
 i15503a.scala	all	37	0	0	-Wunused:imports -Wconf:origin=Suppressed.*:s		E198:38	
 i15503b.scala	all	23	0	0	-Wunused:locals		E198:23	
 i15503c.scala	some	10	1	0	-Wunused:privates -source:3.3	44	E198:9	
-i15503d.scala	refused	18	3	0	-Wunused:patvars	18,24,27	E030:5 E198:11	the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i15503d.scala:126:19
+i15503d.scala	refused	18	2	0	-Wunused:patvars	24,27	E030:5 E121:1 E198:11	the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i15503d.scala:126:19
 i15503e.scala	all	7	0	0	-Wunused:explicits		E198:7	
 i15503f.scala	some	9	4	0	-Wunused:implicits	9,10,75,90	E198:5	
 i15503g.scala	some	6	2	0	-Wunused:params	9,29	E198:4	
@@ -134,9 +134,9 @@ i19687b.scala	all	1	0	0			E029:1
 i19687c.scala	all	1	0	0			E029:1	
 i19913.scala	all	2	0	0	-deprecation		-:2	
 i20105.scala	none	1	1	0		6		
-i20121.scala	none	1	1	0		8		
-i20122.scala	none	1	1	0		10		
-i20123.scala	none	1	1	0		11		
+i20121.scala	all	1	0	0			E030:1	
+i20122.scala	all	1	0	0			E030:1	
+i20123.scala	all	1	0	0			E030:1	
 i20128.scala	none	1	1	0		6		
 i20129.scala	none	1	1	0		7		
 i20130.scala	none	1	1	0		8		
@@ -322,7 +322,7 @@ patmat-type-member-nothing-exhaustive.scala	no-markers	0	0	0
 private-this-3.4.scala	all	2	0	0			-:2	
 private-this-future-migration.scala	all	2	0	0			-:2	
 quote-simple-hole.scala	all	2	0	0			-:2	
-redundant-null.scala	some	14	3	0		18,25,31	E030:9 E121:2	
+redundant-null.scala	all	14	0	0			E030:12 E121:2	
 refined-types.scala	none	4	4	0		21,22,23,24		
 refinements-this.scala	all	1	0	0			-:1	
 rewrite-messages.scala	all	2	0	0	-source:future-migration -deprecation		-:2	

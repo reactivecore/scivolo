@@ -5,10 +5,12 @@
 
 use super::space::{Prod, Space};
 use super::{Exhaustivity, Res, Unsupported};
+use crate::symbols::Completion;
 use crate::typer::Typer;
 use crate::typer::extractor_members::{extractor_member, product_selectors};
+use syntax::ast::Tree;
 use tasty::tags::{ABSTRACT, CASEaccessor, LAZY, TRAIT};
-use tasty::{Kind, NOTHING, TypeId};
+use tasty::{Kind, NOTHING, SymbolId, TypeId};
 
 impl Exhaustivity {
     /// Product `p` with the fields of case class type `scrutinee` as its arguments and `tpe` as
@@ -64,7 +66,7 @@ fn field_types(t: &mut Typer<'_>, tpe: TypeId, n: usize) -> Option<Vec<TypeId>> 
 /// The types of the case accessors of case class type `tpe`, as `Int` of `Some[Int]`.
 fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
     let cls = t.u.class_symbol(tpe)?;
-    t.complete(cls);
+    complete_unless_completing(t, cls);
     let mut names: Vec<String> = Vec::new();
     for d in t.u.decls(cls).unwrap_or_default() {
         let s = t.u.symbol(d);
@@ -76,24 +78,57 @@ fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
 }
 
 /// Whether a field of class type `tp`, not lazy, has type `Nothing` (dotty's
-/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has.
-pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> bool {
-    let Some(cls) = t.u.class_symbol(tp) else { return false };
+/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has. Refuses, while a type is
+/// inferred, a class with a field whose type is inferred and not known yet, as `val n = tag` of a
+/// child whose `tag` matches on it.
+pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
+    let Some(cls) = t.u.class_symbol(tp) else { return Ok(false) };
     if t.u.is_module_class(cls) || t.is_term_ref(tp) {
-        return false;
+        return Ok(false);
     }
-    t.complete(cls);
+    complete_unless_completing(t, cls);
     let mut names = Vec::new();
     for d in t.u.decls(cls).unwrap_or_default() {
         let s = t.u.symbol(d);
         let field = matches!(s.kind, Kind::Val | Kind::Param) || s.flags.has(CASEaccessor);
+        if !field || s.flags.has(LAZY) {
+            continue;
+        }
+        if may_lead_back(t, d) {
+            return Err(Unsupported);
+        }
         let name = s.name.trim_end().to_owned();
-        if field && !s.flags.has(LAZY) && !names.contains(&name) {
+        if !names.contains(&name) {
             names.push(name);
         }
     }
-    names.into_iter().any(|n| {
+    Ok(names.into_iter().any(|n| {
         let field = extractor_member(t, tp, &n).ok().flatten();
         field.is_some_and(|f| t.u.is_subtype(f, NOTHING))
-    })
+    }))
+}
+
+/// Completes `s` unless its info is being computed.
+pub fn complete_unless_completing(t: &mut Typer<'_>, s: SymbolId) {
+    if !is_completing(t, s) {
+        t.complete(s);
+    }
+}
+
+/// Whether completing field `d` may need an info being computed: `d`'s own, or one that typing
+/// `d`'s right-hand side, when its type is inferred, may need while another type is inferred.
+fn may_lead_back(t: &Typer<'_>, d: SymbolId) -> bool {
+    match t.syms.completions.get(&d) {
+        Some(Completion::Completing(_)) => true,
+        Some(&Completion::Pending { tree, .. }) if !t.syms.completing.is_empty() => match *t.ast.tree(tree) {
+            Tree::ValDef { tpt, .. } | Tree::DefDef { tpt, .. } => t.is_inferred_tpt(tpt),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// Whether the info of `s` is being computed.
+fn is_completing(t: &Typer<'_>, s: SymbolId) -> bool {
+    matches!(t.syms.completions.get(&s), Some(Completion::Completing(_)))
 }

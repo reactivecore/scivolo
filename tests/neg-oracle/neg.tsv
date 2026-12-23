@@ -934,7 +934,7 @@ i2470.scala	passed
 i24711-java-nested-types.scala	passed			
 i2473.scala	passed			
 i24745.scala	passed			
-i24789.scala	missing errors	no position		
+i24789.scala	passed			
 i24825.scala	missing errors	i24825.scala:1 i24825.scala:2		
 i24825b.scala	passed			
 i24825c.scala	passed			
@@ -1306,7 +1306,7 @@ i8623.scala	refused	the typer does not support implicit scope with an inner comp
 i8623a.scala	passed			
 i8632.scala	passed			
 i866.scala	passed			
-i8681.scala	missing errors	no position		
+i8681.scala	passed			
 i871.scala	passed			
 i8711.scala	passed			
 i8715.scala	passed			

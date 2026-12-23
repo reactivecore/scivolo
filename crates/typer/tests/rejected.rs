@@ -5033,6 +5033,115 @@ fn imported_enum_value_cases_are_unreachable() {
     assert_eq!(got, [(3, 36, "Unreachable case".to_owned())]);
 }
 
+/// A warning's line, column and code.
+type Warned = (usize, usize, u16);
+
+/// The lines, columns and codes of the E029, E030 and E121 warnings of typing `text` alone.
+fn match_warnings(text: &str) -> Option<Vec<Warned>> {
+    let mut all = Vec::new();
+    for code in [29, 30, 121] {
+        let got = points(text, syntax::diag::Level::Warning, code)?;
+        all.extend(got.into_iter().map(|(l, c, _)| (l, c, code)));
+    }
+    all.sort();
+    Some(all)
+}
+
+/// Cases the spaces of the earlier cases cover are E030 warnings and a wildcard only `null`
+/// reaches is E121, as dotty gives them (#110): `Some(_)` after `Some(true)` and `Some(false)`,
+/// a wildcard after alternatives with `null`, `null` after a wildcard, an extractor whose typed
+/// argument covers the selector's field, an extractor whose wildcard argument's type has no values
+/// (`tests/warn/i20121`). Two extractor patterns of a case class do not cover it, nor do the
+/// cases of a `this` selector's children named after it, nor `EmptyTuple` a `Tuple`, as for
+/// dotty.
+#[test]
+fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
+    let cases: [(&str, &[Warned]); 10] = [
+        (
+            "def a(x: Option[Boolean]) = x match\n  case Some(true) => 1\n  case Some(false) => 2\n  \
+             case Some(_) => 3\n  case None => 4\n",
+            &[(4, 7, 30)],
+        ),
+        (
+            "class A\nclass B\nclass C\ndef f2(s: A | B | C) = s match\n  case _: A => 0\n  \
+             case _: C | null | _: B => 1\n  case _ => 3\n",
+            &[(7, 7, 30)],
+        ),
+        (
+            "class A\nclass B\ndef f3(s: A | B) = s match\n  case _: A =>\n  case _ =>\n  case _: B =>\n  \
+             case null =>\n",
+            &[(6, 7, 30), (7, 7, 30)],
+        ),
+        (
+            "sealed trait Exp[T]\ncase class Fun[A, B](f: Exp[A => B]) extends Exp[A => B]\n\
+             def eval(e: Fun[Int, Int]) = e match\n  case Fun(x: Exp[Int => String]) => 1\n  case _ => 2\n",
+            &[(5, 7, 121)],
+        ),
+        (
+            "def e(x: Either[Int, String]) = x match\n  case Left(_) => 1\n  case Right(_) => 2\n  case _ => 3\n",
+            &[(4, 7, 121)],
+        ),
+        (
+            "sealed trait T\ncase class P(a: Boolean) extends T\ncase object Q extends T\n\
+             def b(x: T) = x match\n  case P(true) => 1\n  case Q => 2\n  case P(false) => 3\n  case _ => 4\n",
+            &[],
+        ),
+        (
+            "sealed trait TC {\n  final def neg: TC = this match {\n    case Neg(c) => c\n    case c: PTC => Neg(c)\n  }\n}\n\
+             case class Neg(c: PTC) extends TC\nsealed trait PTC extends TC\ncase object Dummy extends PTC\n",
+            &[],
+        ),
+        (
+            "enum Color(rgb: Int) {\n  case Red extends Color(1)\n  case Green extends Color(2)\n  \
+             final def code: Option[Int] = this match {\n    case Red => None\n    case _ => Some(rgb)\n  }\n}\n",
+            &[],
+        ),
+        (
+            "sealed trait T_A[A, B]\ntype X = T_A[Byte, Byte]\ncase class CC_B[A](a: A) extends T_A[A, X]\n\
+             val v_a: T_A[X, X] = CC_B(null)\nval v_b = v_a match\n  case CC_B(_) => 0\n  case _ => 1\n",
+            &[(6, 7, 30)],
+        ),
+        ("def m(self: Tuple) = self match\n  case EmptyTuple => 1\n  case _ => 2\n", &[]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = match_warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// A match on a sealed trait whose result type a child's value infers is typed without a cyclic
+/// reference to that value, by a typed pattern or by extractors, and warns not, as for dotty (#110).
+#[test]
+fn matches_whose_type_a_child_infers_are_not_cyclic() {
+    for cases in
+        ["case d: Dog => d.n.length\n    case _ => 0", "case Dog(n) => n.length\n    case Cat(n) => 0"]
+    {
+        let text = format!(
+            "sealed trait Pet:\n  def tag = this match\n    {cases}\ncase class Dog(n: String) extends Pet:\n  \
+             val t2 = tag\ncase class Cat(n: String) extends Pet\n"
+        );
+        let Some(got) = match_warnings(&text) else { return };
+        assert_eq!(got, [], "{text}");
+    }
+}
+
+/// A match in the body of an inline method is checked at the definition, as dotty does (#900):
+/// E029 for a non-exhaustive one, also with an inline parameter or in a transparent method, and
+/// E030; not an `inline` match, and the unchecked type test is not reported there.
+#[test]
+fn matches_of_inline_method_bodies_warn_at_the_definition() {
+    let text = "object C:\n  inline def g(x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def u(x: Any): Int = x match\n    case _: List[Int] => 1\n    case _ => 2\n  \
+                inline def r(x: Option[Int]): Int = x match\n    case _ => 1\n    case Some(v) => 2\n  \
+                transparent inline def t(x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def i(inline x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def m(x: Option[Int]): Int = inline x match\n    case Some(v) => v\n";
+    let Some(got) = match_warnings(text) else { return };
+    assert_eq!(got, [(2, 38, 29), (9, 9, 30), (10, 50, 29), (12, 45, 29)]);
+    let Some(unchecked) = points(text, syntax::diag::Level::Warning, 92) else { return };
+    assert_eq!(unchecked, []);
+}
+
 /// An `int` or `long` `/` or `%` of `scala.compiletime.ops` by zero is dotty's error `/ by zero`
 /// at the operation's type tree: an infix one at its operator, an applied alias at its start,
 /// and only the innermost of nested ones.

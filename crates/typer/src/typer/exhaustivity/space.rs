@@ -2,9 +2,10 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! Spaces of values and their difference (dotty's `Space`, `simplify`, `isSubspace`, `minus`).
 
-use super::{Exhaustivity, Res, Unsupported};
+use super::intersect::is_sub;
+use super::{Exhaustivity, Res};
 use crate::typer::Typer;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, TypeId};
 
 /// A set of values (dotty's `Space`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -32,13 +33,17 @@ pub struct Extractor {
     pub sym: SymbolId,
     /// The synthetic `unapply` of a case class, which matches every value of its class.
     pub irrefutable: bool,
+    /// The reference to the `unapply` with its stable prefix, which the reachability check
+    /// compares (dotty's `isSameUnapply`); none for the exhaustivity check.
+    pub reference: Option<TypeId>,
 }
 
 impl Exhaustivity {
     /// Simplifies `s` so that a space without values becomes `Empty` (dotty's `simplify`): a
     /// product with an empty argument or of a type without parts, a union of empty spaces, a
-    /// sealed type all of whose children are left out, and a case class with a field without
-    /// values (dotty's `expandCaseClass`), as `S(witness: Eq[Int, String])`.
+    /// sealed type all of whose children are left out, and, but for the reachability check, a
+    /// case class with a field without values (dotty's `expandCaseClass`), as
+    /// `S(witness: Eq[Int, String])`.
     pub fn simplify(&mut self, t: &mut Typer<'_>, s: &Space) -> Res<Space> {
         self.step()?;
         Ok(match s {
@@ -64,7 +69,9 @@ impl Exhaustivity {
                     _ => Space::Or(out),
                 }
             }
-            Space::Typ(tp, _) if self.is_uninhabited(t, *tp)? || self.has_empty_field(t, *tp)? => {
+            Space::Typ(tp, _)
+                if self.is_uninhabited(t, *tp)? || !self.reachability && self.has_empty_field(t, *tp)? =>
+            {
                 Space::Empty
             }
             s => s.clone(),
@@ -178,22 +185,6 @@ impl Exhaustivity {
             }
         }
         Ok(false)
-    }
-}
-
-/// Whether `a <: b` (dotty's `isSubType`). Refuses when the class of `a` derives from class type
-/// `b` but `a` is not found below `b`, as `HK[F]` of `case class HK[F[_]](f: F[Int])` and its
-/// pattern `HK(_)`.
-pub fn is_sub(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> Res<bool> {
-    if t.u.is_subtype(a, b) {
-        return Ok(true);
-    }
-    if t.is_term_ref(b) || matches!(t.u.ty(b), Type::Constant(..) | Type::Str(_)) {
-        return Ok(false);
-    }
-    match (t.u.class_symbol(a), t.u.class_symbol(b)) {
-        (Some(ca), Some(cb)) if t.u.derives_from(ca, cb) => Err(Unsupported),
-        _ => Ok(false),
     }
 }
 
