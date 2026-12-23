@@ -94,6 +94,10 @@ impl Exhaustivity {
         leaf_children(t, direct, &mut leaves)?;
         let mut parts = Vec::new();
         for c in leaves {
+            t.complete(c);
+            if let Some(class) = t.u.module_class(c) {
+                t.complete(class);
+            }
             let child = child_type(t, c, tp, None).ok().filter(|&child| t.u.is_subtype(child, tp));
             let Some(child) = child else {
                 if has_abstract_part(t, tp) {

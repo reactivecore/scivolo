@@ -7,9 +7,10 @@ mod checkable;
 mod decompose;
 mod display;
 mod fields;
+mod intersect;
 mod minus;
 mod project;
-mod space;
+pub(super) mod space;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
@@ -43,9 +44,17 @@ pub struct Exhaustivity {
     empty_fields: FxHashMap<TypeId, bool>,
     /// The case classes whose fields are being simplified.
     expanding: Vec<SymbolId>,
+    /// Whether the spaces are those of the reachability check, whose extractor patterns keep
+    /// their `unapply` reference.
+    reachability: bool,
 }
 
 impl Exhaustivity {
+    /// Creates the space arithmetic of the reachability check of one match.
+    pub fn for_reachability() -> Self {
+        Exhaustivity { reachability: true, ..Exhaustivity::default() }
+    }
+
     /// Warns (E029) that match `sel match { cases }` of `kind` may not be exhaustive, with up to
     /// six patterns of the values no case without a guard matches (dotty's `checkExhaustivity`),
     /// as `It would fail on pattern case: B, C(_)` for a sealed trait with children `A`, `B` and
@@ -118,8 +127,9 @@ impl Exhaustivity {
     }
 }
 
-/// The space of the values of type `tp`, a union by its operands (dotty's `project` of a type).
-fn type_space(t: &mut Typer<'_>, tp: TypeId) -> Space {
+/// Gives the space of the values of type `tp`, a union by its operands (dotty's `project` of a
+/// type).
+pub fn type_space(t: &mut Typer<'_>, tp: TypeId) -> Space {
     match *t.u.ty(tp) {
         Type::Or(a, b, _) => Space::Or(vec![type_space(t, a), type_space(t, b)]),
         _ => Space::Typ(tp, true),
@@ -137,6 +147,17 @@ fn not_exhaustive(shown: &str, more: bool) -> Message {
     let addendum = if more { "\n(More unmatched cases are elided)" } else { "" };
     let text = format!("match may not be exhaustive.\n\nIt would fail on pattern case: {shown}{addendum}");
     Message { text, id: Some(id) }
+}
+
+impl Typer<'_> {
+    /// Drops the diagnostics of erasure from `mark` on, those of an inline method's body, but the
+    /// warnings of the pattern matcher (E029, E030, E121), which dotty also reports at the
+    /// definition.
+    pub fn drop_late_diagnostics_of_inline_body(&mut self, mark: usize) {
+        let kept: Vec<_> =
+            self.late.erasure.items.drain(mark..).filter(|d| d.phase == Phase::PatternMatcher).collect();
+        self.late.erasure.items.extend(kept);
+    }
 }
 
 /// Warns with `message` at selector `sel`, before the diagnostics of erasure from there on, as
