@@ -66,6 +66,13 @@ impl SourcePrinter<'_> {
             Type::Constant(tag, bits) => {
                 let text = match constant(tag, bits) {
                     Some(Const::Int(n)) => n.to_string(),
+                    Some(Const::Byte(n)) => n.to_string(),
+                    Some(Const::Short(n)) => n.to_string(),
+                    Some(Const::Char(c)) => {
+                        let mut text = String::from("'");
+                        annotated::escape(&mut text, c);
+                        text + "'"
+                    }
                     Some(Const::Long(n)) => format!("{n}L"),
                     Some(Const::Bool(b)) => b.to_string(),
                     Some(Const::Null) => "null".into(),
