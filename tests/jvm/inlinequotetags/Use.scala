@@ -9,5 +9,6 @@ object inlinequotetags {
     println(Macros.nested[Long])
     println(Macros.healed[String])
     println(Macros.viaGiven[Char])
+    println(Macros.local[String])
   }
 }

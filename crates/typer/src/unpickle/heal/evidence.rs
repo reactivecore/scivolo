@@ -6,7 +6,7 @@ use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T, tagged_type};
 use rustc_hash::FxHashSet;
 use tasty::tags::{GIVEN, IMPLICIT};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Healer<'_> {
     /// Adds parameter `p`, if it is a `Type[T]` of a type `T` of level 0, as the evidence of `T`.
@@ -56,15 +56,8 @@ impl Healer<'_> {
         self.evidence.extend(found.into_iter().rev());
     }
 
-    /// The type of level 0 `info` is the `Type` of, if it is one, dealiased, as `TaggedType::tpe`.
     fn tagged(&mut self, info: TypeId) -> Option<TypeId> {
-        let Type::Applied(tycon, args) = *self.u.ty(info) else { return None };
-        if self.u.class_symbol(tycon) != Some(self.quotes.type_class) {
-            return None;
-        }
-        let &arg = self.u.types_of(args).first()?;
-        let arg = self.u.dealias(arg);
-        tagged_type(self.u, arg).map(|t| t.tpe)
+        evidence_type(self.u, self.quotes.type_class, info)
     }
 
     /// Adds the givens of the type variables of the quote patterns in `pat` as their evidence.
@@ -84,4 +77,16 @@ impl Healer<'_> {
             todo.extend(self.tpd.children(t));
         }
     }
+}
+
+/// Finds the type of level 0 `info` is the `Type` of (`type_class`), if it is one, dealiased, as
+/// `TaggedType::tpe`.
+pub fn evidence_type(u: &mut Universe, type_class: SymbolId, info: TypeId) -> Option<TypeId> {
+    let Type::Applied(tycon, args) = *u.ty(info) else { return None };
+    if u.class_symbol(tycon) != Some(type_class) {
+        return None;
+    }
+    let &arg = u.types_of(args).first()?;
+    let arg = u.dealias(arg);
+    tagged_type(u, arg).map(|t| t.tpe)
 }

@@ -27,6 +27,7 @@ mod erased;
 mod error_sources;
 mod escaped_variables;
 mod expand;
+mod healed_quotes;
 mod host;
 mod implicit_args;
 mod implicit_expansions;

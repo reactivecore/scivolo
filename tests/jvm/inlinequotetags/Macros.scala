@@ -28,6 +28,8 @@ object Macros {
     given Type[T] = t
     Expr(Lib.healedListOf[T])
   }
+  def localImpl[T: Type](using Quotes): Expr[String] = Expr(Lib.localDef[T] + " " + Lib.localGiven[T])
+  inline def local[T]: String = ${ localImpl[T] }
   inline def healed[T]: String = ${ healedImpl[T] }
   inline def viaGiven[T]: String = ${ givenImpl(Type.of[T]) }
   inline def list[T]: String = ${ listImpl[T] }
