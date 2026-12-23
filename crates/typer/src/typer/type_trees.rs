@@ -185,15 +185,6 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports typed tree `tpt` of source tree `id` as `check_simple_kinded` does, unless it is
-    /// erroneous, as the type of a typed pattern `case _: RB` for `class RB[K]`.
-    pub fn check_simple_kinded_tree(&mut self, tpt: TNodeId, id: NodeId) {
-        if !self.is_error(tpt) {
-            let tpe = self.tpd.tpe(tpt);
-            self.check_simple_kinded(tpe, id);
-        }
-    }
-
     /// A type tree of type `tpe` that no source tree gave (dotty's `TypeTree(tpe)`).
     pub fn type_tree(&mut self, tpe: tasty::TypeId, span: syntax::ast::Span, inferred: bool) -> TNodeId {
         self.tpd.node(T::TypeTree { inferred }, span, Some(tpe), None)

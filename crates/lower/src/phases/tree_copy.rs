@@ -57,9 +57,6 @@ fn copy_node(l: &mut Lower, m: &TreeTypeMap, t: TNodeId) -> TNodeId {
     let tpe = tpe.map(|t| map_type(l, m, t));
     let sym = sym.map(|s| m.syms.get(&s).copied().unwrap_or(s));
     let copy = l.tpd.copy_node(t, tree, tpe, sym);
-    if l.inlined.expanded.contains(&t) {
-        l.inlined.expanded.insert(copy);
-    }
     tpd::map_children(l, copy, &mut |l, c| copy_node(l, m, c));
     copy
 }

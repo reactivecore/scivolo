@@ -9,11 +9,11 @@
 21681b.scala	none	1	1	0		3		
 21681c.scala	none	1	1	0		5		
 21770.scala	none	1	1	0		5		
-3324b.scala	all	4	0	0			E092:4	
-3324f.scala	all	2	0	0			E092:2	
-3324g.scala	all	2	0	0			E092:2	
-IsInstanceOfClassTag2.scala	all	1	0	0			E092:1	
-JavaSeqLiteral.scala	all	1	0	0			E092:1	
+3324b.scala	some	4	2	0		5,6	E092:2	
+3324f.scala	some	2	1	0		9	E092:1	
+3324g.scala	some	2	1	0		9	E092:1	
+IsInstanceOfClassTag2.scala	none	1	1	0		14		
+JavaSeqLiteral.scala	none	1	1	0		13		
 alphanumeric-infix-operator-3.4.scala	all	1	0	0			-:1	
 alphanumeric-infix-operator.scala	all	1	0	0			-:1	
 applied_constructor_types.scala	all	1	0	0			E212:1	
@@ -35,7 +35,7 @@ i10930.scala	none	4	4	0		12,13,14,15
 i10994.scala	all	1	0	0			-:1	
 i11022.scala	all	5	0	0	-deprecation		-:7	
 i11097.scala	all	2	0	0			E092:2	
-i11178.scala	all	4	0	0			E092:4	
+i11178.scala	some	4	1	0		14	E092:3	
 i11333.scala	all	6	0	0			E167:6	
 i11344.scala	all	1	0	0	-deprecation		-:1	
 i11963a.scala	all	1	0	0			E147:1	
@@ -268,10 +268,10 @@ i2673.scala	none	1	1	0		5	-:1
 i2673b.scala	none	1	1	0		5	-:1	
 i2673c.scala	none	1	1	0		6	-:1	
 i3323.scala	no-markers	0	0	0	-Werror			
-i3324.scala	all	1	0	0			E092:1	
+i3324.scala	none	1	1	0		5		
 i3561.scala	none	2	2	0		5,12		
 i4008.scala	none	7	7	0		7,11,15,19,23,46,48		
-i4297.scala	all	5	0	0			E092:5	
+i4297.scala	none	5	5	0		7,8,9,10,11		
 i4364.scala	refused	1	1	0		9		the typer does not support method value of a single abstract method type at ref/dotty/tests/warn/i4364.scala:9:35
 i4812.scala	none	7	7	0		8,18,28,38,50,60,96		
 i4936b.scala	all	1	0	0			-:1	
@@ -280,13 +280,13 @@ i5013.scala	all	3	0	0			E129:1 E190:2
 i5013b.scala	all	1	0	0			E190:1	
 i5077.scala	none	1	1	0	-Wimplausible-patterns	15		
 i5422.scala	no-markers	0	0	0				
-i5826.scala	all	5	0	0			E092:5	
+i5826.scala	some	5	2	0		21,27	E092:3	
 i6190b.scala	all	1	0	0			-:1	
 i7314.scala	none	1	1	0	-source future	8		
 i7821.scala	all	1	0	0			-:1	
 i7821b.scala	all	7	0	0			E129:7	
 i8427.scala	none	1	1	0		3		
-i8781b.scala	all	1	0	0			-:1	
+i8781b.scala	none	1	1	0		7		
 i8922b.scala	none	1	1	0		36		
 i8932.scala	all	2	0	0			E030:1 E092:1	
 i9166.scala	none	1	1	0	-Wimplausible-patterns	4		
@@ -314,7 +314,7 @@ nonunit-statement.scala	all+extra	20	0	1	-Wnonunit-statement -Wvalue-discard -so
 nowarn.scala	some	19	7	0	-deprecation -Wunused:nowarn	44,56,57,62,63,66,71	-:6 E002:4 E092:1 E129:2	
 old-syntax.scala	all	2	0	0	-deprecation		-:2	
 opaque-match.scala	all	4	0	0			E092:4	
-or-type-trees.scala	all	3	0	0			E092:3	
+or-type-trees.scala	some	3	1	0		28	E092:2	
 ovlazy.scala	refused	1	1	0	-source 3.0-migration	7		the typer does not support option `-source`
 patmat-exhaustive.scala	no-markers	0	0	0	-Werror -deprecation -feature			
 patmat-nothing-exhaustive.scala	no-markers	0	0	0				
@@ -323,13 +323,13 @@ private-this-3.4.scala	all	2	0	0			-:2
 private-this-future-migration.scala	all	2	0	0			-:2	
 quote-simple-hole.scala	all	2	0	0			-:2	
 redundant-null.scala	all	14	0	0			E030:12 E121:2	
-refined-types.scala	all	4	0	0			E092:4	
+refined-types.scala	none	4	4	0		21,22,23,24		
 refinements-this.scala	all	1	0	0			-:1	
 rewrite-messages.scala	all	2	0	0	-source:future-migration -deprecation		-:2	
 strict-pattern-bindings-3.2.scala	all	16	0	0			-:17	
 sub-cases-exhaustivity.scala	all	3	0	0			E029:2 E030:1	
 supertraits-b.scala	some	5	1	0		19	E030:4	
-suppressed-type-test-warnings.scala	all	3	0	0			E092:3	
+suppressed-type-test-warnings.scala	none	3	3	0		14,19,24		
 switches.scala	none	6	6	0		41,49,72,77,85,95		
 symbolic-packages.scala	all	3	0	0	-Wconf:id=E222:w		E222:4	
 t10373.scala	all	1	0	0	-deprecation -feature		E029:1	
@@ -344,7 +344,7 @@ tuple-exhaustivity.scala	no-markers	0	0	0	-Werror -deprecation -feature
 type-lambda.scala	all	1	0	0			E092:1	
 type-test-paths-2.scala	all	4	0	0			E092:4	
 type-test-paths.scala	all	1	0	0			E092:1	
-type-test-syntesize-b.scala	all	3	0	0			E092:3	
+type-test-syntesize-b.scala	none	3	3	0		22,23,24		
 unary-minus.scala	all	4	0	0	-Wnonunit-statement		E028:4	
 uninitialized-3.4.scala	all	1	0	0			-:1	
 uninitialized-future-migration.scala	all	1	0	0			-:1	

@@ -11,8 +11,6 @@ use rustc_hash::FxHashSet;
 
 /// How many steps `boundary` takes at most.
 const MAX_STEPS: u32 = 64;
-/// The annotation class whose subclasses' annotations a disjointness boundary keeps.
-const REFINING_ANNOTATION: &str = "scala.annotation.RefiningAnnotation";
 
 pub type Pending = FxHashSet<(TypeId, TypeId)>;
 
@@ -112,7 +110,7 @@ impl Cmp<'_> {
                     }
                 }
                 Type::Applied(tycon, args) => match self.named(tycon).and_then(|n| n.sym) {
-                    Some(s) if self.u.symbol(s).kind == Kind::Class => return self.with_unannotated_args(t),
+                    Some(s) if self.u.symbol(s).kind == Kind::Class => return t,
                     _ => match self.fold_compiletime(t) {
                         Some(folded) => return folded,
                         None => {
@@ -147,30 +145,6 @@ impl Cmp<'_> {
             };
         }
         ANY
-    }
-
-    /// Applied class type `t` with the annotations around its arguments dropped, but those of a
-    /// `RefiningAnnotation` (dotty's `stripAnnots` in `disjointnessBoundary`), as
-    /// `@uncheckedVariance` in a base type of `Iterable[?]`.
-    fn with_unannotated_args(&mut self, t: TypeId) -> TypeId {
-        let Some((tycon, args)) = self.u.applied(t).map(|(c, a)| (c, a.to_vec())) else { return t };
-        let stripped: Vec<TypeId> = args.iter().map(|&a| self.strip_annotations(a)).collect();
-        if stripped == args {
-            return t;
-        }
-        let list = self.u.intern_types(&stripped);
-        self.u.intern_type(Type::Applied(tycon, list))
-    }
-
-    /// `t` without its outer annotations but those of a `RefiningAnnotation`.
-    fn strip_annotations(&mut self, t: TypeId) -> TypeId {
-        let Type::Annotated(inner, annot) = *self.u.ty(t) else { return t };
-        let stripped = self.strip_annotations(inner);
-        let class = self.u.class_symbol(annot);
-        let refining = class.is_some_and(|c| {
-            self.u.linearization(c).into_iter().any(|b| self.u.has_full_name(b, REFINING_ANNOTATION))
-        });
-        if refining { self.u.derived_annotated(t, stripped) } else { stripped }
     }
 
     fn is_nothing_class(&mut self, t: TypeId) -> bool {

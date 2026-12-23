@@ -41,7 +41,6 @@ impl Typer<'_> {
         let tpt = self.typed_type(tpt, ctx.with_mode(mode));
         if pattern {
             self.shared_trees.pattern_tpts.insert(tpt_id, tpt);
-            self.check_simple_kinded_tree(tpt, tpt_id);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
         if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {

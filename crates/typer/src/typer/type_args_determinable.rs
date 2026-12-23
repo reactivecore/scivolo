@@ -39,7 +39,6 @@ impl Typer<'_> {
             let (lo, hi) = self.u.bounds(info).unwrap_or((NOTHING, ANY));
             let (lo, hi) = (subst(self.u, lo), subst(self.u, hi));
             self.constraint.declare(self.u, v, lo, hi);
-            let _ = self.conforms(lo, v) && self.conforms(v, hi);
         }
         let list = self.u.intern_types(&vars);
         let p1 = self.u.intern_type(Type::Applied(tycon, list));

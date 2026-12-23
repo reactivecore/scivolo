@@ -6,7 +6,7 @@
 //! definitions take its span (`reposition`).
 
 use crate::{Lower, Result};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use syntax::source::Offset;
 use tasty::SymbolId;
@@ -23,9 +23,6 @@ pub struct InlinedSpans {
     pub foreign: FxHashMap<TNodeId, Span>,
     /// The start of the outermost inline call each definition of an expansion was inlined at.
     pub at: FxHashMap<SymbolId, Offset>,
-    /// The trees inside inline expansions but outside the arguments inlined into them (where
-    /// dotty's `enclosingInlineds` is not empty), and the type tests made of them.
-    pub expanded: FxHashSet<TNodeId>,
 }
 
 /// `t` with the `Inlined` trees in it dropped.
@@ -37,9 +34,6 @@ pub fn transform(l: &mut Lower, t: TNodeId) -> Result<TNodeId> {
 /// `depth` the number of expansions `t` is in, less the arguments inlined from outside (`Inlined`
 /// trees without a call) between them (dotty's `enclosingInlineds`).
 fn drop(l: &mut Lower, t: TNodeId, call: Option<Span>, depth: u32) -> TNodeId {
-    if depth > 0 {
-        l.inlined.expanded.insert(t);
-    }
     let (call, inner) = match l.tpd.tree(t) {
         Tree::Inlined { call: Some(_), .. } if depth == 0 => (Some(l.tpd.span(t)), 1),
         Tree::Inlined { call: Some(_), .. } => (call, depth + 1),

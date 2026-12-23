@@ -101,9 +101,6 @@ impl Translator<'_, '_> {
         }
         let boolean = self.l.u.class_ref(tasty::defn::BOOLEAN);
         let test = self.type_apply(scrutinee, self.l.defs.type_test, target, boolean);
-        if self.l.inlined.expanded.contains(&tpt) {
-            self.l.inlined.expanded.insert(test);
-        }
         let outer_test = outer_test(self.l, target);
         let (Some(OuterTest::Is(pre)) | Some(OuterTest::Has(pre))) = outer_test else { return test };
         let class = self.l.u.class_symbol(target).expect("a class type");

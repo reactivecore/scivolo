@@ -67,8 +67,7 @@ pub fn array_test(l: &mut Lower, expr: TNodeId, tpe: TypeId, span: Span) -> Resu
     let n = l.tpd.get(expr);
     let (expr_span, tpe, sym) = (n.span, n.tpe, n.sym);
     let other = l.tpd.node(Tree::Ident { name }, expr_span, tpe, sym);
-    let site = super::Site { in_match: false, flag_unrelated: false };
-    let own = super::type_test(l, expr, l.tpd.tpe(expr), site, span)?;
+    let own = super::type_test(l, expr, l.tpd.tpe(expr), false, span)?;
     let array = is_array(l, other, dims, span)?;
     let boolean = l.u.class_ref(tasty::defn::BOOLEAN);
     let boolean = l.u.class_symbol(boolean).expect("`Boolean`");

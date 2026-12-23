@@ -1,6 +1,6 @@
 //! The types a typed pattern can test for.
 
-use super::{Pt, Typer};
+use super::Typer;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -9,8 +9,7 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Reports type application `t` of `owner` if it is `x.isInstanceOf[T]` with `Singleton`,
-    /// `Null` or `Nothing` in `T` (see `untestable_class`), and warns if `x` cannot be tested for
-    /// `T` at runtime (see `warn_unchecked_type_test`), outside inline methods, as erasure does.
+    /// `Null` or `Nothing` in `T` (see `untestable_class`), outside inline methods, as erasure does.
     pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId) {
         let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
         let any = self.u.defn().any;
@@ -23,13 +22,6 @@ impl Typer<'_> {
             return;
         }
         let tested = self.tpd.tpe(arg);
-        if let T::Select { qualifier, .. } = *self.tpd.tree(fun)
-            && !self.is_unchecked_selector(qualifier)
-        {
-            let x = self.tpd.tpe(qualifier);
-            let at = self.tpd.span(qualifier);
-            self.warn_unchecked_type_test(Pt::Type(x), tested, at);
-        }
         if let Some(c) = self.untestable_class(tested) {
             let span = self.tpd.span(t);
             self.report_untestable(c, (span.start(), span.end(), span.point()));

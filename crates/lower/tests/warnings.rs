@@ -672,7 +672,7 @@ object M {
   def test(tagged: T[Int]): Int = tagged match { case T.I(Eq.Refl()) => 0 }
   def unpack(p: Pair) = p match { case Unpack(_, _) => 1 }
   def w(x: W[Int]): Int = x match { case B1(Eq.Refl()) => 0 }
-  def raw(n: Nd | Null): Int = n match { case null => 0; case _: RB[?] @unchecked => 1; case _: LL[?] @unchecked => 2 }
+  def raw(n: Nd | Null): Int = n match { case null => 0; case _: RB @unchecked => 1; case _: LL @unchecked => 2 }
 }
 sealed abstract class Nd
 final class RB[K](k: K) extends Nd
@@ -739,76 +739,6 @@ object M {
 }
 ";
     assert_eq!(warnings(&mut u, text), []);
-}
-
-#[test]
-fn type_tests_that_never_hold_warn_outside_inline_expansions_and_union_operands() {
-    let Some(mut u) = universe() else { return };
-    let text = "class K\nclass M\nfinal class F\n\
-object UWarn:
-  def isInt(x: Unit): Boolean = x.isInstanceOf[Int]
-  def boxed(x: Unit): String = x match
-    case v: scala.runtime.BoxedUnit => \"boxed\"
-    case _ => \"other\"
-  def g(i: M) = i.isInstanceOf[K]
-  def o(x: M | F) = x.isInstanceOf[K]
-  def p(x: M) = x.isInstanceOf[K | M]
-  inline def il[T](x: T) = x.isInstanceOf[K]
-  inline def im[T](x: T) = x match { case _: K => 1; case _ => 2 }
-  inline def ipf(xs: List[M]) = xs.collect { case k: K => 1 }
-  def c(x: M) = il(x) && im(x) == 1 && ipf(List(x)).isEmpty
-";
-    let never = "this will always yield false since";
-    assert_eq!(
-        warnings(&mut u, text),
-        [
-            (5, format!("{never} type Unit is not a subclass of class Int")),
-            (9, format!("{never} type M and class K are unrelated")),
-            (10, format!("{never} type M | F is not a subclass of class K")),
-        ]
-    );
-    let in_match = "class K\nclass M\nobject O { def m(x: M) = x match { case _: K => 1; case _ => 2 } }\n";
-    let source = SourceFile::new("case.scala", in_match);
-    let mut u = universe().unwrap();
-    let Err(refusal) = lower::compile_with(&mut u, &source, Config::from_options(&[]), None) else {
-        panic!("compiled: {in_match}")
-    };
-    let mut errors: Vec<(u32, &str)> =
-        refusal.diags.items.iter().map(|d| (d.start, d.message.as_str())).collect();
-    errors.dedup();
-    assert_eq!(errors, [(in_match.find("_: K").unwrap() as u32, "Unreachable case")]);
-}
-
-#[test]
-fn type_tests_whose_arguments_are_not_checked_warn_also_for_is_instance_of_and_gadt_cases() {
-    let Some(mut u) = universe() else { return };
-    let text = "trait C[T]\nclass D[T]
-object O {
-  def a(x: Any) = x.isInstanceOf[List[String]]
-  def b(x: Any) = (x: @unchecked).isInstanceOf[List[String]]
-  def foo[T](x: C[T]) = x match { case _: D[T] => 1; case _: C[Int] => 2 }
-  def again(from: Iterator[Int]): Boolean = from.isInstanceOf[Iterable[?]]
-  type AnyC[X] = Any
-  def co(x: Any) = x.isInstanceOf[Ops[?, AnyC, ?]]
-  def inv(x: Any) = x.isInstanceOf[Inv[?, AnyC, ?]]
-}
-trait Ops[+A, +CC[_], +C]
-trait Inv[A, CC[_], C]
-";
-    let warned = |what: &str, why: &str| {
-        format!("the type test for {what} cannot be checked at runtime because {why}")
-    };
-    let mut found = warnings(&mut u, text);
-    found.sort_by_key(|(line, _)| *line);
-    assert_eq!(
-        found,
-        [
-            (4, warned("List[String]", "its type arguments can't be determined from Any")),
-            (6, warned("D[T]", "its type arguments can't be determined from C[T]")),
-            (6, warned("C[Int]", "its type arguments can't be determined from C[T]")),
-            (10, warned("Inv[?, O.AnyC, ?]", "its type arguments can't be determined from Any")),
-        ]
-    );
 }
 
 #[test]

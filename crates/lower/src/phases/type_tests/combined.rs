@@ -19,11 +19,11 @@ pub fn test(
     expr: TNodeId,
     parts: (TypeId, TypeId),
     or: bool,
-    site: super::Site,
+    in_match: bool,
     span: Span,
 ) -> Result<TNodeId> {
     if matches!(l.tpd.tree(expr), Tree::Ident { .. }) && is_pure(l, expr) {
-        return both(l, expr, parts, or, &mut |l, e, t| type_test(l, e, t, site, span));
+        return both(l, expr, parts, or, &mut |l, e, t| type_test(l, e, t, in_match, span));
     }
     let Some(owner) = l.erasure.owner.filter(|_| !is_pure(l, expr)) else {
         return unsupported(span, "type tests of unions or intersections of paths other than names");
@@ -31,7 +31,7 @@ pub fn test(
     let (ev, def) = eval_once(l, expr, owner);
     let def = l.positioned(def);
     let value = l.ident(ev, Span::NONE);
-    let test = both(l, value, parts, or, &mut |l, e, t| type_test(l, e, t, site, span))?;
+    let test = both(l, value, parts, or, &mut |l, e, t| type_test(l, e, t, in_match, span))?;
     let block = l.block(&[def], test, Span::NONE);
     Ok(l.positioned(block))
 }
