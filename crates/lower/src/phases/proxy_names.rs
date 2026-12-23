@@ -37,7 +37,7 @@ pub fn name_late(l: &mut Lower, pending: &mut Pending, adapted: &[Adapted]) {
     for (f, pairs) in adapted {
         for (j, &(value, p)) in pairs.iter().enumerate() {
             let original = originals.get(&value).copied().unwrap_or(value);
-            let name = l.u.symbol(original).name.clone();
+            let name = l.u.symbol(original).run_name().to_owned();
             l.u.rename(p, &name);
             let rank = pending.deps.as_ref().and_then(|d| d.adapted_rank(*f, j));
             late.push((rank.unwrap_or((usize::MAX, j)), p));

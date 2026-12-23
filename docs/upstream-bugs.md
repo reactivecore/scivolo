@@ -3335,4 +3335,5 @@ the release binaries, run from the repository root:
      - **Evidence**: an error on a program the spec of `@unroll` (SIP-61) and dotty's typer accept;
        no upstream report found (2026-12-23).
      - **Checked**: 2026-12-23, reproduces on the JVM.
-     - **scivolo**: no — refused (`@unroll on a parameter of a private or inline method`), #765.
+     - **scivolo**: no — prints `3` on the VM and the JVM; a private method of a class that is
+       not final is refused (`@unroll on a parameter of a private or inline method`), #765.
