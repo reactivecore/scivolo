@@ -4,5 +4,7 @@ object inlinequotetags {
     println(Macros.map[Int])
     println(Macros.empty[Boolean])
     println(Macros.consts)
+    println(Macros.healed[String])
+    println(Macros.viaGiven[Char])
   }
 }

@@ -11,7 +11,7 @@ use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark, SearchSite};
 use names::nme;
 use syntax::ast::{Span, TName};
-use syntax::diag::Level;
+use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -123,7 +123,7 @@ pub trait Host {
         meth: Option<SymbolId>,
     ) -> TNodeId;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
-    fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: Message);
     /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`.
     fn warning(&mut self, at: Span, msg: String, call: Span);
     /// Whether an error has been reported.

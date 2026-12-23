@@ -40,6 +40,7 @@ use syntax::ast::{Span, TName};
 use syntax::names::Names;
 use tasty::{Ast, FileId, NameRef, NodeId, SymbolId, TypeId, Universe};
 
+pub use heal::{Quotes, called, level_zero_types};
 pub use quote_patterns::{PatternBody, QuotePattern};
 pub use quotes::{Quote, QuoteHole, QuotedType, Unpickled, quote, quoted_type};
 pub use stubs::{Stubbed, UNSUPPORTED_PREFIX, throw_unsupported};
