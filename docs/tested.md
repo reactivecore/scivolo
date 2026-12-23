@@ -19,6 +19,7 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | [Chimney](https://github.com/scalalandio/chimney) | [2.1.3](../tests/projects/chimney) | 0 of 7 | 1613 of 1613 | 7 of 7 | 1686 of 1686 |
 | [circe](https://github.com/circe/circe) | [v0.14.17](../tests/projects/circe) | 9 of 14 | 66 of 66 | 14 of 14 | 2161 of 2161 |
 | [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 1 of 2 | 4 of 4 | 2 of 2 | 320 of 320 |
+| [fs2](https://github.com/typelevel/fs2) | [v3.16.0](../tests/projects/fs2) | 6 of 6 | 0 of 1, not in CI | 6 of 6 | 2342 of 2342 |
 | [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) | [v2.45.0](../tests/projects/jsoniter-scala) | 2 of 3 | 477 of 477 | 3 of 3 | 843 of 843 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
 | [Monocle](https://github.com/optics-dev/Monocle) | [v3.3.0](../tests/projects/monocle) | 7 of 7 | 1905 of 1905 | 7 of 7 | 1905 of 1905 |

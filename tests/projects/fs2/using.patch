@@ -1,0 +1,28 @@
+Passes orderings with `using` to `sorted` and `sortBy`, which 3.9.0 demands, also in a test file.
+
+diff --git a/core/shared/src/main/scala/fs2/Stream.scala b/core/shared/src/main/scala/fs2/Stream.scala
+index 22402d4..12113e6 100644
+--- a/core/shared/src/main/scala/fs2/Stream.scala
++++ b/core/shared/src/main/scala/fs2/Stream.scala
+@@ -2176,7 +2176,7 @@ final class Stream[+F[_], +O] private[fs2] (private[fs2] val underlying: Pull[F,
+               rChunk.indexWhere(order.gteq(_, lLast)).getOrElse(rChunk.size)
+             )
+         Pull.output(
+-          Chunk.from((emitLeft ++ emitRight).toVector.sorted(order))
++          Chunk.from((emitLeft ++ emitRight).toVector.sorted(using order))
+         ) >> go(leftLeg.setHead(keepLeft), rightLeg.setHead(keepRight))
+       } else { // otherwise, we need to shift leg
+         if (lChunk.isEmpty) {
+diff --git a/io/shared/src/test/scala/fs2/io/file/FilesSuite.scala b/io/shared/src/test/scala/fs2/io/file/FilesSuite.scala
+index ed7e150..96db6c6 100644
+--- a/io/shared/src/test/scala/fs2/io/file/FilesSuite.scala
++++ b/io/shared/src/test/scala/fs2/io/file/FilesSuite.scala
+@@ -753,7 +753,7 @@ class FilesSuite extends Fs2Suite with BaseFileSuite {
+       .toList
+       .map { results =>
+         val sizes = results
+-          .sortBy { case (path, _) => path }(Order[Path].toOrdering)
++          .sortBy { case (path, _) => path }(using Order[Path].toOrdering)
+           .map { case (_, size) => size }
+
+         assertEquals(sizes.size, (totalBytes + rotateLimit - 1) / rotateLimit)

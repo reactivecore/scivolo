@@ -1,0 +1,7 @@
+module	state	passed	failed	ignored	failing tests
+coreJVM	tests aborted	0	0	0	
+ioJVM	tests aborted	0	0	0	
+scodecJVM	tests aborted	0	0	0	
+protocolsJVM	tests aborted	0	0	0	
+reactiveStreams	tests aborted	0	0	0	
+integration	ok	0	1	28	fs2.MemoryLeakSpec: groupWithin
