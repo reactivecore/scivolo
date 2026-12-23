@@ -108,6 +108,12 @@ impl Typer<'_> {
                     t.constraint.add_declared_lower(v, lo);
                     true
                 }
+                (Some(v), _) if t.open_vars(lo).is_empty() && !t.open_vars(hi).is_empty() => {
+                    if !within(t, lo, arg) {
+                        t.constraint.add_declared_lower(v, lo);
+                    }
+                    true
+                }
                 _ => within(t, lo, arg),
             };
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
