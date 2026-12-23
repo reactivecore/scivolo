@@ -5,12 +5,13 @@ use tasty::SymbolId;
 impl Typer<'_> {
     /// Notes errors at `span`, for the reports after typing, or refuses class `cls`, defined by the
     /// inline expansion at `span`, if dotty's `RefChecks` or `ElimErasedValueType` reject it, as
-    /// they check the classes of expansions: for `new Fin { def f(x: V) = "V" }` of an inline method with `V` bound to
-    /// `Int`, a member that then overrides final `def f(x: Int)` of `Fin` (E164), or two members
-    /// that then clash after erasure (E120). The members copied from source code are checked with
-    /// the modifiers of their originals, those of macro results with their TASTy modifiers. The double definitions and unimplemented members are left
-    /// to the checks of the class where it was written: binding a type parameter makes no two
-    /// members differ that matched before.
+    /// they check the classes of expansions: for `new Fin { def f(x: V) = "V" }` of an inline
+    /// method with `V` bound to `Int`, a member that then overrides final `def f(x: Int)` of `Fin`
+    /// (E164), or two members that then clash after erasure (E120). The members copied from source
+    /// code are checked with the modifiers of their originals, those of macro results with their
+    /// TASTy modifiers. The double definitions and unimplemented members are left to the checks of
+    /// the class where it was written: binding a type parameter makes no two members differ that
+    /// matched before.
     pub fn check_expanded_class(&mut self, cls: SymbolId, span: Span) {
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
