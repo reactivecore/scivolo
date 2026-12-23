@@ -36,6 +36,9 @@ pub struct PhaseViews {
     /// The type lowering gives each symbol whose type it changes, such as a trait constructor
     /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
     pub lowered_infos: SharedMap<SymbolId, TypeId>,
+    /// The type a member of a quote's local class was pickled with, its spliced types abstract,
+    /// which the views of lowering see; typing sees the spliced types (`set_pickled_info`).
+    pub pickled_infos: SharedMap<SymbolId, TypeId>,
     /// The kind, flags and name of each symbol whose kind, flags or name lowering changes, such
     /// as a library trait's parameter made its accessor, as typing has them while lowering and
     /// the reverse.
@@ -60,6 +63,20 @@ impl Universe {
         if phases.lowered_infos.insert(sym, info) != Some(info) && phases.view == SymbolView::Mixin {
             self.changed();
         }
+    }
+
+    /// Gives `sym` type `info` in the views of lowering, until lowering sets another; typing keeps
+    /// its own (dotty's info of a member `spliceTypes` keeps).
+    pub fn set_pickled_info(&mut self, sym: SymbolId, info: TypeId) {
+        let phases = &mut self.phases;
+        if phases.pickled_infos.insert(sym, info) != Some(info) && phases.view != SymbolView::Typer {
+            self.changed();
+        }
+    }
+
+    /// The type `set_pickled_info` gave `sym`.
+    pub fn pickled_info(&self, sym: SymbolId) -> Option<TypeId> {
+        self.phases.pickled_infos.get(&sym).copied()
     }
 
     /// Gives `sym` kind `kind` and flags `flags` while lowering; typing keeps its own.
@@ -111,6 +128,9 @@ impl Universe {
             match view {
                 SymbolView::Typer => self.hide_transformed(),
                 _ => self.show_transformed(),
+            }
+            if !self.phases.pickled_infos.is_empty() {
+                self.changed();
             }
         }
         if (before == SymbolView::Mixin) != (view == SymbolView::Mixin)

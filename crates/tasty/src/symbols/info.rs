@@ -10,10 +10,16 @@ impl Universe {
     /// The declared type of `sym`: a method's type, a value's type, a type member's alias or
     /// bounds, a type parameter's bounds; `Other(TEMPLATE)` for classes and packages. Under
     /// explicit nulls a JDK member's references are flexible. In the `Mixin` view, the type
-    /// lowering gave `sym`, if any.
+    /// lowering gave `sym`, if any; in the views of lowering, its pickled type (`set_pickled_info`).
     pub fn info(&mut self, sym: SymbolId) -> TypeId {
-        if self.phases.view == super::SymbolView::Mixin
+        let view = self.phases.view;
+        if view == super::SymbolView::Mixin
             && let Some(&t) = self.phases.lowered_infos.get(&sym)
+        {
+            return t;
+        }
+        if view != super::SymbolView::Typer
+            && let Some(&t) = self.phases.pickled_infos.get(&sym)
         {
             return t;
         }
