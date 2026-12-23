@@ -72,6 +72,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 135 | dotty | not reported | no |
 | 137 | dotty | not reported | no |
 | 146 | dotty | not reported | no |
+| 152 | dotty | not reported; related: scala/scala3#26969 | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -2739,8 +2740,13 @@ the release binaries, run from the repository root:
     - **Observed**: `java.lang.ClassCastException: class [Ls2.A; cannot be cast to class [Ls2.B;`
       at `Test$.main`.
     - **Checked**: 2026-12-18, reproduces.
+    - **Not fixable at the call**: no element class fits both erasures (an `A[]` is no `B[]`). An
+      array created as `B[]` at the call still fails once passed through a `val` or on to a Scala
+      3 method, and a copy at the call loses the callee's writes (a wrong result instead of an
+      exception).
     - **scivolo**: yes — `scivolo-jvm` compiles `Test.scala` the same way and the JVM run throws
-      the same `ClassCastException`; #1099.
+      the same `ClassCastException`; copied from dotty on purpose (#1099,
+      `an_array_of_an_intersection_into_a_scala2_method_fails_as_in_dotty`).
 
 93. **An exception of `endCarrierCompensatedBlock` skips the `catch` and `finally` around the call**
     (tools): `Lower.genCallOp` emits the call of `Blocker.end` after a `@blocking` extern with
@@ -3337,3 +3343,43 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — prints `3` on the VM and the JVM; a private method of a class that is
        not final is refused (`@unroll on a parameter of a private or inline method`), #765.
+
+152. **A type variable of a pattern bound by both halves of an intersection of a contravariant
+     class is `Any`, which makes the selected case ill-typed**: matching `Sink[Int] & Sink[String]`
+     (`trait Sink[-A]`) against `Sink[a]` in an inline match, each half gives `a` an upper bound,
+     and `necessaryEither` (`TypeComparer.scala`) keeps neither, so `a` is `Any`. The case's body,
+     well typed at its definition, is then refused in dotty's own expansion, although the case is
+     selected and `a = Int | String` solves the pattern.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Contra.scala`.
+
+       ```scala
+       // Contra.scala
+       import scala.compiletime.summonInline
+
+       trait Sink[-A] { def put(a: A): String }
+
+       inline def feed[T](s: T): String = inline s match
+         case s: Sink[a] => s.put(summonInline[Int <:< a](1))
+
+       @main def contra(): Unit =
+         val s: Sink[Int] & Sink[String] = new Sink[Int | String] {
+           def put(a: Int | String): String = a match
+             case i: Int    => "int " + (i + 1)
+             case s: String => "string " + s.length
+         }
+         println(feed(s))
+       ```
+
+     - **Expected**: `int 2`.
+     - **Observed**: `[E007] Type Mismatch Error` at 14:14, `Found: Any, Required: Int | String`,
+       in the code inlined from `Contra.scala:6`.
+     - **Evidence**: a contradiction with dotty's own type check: the selected case's body is well
+       typed for the pattern's solution `a = Int | String` and ill-typed for dotty's `a = Any`. No
+       program found that dotty accepts and that fails at runtime. No upstream report found
+       (GitHub search, 2026-12-23); related: scala/scala3#26969, where `necessaryEither` drops the
+       incomparable bounds of an intersection of a contravariant class and infers `Nothing`, fixed
+       by scala/scala3#27308 for 3.10.2 (not tried on this program).
+     - **Checked**: 2026-12-23, reproduces.
+     - **scivolo**: no — `a` is `Int | String`; the VM (`scivolo Contra.scala`) and the JVM
+       (`scivolo-jvm`, then `java`) print `int 2` (case 3, `tests/jvm/contrabinders`, #1209). An
+       inline match on `name[a]` gives `Int | String` where dotty gives `Any`.

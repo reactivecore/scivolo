@@ -92,3 +92,9 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   0.1 s cold, a cache read warm).
 - The key includes the classpath: a class's NIR depends on other jars (inlined bodies, erasure),
   so scripts with different classpaths do not share entries.
+- A class path macro whose implementation calls another macro runs that macro's current version:
+  dotty pickles TASTy before it inlines, so only the class file holds the expansion it was
+  compiled with, and dotty runs that. With only the inner macro compiled again and a stale class
+  directory, ours expands the new version (`(3,103,2)` where dotty prints `(3,102,2)`,
+  `a_macro_on_the_class_path_runs_the_new_version_of_a_macro_it_calls`, #1213); a difference of
+  case 1, as a build tool compiles both again.
