@@ -157,6 +157,14 @@ fn type_arguments_of_another_kind() {
         ("class H[F[_]]\ndef a: H[Int] = ???\n", &[(0, "Int]")]),
         ("class H[F[_]]\ndef a: H[Map] = ???\n", &[(0, "Map]")]),
         ("def a: List = ???\n", &[(56, "List")]),
+        (
+            "final class RB[K](val k: K)\ndef raw(n: Any): Int = n match\n  case _: RB => 1\n  case _ => 0\n",
+            &[(56, "RB =>")],
+        ),
+        (
+            "final class RB[K]\ndef raw(n: Any): Int = n match\n  case _: RB @unchecked => 1\n",
+            &[(56, "RB @")],
+        ),
         ("def a(x: => List): Any = 1\n", &[(56, "=> List")]),
     ]);
     check(

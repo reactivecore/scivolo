@@ -47,7 +47,8 @@ pub fn intercept(l: &mut Lower, t: TNodeId) -> Result<()> {
         as_instance_of::cast(l, t, expr, tpt)?
     } else {
         let in_match = l.tpd.sym(fun) == Some(l.defs.type_test);
-        type_test(l, expr, target, in_match, span)?
+        let site = Site { in_match, flag_unrelated: !l.inlined.expanded.contains(&t) };
+        type_test(l, expr, target, site, span)?
     };
     if new != t {
         let inlined_arg = new == expr && super::drop_inlined::is_inlined(l, expr);
@@ -68,21 +69,26 @@ fn receiver(l: &mut Lower, fun: TNodeId) -> Option<TNodeId> {
     }
 }
 
+/// Where a type test is.
+#[derive(Clone, Copy)]
+pub struct Site {
+    /// Whether the test is that of a pattern, `$isInstanceOf$`.
+    pub in_match: bool,
+    /// Whether a test that never holds is reported: not in an inline expansion, nor for an
+    /// operand of a union.
+    pub flag_unrelated: bool,
+}
+
 /// `expr.isInstanceOf[target]` erased (dotty's `transformTypeTest`).
-fn type_test(
-    l: &mut Lower,
-    expr: TNodeId,
-    target: tasty::TypeId,
-    in_match: bool,
-    span: Span,
-) -> Result<TNodeId> {
-    if let Some(what) = super::outer_tests::unsupported_test(l, target, in_match) {
+fn type_test(l: &mut Lower, expr: TNodeId, target: tasty::TypeId, site: Site, span: Span) -> Result<TNodeId> {
+    if let Some(what) = super::outer_tests::unsupported_test(l, target, site.in_match) {
         return unsupported(span, what);
     }
     let dealiased = l.u.dealias(target);
     if let Type::Or(a, b, _) | Type::And(a, b) = *l.u.ty(dealiased) {
         let or = matches!(l.u.ty(dealiased), Type::Or(..));
-        return combined::test(l, expr, (a, b), or, in_match, span);
+        let site = Site { flag_unrelated: site.flag_unrelated && !or, ..site };
+        return combined::test(l, expr, (a, b), or, site, span);
     }
     if let Some(test) = runtime_tests::array_test(l, expr, dealiased, span)? {
         return Ok(test);
@@ -107,7 +113,7 @@ fn type_test(
     {
         return unsupported(span, "type tests of singletons, Null or Nothing");
     }
-    is_instance_of(l, expr, test.clone(), &test, in_match, span)
+    is_instance_of(l, expr, test.clone(), &test, site, span)
 }
 
 /// Whether `t` is `Singleton`, possibly refined, which erases to `Object` but tests for no class.
@@ -125,7 +131,7 @@ fn is_instance_of(
     expr: TNodeId,
     test: Erased,
     unboxed: &Erased,
-    in_match: bool,
+    site: Site,
     span: Span,
 ) -> Result<TNodeId> {
     let widened = l.u.widen(l.tpd.tpe(expr));
@@ -137,7 +143,7 @@ fn is_instance_of(
             None
         }
         Erased::Null if erased_type(l, expr) == Erased::Null => None,
-        Erased::Unit if in_match && boxed_unit_conforms(l, &test) => return Ok(constant(l, expr, true)),
+        Erased::Unit if site.in_match && boxed_unit_conforms(l, &test) => return Ok(constant(l, expr, true)),
         Erased::Unit => Some(Erased::Unit),
         _ => return unsupported(span, "type tests of primitive values or of null"),
     };
@@ -145,7 +151,7 @@ fn is_instance_of(
     let test_tpe = type_of(l, &test);
     let boxed = found.as_ref().and_then(Erased::primitive_class).map(|p| l.u.class_ref(p.boxed));
     let array = matches!(test, Erased::Array(_));
-    if in_match && !array && conforms_to_test(l, boxed.unwrap_or(expr_tpe), test_tpe) {
+    if site.in_match && !array && conforms_to_test(l, boxed.unwrap_or(expr_tpe), test_tpe) {
         if not_null::is_not_null(l, expr_tpe, false) {
             return Ok(constant(l, expr, true));
         }
@@ -161,7 +167,9 @@ fn is_instance_of(
         let test = l.apply(ne, &[null], boolean, Span::NONE);
         return Ok(l.positioned(test));
     }
-    if !super::sensical::sensical(l, expr_tpe, &test, unboxed) {
+    if let Some(why) = super::sensical::never_instance(l, expr_tpe, &test, unboxed) {
+        let at = Some(l.tpd.span(expr)).filter(|s| s.exists()).unwrap_or(span);
+        super::sensical::report_never(l, at, why, site);
         return Ok(constant(l, expr, false));
     }
     if let Some(f) = &found
@@ -177,7 +185,7 @@ fn is_instance_of(
     }
     if test.is_primitive() {
         let boxed = test.primitive_class().expect("a primitive's box class").boxed;
-        return is_instance_of(l, expr, Erased::Class(boxed.into()), &test, in_match, span);
+        return is_instance_of(l, expr, Erased::Class(boxed.into()), &test, site, span);
     }
     let tested = type_of(l, &test);
     let fun = l.select(expr, l.defs.is_instance_of, l.tpd.span(expr));

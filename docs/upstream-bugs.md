@@ -75,6 +75,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 150 | dotty | scala/scala3#25245, fixed by scala/scala3#26307 in 3.10.0 | no |
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
+| 155 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3446,3 +3447,25 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — refused with the expected error on the VM and the JVM, by the typer that
        scivolo-aot shares (case 3, #1319).
+
+155. **A `BoxedUnit` type pattern on a `Unit` value is called unreachable, and is taken**: the
+     exhaustivity check finds `Unit` and `scala.runtime.BoxedUnit` disjoint and warns E030, but the
+     test runs on the boxed `Unit` value, which is a `BoxedUnit`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 UWarn.scala`.
+
+       ```scala
+       // UWarn.scala
+       object UWarn:
+         def isInt(x: Unit): Boolean = x.isInstanceOf[Int]
+         def boxed(x: Unit): String = x match
+           case v: scala.runtime.BoxedUnit => "boxed"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(s"${isInt(())} ${boxed(())}")
+       ```
+
+     - **Expected**: no E030 at 4:9, since the case is taken (the warning at 2:32 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 4:9, then the run prints
+       `false boxed`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-23, reproduces on the JVM.
+     - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).

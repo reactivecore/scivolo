@@ -17,7 +17,8 @@ impl Typer<'_> {
     /// `tpe` that refers to an abstract type, is a refinement or has type arguments the value's
     /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is
     /// `@unchecked`, also as the selector of the match whose case's pattern this is;
-    /// pattern-bound and `@unchecked` arguments count as determined.
+    /// pattern-bound and `@unchecked` arguments count as determined. The GADT bounds of the
+    /// cases being typed do not count, as erasure sees none.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
         if self.is_unchecked(p) || self.pattern.unchecked_selector == Some(p) {
@@ -25,7 +26,10 @@ impl Typer<'_> {
         }
         let x = self.u.widen(p);
         let replaced = self.replace_p(tpe);
-        let Some(why) = self.unchecked_reason(x, replaced) else { return };
+        let gadt = std::mem::take(self.u.gadt_mut());
+        let why = self.unchecked_reason(x, replaced);
+        *self.u.gadt_mut() = gadt;
+        let Some(why) = why else { return };
         let shown = self.plain_text(tpe).unwrap_or_else(|| self.u.show_user(tpe));
         let text = format!("the type test for {shown} cannot be checked at runtime because {why}");
         let id =
