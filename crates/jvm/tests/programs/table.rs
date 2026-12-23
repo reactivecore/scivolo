@@ -32,6 +32,7 @@ pub const ALONE: &[&str] = &[
     "staticlocalclasses",
     "superaccessors",
     "superargclasses",
+    "bridgesignatures",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -1454,5 +1455,25 @@ pub const PROGRAMS: &[Program] = &[
         "protectedselfinline",
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
+    ),
+    program(
+        "nativemethods",
+        "nativemethods",
+        "methods annotated @native are ACC_NATIVE without code (#1272)",
+    ),
+    program(
+        "bridgesignatures",
+        "bridgesignatures",
+        "the outer accessor bridge of an anonymous class has no generic signature (#1296)",
+    ),
+    program(
+        "nestedlambdacopy",
+        "NestCopy",
+        "copy of a case class whose type lambda holds the same type lambda again (#1154)",
+    ),
+    program(
+        "nestedlambdatypes",
+        "NestTyped",
+        "a type lambda substituted into itself conforms to the same type written out (#1154)",
     ),
 ];

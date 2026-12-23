@@ -1361,7 +1361,7 @@ i9332.scala	refused	the typer does not support enum extending java.lang.Enum out
 i9344.scala	passed			
 i9408b	refused	the typer does not support source version 3.0-migration	typer	gap
 i941.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
-i9432.scala	refused	the typer does not support annotation @scala.native	typer	gap
+i9432.scala	passed			
 i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6		
 i9436.scala	refused	the typer does not support default argument	typer	gap
 i9437.scala	passed			

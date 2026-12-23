@@ -6,12 +6,14 @@ use super::body::{Body, Operand};
 use super::descriptors::{NOTHING, method_descriptor, with_receiver};
 use super::{Gen, java_flags, method_name, unsupported};
 use classfile::{
-    ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassFile, method_slots,
+    ACC_ABSTRACT, ACC_BRIDGE, ACC_FINAL, ACC_NATIVE, ACC_PUBLIC, ACC_STATIC, ACC_SYNTHETIC, ClassFile,
+    method_slots,
 };
 use lower::Result;
 use names::name_kinds;
 use syntax::ast::constant::Constant;
 use tasty::SymbolId;
+use tasty::defn::NATIVE_ANNOT;
 use typer::tpd::{TNodeId, Tree};
 
 /// How many slots the parameters of a method may take on the JVM besides `this`, `long` and
@@ -60,7 +62,10 @@ impl Gen<'_, '_> {
         let erased = flags & ACC_BRIDGE != 0 || trait_init || self.l.is_lifted(sym) || mixed_setter;
         let deprecated = self.is_deprecated(sym);
         let Some(rhs) = rhs else {
-            let flags = (flags & !(ACC_FINAL | ACC_STATIC)) | ACC_ABSTRACT;
+            let flags = match self.l.u.is_annotated(sym, NATIVE_ANNOT) {
+                true => flags | ACC_NATIVE,
+                false => (flags & !(ACC_FINAL | ACC_STATIC)) | ACC_ABSTRACT,
+            };
             cf.method(flags, &name, &desc, None);
             self.exceptions(cf, sym);
             self.method_attributes(cf, (sym, deprecated), &desc, &param_syms, (erased, false));

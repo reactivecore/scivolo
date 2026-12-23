@@ -113,17 +113,23 @@ pub fn scala_class(u: &mut Universe, internal: &str) -> Option<ScalaClass> {
 }
 
 /// The class `parts` names in `owner`: `[C]` a class, `[O, ""]` an object's class, `[C, rest..]`
-/// a member of class `C` or else of object `C`.
+/// a member of class `C` or else of object `C`; a name `C` is also several parts joined by `$`,
+/// as `T$z` of `class T$z`, the fewest first.
 fn member(u: &mut Universe, owner: &ScalaClass, parts: &[&str]) -> Option<ScalaClass> {
-    match parts {
-        [name] if !name.is_empty() => class(u, owner, name, false),
-        [name, ""] => class(u, owner, name, true),
-        [name, rest @ ..] if !name.is_empty() => [false, true].into_iter().find_map(|object| {
-            let c = class(u, owner, name, object)?;
-            member(u, &c, rest)
-        }),
-        _ => None,
+    if parts.first().is_none_or(|p| p.is_empty()) {
+        return None;
     }
+    (1..=parts.len()).find_map(|n| {
+        let name = parts[..n].join("$");
+        match &parts[n..] {
+            [] => class(u, owner, &name, false),
+            [""] => class(u, owner, &name, true),
+            rest => [false, true].into_iter().find_map(|object| {
+                let c = class(u, owner, &name, object)?;
+                member(u, &c, rest)
+            }),
+        }
+    })
 }
 
 /// The class `name` of `owner`, or with `object` the class of its object `name`: its symbol, else

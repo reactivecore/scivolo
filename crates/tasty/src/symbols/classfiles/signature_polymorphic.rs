@@ -5,6 +5,7 @@
 //! instances at calls.
 
 use super::super::{Symbol, SymbolId, Universe};
+use crate::defn::NATIVE_ANNOT;
 use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::TypeId;
 use classfile::{ACC_NATIVE, ACC_VARARGS, MemberInfo};
@@ -13,9 +14,6 @@ use classfile::{ACC_NATIVE, ACC_VARARGS, MemberInfo};
 /// `containsSignaturePolymorphic`).
 const SIGNATURE_POLYMORPHIC_CLASSES: [&str; 2] =
     ["java.lang.invoke.MethodHandle", "java.lang.invoke.VarHandle"];
-
-/// The annotation a class file's native method has (dotty's `NativeAnnot`).
-const NATIVE_ANNOT: &str = "scala.native";
 
 /// Whether method `m` of the class file of class `class` is signature polymorphic: native
 /// varargs, of `MethodHandle` or `VarHandle`.
