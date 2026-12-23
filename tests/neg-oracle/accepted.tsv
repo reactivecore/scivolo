@@ -1,5 +1,4 @@
 cc-fresh-levels.scala	deferred	#45 capture checking
-i13946	missing warning error	#110 warnings as errors
 i15272.scala	dotty limit	docs/upstream-bugs.md 47: toE bounded by EdgeN[Cons[?, ?, ?]#NT] (case 3)
 i17612b	missing warning error	#110 warnings as errors
 i17613b	missing warning error	#110 warnings as errors
