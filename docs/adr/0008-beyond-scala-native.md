@@ -26,9 +26,10 @@ against the JDK expect its behaviour.
 - A JDK class javalib lacks is added, as a whole class of the overlay with its declaration in
   `libs/jdk-stubs/JdkClasses.scala`, where the OS backs it on macOS and Linux:
   - `java.security.SecureRandom` reads `/dev/urandom`, as the JDK's default `NativePRNG`, for
-    each algorithm `getInstance` accepts (`NativePRNG*`, `SHA1PRNG`, `DRBG`); a seed adds
-    nothing to its bytes. Seeding a `SHA1PRNG` before its first use, whose JDK output repeats
-    for a seed, throws `UnsupportedOperationException`. `UUID.randomUUID` works through it.
+    each algorithm `getInstance` accepts (`NativePRNG*`, `SHA1PRNG`, `DRBG`), with the JDK's
+    `toString` per algorithm; a seed adds nothing to its bytes. Seeding a `SHA1PRNG` before its
+    first use (but with `setSeed(0L)`, which the JDK ignores), whose JDK output repeats for a
+    seed, throws `UnsupportedOperationException`. `UUID.randomUUID` works through it.
 - Where Scala Native's compiler or linker produces something the JVM would not, and the VM can
   correct it at run time:
   - a virtual call of a method a class lacks calls a bridge the VM synthesizes as NIR, as the
