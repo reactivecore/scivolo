@@ -1,0 +1,8 @@
+module	state	passed	failed	ignored	failing tests
+kernelJVM	ok	1	0	0	
+kernelTestkitJVM	ok	0	0	0	
+lawsJVM	ok	1618	0	2	
+coreJVM	ok	0	0	0	
+testkitJVM	ok	0	0	0	
+stdJVM	ok	1	0	0	
+testsJVM	ok	3068	0	2	
