@@ -7,7 +7,13 @@ object Macros {
     val e = Lib.emptyOf[T]
     '{ $e.toString + " " + ${ Expr(e.show) } }
   }
+  def constsImpl(using Quotes): Expr[String] = {
+    val shown = List(Type.show[1.5f], Type.show[0.1f], Type.show[3.4028235e38f], Type.show[2.0],
+      Type.show[1e10], Type.show[1.0e-5], Type.show[-0.0])
+    Expr(shown.mkString(" "))
+  }
   inline def list[T]: String = ${ listImpl[T] }
+  inline def consts: String = ${ constsImpl }
   inline def map[T]: String = ${ mapImpl[T] }
   inline def empty[T]: String = ${ emptyImpl[T] }
 }

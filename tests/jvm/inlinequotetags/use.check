@@ -1,3 +1,4 @@
 scala.collection.immutable.List[scala.Predef.String]
 scala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Int]]
 List() scala.List.empty[scala.Boolean]
+1.5f 0.1f 3.4028235E38f 2.0 1.0E10 1.0E-5 -0.0

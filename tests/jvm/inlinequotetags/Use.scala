@@ -3,5 +3,6 @@ object inlinequotetags {
     println(Macros.list[String])
     println(Macros.map[Int])
     println(Macros.empty[Boolean])
+    println(Macros.consts)
   }
 }
