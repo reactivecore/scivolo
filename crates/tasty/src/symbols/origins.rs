@@ -1,6 +1,8 @@
-//! Where a class of the class path is read from (dotty's `associatedFile`).
+//! Where a class of the class path is read from (dotty's `associatedFile`), and the infos of the
+//! classes of earlier runs.
 
-use super::{SymbolId, Universe};
+use super::{FileId, SymbolId, Universe};
+use crate::types::TypeId;
 
 /// The file a class is read from.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -37,6 +39,18 @@ impl Universe {
     /// the sources, as when files suspended on the run's macros are compiled again.
     pub fn set_earlier_run_entry(&mut self, entry: usize) {
         self.class_path.earlier_run_entry = Some(entry);
+    }
+
+    /// Reduces the projections on class types in info `t` of symbol `sym`, decoded from `file`, if
+    /// an earlier run compiled the file, as typing its source did (`reduced_class_projection`);
+    /// `t` otherwise. `t` stands for the info while it is reduced.
+    pub fn with_earlier_run_projections(&mut self, sym: SymbolId, file: FileId, t: TypeId) -> TypeId {
+        let Some(earlier) = self.class_path.earlier_run_entry else { return t };
+        if self.library.jar_of(&self.loaded(file).path) != Some(earlier) {
+            return t;
+        }
+        self.infos.insert(sym, t);
+        self.with_class_projections_reduced(t)
     }
 
     /// Determines the file class `c` is read from; none for a class of the run's Scala sources

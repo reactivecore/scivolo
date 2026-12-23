@@ -116,7 +116,7 @@ impl Typer<'_> {
                 return false;
             }
             let Some(alias) = u.referenced_alias(tycon) else { return false };
-            super::simplify::selects_term_of_class_type(u, alias)
+            u.selects_term_of_class_type(alias)
         })
     }
 
