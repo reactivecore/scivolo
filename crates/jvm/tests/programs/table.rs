@@ -1178,6 +1178,11 @@ pub const PROGRAMS: &[Program] = &[
         "a class in a by-name super call argument calls a local method without an outer instance",
     ),
     program(
+        "superargparams",
+        "Superargparams",
+        "parameters only super arguments and constructor patterns use keep no field",
+    ),
+    program(
         "unitvalueclassfields",
         "unitvalueclassfields",
         "fields of a generic value class of `Unit` hold no value and read `BoxedUnit.UNIT`",
