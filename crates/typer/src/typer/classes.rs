@@ -152,6 +152,7 @@ impl Typer<'_> {
         self.check_parameterized_traits(cls, name_span);
         self.check_case_class_inheritance(cls, name_span);
         self.check_companion_name_clashes(cls, name_span);
+        self.check_binary_name_clash(cls, name_span);
         self.report_cyclic_base_type(name_span);
         let template = T::Template { constr, parents, self_, body };
         let template = self.tpd.node(template, self.ast.span(rhs), None, Some(dummy.unwrap_or(cls)));
