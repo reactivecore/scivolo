@@ -123,10 +123,10 @@ impl Gen<'_, '_> {
         s.tree.is_none() && s.owner.is_some_and(made_in)
     }
 
-    /// Tells whether a forwarder calls member method `m`: neither deferred but `@native`, a constructor, private,
-    /// protected, Java package-private, static, a macro, inline, erased, lifted, nor, but on
-    /// Scala.js, of an expanded name (a trait setter's name is not one, though the name of its
-    /// value may be).
+    /// Tells whether a forwarder calls member method `m`: neither deferred but `@native`, a
+    /// constructor, private, protected, Java package-private, static, a macro, inline, erased,
+    /// lifted, nor, but on Scala.js, of an expanded name (a trait setter's name is not one, though
+    /// the name of its value may be).
     fn has_forwarder(&mut self, m: SymbolId) -> bool {
         let s = self.l.u.symbol(m);
         let excluded = [PRIVATE, PROTECTED, PROTECTEDqualified, STATIC, MACRO, INLINE];
