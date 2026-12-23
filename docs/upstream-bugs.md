@@ -71,7 +71,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 121, 122 | dotty | not reported | no |
 | 135 | dotty | not reported | no |
 | 137 | dotty | not reported | no |
-| 152 | dotty | not reported | no |
+| 152 | dotty | not reported; related: scala/scala3#26969 | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3349,7 +3349,10 @@ the release binaries, run from the repository root:
        in the code inlined from `Contra.scala:6`.
      - **Evidence**: a contradiction with dotty's own type check: the selected case's body is well
        typed for the pattern's solution `a = Int | String` and ill-typed for dotty's `a = Any`. No
-       program found that dotty accepts and that fails at runtime; upstream reports not searched.
+       program found that dotty accepts and that fails at runtime. No upstream report found
+       (GitHub search, 2026-12-23); related: scala/scala3#26969, where `necessaryEither` drops the
+       incomparable bounds of an intersection of a contravariant class and infers `Nothing`, fixed
+       by scala/scala3#27308 for 3.10.2 (not tried on this program).
      - **Checked**: 2026-12-23, reproduces.
      - **scivolo**: no — `a` is `Int | String`; the VM (`scivolo Contra.scala`) and the JVM
        (`scivolo-jvm`, then `java`) print `int 2` (case 3, `tests/jvm/contrabinders`, #1209). An
