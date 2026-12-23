@@ -4030,6 +4030,57 @@ fn local_classes_of_inline_expansions_clashing_after_erasure_are_e120_errors() {
     check(&[], &[&format!("{lib}object T:\n  val a = plain(2)\n")]);
 }
 
+/// A member of an anonymous class of an inline method that, once its type parameter is bound,
+/// overrides a final member or one without `override` is E164 at the call, as dotty reports it;
+/// one that overrides with `override` beside one that overrides nothing is accepted (#1331). Both
+/// anonymous classes are E197 warnings.
+#[test]
+fn local_classes_of_inline_expansions_overriding_wrongly_are_e164_errors() {
+    let program = "abstract class Fin { final def f(x: Int): String = \"Fin\" }
+trait Foo { def f(x: Int): String = \"Foo\" }
+inline def fin[V](v: V): String =
+  val o: Fin = new Fin { def f(x: V): String = \"V\" }
+  o.f(1)
+inline def over[V](v: V): String =
+  val o: Foo = new Foo { def f(x: V): String = \"V\" }
+  o.f(1)
+object T:
+  val a = fin(2)
+  val b = over(3)
+";
+    check_codes(&[(program, &[(197, "new Fin"), (197, "new Foo"), (164, "(2)"), (164, "(3)")])]);
+    let correct = "trait Foo { def f(x: Int): String = \"Foo\" }
+inline def over[V](v: V): String =
+  val o: Foo = new Foo { override def f(x: Int): String = \"I\"; def f(x: V, y: Int): String = \"V\" }
+  o.f(1)
+object T:
+  val a = over(2)
+  val b = over(\"s\")
+";
+    check(&[], &[correct]);
+}
+
+/// The code of `typeChecks` whose inline expansion defines a class overriding a final member
+/// (E164) or with members clashing after erasure (E120) does not type-check, the errors staying
+/// inside it, as in dotty (#1331).
+#[test]
+fn expansion_checks_in_type_checks_code_stay_inside_it() {
+    let program = "import scala.compiletime.testing.typeChecks
+abstract class Fin { final def f(x: Int): String = \"Fin\" }
+inline def fin[V](v: V): String =
+  val o: Fin = new Fin { def f(x: V): String = \"V\" }
+  o.f(1)
+inline def clash[V](v: V): String =
+  class Box { def g(a: V): String = \"V\"; def g(a: Int): String = \"I\" }
+  new Box().g(1)
+object T:
+  val a: false = typeChecks(\"fin(2)\")
+  val b: false = typeChecks(\"clash(2)\")
+  val c: true = typeChecks(\"fin(\\\"s\\\") + clash(\\\"s\\\")\")
+";
+    check(&[], &[program]);
+}
+
 #[test]
 fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     if universe().is_none() {

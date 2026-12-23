@@ -6,12 +6,13 @@ use rustc_hash::FxHashSet;
 use tasty::Kind;
 
 impl Inlining<'_> {
-    /// Reports the members of each class that expansion `r` of the outermost inline call defines,
-    /// those of nested inline calls and macro results included, that clash after erasure (E120)
-    /// at that call, as dotty's `ElimErasedValueType` does for a local class of an inline method
-    /// or a quote whose members mention its type parameter, once it is bound
-    /// (scala/scala3#25245). Only the trees made from tree index `made_from` on are searched, each
-    /// once, so that the arguments and the expansions checked before are not.
+    /// Reports or refuses at the outermost inline call each class that its expansion `r` defines,
+    /// those of nested inline calls and macro results included, that dotty's `RefChecks` or
+    /// `ElimErasedValueType` reject, as for a local class of an inline method or a quote whose
+    /// members mention its type parameter and, once it is bound, override a final member (E164) or
+    /// clash after erasure (E120, scala/scala3#25245). Only the trees made from tree index
+    /// `made_from` on are searched, each once, so that the arguments and the expansions checked
+    /// before are not.
     pub fn check_expanded_classes(&mut self, r: TNodeId, made_from: usize) {
         let mut classes = Vec::new();
         let mut seen = FxHashSet::default();
@@ -31,7 +32,7 @@ impl Inlining<'_> {
         }
         if !classes.is_empty() {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            self.host.check_expanded_classes(lent, &classes, self.outermost_span);
+            self.host.check_expanded_classes(lent, &classes, (self.outermost_span, self.checked));
         }
     }
 }

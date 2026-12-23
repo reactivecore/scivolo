@@ -94,6 +94,18 @@ impl Typer<'_> {
         }
     }
 
+    /// Reports at once the errors of dotty's `RefChecks` and then those of its
+    /// `ElimErasedValueType` noted since `noted`, as errors of expansions `typeCheckErrors` lists,
+    /// as for the classes of an expansion in the code of `typeChecks`.
+    pub fn report_checks_since(&mut self, noted: DeferredMarks) {
+        let ref_checks: Vec<_> = self.late.refchecks.drain(noted.ref_checks..).collect();
+        let clashes: Vec<_> = self.late.name_clashes.drain(noted.name_clashes..).collect();
+        for e in ref_checks.into_iter().chain(clashes) {
+            self.late.expansions.push(NotedText { at: e.at, text: e.msg.text.clone() });
+            self.error_at(e.at, e.msg);
+        }
+    }
+
     /// Counts the errors of the phases after typing and the pending `val` parameter checks noted
     /// so far.
     pub fn deferred_marks(&self) -> DeferredMarks {

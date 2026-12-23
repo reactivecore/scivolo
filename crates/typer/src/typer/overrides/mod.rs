@@ -9,6 +9,7 @@ mod bridge_clashes;
 pub(super) mod clauses;
 mod double_definition_message;
 mod double_definitions;
+mod expanded;
 mod inherited_clashes;
 mod inherited_conflicts;
 mod inherited_overrides;
@@ -80,19 +81,6 @@ impl Typer<'_> {
         OverrideChecks { cls, span, site, bases }.run(self);
     }
 
-    /// Reports two members of class `cls`, defined by the inline expansion at `span`, that clash
-    /// after erasure (E120), at once, as dotty's `ElimErasedValueType` checks the classes of
-    /// expansions, as for a local `class Box { def f(a: V); def f(a: (Int, String)) }` of an
-    /// inline method or a quote with `V` bound to `(Int, String)`.
-    pub fn check_expanded_name_clashes(&mut self, cls: SymbolId, span: Span) {
-        let site = crate::defn::type_ref(self.u, cls);
-        let bases = self.u.linearization(cls).into_iter().skip(1).collect();
-        let noted = self.late.name_clashes.len();
-        OverrideChecks { cls, span, site, bases }.name_clash(self);
-        let clashes: Vec<_> = self.late.name_clashes.drain(noted..).collect();
-        clashes.into_iter().for_each(|e| self.error_at(e.at, e.msg));
-    }
-
     /// Checks the classes with macro annotations on them or their declarations for unimplemented
     /// members, as dotty's `RefChecks` does after `MacroAnnotations`.
     pub fn check_macro_annotated(&mut self) {
@@ -117,17 +105,27 @@ impl OverrideChecks {
             }
             Ok(_) => {}
         }
+        if self.refchecks(t, own) {
+            self.unimplemented_members(t);
+        }
+    }
+
+    /// Runs the checks after the double definitions on the class's declarations `own`, those of
+    /// dotty's `RefChecks` and `ElimErasedValueType` but for unimplemented members; whether none
+    /// failed that stops the later ones.
+    fn refchecks(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> bool {
         self.name_clash(t);
         self.private_overrides(t, &own);
         if self.type_overrides(t, &own) {
-            return;
+            return false;
         }
         if let Some(what) = self.member_refusal(t, own.clone()) {
-            return t.unsupported_at(self.span, what);
+            t.unsupported_at(self.span, what);
+            return false;
         }
         let inherited_errors = self.inherited_overrides(t);
         if self.weaker_access(t, &own) {
-            return;
+            return false;
         }
         let incompatible = !t.diags.has_errors() && self.report_incompatible_types(t, &own);
         if !incompatible {
@@ -139,6 +137,12 @@ impl OverrideChecks {
         if !inherited_errors && !incompatible && self.inherited_conflict(t) {
             t.unsupported_at(self.span, "conflicting inherited members");
         }
+        true
+    }
+
+    /// Reports the abstract members a concrete class leaves unimplemented, once its macro
+    /// annotations expanded if it has one.
+    fn unimplemented_members(self, t: &mut Typer<'_>) {
         let class = t.u.symbol(self.cls);
         if class.flags.has(ABSTRACT) || class.flags.has(TRAIT) {
             return;

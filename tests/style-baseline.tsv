@@ -194,7 +194,6 @@ crates/typer/src/pickle/trees.rs	fn-lines	tree_once
 crates/typer/src/pickle/types.rs	fn-lines	new_type
 crates/typer/src/pickle/unit.rs	pub-tuple	pickle_file
 crates/typer/src/source_units.rs	fn-lines	type_source_units
-crates/typer/src/symbols.rs	fn-lines	pickled
 crates/typer/src/tpd/print/types/mod.rs	fn-lines	tpe
 crates/typer/src/tpd/tree.rs	fn-lines	fields
 crates/typer/src/typer/adapt.rs	fn-lines	adapt
