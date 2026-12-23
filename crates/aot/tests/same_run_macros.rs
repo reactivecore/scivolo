@@ -348,3 +348,45 @@ object Self { def main(args: Array[String]): Unit = println(Own.n) }
         }
     }
 }
+
+/// Inline methods with quotes, one with a quote in a splice.
+const INLINED_QUOTES: &str = "object M {
+  transparent inline def direct(inline x: Any)(using q: Quotes): String =
+    Type.show[List[Int]]
+  inline def nested(using Quotes): String =
+    '{ List(${ val one = '{ 1 }; one }) }.show
+  inline def where(using q: Quotes): String =
+    import q.reflect.*
+    val p = '{ 1 }.asTerm.pos
+    s\"${p.sourceFile.name}:${p.startLine}:${p.startColumn}\"
+}
+";
+
+/// Macros whose implementations call the methods of [`INLINED_QUOTES`].
+const QUOTE_IMPLS: &str = "import scala.quoted.*
+object N {
+  def impl(using Quotes): Expr[String] = Expr(M.direct(0))
+  inline def name: String = ${ impl }
+  def nestedImpl(using Quotes): Expr[String] = Expr(M.nested)
+  inline def nested: String = ${ nestedImpl }
+  def whereImpl(using Quotes): Expr[String] = Expr(M.where)
+  inline def where: String = ${ whereImpl }
+}
+";
+
+/// The methods of [`INLINED_QUOTES`], in a file longer than [`QUOTE_IMPLS`], and the macros
+/// calling them, in one run: the implementations, lowered from their TASTy for the macro VM, keep
+/// the quotes in the inline methods' source, and the executable prints dotty's output (#1305).
+#[test]
+fn quotes_inlined_from_another_file_of_the_run_keep_their_source() {
+    let pad =
+        "// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
+    let m = format!("import scala.quoted.*\n{}{INLINED_QUOTES}", pad.repeat(4));
+    let call = "object V { def main(args: Array[String]): Unit = println((N.name, N.nested, N.where)) }\n";
+    let dir = sources("inlined-quotes", &[("M.scala", &m), ("U.scala", QUOTE_IMPLS), ("V.scala", call)]);
+    assert_success(&aot(&dir, &["-o", "main.bin", "M.scala", "U.scala", "V.scala"]));
+    let run = Command::new(dir.join("main.bin")).output().expect("running the executable");
+    let expected =
+        "(scala.collection.immutable.List[scala.Int],scala.List.apply[scala.Int](1),V.scala:0:76)\n";
+    assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{}", String::from_utf8_lossy(&run.stderr));
+}

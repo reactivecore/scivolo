@@ -870,6 +870,50 @@ object M:
     }
 }
 
+/// Inline methods of another file of the run whose bodies hold quotes, one with a quote in a
+/// splice, at offsets beyond the end of the file of the macro implementations that call them: the
+/// implementations, read from their TASTy, keep the quotes in the inline methods' source, and the
+/// program prints dotty's output, the quote's position that of the macro call (#1305).
+#[test]
+fn quotes_inlined_from_another_file_of_the_run_keep_their_source() {
+    let pad =
+        "// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
+    let m = format!("import scala.quoted.*\n{}{M_BODY}", pad.repeat(4));
+    let sources = [("M.scala", m.as_str()), ("U.scala", U_IMPLS), ("Use.scala", U_USE)];
+    let expected =
+        "(scala.collection.immutable.List[scala.Int],scala.List.apply[scala.Int](1),Use.scala:0:78)\n";
+    compiles_and_prints("samerunmacro-inlined-quotes", &sources, expected);
+}
+
+/// The inline methods with quotes of `quotes_inlined_from_another_file_of_the_run_keep_their_source`.
+const M_BODY: &str = "object M {
+  transparent inline def direct(inline x: Any)(using q: Quotes): String =
+    Type.show[List[Int]]
+  inline def nested(using Quotes): String =
+    '{ List(${ val one = '{ 1 }; one }) }.show
+  inline def where(using q: Quotes): String =
+    import q.reflect.*
+    val p = '{ 1 }.asTerm.pos
+    s\"${p.sourceFile.name}:${p.startLine}:${p.startColumn}\"
+}
+";
+
+/// The macros whose implementations call the methods of [`M_BODY`].
+const U_IMPLS: &str = "import scala.quoted.*
+object N {
+  def impl(using Quotes): Expr[String] = Expr(M.direct(0))
+  inline def name: String = ${ impl }
+  def nestedImpl(using Quotes): Expr[String] = Expr(M.nested)
+  inline def nested: String = ${ nestedImpl }
+  def whereImpl(using Quotes): Expr[String] = Expr(M.where)
+  inline def where: String = ${ whereImpl }
+}
+";
+
+/// Calls the macros of [`U_IMPLS`].
+const U_USE: &str =
+    "object Use { def main(args: Array[String]): Unit = println((N.name, N.nested, N.where)) }\n";
+
 /// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
 /// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
 /// placed twice in an expansion runs twice (#1267).

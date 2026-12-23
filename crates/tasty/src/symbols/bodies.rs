@@ -6,11 +6,13 @@ use super::{Error, FileId, SymbolId, Universe};
 use crate::Tasty;
 use crate::comments::decode_comments;
 use crate::names::{Name, NameRef, ParamSig};
-use crate::positions::{TastySpan, decode_positions};
+use crate::positions::{SourceChange, TastySpan, decode_positions, sources};
 use rustc_hash::FxHashMap;
 
 pub struct BodyInfo {
     spans: FxHashMap<u32, TastySpan>,
+    /// The source path, a name reference, of each tree that changes the source.
+    sources: FxHashMap<u32, u32>,
     /// The parameter part of each signed name (dotty's `Signature.paramsSig`): the number of
     /// type parameters of a clause, or the erased class name of a value parameter.
     signatures: FxHashMap<u32, Vec<String>>,
@@ -22,6 +24,12 @@ impl BodyInfo {
     /// The span pickled for the tree at address `addr`.
     pub fn span(&self, addr: u32) -> Option<TastySpan> {
         self.spans.get(&addr).copied()
+    }
+
+    /// The source path, a name reference, that the tree at address `addr` changes to, if it
+    /// changes the source (dotty's `sourcePathAt`).
+    pub fn source_change(&self, addr: u32) -> Option<u32> {
+        self.sources.get(&addr).copied()
     }
 
     /// The parameter signature of name `name`, if it is a signed name.
@@ -63,10 +71,11 @@ impl Universe {
 impl BodyInfo {
     pub fn decode(bytes: &[u8]) -> crate::Result<BodyInfo> {
         let tasty = Tasty::parse(bytes)?;
-        let spans = match tasty.section("Positions") {
-            Some(s) => decode_positions(s.bytes)?,
-            None => FxHashMap::default(),
+        let (spans, sources) = match tasty.section("Positions") {
+            Some(s) => (decode_positions(s.bytes)?, sources(s.bytes)?),
+            None => (FxHashMap::default(), Vec::new()),
         };
+        let sources = sources.into_iter().map(|SourceChange { addr, path }| (addr, path)).collect();
         let signatures = tasty
             .names
             .iter()
@@ -85,6 +94,6 @@ impl BodyInfo {
             Some(s) => decode_comments(s.bytes)?,
             None => FxHashMap::default(),
         };
-        Ok(BodyInfo { spans, signatures, comments })
+        Ok(BodyInfo { spans, sources, signatures, comments })
     }
 }
