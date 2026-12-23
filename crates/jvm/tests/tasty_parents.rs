@@ -275,8 +275,8 @@ fn clauses_selecting_higher_kinded_alias_refinements_of_tasty_parameters_take_th
 }
 
 /// Alias refinements of library parameters read from TASTy keep a sibling member through the
-/// refinement's `this`, `T3 { type F[x] = Map[x, E] }` (#1329), and a wildcard body,
-/// `T4 { type F[x] = Map[x, ?] }` (#1328).
+/// refinement's `this`, `T3 { type F[x] = Map[x, E] }` and `Box { type L = List[E] }` (#1329),
+/// and a wildcard body, `T4 { type F[x] = Map[x, ?] }` (#1328).
 #[test]
 fn alias_refinements_of_tasty_parameters_keep_siblings_and_wildcards() {
     runs_against_tasty("refinementaliases", "refinementaliases");
