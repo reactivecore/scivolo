@@ -25,7 +25,8 @@ also where a program sees it (`typeCheckErrors`); we use dotty's text where we c
 It should have dotty's error code (`E008` …); another code that makes sense is a `severity::low`
 bug. User code that breaks on such a message or code gets its own ticket, with the severity of
 the breakage. A warning follows the same rule, and a build with fatal warnings that passes with us
-and fails with dotty, or the reverse, is a `severity::medium` bug.
+and fails with dotty, or the reverse, is a `severity::medium` bug, unless our extra warning is
+correct: a correct warning that dotty does not give is no bug.
 
 An example in an issue, MR, comment or doc is self-complete: pasted unchanged into a file, it
 shows the claim, so it has every definition, import and compiler flag it needs. It states what
