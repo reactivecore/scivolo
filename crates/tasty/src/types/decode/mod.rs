@@ -25,7 +25,7 @@ pub struct Decoder<'a> {
     types: &'a mut Types,
     /// How many types are being decoded, one inside another.
     depth: u32,
-    /// The refinements being decoded; a reference back to one decodes as `Other`.
+    /// The refinements being decoded; a reference back to one but its `this` decodes as `Other`.
     refining: Vec<NodeId>,
     /// The captures of the match type cases, type lambdas and refined methods being decoded: the
     /// `BIND` or parameter tree, the binder and the index.
@@ -158,7 +158,7 @@ impl<'a> Decoder<'a> {
             TERMREF | SELECT | TERMREFin | SELECTin => Type::TermRef(self.prefix(id), self.name(id)),
             TYPEREFdirect | TERMREFdirect | TYPEREFsymbol | TERMREFsymbol => self.symbol_ref(id),
             TYPEREFpkg | TERMREFpkg => self.package_ref(id),
-            THIS | QUALTHIS => Type::This(self.kid(id, 0)),
+            THIS | QUALTHIS => self.refinement_this(id).unwrap_or_else(|| Type::This(self.kid(id, 0))),
             RECthis => Type::RecThis(Binder(self.file, n.a as u32)),
             RECtype => Type::Rec(self.binder(id), self.kid(id, 0)),
             APPLIEDtype | APPLIEDtpt if !k.is_empty() => {

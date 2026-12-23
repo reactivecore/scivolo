@@ -61,7 +61,9 @@ impl Typer<'_> {
 
 /// Determines the alias type member selection `part` stands for when its prefix refers to a
 /// parameter of `params` of binder `binder` of method `method`, unless the alias, or the body of a
-/// type lambda it is, has a wildcard the member's declared alias lacks.
+/// type lambda it is, has a wildcard that neither the member's declared alias nor a refinement
+/// alias of the parameter's type has, as `t.F[Int]` of `(t: T { type F[x] = Map[x, ?] })` gives
+/// `Map[Int, ?]`.
 fn dealiased_member(
     u: &mut Universe,
     part: TypeId,
@@ -69,22 +71,34 @@ fn dealiased_member(
     method: Option<SymbolId>,
 ) -> Option<TypeId> {
     let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
-    if let Type::TypeRef(pre, _) = *u.ty(part) {
+    if let Type::TypeRef(pre, name) = *u.ty(part) {
         let i = clause_param(u, pre, (binder, &names), method)?;
         let seen = alias_seen_from_param(u, (pre, part), params[i].1)?;
-        return (!has_wildcard_in_body(u, seen)).then_some(seen);
+        let refined = refined_alias(u, params[i].1, name);
+        return (refined || !has_wildcard_in_body(u, seen)).then_some(seen);
     }
     let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
     let member = matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam);
     if !member || !mentions_clause_params(u, pre, (binder, &names), method) {
         return None;
     }
-    let seen = match clause_param(u, pre, (binder, &names), method) {
-        Some(i) => alias_seen_from_param(u, (pre, part), params[i].1)?,
-        None => u.referenced_alias(part)?,
+    let (seen, refined) = match clause_param(u, pre, (binder, &names), method) {
+        Some(i) => {
+            let name = u.symbol(s).name.clone();
+            let name = u.intern_name(&name);
+            (alias_seen_from_param(u, (pre, part), params[i].1)?, refined_alias(u, params[i].1, name))
+        }
+        None => (u.referenced_alias(part)?, false),
     };
-    let declared = u.alias_of(s).is_some_and(|a| has_wildcard(u, a));
+    let declared = refined || u.alias_of(s).is_some_and(|a| has_wildcard(u, a));
     (declared || !has_wildcard_in_body(u, seen)).then_some(seen)
+}
+
+/// Whether a refinement of parameter type `info` gives type member `name` an alias (dotty's
+/// `goRefined`).
+fn refined_alias(u: &mut Universe, info: TypeId, name: NameId) -> bool {
+    let info = u.by_name(info).unwrap_or(info);
+    u.refinement_named(info, name).is_some_and(|r| u.type_alias(r).is_some())
 }
 
 /// Whether `t`, or the body of type lambda `t`, has a wildcard type argument or is one.

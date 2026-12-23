@@ -63,6 +63,24 @@ impl Decoder<'_> {
         Some(if term { Type::TermRef(this, name) } else { Type::TypeRef(this, name) })
     }
 
+    /// Decodes `THIS` node `id` of a refinement being decoded as the refinement's recursive `this`
+    /// (dotty's `RecType.closeOver` of the refinement class's `this`).
+    pub fn refinement_this(&mut self, id: NodeId) -> Option<Type> {
+        let ast = self.ast;
+        let class = ast.deref(*ast.kids(id).first()?);
+        let refinement = match ast.tag(class) {
+            REFINEDtpt => class,
+            TYPEREFdirect | TYPEREFsymbol => ast.at(ast.node(class).a as u32)?,
+            _ => return None,
+        };
+        if !self.refining.contains(&refinement) {
+            return None;
+        }
+        let binder = self.binder(refinement);
+        self.selves.iter_mut().filter(|e| e.1 == binder).for_each(|e| e.2 = true);
+        Some(Type::RecThis(binder))
+    }
+
     /// A `TYPEREFdirect`, `TERMREFdirect`, `TYPEREFsymbol` or `TERMREFsymbol` at `id`.
     pub fn symbol_ref(&mut self, id: NodeId) -> Type {
         let ast = self.ast;

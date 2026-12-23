@@ -2994,3 +2994,10 @@ fn an_infix_tuple_is_one_argument_of_overloaded_extensions() {
                 object X:\n  def main(args: Array[String]): Unit = println(Box() `over` (1, 2))\n";
     refuses("infixoverloads", code, "Required: String");
 }
+
+/// A clause selecting an alias refinement with a wildcard body of its first parameter,
+/// `(t: T4 { type F[x] = Map[x, ?] })(x: t.F[Int])`, takes `Map[Int, ?]` (#1328).
+#[test]
+fn clauses_selecting_wildcard_alias_refinements_take_the_alias() {
+    runs_on_the_jvm("onerunrefinementaliases", "onerunrefinementaliases");
+}
