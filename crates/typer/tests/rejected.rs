@@ -4951,10 +4951,11 @@ fn match_warnings(text: &str) -> Option<Vec<Warned>> {
 /// a wildcard after alternatives with `null`, `null` after a wildcard, an extractor whose typed
 /// argument covers the selector's field, an extractor whose wildcard argument's type has no values
 /// (`tests/warn/i20121`). Two extractor patterns of a case class do not cover it, nor do the
-/// cases of a `this` selector's children named after it, as for dotty.
+/// cases of a `this` selector's children named after it, nor `EmptyTuple` a `Tuple`, as for
+/// dotty.
 #[test]
 fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
-    let cases: [(&str, &[Warned]); 9] = [
+    let cases: [(&str, &[Warned]); 10] = [
         (
             "def a(x: Option[Boolean]) = x match\n  case Some(true) => 1\n  case Some(false) => 2\n  \
              case Some(_) => 3\n  case None => 4\n",
@@ -4999,6 +5000,7 @@ fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
              val v_a: T_A[X, X] = CC_B(null)\nval v_b = v_a match\n  case CC_B(_) => 0\n  case _ => 1\n",
             &[(6, 7, 30)],
         ),
+        ("def m(self: Tuple) = self match\n  case EmptyTuple => 1\n  case _ => 2\n", &[]),
     ];
     for (text, expected) in cases {
         let Some(got) = match_warnings(text) else { return };

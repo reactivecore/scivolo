@@ -14,6 +14,8 @@ use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 const BOOLEAN: &str = "scala.Boolean";
 /// The class whose one value `()` decomposes.
 const UNIT: &str = "scala.Unit";
+/// The generic tuple classes, whose children dotty decomposes without their own children.
+const TUPLES: [&str; 2] = ["scala.Tuple", "scala.NonEmptyTuple"];
 
 impl Exhaustivity {
     /// Splits the values of `tp` into the spaces of its parts (dotty's `decompose`): a union into
@@ -22,8 +24,9 @@ impl Exhaustivity {
     /// a class with type arguments as they fit `tp`, as `Some[Int]` of `Option[Int]`; an abstract
     /// type by its upper bound. `None` for a type without parts. Leaves out the children that do
     /// not fit `tp`, as `BoolE` of `Expr[Int]`, and those with a field of type `Nothing`. Refuses
-    /// an intersection, a Java enum, a sealed class nested in a class or with local children, and
-    /// children that do not fit a `tp` with type parameters or abstract types.
+    /// an intersection, a Java enum, `Tuple` and `NonEmptyTuple`, a sealed class nested in a class
+    /// or with local children, and children that do not fit a `tp` with type parameters or
+    /// abstract types.
     pub fn decompose(&mut self, t: &mut Typer<'_>, tp: TypeId) -> Res<Option<Vec<Space>>> {
         if let Some(parts) = self.decomposed.get(&tp) {
             return Ok(parts.clone().map(|ps| ps.into_iter().map(|p| Space::Typ(p, true)).collect()));
@@ -60,7 +63,7 @@ impl Exhaustivity {
         if t.u.has_full_name(cls, UNIT) {
             return Ok(Some(vec![constant(t, UNITconst)]));
         }
-        if t.u.is_java_enum(cls) {
+        if t.u.is_java_enum(cls) || TUPLES.iter().any(|n| t.u.has_full_name(cls, n)) {
             return Err(Unsupported);
         }
         let flags = t.u.symbol(cls).flags;
