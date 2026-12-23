@@ -24,20 +24,14 @@ impl Unpickler<'_> {
     /// as in dotty's unpickling before `spliceTypes`.
     pub fn pickled_params_sig(&mut self, s: SymbolId) -> Vec<String> {
         let info = self.u.info(s);
-        let pickled = self.pickled(info);
+        let holes = &self.pickled_holes;
+        let pickled = self.u.map_type(info, &mut |u, part| match u.sym_ref(part) {
+            Some((None, r)) => holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t),
+            _ => None,
+        });
         match pickled == info {
             true => params_sig(self.u, s),
             false => info_params_sig(self.u, pickled),
         }
-    }
-
-    /// Determines type `t` as the quote read was pickled: its spliced type symbols the abstract
-    /// types bounded by the types of their holes.
-    pub fn pickled(&mut self, t: TypeId) -> TypeId {
-        let holes = &self.pickled_holes;
-        self.u.map_type(t, &mut |u, part| match u.sym_ref(part) {
-            Some((None, r)) => holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t),
-            _ => None,
-        })
     }
 }

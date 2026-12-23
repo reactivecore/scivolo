@@ -309,24 +309,6 @@ case class C(@subMark(\"s\") @baseMark(\"b\") a: Int, @baseMark(\"b2\") @subMark
   println(SubAnnotations.marked[C])
 ";
 
-const SPLICED_MEMBERS: &str = "import macrolib.SplicedMembers.overload
-@main def run(): Unit =
-  println(overload((1, \"x\")))
-  println(overload(1))
-";
-
-/// A quote's local class with `f(a: V)` beside `f(a: (Int, String))`, `V` spliced as
-/// `(Int, String)`: `f(a: V)` keeps its pickled type, and the program prints what dotty's does
-/// (#1076).
-#[test]
-fn a_quoted_local_class_member_of_a_spliced_type_keeps_its_pickled_type() {
-    if libs_missing() {
-        return;
-    }
-    let (stdout, stderr) = run_script("spliced_members", SPLICED_MEMBERS);
-    assert_eq!(stdout, "VT\nVT\n", "{stderr}");
-}
-
 #[test]
 fn get_annotation_finds_an_annotation_of_a_subclass() {
     if libs_missing() {

@@ -18,7 +18,6 @@ mod imports;
 mod legacy_patterns;
 mod locals;
 mod paths;
-mod pickled_members;
 mod quote_patterns;
 mod quote_signatures;
 mod quoted_annotations;

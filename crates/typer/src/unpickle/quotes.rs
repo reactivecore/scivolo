@@ -54,7 +54,6 @@ pub fn quote(
     }
     let call = call.map(|c| p.tpt(c)).transpose()?;
     let expansion = p.term(body)?;
-    p.record_pickled_members(expansion);
     p.read_quote_annotations();
     let tpe = p.tpd.tpe(expansion);
     let bindings = p.tpd.list(&[]);

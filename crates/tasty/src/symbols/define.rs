@@ -83,13 +83,10 @@ impl Universe {
     }
 
     /// Sets the declared type of `sym`; replacing a different info drops the resolved references,
-    /// and the linearizations if `sym` is a type member, which a parent may refer to. Lowering
-    /// replaces the pickled type too (`set_pickled_info`).
+    /// and the linearizations if `sym` is a type member, which a parent may refer to.
     pub fn set_info(&mut self, sym: SymbolId, info: TypeId) {
         self.nullified_infos.remove(&sym);
-        let lowering = self.phases.view != SymbolView::Typer;
-        let unpickled = lowering && self.phases.pickled_infos.remove(&sym).is_some_and(|p| p != info);
-        if self.infos.insert(sym, info).is_some_and(|old| old != info) || unpickled {
+        if self.infos.insert(sym, info).is_some_and(|old| old != info) {
             if self.symbol(sym).kind == Kind::Type {
                 self.linearizations.clear();
             }
