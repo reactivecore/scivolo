@@ -32,6 +32,7 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 | 1 of 1 | 706 of 706 |
 | [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 85 of 85 | 7513 of 7513, not in CI | 85 of 85 | 7513 of 7513 |
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 | 1 of 1 | 149 of 149 |
+| [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 3 of 19 | 0 of 0 | 19 of 19 | 5306 of 5306 |
 <!-- /projects -->
 
 The versions link to a directory with the project's data:
