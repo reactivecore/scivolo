@@ -1455,4 +1455,9 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
+    program(
+        "hkrefinedpatterns",
+        "Test",
+        "members of `t.F[Int]` for `t: T { type F[x] <: List[x] }` are those of the refined bound (#1301)",
+    ),
 ];

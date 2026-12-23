@@ -176,6 +176,13 @@ fn self_types_bounded_by_their_class_read_from_tasty_decode() {
     runs_against_tasty("selfboundtasty", "selfboundtasty");
 }
 
+/// #1300: a higher-kinded type member refined as `T { type F[x] <: List[x] }` read from TASTy is
+/// bounded by its refinement: `t.F[Int]` erases to `List`, an anonymous class aliasing `F` fits.
+#[test]
+fn higher_kinded_member_refinements_read_from_tasty_bound_their_member() {
+    runs_against_tasty("hkrefinedtasty", "hkrefinedtasty");
+}
+
 /// #1011: a member selected on a union read from TASTy, `(Readers.this | Pickle[?])#Reader`, is
 /// that of the union's join.
 #[test]

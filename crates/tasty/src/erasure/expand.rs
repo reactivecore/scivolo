@@ -116,7 +116,8 @@ impl Universe {
     }
 
     /// The body of type lambda `info`, an alias of one (an export forwarder read from TASTy), or
-    /// with `upper` of its upper bound, arguments `args` substituted; with `upper`, a bound that
+    /// with `upper` of its upper bound, arguments `args` substituted; none without `upper` for
+    /// higher-kinded bounds `[X] =>> >: L <: H`, which alias nothing; with `upper`, a bound that
     /// is an alias of a type lambda or of a class constructor taking `args`, or such a class,
     /// applied to them, as `List[Int]`
     /// of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
@@ -132,6 +133,9 @@ impl Universe {
             let arity = self.type_params(class).len();
             return (arity > 0 && arity == args.len()).then(|| self.intern_applied(info, args));
         };
+        if !upper && matches!(self.ty(result), Type::Bounds(..)) {
+            return None;
+        }
         Some(self.subst(result, binder, &names, args))
     }
 

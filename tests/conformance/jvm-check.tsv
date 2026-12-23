@@ -123,7 +123,9 @@ jvm/hello	same
 jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
-jvm/hkmemberarrays	same		
+jvm/hkmemberarrays	same
+jvm/hkrefinedpatterns	same
+jvm/hkrefinedtasty	scalac failed		compiles against its lib
 jvm/hkwildcardpatterns	same		
 jvm/iarraymaps	same		
 jvm/implicitclassapply	same		
