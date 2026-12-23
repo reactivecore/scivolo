@@ -78,13 +78,7 @@ impl<'a> Inlining<'a> {
                 let defs: Vec<SymbolId> = defs.filter_map(|&s| self.tpd.sym(s)).collect();
                 self.fresh_symbols(m, &defs, hook)?;
             }
-            T::CaseDef { pat, .. } => {
-                let vars = self.pattern_vars(pat);
-                self.fresh_symbols(m, &vars, hook)?;
-                let givens: Vec<SymbolId> = vars.iter().filter_map(|&v| self.tpd.pattern_given(v)).collect();
-                self.fresh_symbols(m, &givens, hook)?;
-                self.copy_pattern_givens(m, &vars);
-            }
+            T::CaseDef { pat, .. } => self.fresh_pattern_vars(m, pat, hook)?,
             T::TypeDef { .. } if sym.is_some_and(|s| self.u.symbol(s).kind == Kind::TypeParam) => {
                 self.fresh_symbols(m, &[sym.expect("a type parameter")], hook)?;
             }
@@ -139,6 +133,22 @@ impl<'a> Inlining<'a> {
             true => tpe.and_then(|t| self.u.sym_of(t)),
             false => Some(s),
         }
+    }
+
+    /// Gives fresh symbols in `m` to the variables of pattern `pat` and to the givens `Type[t]` of
+    /// its quote pattern type variables `t`, recorded for the copies.
+    fn fresh_pattern_vars(
+        &mut self,
+        m: &mut TreeTypeMap,
+        pat: TNodeId,
+        hook: &mut Hook<'_, 'a>,
+    ) -> Result<(), Unsupported> {
+        let vars = self.pattern_vars(pat);
+        self.fresh_symbols(m, &vars, hook)?;
+        let givens: Vec<SymbolId> = vars.iter().filter_map(|&v| self.tpd.pattern_given(v)).collect();
+        self.fresh_symbols(m, &givens, hook)?;
+        self.copy_pattern_givens(m, &vars);
+        Ok(())
     }
 
     /// The symbols the binds of pattern `pat` define, outermost first (dotty's `patVars`).
