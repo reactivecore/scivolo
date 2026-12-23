@@ -5,11 +5,11 @@
 
 use super::Inlining;
 use crate::defn::type_ref;
-use crate::tpd::{TNodeId, Tree as T, TreeTypeMap};
+use crate::tpd::{TNodeId, Tree as T, TreeTypeMap, tagged_type};
 use crate::unpickle::{Quotes, called, level_zero_types};
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message};
-use tasty::TypeId;
+use tasty::{TypeId, Universe};
 
 impl Inlining<'_> {
     /// Gives `copy`, made from `t` with map `m`, the tags of `t` if it is a quote, their types and
@@ -59,15 +59,14 @@ impl Inlining<'_> {
         let mut tags = self.tpd.quote_tags(key).to_vec();
         let mut missing = level_zero_types(self.u, self.tpd, quotes.splice, vec![body]);
         missing.retain(|m| !tags.iter().any(|&(t, _)| t == m.tpe));
-        let at = self.outermost_span;
         for tagged in missing {
             let tycon = type_ref(self.u, quotes.type_class);
             let pt = self.u.intern_applied(tycon, &[tagged.tpe]);
-            let Ok(found) = self.summon(pt, at) else { break };
+            let Ok(found) = self.summon(pt, self.outermost_span) else { break };
             let path = found.map(|f| self.tpd.tpe(f));
             match path.filter(|&p| self.u.sym_of(p).is_some_and(|s| self.u.symbol(s).kind.is_term())) {
                 Some(path) => tags.push((tagged.tpe, path)),
-                None => self.quoted_type_missing((at, self.tpd.span(body)), (tagged.tpe, pt)),
+                None => self.quoted_type_missing(body, tagged.tpe, pt),
             }
         }
         if !tags.is_empty() {
@@ -88,16 +87,30 @@ impl Inlining<'_> {
         let T::Apply { fun, args } = *self.tpd.tree(call) else { return None };
         let T::TypeApply { args: targs, .. } = *self.tpd.tree(fun) else { return None };
         let body = match m {
-            _ if m == quotes.quote => *self.tpd.items(args).first()?,
+            _ if m == quotes.quote && key == t => *self.tpd.items(args).first()?,
             _ if m == quotes.type_of && key == fun => *self.tpd.items(targs).first()?,
             _ => return None,
         };
         Some((key, body))
     }
 
-    /// Reports dotty's `QuotedTypeMissing` of type `tpe` and its `Type` `witness` at `at`, about
-    /// inlined code at `inner`.
-    fn quoted_type_missing(&mut self, (at, inner): (Span, Span), (tpe, witness): (TypeId, TypeId)) {
+    /// The span of the first type tree in `body` whose type refers to tag key `tagged`.
+    fn first_reference(&mut self, body: TNodeId, tagged: TypeId) -> Option<Span> {
+        let trees = self.tpd.subtrees(body).into_iter().filter(|&t| self.tpd.is_type_tree(t));
+        let typed: Vec<(TNodeId, TypeId)> = trees.filter_map(|t| Some((t, self.tpd.get(t).tpe?))).collect();
+        let refers = |u: &mut Universe, tpe| {
+            u.any_part_mut(tpe, &mut |u, x| tagged_type(u, x).is_some_and(|k| k.tpe == tagged))
+        };
+        typed.into_iter().find(|&(_, tpe)| refers(self.u, tpe)).map(|(t, _)| self.tpd.span(t))
+    }
+
+    /// Reports dotty's `QuotedTypeMissing` of tag key `tpe` and its `Type` `witness` in quote body
+    /// `body`: at the first type tree referring to it if that tree is inside the outermost call
+    /// (a type argument of the call), else at the call.
+    fn quoted_type_missing(&mut self, body: TNodeId, tpe: TypeId, witness: TypeId) {
+        let inner = self.first_reference(body, tpe).unwrap_or(self.tpd.span(body));
+        let call = self.outermost_span;
+        let at = if inner.exists() && call.contains(inner) { inner } else { call };
         let (tpe, witness) = (self.u.show_user(tpe), self.u.show_user(witness));
         let text = format!("Reference to {tpe} within quotes requires a given {witness} in scope");
         self.count_speculative_error();
