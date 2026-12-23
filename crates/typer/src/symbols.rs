@@ -5,6 +5,7 @@
 
 use crate::ctx::Ctx;
 use crate::namer::completion_cycles::{Computed, Cycle};
+use crate::namer::native_methods::AwaitingAnnotations;
 use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::flags::{self as f, FlagSet};
@@ -74,6 +75,8 @@ pub struct Syms {
     /// The span of the `@main` annotation of each method that has one; the universe keeps the
     /// classes of all annotations.
     pub main_annotations: FxHashMap<SymbolId, Span>,
+    /// The annotated declarations whose checks wait for their annotations.
+    pub awaiting_annotations: FxHashMap<NodeId, AwaitingAnnotations>,
     /// The annotations of the unit's symbols still to be typed, each with its context.
     pub annotation_trees: Vec<(SymbolId, NodeId, Ctx)>,
     /// The unit's `@static` members to check, each with its annotation.

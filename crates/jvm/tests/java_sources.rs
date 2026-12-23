@@ -85,6 +85,13 @@ fn java_classes_name_inherited_classes_of_scala_classes_being_completed() {
     runs_in_each_rotation("completing", &names, "completing.Completing");
 }
 
+/// A Java class names Scala classes whose own names contain `$`, a top-level one and one of an
+/// object it imports, in each file order (#1158).
+#[test]
+fn java_classes_name_scala_classes_with_a_dollar_sign_in_any_file_order() {
+    runs_in_each_rotation("dollarnames", &["A.scala", "J.java", "M.scala"], "m.dollarnames");
+}
+
 /// Compiles the files `names` of tests/jvm/javasources/`dir` in each rotation, sorted and reversed,
 /// runs `main` on `java -Xverify:all` and compares its output with `dir`'s check.
 fn runs_in_each_rotation(dir: &str, names: &[&str], main: &str) {

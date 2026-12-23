@@ -10,6 +10,7 @@ use crate::defn::{EQUALS, PRODUCT};
 use crate::symbols::Syms;
 use names::{name_kinds, nme};
 use rustc_hash::FxHashMap;
+use tasty::defn::NATIVE_ANNOT;
 use tasty::tags::{ARTIFACT, CASE, ENUM, MUTABLE, PRIVATE, TRACKED};
 use tasty::{Kind, SymbolId, Type, Universe};
 
@@ -17,11 +18,11 @@ impl OverrideChecks {
     /// The abstract term members of the class, which is concrete, or of a base class that no
     /// concrete member of the class matches, as `f` in `trait A { def f: Int }; class B extends
     /// A`; one of those that match each other, and no setter of a variable whose getter is
-    /// listed. Tracked members and those of javalib classes the JDK lacks (`SequencedCollection`
-    /// under `-java-output-version 17`) do not count, nor those of Java classes where only TASTy
-    /// is written (dotty's `hasJavaErasedOverriding` without an erasure phase). Once macro
-    /// annotations `expanded`, the members a macro made count as concrete (dotty's
-    /// `missingTermSymbols`, `lastOverrides`, `isDuplicateSetter`).
+    /// listed. Tracked members, `@native` methods (dotty's `FirstTransform`) and those of javalib
+    /// classes the JDK lacks (`SequencedCollection` under `-java-output-version 17`) do not count,
+    /// nor those of Java classes where only TASTy is written (dotty's `hasJavaErasedOverriding`
+    /// without an erasure phase). Once macro annotations `expanded`, the members a macro made
+    /// count as concrete (dotty's `missingTermSymbols`, `lastOverrides`, `isDuplicateSetter`).
     pub fn unimplemented(&self, t: &mut Typer<'_>, expanded: bool) -> Vec<SymbolId> {
         let mut missing: Vec<SymbolId> = Vec::new();
         let bases = t.u.linearization(self.cls);
@@ -64,6 +65,7 @@ impl OverrideChecks {
             || mixin
             || t.is_concrete(d)
             || t.u.symbol(d).flags.has(TRACKED)
+            || kind == Kind::Def && t.u.is_annotated(d, NATIVE_ANNOT)
             || expanded && is_made(&t.syms, t.u, d)
             || t.is_deferred_given(d)
         {

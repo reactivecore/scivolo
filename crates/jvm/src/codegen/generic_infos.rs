@@ -104,8 +104,12 @@ impl Gen<'_, '_> {
     /// Builds the generic signature of member `sym` from its descriptor `desc` alone, for a member
     /// made after erasure without a type before it (dotty's `getGenericSignature` of an erased
     /// info): member classes of generic classes are selected from their owners, but for the
-    /// receiver of a static trait method if `receiver` (its class's flattened reference).
+    /// receiver of a static trait method if `receiver` (its class's flattened reference); none for
+    /// a member of a local class, as a bridge of an anonymous class.
     pub fn erased_signature(&mut self, sym: SymbolId, desc: &str, receiver: bool) -> Option<String> {
+        if self.is_local(sym) {
+            return None;
+        }
         let parts = super::signatures::descriptor_parts(desc);
         let names: Vec<String> =
             parts.iter().filter(|p| p.1).map(|p| p.0[1..p.0.len() - 1].to_owned()).collect();
