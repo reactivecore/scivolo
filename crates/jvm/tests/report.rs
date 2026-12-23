@@ -380,7 +380,7 @@ fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
 fn ignores_wconf_rules_dotty_does_not_parse() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";
     let wconf = "--scalac-option=-Wconf:cat=deprecation:w,cat=scaladoc:ws,any:e";
-    let (run, records, out, _) = report("wconf", &[wconf], &[("W.scala", warned)]);
+    let (run, records, out, _) = report("wconf-unparsed", &[wconf], &[("W.scala", warned)]);
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     let problems: Vec<&Vec<String>> = records.iter().filter(|r| r[0] == "problem").collect();
     assert!(problems.iter().all(|r| r[1] == "warning") && problems.len() == 2, "{records:?}");
