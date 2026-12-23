@@ -3311,3 +3311,29 @@ the release binaries, run from the repository root:
        (`ClassCastException` from `A.test2`).
      - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
        type`), !1983.
+
+154. **Two classes of one binary name make dotty loop in MoveStatics**: after `Flatten`, a member
+     class `X` of `P` and a top-level `class P$X` are two classes named `P$X` in one package;
+     `MoveStatics.transformStats` groups them as a class and its companion, and `move`, finding
+     neither an object, swaps its arguments forever.
+     - **Reproduce**: `timeout 300 scala-cli run --server=false -S 3.9.0 clash2.scala`.
+
+       ```scala
+       // clash2.scala
+       package a
+       class P$X { def v = "top P$X" }
+       object P { class X { def v = "P.X" } }
+       @main def clash2(): Unit =
+         println(new P$X().v)
+         println(new P.X().v)
+       ```
+
+     - **Expected**: an error, `a.P$X and a.P$X produce classes that overwrite one another`
+       (`PostProcessor.warnCaseInsensitiveOverwrite`, which the loop never reaches).
+     - **Observed**: the warning that `P$X` should not contain `$`, then no end: killed by the
+       timeout after 300 s; `jstack` shows `main` in `MoveStatics.move$1(MoveStatics.scala:66)`.
+       The same with `class P { class X }` in place of the object.
+     - **Evidence**: a program dotty neither compiles nor refuses; no upstream report checked.
+     - **Checked**: 2026-12-23, reproduces on the JVM.
+     - **scivolo**: no — refused with the expected error on the VM and the JVM, by the typer that
+       scivolo-aot shares (case 3, #1319).

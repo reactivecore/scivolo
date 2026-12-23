@@ -10,7 +10,7 @@ use super::Typer;
 use names::nme;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
-use tasty::SymbolId;
+use tasty::{Kind, SymbolId, Universe};
 
 impl Typer<'_> {
     /// Reports dotty's `ClassAndCompanionNameClash` at `span` for member class or object `cls` of
@@ -61,6 +61,51 @@ impl Typer<'_> {
             p => format!("{p}.{name}"),
         };
         self.error_at(span, format!("{full} and {full} produce classes that overwrite one another"));
+    }
+
+    /// Reports dotty's error that two classes overwrite one another at `span` of member class
+    /// `cls` if it is the last entered of the classes of this run with its binary name, as
+    /// `class P$X` beside `object P { class X }` in one package (dotty's
+    /// `PostProcessor.warnCaseInsensitiveOverwrite`, there reported when the classes are written).
+    pub fn check_binary_name_clash(&mut self, cls: SymbolId, span: Span) {
+        let mut owners = std::iter::successors(self.u.symbol(cls).owner, |&o| self.u.symbol(o).owner);
+        if owners.any(|o| !matches!(self.u.symbol(o).kind, Kind::Class | Kind::Package)) {
+            return;
+        }
+
+        let name = self.u.binary_name(cls);
+        let mut named = Vec::new();
+        classes_named(self.u, self.enclosing_package(cls), &name, &mut named);
+        let s = self.u.symbol(cls);
+        let clashes: Vec<_> = named
+            .into_iter()
+            .filter(|&c| {
+                let o = self.u.symbol(c);
+                c != cls && self.syms.is_script(c) && (o.owner != s.owner || o.name != s.name)
+            })
+            .collect();
+        if clashes.is_empty() || clashes.iter().any(|c| c.0 > cls.0) {
+            return;
+        }
+        self.error_at(span, format!("{name} and {name} produce classes that overwrite one another"));
+    }
+}
+
+/// Collects the classes declared in `owner` or its member classes whose binary name is `name`.
+fn classes_named(u: &Universe, owner: SymbolId, name: &str, out: &mut Vec<SymbolId>) {
+    for &d in &u.symbol(owner).decls {
+        let sym = u.symbol(d);
+        if sym.kind != Kind::Class
+            || sym.target.is_none() && !name.contains(stripped(&tasty::encode(&sym.name)))
+        {
+            continue;
+        }
+        let binary = u.binary_name(d);
+        if binary == name {
+            out.push(d);
+        } else if name.starts_with(binary.trim_end_matches('$')) {
+            classes_named(u, d, name, out);
+        }
     }
 }
 

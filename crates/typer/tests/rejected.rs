@@ -4643,6 +4643,24 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
     );
 }
 
+/// Two member classes of one binary name, a top-level `P$X` and a class `X` of `P`, are one error
+/// at the last entered (#1319); a local class is none.
+#[test]
+fn classes_of_one_binary_name_are_one_error() {
+    let text = "a.P$X and a.P$X produce classes that overwrite one another";
+    check(
+        &[
+            ("package a\nclass P$X\nobject P { class X }\n", text),
+            ("package a\nobject P { class X }\nclass P$X\n", text),
+            ("package a\nclass P { class X }\nclass P$X\n", text),
+            ("package a\nobject P { object X }\nobject P$X\n", "a.P$X$ and a.P$X$ produce"),
+            ("package a\nobject P { object Q { class X } }\ntrait P$Q$X\n", "a.P$Q$X and a.P$Q$X"),
+        ],
+        &["package a\nclass P$Y\nobject P { class X }\n", "package a\nclass P$X\ndef f = { class P; 1 }\n"],
+    );
+    check_codes(&[("package a\nclass P$X\nobject P { class X }\n", &[(230, "P$X"), (0, "X }")])]);
+}
+
 #[test]
 fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
     let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";
