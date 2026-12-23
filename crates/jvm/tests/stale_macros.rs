@@ -46,6 +46,12 @@ fn printed(dir: &Path) -> String {
 
 /// Compiles `M`, `other` and the caller `U` of `calls`, then a new `M` and `U` again; what `U` prints.
 fn recompiled(name: &str, other: &str, calls: &str) -> String {
+    recompiled_in(name, other, calls, &[&["M.scala", "U.scala"]])
+}
+
+/// Compiles `M`, `other` and the caller `U` of `calls`, then each of `runs` after `M` gives 3; what
+/// `U` prints.
+fn recompiled_in(name: &str, other: &str, calls: &str, runs: &[&[&str]]) -> String {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/jvm-test/stale-macros").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("out")).expect("a test directory");
@@ -56,7 +62,7 @@ fn recompiled(name: &str, other: &str, calls: &str) -> String {
     compile(&dir, &["M.scala", "Other.scala", "U.scala"]);
 
     write("M.scala", &mac(3));
-    compile(&dir, &["M.scala", "U.scala"]);
+    runs.iter().for_each(|files| compile(&dir, files));
     printed(&dir)
 }
 
@@ -65,6 +71,14 @@ fn recompiled(name: &str, other: &str, calls: &str) -> String {
 #[test]
 fn a_recompiled_macro_expands_in_its_new_version() {
     assert_eq!(recompiled("expanded", EXPANDED, "(M.v, B.v, B.x)"), "(3,102,2)\n");
+}
+
+/// With `M` and `U` compiled apart, `B.impl` from the class directory runs the new `M.v`; dotty
+/// runs the old expansion of `B`'s class file and prints `(3,102,2)` (ADR 0130, case 1, #1213).
+#[test]
+fn a_macro_on_the_class_path_runs_the_new_version_of_a_macro_it_calls() {
+    let runs: &[&[&str]] = &[&["M.scala"], &["U.scala"]];
+    assert_eq!(recompiled_in("apart", EXPANDED, "(M.v, B.v, B.x)", runs), "(3,103,2)\n");
 }
 
 /// The new `M.v` expands although `H.impl` has run the old `M.helper`, and `H.impl` runs the new one

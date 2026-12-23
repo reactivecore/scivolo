@@ -1066,6 +1066,11 @@ pub const PROGRAMS: &[Program] = &[
         "an inline accessor of a method bounded by its class's type parameter, which dotty refuses",
     ),
     program(
+        "contrabinders",
+        "contrabinders",
+        "a type variable of an inline match bound by both halves of an intersection of a contravariant class, which dotty refuses",
+    ),
+    program(
         "wildcardtrees",
         "wildcardtrees",
         "macros that copy and traverse matches with wildcard patterns and wildcard types",
