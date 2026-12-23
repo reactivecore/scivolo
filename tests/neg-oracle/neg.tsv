@@ -68,7 +68,7 @@ abstract-inline-val.scala	refused	the typer does not support inline value of a t
 abstract-override.scala	refused	the lowering does not support super calls of abstract members	lowering	
 abstract-tracked-1.scala	passed			
 abstract-tracked.scala	passed			
-adhoc-extension	missing warning error	#110 warnings as errors		
+adhoc-extension	passed			
 aliasing-subtypes.scala	refused	the typer does not support new of a class not conforming to its self type	typer	gap
 alloc-abstract.scala	missing errors	alloc-abstract.scala:12		
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside	typer	gap

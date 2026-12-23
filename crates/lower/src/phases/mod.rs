@@ -71,7 +71,7 @@ mod get_class;
 pub(crate) mod getters;
 mod hoist_super_args;
 mod ident_prefix;
-mod infinite_recursion;
+pub(crate) mod infinite_recursion;
 mod initializers;
 mod inline_patterns;
 pub mod inline_traces;

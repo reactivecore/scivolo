@@ -4,6 +4,7 @@
 use super::first_transform::{is_literal, is_pure};
 use crate::Lower;
 use syntax::ast::constant::Constant;
+use syntax::diag::{Diagnostic, Diagnostics};
 use tasty::SymbolId;
 use tasty::tags::MUTABLE;
 use typer::tpd::{TNodeId, Tree};
@@ -23,6 +24,16 @@ pub fn check(l: &mut Lower, def: TNodeId, rhs: TNodeId, label: SymbolId, vars: &
     if at.exists() {
         l.warnings.warning_at(at.start(), at.end(), at.point(), INFINITE_RECURSIVE_CALL);
     }
+}
+
+/// Drops from `lowered` each `Infinite recursive call` whose definition overlaps a diagnostic of
+/// `earlier`, the typer's, which dotty's reporter reports first and which hides it
+/// (`UniqueMessagePositions`), as an unused private method's warning at its name.
+pub fn drop_hidden(earlier: &Diagnostics, lowered: &mut Diagnostics) {
+    let overlaps = |d: &Diagnostic| {
+        earlier.items.iter().any(|e| e.offset.is_some() && e.start <= d.end && d.start <= e.end)
+    };
+    lowered.items.retain(|d| d.message != INFINITE_RECURSIVE_CALL || !overlaps(d));
 }
 
 fn jumps_back(l: &Lower, t: TNodeId, label: SymbolId, vars: &[SymbolId]) -> bool {

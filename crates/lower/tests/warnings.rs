@@ -198,6 +198,9 @@ object R {
 ";
     let warning = "- Infinite recursive call";
     assert_eq!(shown(&[], text).0, [warning; 4]);
+    let unused = "object Q { private def bippy(x: Int): Int = bippy(x) }\n";
+    let shown = shown(&["-Wunused:privates"], unused).0;
+    assert!(matches!(&shown[..], [w] if w.starts_with("E198")), "{shown:?}");
 }
 
 #[test]
@@ -210,10 +213,22 @@ class B extends A { @deprecatedOverriding def f = 1; @deprecatedOverriding(\"no\
 trait D extends A { override def f = 3; override def g() = () }
 object E extends B, D
 @deprecated object F extends B, D
+class B2 { @deprecatedOverriding def h = 1 }
+trait D2 extends B2 { override def h = 2 }
+object E2 extends D2
+trait T { @deprecatedOverriding def g: Int }
+trait U { def g: Int = 3 }
+object E4 extends T, U
 ";
-    let warning = "- overriding method f in class B of type => Int is deprecated;
-  method f in trait D of type => Int should be removed or renamed.";
-    assert_eq!(shown(&["-deprecation"], text).0, [warning]);
+    let warnings = [
+        "- overriding method f in class B of type => Int is deprecated;
+  method f in trait D of type => Int should be removed or renamed.",
+        "- overriding method h in class B2 of type => Int is deprecated;
+  method h of type => Int should be removed or renamed.",
+        "- overriding method g in trait T of type => Int is deprecated;
+  method g in trait U of type => Int should be removed or renamed.",
+    ];
+    assert_eq!(shown(&["-deprecation"], text).0, warnings);
 }
 
 /// The diagnostics a run with compiler options `options` shows of `files`, compiled together, each
@@ -240,6 +255,7 @@ class B extends A
 abstract class Ab
 class C extends Ab, Serializable
 class D extends O
+class X extends Exception
 object M { val a = new A {}; object E extends A }
 ";
     let explained = "- Unless class A is declared 'open', its extension in a separate file should be enabled
