@@ -7,8 +7,8 @@ use super::{Type, TypeId};
 use crate::{Kind, Universe};
 
 impl Universe {
-    /// Reduces projection `t`, `C#A` (a reference to a symbol or by name) of type alias `A` on class type `C` (not a path), to the
-    /// alias seen from `C`, dealiased (dotty's `reduceProjection` of a class prefix); `None` for
+    /// Reduces projection `t`, `C#A` (a reference to a symbol or by name) of type alias `A` on
+    /// class type `C` (not a path), to the alias seen from `C`, dealiased (dotty's `reduceProjection` of a class prefix); `None` for
     /// any other type, and for an alias that, seen from `C`, still selects a term of a class type.
     pub fn reduced_class_projection(&mut self, t: TypeId) -> Option<TypeId> {
         let (p, s) = match *self.ty(t) {
@@ -50,7 +50,7 @@ impl Universe {
         }
     }
 
-    /// `t` with its projections on class types reduced (`reduced_class_projection`).
+    /// Reduces the projections on class types in `t` (`reduced_class_projection`).
     pub fn with_class_projections_reduced(&mut self, t: TypeId) -> TypeId {
         self.map_type(t, &mut |u, part| u.reduced_class_projection(part))
     }
