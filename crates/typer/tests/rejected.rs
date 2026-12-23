@@ -2978,6 +2978,24 @@ fn inferred_types_with_arguments_outside_their_bounds() {
     );
 }
 
+/// A given whose type argument is bounded by two abstract types fits their lower bound, which is
+/// then checked against the upper bound after typing (E057), so `NotGiven` of it fails (E172).
+#[test]
+fn givens_bounded_by_two_abstract_types_fit_unchecked() {
+    let not_given = "import scala.util.NotGiven\ntrait T[L, U] {\n  trait TC[A]\n  \
+        given lo[A >: L <: U]: TC[A] = new TC[A] {}\n  \
+        def m(using NotGiven[TC[L]]): String = \"none\"\n  def n: String = m\n}\n";
+    let given = |bounds: &str| {
+        format!(
+            "trait T[L, U] {{\n  trait TC[A] {{ def get(l: L): A }}\n\
+             given lo[A {bounds}]: TC[A] = new TC[A] {{ def get(l: L): A = l }}\n\
+             def m(using tc: TC[L]): TC[L] = tc\n  def n(l: L): L = m.get(l)\n}}\n"
+        )
+    };
+    check_codes(&[(not_given, &[(172, "\n}")]), (&given(">: L <: U"), &[(57, ".get")])]);
+    check(&[], &[&given(">: L")]);
+}
+
 #[test]
 fn higher_kinded_abstract_types_applied_to_wildcards() {
     let error = "unreducible application of higher-kinded type";
