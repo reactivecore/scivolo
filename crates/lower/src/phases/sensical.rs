@@ -6,11 +6,9 @@
 use super::casts::class_named;
 use super::type_tests::Site;
 use crate::Lower;
-use crate::symbols::has;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::defn::PrimitiveClass;
-use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId, Type, TypeId};
 
 /// Determines why a value of type `tpe` cannot be an instance of erased class `test`, the box
@@ -70,8 +68,12 @@ fn check(l: &mut Lower, found: SymbolId, test: SymbolId, unboxed: SymbolId) -> O
     }
     let unrelated = !l.u.derives_from(test, found)
         && !l.u.derives_from(unboxed, found)
-        && (has(l.u, test, FINAL) || !l.u.is_trait(test) && !l.u.is_trait(found));
-    if has(l.u, found, FINAL) { Some(Never::NotSubclass) } else { unrelated.then_some(Never::Unrelated) }
+        && (l.u.is_class_final_as_in_jdk(test) || !l.u.is_trait(test) && !l.u.is_trait(found));
+    if l.u.is_class_final_as_in_jdk(found) {
+        Some(Never::NotSubclass)
+    } else {
+        unrelated.then_some(Never::Unrelated)
+    }
 }
 
 /// Whether tests of values of class `found` for class `test` can be decided statically.
