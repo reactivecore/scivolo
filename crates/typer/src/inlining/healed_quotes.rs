@@ -57,7 +57,7 @@ impl Inlining<'_> {
             self.heal_quote(t, evidence, quotes);
         }
         let inner = level + self.staging_level(t);
-        for c in self.tpd.children(t) {
+        for c in self.tpd.traversed(t) {
             self.heal_in(c, inner, evidence, quotes);
         }
         evidence.truncate(scope);
