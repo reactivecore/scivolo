@@ -8,6 +8,7 @@ use inputs::library_jars;
 use jvmgen::macro_vm::LazyVm;
 use jvmgen::processes::{self, Group};
 use jvmgen::{ClassBytes, files, javac, report, suspended};
+use libs::deps::Platform;
 use lower::Isolated;
 use lower::driver::{self, Refused};
 use std::path::PathBuf;
@@ -23,6 +24,7 @@ type Generate =
 fn main() {
     let Cli {
         cp,
+        libraries,
         macro_cp,
         d: out,
         main_class,
@@ -41,17 +43,18 @@ fn main() {
         files,
         quirks,
     } = Cli::parse();
+    let fetched = libraries.fetch(Platform::Jvm).unwrap_or_else(|e| fail(&e));
     let to_jar = out.extension().is_some_and(|e| e == "jar");
     let javac_runs = !no_javac && !tasty_only && files.iter().any(|f| javac::is_java(f));
     let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
         std::process::exit(i32::from(failed));
     }
+    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
     let begun = Started::now();
-    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let library = library_jars(scalalib).unwrap_or_else(|e| fail(&e));
     let scala_library = usize::from(!scalalib);
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
@@ -120,7 +123,7 @@ fn main() {
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
     }
-    let mut warnings = checked.shown_warnings(diags);
+    let mut warnings = checked.shown_warnings(diags, &sources);
     if !nowarn && !tasty_only {
         output::warn_case_collisions(&classes, &sources, &mut warnings);
     }
@@ -128,7 +131,7 @@ fn main() {
         group.keep_classes(&mut classes, &mut dependencies);
         group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
     }
-    let fatal = (checked.fatal && !warnings.items.is_empty()).then_some(lower::UNSUPPORTED_FATAL_WARNINGS);
+    let fatal = checked.fatal_refusal(&warnings);
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
     let accepted = group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));

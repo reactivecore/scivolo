@@ -15,9 +15,10 @@ impl Typer<'_> {
     }
 
     /// `t` with its type variables instantiated, `None` with the constraint as it was if it has
-    /// none, one is instantiated to `Nothing`, or one has neither a direction nor a lower bound and
-    /// occurs other than contravariantly (`instDecision` with `IfBottom.fail`), as `T` in
-    /// `Array[T]` of `def f[T <: AnyVal](x: Array[T])`.
+    /// none, one is instantiated to `Nothing`, or one, also of the instance of another, has neither
+    /// a direction nor a lower bound and occurs other than contravariantly (`instDecision` with
+    /// `IfBottom.fail`), as `T` in `Array[T]` of `def f[T <: AnyVal](x: Array[T])` and `C` of `A`
+    /// for `A <: Setter[Int, C]`.
     pub fn defined_fail_bottom(&mut self, t: TypeId) -> Option<TypeId> {
         let zonked = self.zonk(t);
         let mut open: Vec<VarId> = Vec::new();
@@ -28,17 +29,11 @@ impl Typer<'_> {
                 open.push(v);
             }
         });
-        let variances = self.types().occurrence_variances(zonked);
-        let fails = |t: &mut Self, v: VarId| {
-            let lo = t.constraint.bounds(v).0;
-            let variance = variances.get(&v.0).copied().unwrap_or(0);
-            variance >= 0 && !t.constraint.has_lower_bound(v, lo) && t.constraint.direction(t.u, v) == 0
-        };
-        if open.is_empty() || open.iter().any(|&v| fails(self, v)) {
+        if open.is_empty() {
             return None;
         }
         self.constraining(|typer| {
-            let defined = typer.fully_defined_as(t, true).ok()?;
+            let defined = typer.fully_defined_fail_bottom(t)?;
             let nothing = typer.u.defn().nothing;
             let bottom = open.iter().any(|&v| {
                 let instance = typer.constraint.instance(v).map(|i| typer.zonk(i));

@@ -19,6 +19,7 @@ impl Typer<'_> {
     pub fn typed_function(&mut self, id: NodeId, args: List, body: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let params = self.ast.items(args).to_vec();
         let pt = self.instantiated_pt(id, (&params, body), pt);
+        self.mark_partial_cases(body, pt);
         if let Some((args, body)) = self.untupled_case(&params, body, pt) {
             return self.typed_function(id, args, body, pt, ctx);
         }
@@ -107,6 +108,9 @@ impl Typer<'_> {
             let info = self.suppress_into(tpe);
             self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
+            if self.ast.attrs(p).contains(syntax::ast::Attrs::PATTERN_VAR) {
+                self.syms.by_tree.insert(p, sym);
+            }
             let hidden = self.hidden_params.get(&p).copied();
             if let Some(num) = hidden {
                 self.tpd.mark_context_param(sym, num);

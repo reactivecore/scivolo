@@ -3,6 +3,7 @@
 //! Applications `f(args)` (dotty's `typedApply`).
 
 use super::late_views::Call;
+use super::reordered_args::Misaligned;
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -23,7 +24,7 @@ impl Typer<'_> {
         let proto = self.protos.len();
         let dual = self.infix_tuple_elems(id, &arg_ids);
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
-        let member = self.selected_members.get(&id).map(|&(name, _)| name);
+        let member = self.selected_members.get(&id).copied();
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, member, deep: false, dual, using };
         self.protos.push(fun_proto);
@@ -40,7 +41,10 @@ impl Typer<'_> {
         }
         let f = match self.with_apply(f, Pt::Fun(proto), fun_ctx) {
             Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
-            Ok(f) if self.is_error(f) => return self.error_tree(self.ast.span(id)),
+            Ok(f) if self.is_error(f) => {
+                self.note_untyped_args(f, proto);
+                return self.error_tree(self.ast.span(id));
+            }
             Ok(f) => f,
             Err(super::apply_insertion::NOT_APPLICABLE) => {
                 match self.non_method_applied((id, fun), f, proto, fun_ctx) {
@@ -126,7 +130,11 @@ impl Typer<'_> {
         let unnamed = &arg_ids[..arg_ids.len() - usize::from(named_seq)];
         let aligned = match self.aligned_args(unnamed, &params, repeated.and(names.last().copied())) {
             Ok(aligned) => aligned,
-            Err(what) => return self.unsupported(id, what),
+            Err(Misaligned::Unmatched(_)) if self.named_args_may_view(f, fun_ctx) => {
+                return self.unsupported(id, super::reordered_args::UNMATCHED_VIEWED);
+            }
+            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &names),
+            Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
         let formals: Vec<TypeId> =
             params.iter().map(|&(_, p)| p).chain(repeated).map(|p| self.u.by_name(p).unwrap_or(p)).collect();

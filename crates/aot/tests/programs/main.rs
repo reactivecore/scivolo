@@ -176,7 +176,8 @@ fn izumi_reflect_tag_expands_with_its_quirk() {
 /// because scivolo-fetch does not run.
 fn in_cache(coordinates: &[&str]) -> bool {
     let deps = coordinates.iter().map(|&c| c.to_owned()).collect();
-    libs::deps::in_cache(&libs::deps::Libraries { deps, repositories: Vec::new() })
+    let wanted = libs::deps::Libraries { deps, repositories: Vec::new() };
+    libs::deps::in_cache(&wanted, libs::deps::Platform::Native)
         .inspect_err(|e| eprintln!("{e}"))
         .unwrap_or(false)
 }
@@ -362,6 +363,13 @@ fn overridden_methods_of_local_traits_are_overridden() {
 #[test]
 fn methods_of_local_traits_keep_their_signature_beside_overloads() {
     check_in_every_mode("liftedoverloads");
+}
+
+/// Local classes and traits in methods of local traits that use the enclosing instance or call
+/// local methods lifted into an enclosing local trait (#1139).
+#[test]
+fn classes_in_local_traits_reach_enclosing_instances() {
+    check_in_every_mode("nestedlocaltraits");
 }
 
 /// Type tests whose result release builds know, and negated conditions (#1105).

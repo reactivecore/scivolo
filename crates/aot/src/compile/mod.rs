@@ -13,7 +13,7 @@ use jvmgen::report;
 use lower::{NirFile, Options, driver};
 use runs::{Compiled, compile, typing_classpath};
 use std::path::{Path, PathBuf};
-use syntax::diag::{Diagnostics, Level};
+use syntax::diag::Diagnostics;
 use tasty::Universe;
 use typer::timings::{Stage, Started};
 
@@ -47,9 +47,8 @@ pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R
     let opened = Universe::open(&jars).map_err(|e| format!("opening the class path: {e:?}"))?;
     let mut compiled = compile(unit, (image, opened), (&checked, request), &jars)?;
     compiled.refuse_unpickled();
-    let warnings = checked.shown_warnings(std::mem::take(&mut compiled.isolated.diags));
-    let warned = warnings.items.iter().any(|d| d.level == Level::Warning);
-    let fatal = checked.fatal_refusal(&warnings).filter(|_| warned);
+    let warnings = checked.shown_warnings(std::mem::take(&mut compiled.isolated.diags), &unit.files);
+    let fatal = checked.fatal_refusal(&warnings);
     let refused = &compiled.isolated.refused;
     let shown = driver::Refused {
         refused: if compiled.whole { &[] } else { refused },

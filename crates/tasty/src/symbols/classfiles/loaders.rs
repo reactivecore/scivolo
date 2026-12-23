@@ -35,6 +35,8 @@ pub struct Loaders {
     pub classfile_descriptors: SharedMap<SymbolId, String>,
     /// The fields entered from them that are enum constants (`ACC_ENUM`).
     pub classfile_enum_fields: SharedSet<SymbolId>,
+    /// The classes and members entered from them that are `@Deprecated`.
+    pub classfile_deprecated: SharedSet<SymbolId>,
     /// The internal names of the permitted subclasses of each sealed class entered from them,
     /// as its `PermittedSubclasses` lists them.
     pub classfile_permitted: SharedMap<SymbolId, Vec<String>>,
@@ -60,6 +62,11 @@ pub struct Loaders {
 }
 
 impl Universe {
+    /// Whether `s`, a class or member of a class file, is `@Deprecated`.
+    pub fn is_classfile_deprecated(&self, s: SymbolId) -> bool {
+        self.loaders.classfile_deprecated.contains(&s)
+    }
+
     /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files, and
     /// the library's JDK classes have the members those files give them.
     pub fn set_jdk(&mut self, jdk: Jdk) {

@@ -141,6 +141,12 @@ impl Gen<'_, '_> {
                 let receiver = receiver.unwrap_or(Receiver::Class(owner));
                 let kind;
                 (kind, owner_name) = match receiver {
+                    Receiver::Class(c) if self.l.u.is_trait(c) && self.is_protected_of_object(m) => {
+                        return unsupported(
+                            span,
+                            "a call of Object's protected method in a concrete trait method on the JVM",
+                        );
+                    }
                     Receiver::Class(c) if self.l.u.is_trait(c) => (Invoke::Interface, self.class_name(c)),
                     Receiver::Class(c) => (Invoke::Virtual, self.class_name(c)),
                     Receiver::Array(name) => (Invoke::Virtual, name),

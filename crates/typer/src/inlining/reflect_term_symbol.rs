@@ -126,10 +126,7 @@ impl Reflect<'_> {
         if self.u.alias_of(s).is_some() {
             return Err(Refusal::gap("TypeRepr.termSymbol of an alias not seen from its prefix"));
         }
-        Ok(Step::Under(match prefix {
-            Some(p) => self.u.member_info(p, s),
-            None => self.u.info(s),
-        }))
+        Ok(Step::Under(self.u.named_info(prefix, s)))
     }
 
     /// What reference `t` to opaque type `s` through `prefix` stands for: its right-hand side

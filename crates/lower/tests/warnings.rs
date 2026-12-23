@@ -21,6 +21,193 @@ fn warnings(u: &mut Universe, text: &str) -> Vec<(usize, String)> {
     diags.items.iter().map(|d| (line(d), d.message.clone())).collect()
 }
 
+/// The diagnostics a run with compiler options `options` shows of `text`, in a universe of its own,
+/// each as its code and message, and the refusal of fatal warnings.
+fn shown(options: &[&str], text: &str) -> (Vec<String>, Option<&'static str>) {
+    let options = lower::Options::checked(options).unwrap();
+    let source = SourceFile::new("case.scala", text);
+    let compiled = lower::compile_with(&mut universe().unwrap(), &source, options.config, None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let shown = options.shown_warnings(diags, std::slice::from_ref(&source));
+    let code = |d: &syntax::diag::Diagnostic| d.id.map_or("-".into(), |id| id.code.to_string());
+    let messages = shown.items.iter().map(|d| format!("{} {}", code(d), d.message)).collect();
+    (messages, options.fatal_refusal(&shown))
+}
+
+#[test]
+fn nowarn_silences_the_warnings_of_its_definition_or_expression() {
+    if universe().is_none() {
+        return;
+    }
+    let unchecked = "import scala.annotation.nowarn
+object Warned { @nowarn def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }
+object Annotated { def h(x: Any) = (x match { case l: List[Int] => 1; case _ => 2 }): @nowarn(\"id=E092\") }
+";
+    assert_eq!(shown(&["-Werror"], unchecked), (Vec::new(), None));
+    let unused = "import scala.annotation.nowarn\nobject Warned { @nowarn(\"cat=deprecation\") def f = 1 }\n";
+    assert_eq!(shown(&["-Werror", "-Wunused:nowarn"], unused), (Vec::new(), None));
+    let in_type = "import scala.annotation.nowarn\nobject Warned { def f: Unit = { 1: Int @nowarn; () } }\n";
+    let warning = "E129 A pure expression does nothing in statement position";
+    assert_eq!(shown(&[], in_type).0, [warning]);
+    let constant = "import scala.annotation.nowarn
+object Warned { final val F = \"id=E129\"; @nowarn(F) def f = 1; @nowarn(\"msg=\\\\Qa.b\\\\E\") def g = 2 }
+";
+    assert_eq!(shown(&["-Werror"], constant), (Vec::new(), None));
+}
+
+#[test]
+fn wconf_acts_on_warnings_by_code_category_and_message() {
+    if universe().is_none() {
+        return;
+    }
+    let pure = "def f(): Unit = { 1; () }\n";
+    let warning = "E129 A pure expression does nothing in statement position";
+    assert_eq!(shown(&["-Werror"], pure), (vec![warning.into()], Some(lower::WERROR)));
+    assert_eq!(shown(&["-Werror", "-Wconf:id=E129:s"], pure), (Vec::new(), None));
+    assert_eq!(shown(&["-Werror", "-Wconf:msg=pure expression:i"], pure).1, None);
+    assert_eq!(shown(&["-Wconf:name=PureExpressionInStatementPosition:e"], pure).1, Some(lower::WCONF_ERROR));
+    let unchecked = "object Warned { def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }\n";
+    assert_eq!(shown(&["-Werror", "-Wconf:cat=unchecked:s"], unchecked), (Vec::new(), None));
+}
+
+#[test]
+fn deprecated_definitions_warn_where_used_but_in_deprecated_owners() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "@deprecated(\"use New\", \"2.0\") class Old
+object Use { def a: Old = new Old; @deprecated(\"x\", \"1\") def in = new Old; def b = List(1).toIterator }
+trait T { @deprecatedOverriding(\"no\", \"1\") def f: Int = 1 }
+class C extends T { override def f = 2 }
+@deprecatedInheritance(\"x\", \"1\") class D
+class E extends D
+class F { def g = 1 }
+class G extends F { @deprecated override def g = 2 }
+";
+    let old = "- class Old is deprecated since 2.0: use New";
+    let warnings = [
+        "- overriding method f in trait T of type => Int is deprecated since 1;\n  no",
+        old,
+        old,
+        "- method toIterator in trait IterableOnceOps is deprecated since 2.13.0: Use .iterator instead of .toIterator",
+        "- inheritance from class D is deprecated (since: 1): x",
+        "- method g overrides concrete, non-deprecated definition(s):\n    g",
+    ];
+    assert_eq!(
+        shown(&["-deprecation", "-Werror"], text),
+        (warnings.map(String::from).to_vec(), Some(lower::WERROR))
+    );
+    let summary = "- there were 7 deprecation warnings; re-run with -deprecation for details";
+    assert_eq!(shown(&["-Werror"], text), (vec![summary.to_owned()], Some(lower::WERROR)));
+}
+
+#[test]
+fn deprecations_of_package_object_members_match_origins_without_the_object() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "package object pk { @deprecated(\"use T\", \"1\") type CM[X] = pk.T[X] }
+package pk {
+  trait T[X]
+  class U { def f(c: CM[Int]): Int = 1 }
+  @annotation.nowarn(\"\"\"cat=deprecation&origin=pk\\.CM\"\"\")
+  class V { def f(c: CM[Int]): Int = 1 }
+  object W { @(deprecated @annotation.meta.companionMethod)(\"no\", \"1\") implicit class Plus(x: Int) { def plus = x } }
+  object X { def m = new scala.collection.mutable.AnyRefMap[String, Int]() }
+}
+";
+    let warning = "- type CM in package pk is deprecated since 1: use T";
+    let named = "- class AnyRefMap in package scala.collection.mutable is deprecated since 2.13.16: \
+                 Use `scala.collection.mutable.HashMap` instead for better performance.";
+    assert_eq!(shown(&["-deprecation"], text).0, [warning, named]);
+}
+
+#[test]
+fn implicit_conversion_definitions_warn_unless_enabled() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object M { implicit def i2s(i: Int): String = i.toString; implicit class R(c: Char) }
+object N { import scala.language.implicitConversions; implicit def b2s(b: Byte): String = b.toString }
+";
+    let warning = "- Definition of implicit conversion method i2s should be enabled
+by adding the import clause 'import scala.language.implicitConversions'
+or by setting the compiler option -language:implicitConversions.
+See the Scala docs for value scala.language.implicitConversions for a discussion
+why the feature should be explicitly enabled.";
+    assert_eq!(shown(&["-feature"], text).0, [warning]);
+    assert_eq!(shown(&["-feature", "-language:implicitConversions"], text).0, Vec::<String>::new());
+}
+
+#[test]
+fn conversion_uses_warn_but_into_targets() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "import Conversion.into
+class Text(val s: String)
+object M { given Conversion[String, Text] = Text(_); def f(t: Text) = t; def g(t: into[Text]) = t; f(\"a\"); g(\"b\") }
+object N { given Conversion[String, Text] = Text(_); def h1[X](x: X)(y: X) = (); def h(x: into[Text]) = { val y = h1(x); y(\"c\") } }
+";
+    let warning = "- Use of implicit conversion given instance given_Conversion_String_Text in object M should be enabled
+by adding the import clause 'import scala.language.implicitConversions'
+or by setting the compiler option -language:implicitConversions.
+See the Scala docs for value scala.language.implicitConversions for a discussion
+why the feature should be explicitly enabled.";
+    assert_eq!(shown(&["-feature"], text).0, [warning]);
+}
+
+#[test]
+fn anonymous_classes_of_inline_methods_and_looping_implicits_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "trait S { def s: String }
+object M {
+  inline given S = new S { def s = \"\" }
+  def plain = new S { def s = \"p\" }
+  implicit def a: Int = a
+  extension (x: Int) def twice: Int = x.twice
+  extension (x: Int) def safe: Int = if x > 0 then (x - 1).safe else 0
+  given c: Boolean = true.||(c)
+  given d: Boolean = false.&&(d)
+}
+class B { def &&(b: Boolean): Boolean = b }
+object L { given b: B = B(); given e: Boolean = b.&&(e) }
+";
+    let loop_ = "- Infinite loop in function body";
+    let anon = "E197 New anonymous class definition will be duplicated at each inline site";
+    assert_eq!(shown(&[], text).0, [anon, loop_, loop_, loop_]);
+}
+
+#[test]
+fn value_discard_warns_but_for_unit_ascriptions_and_singleton_results() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object V {
+  def g: Int = 1
+  def a: Unit = g
+  def b: Unit = (g: Unit)
+  val buf = scala.collection.mutable.ListBuffer.empty[Int]
+  def c: Unit = buf += 1
+}
+";
+    let warning = "E175 discarded non-Unit value of type Int. Add `: Unit` to discard silently.";
+    assert_eq!(shown(&["-Wvalue-discard"], text).0, [warning]);
+    assert_eq!(shown(&[], text).0, Vec::<String>::new());
+}
+
+#[test]
+fn non_local_returns_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object M { def f(xs: List[Int]): Int = { xs.foreach(x => if x > 0 then return x); 0 } }\n";
+    let warning = "- Non local returns are no longer supported; use `boundary` and `boundary.break` in `scala.util` instead";
+    assert_eq!(shown(&[], text).0, [warning]);
+}
+
 #[test]
 fn for_comprehensions_with_val_definitions_over_overloaded_maps_warn() {
     let Some(mut u) = universe() else { return };
@@ -38,6 +225,160 @@ val last = for (k, v) <- Map(1 -> 1); x = k; y = v yield (x, y)
 ";
     let message = "For comprehension with multiple val assignments may change result type in 3.8";
     assert_eq!(warnings(&mut u, text), [(3, message.to_owned()), (11, message.to_owned())]);
+}
+
+#[test]
+fn matches_that_may_not_be_exhaustive_warn_with_their_counterexamples() {
+    let sealed = "sealed trait T
+case class A() extends T
+case class B() extends T
+object M { def f(t: T): Int = t match { case A() => 1 } }
+";
+    let warning = "E029 match may not be exhaustive.\n\nIt would fail on pattern case: B()";
+    assert_eq!(shown(&["-Werror"], sealed), (vec![warning.into()], Some(lower::WERROR)));
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait S
+case class A(x: Int) extends S
+case object B extends S
+final case class C(s: S, o: Option[Int]) extends S
+enum Color { case Red, Green; case Rgb(r: Int) }
+object M {
+  def p1(s: S) = s match { case A(_) => 1; case C(A(_), _) => 3 }
+  def p2(o: Option[S]) = o match { case Some(B) => 1; case None => 2 }
+  def p3(t: (Boolean, Boolean)) = t match { case (true, _) => 1; case (_, false) => 2 }
+  def p4(c: Color) = c match { case Color.Red => 1; case Color.Rgb(_) => 2 }
+  def p5(l: List[Int]) = l match { case h :: t => 1 }
+  def p6(o: Option[Option[Int]]) = o match { case Some(None) => 1; case None => 2 }
+  val f: S => Int = { case A(_) => 1 }
+}
+";
+    let fails =
+        |cases: &str| format!("match may not be exhaustive.\n\nIt would fail on pattern case: {cases}");
+    let expected = [
+        (7, fails("B, C(B, _), C(C(_, _), _)")),
+        (8, fails("Some(A(_)), Some(C(_, _))")),
+        (9, fails("(false, true)")),
+        (10, fails("Green")),
+        (11, fails("Nil")),
+        (12, fails("Some(Some(_))")),
+        (13, fails("B, C(_, _)")),
+    ];
+    assert_eq!(warnings(&mut u, text), expected);
+}
+
+#[test]
+fn exhaustive_partial_and_gadt_matches_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "import scala.util.{Try, Success, Failure}
+sealed trait S
+case class A(x: Int) extends S
+case object B extends S
+sealed trait Expr[T]
+case class IntE(i: Int) extends Expr[Int]
+case class BoolE(b: Boolean) extends Expr[Boolean]
+object M {
+  def a1(xs: List[S]) = xs.collect { case A(x) => x }
+  def a2(xs: List[S]) = xs.collect(x => x match { case B => 1 })
+  def a3[T](o: Option[T]) = o match { case Some(x) => 1; case None => 2 }
+  def a4(e: Either[Int, String]) = e match { case Left(a) => 1; case Right(b) => 2 }
+  def a5(t: Try[Int]) = t match { case Success(v) => v; case Failure(e) => 0 }
+  def a6(x: Int | String) = x match { case _: Int => 1; case _: String => 2 }
+  def a7(e: Expr[Int]) = e match { case IntE(_) => 1 }
+  def a10(o: Option[Option[Nothing]]) = o match { case Some(None) => 1; case None => 2 }
+  def a11(s: S) = (s: @unchecked) match { case A(_) => 1 }
+  def a12(s: Seq[Int]) = s match { case Seq(a) => 1 }
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
+}
+
+#[test]
+fn matches_with_uninhabited_fields_and_product_extractors_warn_as_dotty() {
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait Coverage
+sealed abstract case class Range(min: Double, max: Double) extends Coverage
+case object Empty extends Coverage
+enum Eq[A, B] { case Refl[A]() extends Eq[A, A] }
+enum T[A] { case S(witness: Eq[A, String]); case I(witness: Eq[A, Int]) }
+final case class Pair(a: Int, b: Int)
+object Unpack { def unapply(e: Pair): (a: Int, b: Int) = (e.a, e.b) }
+object M {
+  def mk(min: Double, max: Double): Coverage = if min < max then new Range(min, max) {} else Empty
+  def meth(c1: Coverage, c2: Coverage): Coverage = (c1, c2) match {
+    case (Empty, _) => Empty
+    case (_, Empty) => Empty
+    case (Range(a1, b1), Range(a2, b2)) => mk(a1 max a2, b1 min b2)
+  }
+  def test(tagged: T[Int]): Int = tagged match { case T.I(Eq.Refl()) => 0 }
+  def unpack(p: Pair) = p match { case Unpack(_, _) => 1 }
+  def w(x: W[Int]): Int = x match { case B1(Eq.Refl()) => 0 }
+  def raw(n: Nd | Null): Int = n match { case null => 0; case _: RB @unchecked => 1; case _: LL @unchecked => 2 }
+}
+sealed abstract class Nd
+final class RB[K](k: K) extends Nd
+final class LL[K](k: K) extends Nd
+sealed trait W[A]
+case class A1[A](w: Eq[A, String]) extends W[A]
+case class B1[A](w: Eq[A, Int]) extends W[A]
+case class C1[A](w: Eq[A, Int]) extends W[A]
+";
+    let warning = "match may not be exhaustive.\n\nIt would fail on pattern case: C1(_)";
+    assert_eq!(warnings(&mut u, text), [(17, warning.to_owned())]);
+}
+
+#[test]
+fn matches_on_aliased_patterns_and_explicit_nulls_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "//> using options -Yexplicit-nulls
+class C[K, V](m: scala.collection.mutable.Map[K, (Int, V)]) {
+  private type LA = C.LL[K, V]
+  def find(k: K): C.Node | Null = null
+  def h(key: K): Int = m.getOrElse(key, null) match {
+    case (o, v) => 1
+    case null => 0
+  }
+  def get(key: K): V = find(key) match {
+    case null => ???
+    case nd => nd match {
+      case nd: LA @unchecked => nd.value
+      case nd: C.RB[K, V] @unchecked => nd.value
+    }
+  }
+}
+object C {
+  sealed abstract class Node
+  final class RB[K, V](var value: V) extends Node
+  final class LL[K, V](var value: V) extends Node
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
+}
+
+#[test]
+fn null_patterns_cover_the_null_of_a_union() {
+    let Some(mut u) = universe() else { return };
+    let text = "object M {
+  def a(x: Int | Null): Int = x match { case i: Int => i; case null => 0 }
+  def b(x: Boolean | Null): Int = x match { case true => 1; case false => 0; case null => 2 }
+  def c(x: Int | Null): Int = x match { case i: Int => i }
+}
+";
+    let warning = "match may not be exhaustive.\n\nIt would fail on pattern case: _: Null";
+    assert_eq!(warnings(&mut u, text), [(4, warning.to_owned())]);
+}
+
+#[test]
+fn matches_on_children_with_higher_kinded_parameters_do_not_warn() {
+    let Some(mut u) = universe() else { return };
+    let text = "sealed trait Cmd
+case class HK[F[_]](f: F[Int]) extends Cmd
+case object Ob extends Cmd
+object M {
+  def a(x: Cmd): Int = x match { case HK(_) => 1; case Ob => 2 }
+  def b(x: (Cmd, Boolean)): Int = x match { case (_: HK[?], _) => 1; case (Ob, _) => 2 }
+}
+";
+    assert_eq!(warnings(&mut u, text), []);
 }
 
 #[test]

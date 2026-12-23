@@ -101,6 +101,13 @@ impl Typer<'_> {
         }
     }
 
+    /// Whether an import of a path of type `qual` is a language import: of `scala.language` or
+    /// `scala.language.experimental` (dotty's `languageImport`).
+    pub fn is_language_import(&mut self, qual: TypeId) -> bool {
+        let object = self.import_site(qual).map(|s| self.object_name(s));
+        object.is_some_and(|o| o == language_object("") || o == language_object(nme::EXPERIMENTAL))
+    }
+
     /// The full name of object or module class `s`, without `$`.
     fn object_name(&self, s: SymbolId) -> String {
         self.u.full_name(s).replace('$', "")

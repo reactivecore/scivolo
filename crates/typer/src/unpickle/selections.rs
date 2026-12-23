@@ -172,10 +172,8 @@ impl Unpickler<'_> {
         }
         match self.u.sym_ref(t) {
             Some((p, s)) if self.u.symbol(s).kind.is_term() && !self.is_stable(s) => {
-                let info = match p.filter(|&p| self.u.package_of(p).is_none()) {
-                    Some(p) => self.u.member_info(p, s),
-                    None => self.u.info(s),
-                };
+                let p = p.filter(|&p| self.u.package_of(p).is_none());
+                let info = self.u.named_info(p, s);
                 self.widen_if_unstable(info)
             }
             _ => t,

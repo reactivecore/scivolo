@@ -41,6 +41,7 @@ impl Typer<'_> {
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
+        let found = self.zonk(found);
         let parts = [self.type_parts(found), self.type_parts(pt)].concat();
         if self.diags.has_errors() && parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Error)) {
             return Some(self.error_tree(span));

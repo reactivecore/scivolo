@@ -10,18 +10,19 @@ use jvmgen::processes::{self, Group};
 use jvmgen::suspended::{self, Output};
 use jvmgen::{javac, report};
 use library::ClassPath;
+use libs::deps::Platform;
 use lower::Isolated;
 use lower::driver;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use syntax::ast::Span;
-use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
 fn main() {
     let Cli {
         cp,
+        libraries,
         dependency_classpath,
         d: out,
         link,
@@ -37,14 +38,15 @@ fn main() {
         files,
         quirks,
     } = Cli::parse();
+    let fetched = libraries.fetch(Platform::Js).unwrap_or_else(|e| fail(&e));
     let single = file_group.is_some() || link.is_some() || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref()).unwrap_or_else(|e| fail(&e));
+        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
         std::process::exit(i32::from(failed));
     }
+    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
-    let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).collect();
     let class_path = library::class_path(&cp, dependency_classpath).unwrap_or_else(|e| fail(&e));
     let jars = &class_path.jars;
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
@@ -91,7 +93,7 @@ fn main() {
     let (Isolated { out: mut unit, refused, diags, .. }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
     let suspended::Learned { mut dependencies, semanticdb } = learned;
-    let mut warnings = checked.shown_warnings(diags);
+    let mut warnings = checked.shown_warnings(diags, &sources);
     if let Some(group) = &group {
         let sources_of: HashMap<&str, usize> =
             unit.classes.iter().map(|c| (c.name.as_str(), c.source)).collect();
@@ -106,8 +108,7 @@ fn main() {
         group.keep_classes(&mut unit.classes, &mut dependencies);
         group.keep_warnings(&mut warnings, &sources).unwrap_or_else(|e| fail(&e));
     }
-    let warned = warnings.items.iter().any(|d| d.level == Level::Warning);
-    let fatal = checked.fatal_refusal(&warnings).filter(|_| warned);
+    let fatal = checked.fatal_refusal(&warnings);
     let run =
         driver::Refused { refused: if whole { &[] } else { &refused }, typings: 0, leave_out_refused: false };
     let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));

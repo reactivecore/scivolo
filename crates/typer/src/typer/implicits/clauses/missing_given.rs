@@ -4,9 +4,9 @@
 //! Implicit arguments an outermost search finds missing or ambiguous (dotty's
 //! `MissingImplicitArgument`).
 
-use super::super::super::checked_unsupplied::Listing;
 use super::super::super::implicit_suppliers::Suppliers;
-use super::super::super::{Typer, errors};
+use super::super::super::{Refusal, Typer, errors};
+use super::super::misfits::OTHER_ELEMENTS;
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
 use super::found_candidate::inherited_and_visible;
@@ -18,43 +18,48 @@ use tasty::{SymbolId, TypeId};
 
 const IMPLICIT_AMBIGUOUS: &str = "scala.annotation.implicitAmbiguous";
 
-/// The text of a missing implicit argument, and whether it is the one dotty's message has.
-struct Words {
-    text: String,
-    exact: bool,
-}
-
 impl ImplicitClause {
     /// Reports that the outermost search for parameter `param` of type `formal` found no implicit
     /// and returns an error tree (dotty's `Implicits.missingArgMsg`): in dotty's words where
-    /// `known_words` has them, else in plain ones, which `typeCheckErrors` does not list.
+    /// `known_words` has them, else in plain ones, which `typeCheckErrors` does not list where
+    /// they replace an `implicitNotFound` message.
     pub fn unsupplied(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> TNodeId {
         let formal = t.zonk(formal);
-        let words = self.known_words(t, param, formal);
-        let Words { text, exact } = words.unwrap_or_else(|| Words {
-            text: self.plain_words(t, param, formal).unwrap_or_else(|| MISSING_GIVEN.text.to_owned()),
-            exact: false,
-        });
-        self.report(t, text, exact)
+        let known = self.known_words(t, param, formal);
+        let unshown = known.is_none() && self.has_unshown_message(t, param, formal);
+        let text = known.or_else(|| self.plain_words(t, param, formal));
+        let tree = self.report(t, text.unwrap_or_else(|| MISSING_GIVEN.text.to_owned()));
+        if unshown {
+            t.unlisted_messages();
+        }
+        tree
     }
 
     /// Reports that the outermost search for parameter `param` of type `formal` found two
     /// candidates, as `Nil.max` finds `Ordering.Short` and `Ordering.Int`, and returns an error
-    /// tree; in plain words, which `typeCheckErrors` does not list, where dotty's are not known.
+    /// tree; in plain words where dotty's are not known.
     pub fn ambiguous(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> TNodeId {
-        match self.ambiguous_words(t, param, formal) {
-            Some(text) => self.report(t, text, true),
-            None => self.report(t, AMBIGUOUS_GIVEN.text.to_owned(), false),
-        }
+        let text = match t.history.ambiguity.is_some() {
+            true => self.ambiguous_words(t, param, formal),
+            false => self.no_best_words(t, param, formal),
+        };
+        self.report(t, text.unwrap_or_else(|| AMBIGUOUS_GIVEN.text.to_owned()))
+    }
+
+    /// Reports dotty's error for the mirror the outermost search synthesized whose expected type
+    /// asks for other element types or labels (`Synthesizer.checkRefinement`), as
+    /// `MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int).`, and returns an
+    /// error tree; fails with `OTHER_ELEMENTS` where the error is not known.
+    pub fn mismatched_mirror(&self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
+        let text = t.history.mirror_mismatch.take().ok_or(OTHER_ELEMENTS)?;
+        t.error_at(self.at, text);
+        Ok(t.error_tree(t.tpd.span(self.tree)))
     }
 
     /// Reports `text` where dotty reports a missing argument of the clause and returns an error
-    /// tree; the messages of `typeChecks` code stay unlisted unless `exact`.
-    fn report(&self, t: &mut Typer<'_>, text: String, exact: bool) -> TNodeId {
+    /// tree.
+    fn report(&self, t: &mut Typer<'_>, text: String) -> TNodeId {
         t.error_at(self.at, errors::missing_implicit(text));
-        if !exact {
-            t.unlisted_messages();
-        }
         t.error_tree(t.tpd.span(self.tree))
     }
 
@@ -62,40 +67,45 @@ impl ImplicitClause {
     /// synthesis failed, how the candidates failed, else that none was found, with the import
     /// suggestions in the code of `typeChecks`; `None` where a type or the parameter's place may
     /// show otherwise.
-    fn known_words(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<Words> {
-        let listable = t.checked_code.is_none() || t.unsupplied_is_certain(formal, self.meth, self.ctx);
+    fn known_words(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let explained = self.too_unspecific(t, param, formal);
         let explained = explained.or_else(|| self.unsynthesized(t, param, formal));
         if let Some(text) = explained.or_else(|| self.negation_found(t, param, formal)) {
-            return Some(Words { text, exact: listable });
+            return Some(text);
         }
 
         let suppliers = t.suppliers_of(formal, self.ctx.into());
         if let Some(s) = &suppliers
             && let Some(text) = self.candidates_failed(t, param, formal, s)
         {
-            return Some(Words { text, exact: listable });
+            return Some(text);
         }
         if !t.is_fully_defined(formal) {
-            let text = self.open_unsupplied(t, param, formal)?;
-            return Some(Words { text, exact: listable && suppliers.is_some_and(|s| s.is_empty()) });
+            return self.open_unsupplied(t, param, formal);
         }
         let text = self.missing_text(t, param, formal)?;
-        if t.checked_code.is_none() {
-            return Some(Words { text, exact: true });
+        let Some(s) = suppliers.filter(|_| t.checked_code.is_some()) else { return Some(text) };
+        let seen = s.found.iter().filter(|&&(_, seen)| seen).map(|&(c, _)| c);
+        let tried: Vec<SymbolId> = seen.chain(s.bounded.iter().copied()).collect();
+        if tried.into_iter().any(|c| inherited_and_visible(t, c, self.ctx)) {
+            return Some(text);
         }
-        let tried = suppliers.as_ref().map_or(Vec::new(), |s| {
-            let seen = s.found.iter().filter(|&&(_, seen)| seen).map(|&(c, _)| c);
-            seen.chain(s.bounded.iter().copied()).collect()
-        });
-        let pathless = tried.into_iter().any(|c| inherited_and_visible(t, c, self.ctx));
-        let listing = match suppliers.filter(|_| listable && !pathless) {
-            Some(s) => t.unsupplied_listing(formal, s, (self.tree, self.ctx)),
-            None => Listing::Unlisted,
-        };
-        Some(match listing {
-            Listing::Listed(addendum) => Words { text: text + &addendum, exact: true },
-            Listing::Unlisted => Words { text, exact: false },
+        let (class, at) = (t.searched_class(formal), t.tpd.span(self.tree));
+        let addendum = class.and_then(|c| t.import_suggestion_addendum((formal, c), (at, self.ctx), s.seen));
+        Some(text + &addendum.unwrap_or_default())
+    }
+
+    /// Words that no best given of type `formal` was found for parameter `param`, where a search
+    /// nested in it found two (dotty's `missingArgMsg` of an `AmbiguousImplicits` below the
+    /// outermost search), with the `I found:` note of its one candidate where it is known; `None`
+    /// where the parameter's place may show otherwise.
+    fn no_best_words(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
+        let plain = self.plain_words(t, param, formal)?;
+        let headline = plain.replacen("No given instance", "No best given instance", 1);
+        let failed = self.one_candidate(t, formal).and_then(|s| self.failed_tree(t, s, formal));
+        Some(match failed {
+            Some(f) => format!("{headline}.\nI found:\n\n    {}\n\nBut {}.", f.shown(), f.reason),
+            None => headline,
         })
     }
 

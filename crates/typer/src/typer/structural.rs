@@ -6,12 +6,29 @@
 use super::implicits::Goal;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, Span, TName, Tree};
+use syntax::ast::{NodeId, Span, TName};
 use tasty::{Type, TypeId};
 
 impl Typer<'_> {
+    /// `f.apply` for applied value `f` of type `pre`, which only a term refinement declares as a
+    /// method, as `r(1)` for `def r: { def apply(i: Int): String }`, left for `structural_call`;
+    /// an error tree if its parameters depend on each other; `None` if no refinement declares one.
+    pub fn structural_apply(&mut self, f: TNodeId, pre: TypeId, ctx: Ctx) -> Option<TNodeId> {
+        let apply = self.u.intern_name(nme::APPLY);
+        let info = self.u.refinement_or_bound_named(pre, apply)?;
+        if !matches!(self.u.ty(info), Type::Method { .. }) {
+            return None;
+        }
+        let name = TName { name: self.name(nme::APPLY), is_type: false };
+        let span = self.tpd.span(f).to_synthetic();
+        if let Err(error) = self.structural_params(info, (name, span.end_pos()), false, ctx) {
+            return Some(error);
+        }
+        Some(self.structural_method(f, name, info, span))
+    }
+
     /// Selection `id` of member `name` of `qual`, which only a term refinement of its type `pre`
     /// declares, `qual` made a `Selectable`: a method left for `structural_call`, a value
     /// `qual.selectDynamic("name").$asInstanceOf$[T]`, as `pt` expects; an error if several
@@ -67,14 +84,20 @@ impl Typer<'_> {
 
     /// `qual`, converted to a `Selectable` if it is neither a `Selectable` nor a `Dynamic`.
     pub fn selectable_qual(&mut self, qual: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
-        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
-        let dynamic = self.u.class_ref(crate::defn::DYNAMIC);
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
-        if self.u.is_subtype(qual_tpe, selectable) || self.u.is_subtype(qual_tpe, dynamic) {
+        if self.is_selectable_or_dynamic(qual_tpe) {
             return Ok(qual);
         }
+        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
         let converted = self.converted(qual, Goal::Conform(selectable), ctx)?;
         converted.ok_or(Refusal::gap("structural selection without reflectiveSelectable"))
+    }
+
+    /// Whether `t` is a `Selectable` or a `Dynamic`, which a structural selection does not convert.
+    fn is_selectable_or_dynamic(&mut self, t: TypeId) -> bool {
+        let selectable = self.u.class_ref(crate::defn::SELECTABLE);
+        let dynamic = self.u.class_ref(crate::defn::DYNAMIC);
+        self.u.is_subtype(t, selectable) || self.u.is_subtype(t, dynamic)
     }
 
     /// Whether `t` widens to a value class or a by-name one.
@@ -86,7 +109,8 @@ impl Typer<'_> {
 
     /// `call.$asInstanceOf$[tpe]`, or `call` if it is an error; a value of value class type
     /// `tpe` boxed first if `qual`, before any conversion to a `Selectable`, is a
-    /// `reflect.Selectable` (dotty's `maybeBoxingCast`).
+    /// `reflect.Selectable` (dotty's `maybeBoxingCast`), else, if `qual` was converted to a
+    /// `Selectable`, boxed unless it already is one.
     pub fn structural_cast(
         &mut self,
         at: Span,
@@ -99,13 +123,16 @@ impl Typer<'_> {
         }
         let reflective = self.u.class_ref("scala.reflect.Selectable");
         let qual_tpe = self.zonk(self.tpd.tpe(qual));
-        let boxed = if self.is_value_class_type(tpe) && self.u.is_subtype(qual_tpe, reflective) {
-            match self.structural_box(call, tpe, ctx) {
-                Ok(boxed) => boxed,
-                Err(what) => return self.unsupported_tree(at, what),
+        let boxed = match self.is_value_class_type(tpe) {
+            true if self.u.is_subtype(qual_tpe, reflective) => self.structural_box(call, tpe, ctx),
+            true if !self.is_selectable_or_dynamic(qual_tpe) => {
+                self.structural_box_unless_boxed(call, tpe, ctx)
             }
-        } else {
-            call
+            _ => Ok(call),
+        };
+        let boxed = match boxed {
+            Ok(boxed) => boxed,
+            Err(what) => return self.unsupported_tree(at, what),
         };
         self.cast_to_captured(boxed, tpe).unwrap_or_else(|what| self.unsupported_tree(at, what))
     }
@@ -124,47 +151,5 @@ impl Typer<'_> {
             let Some(hi) = self.u.abstract_upper(bound) else { return };
             bound = hi;
         }
-    }
-
-    /// `new V(call.$asInstanceOf$[U])` for value class type `tpe`, `V`, of underlying type `U`.
-    fn structural_box(&mut self, call: TNodeId, tpe: TypeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
-        let widened = self.u.widen(tpe);
-        let value = self.u.by_name(widened).unwrap_or(widened);
-        let value = self.u.dealias(value);
-        let class = self
-            .u
-            .value_class(value)
-            .ok_or(Refusal::gap("structural member of an intersected value class"))?;
-        let field =
-            self.u.underlying(class).ok_or(Refusal::gap("value class without an underlying value"))?;
-        let underlying = self.u.member_info(value, field);
-        let underlying = self.final_result(underlying);
-        let unboxed = self.cast_to_captured(call, underlying)?;
-        let span = self.tpd.span(call);
-        let start = span.start_pos().to_synthetic();
-        let class_ref = crate::defn::type_ref(self.u, class);
-        let tpt = self.type_tree(class_ref, start, false);
-        let new = self.tpd.node(T::New { tpt }, start, Some(class_ref), None);
-        let new = self.spliced(new);
-        let init = TName { name: self.name(nme::CONSTRUCTOR), is_type: false };
-        let mut fun = self.ast.node(Tree::Select { qualifier: new, name: init });
-        self.ast.with_span(fun, start);
-        if let Some(targs) = self.u.applied(value).map(|(_, targs)| targs.to_vec()) {
-            let targs: Vec<NodeId> = targs
-                .into_iter()
-                .map(|a| {
-                    let tree = self.type_tree(a, start, false);
-                    self.spliced(tree)
-                })
-                .collect();
-            let args = self.ast.list(&targs);
-            fun = self.ast.node(Tree::TypeApply { fun, args });
-            self.ast.with_span(fun, start);
-        }
-        let arg = self.spliced(unboxed);
-        let args = self.ast.list(&[arg]);
-        let apply = self.ast.node(Tree::Apply { fun, args });
-        self.ast.with_span(apply, span);
-        Ok(self.typed(apply, Pt::Any, ctx))
     }
 }

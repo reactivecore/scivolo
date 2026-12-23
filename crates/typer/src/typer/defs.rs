@@ -8,6 +8,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
+use syntax::diag::{ErrorMessageId, Message};
 use tasty::{SymbolId, Type};
 
 /// The warning on an inline given alias whose right-hand side is a function literal (dotty's
@@ -107,6 +108,7 @@ impl Typer<'_> {
         let result = self.def_result(sym);
         let tpt = self.typed_tpt(tpt, Some(result), mctx);
         self.place_default_getter_annotation(sym, tpt);
+        self.check_implicit_conversion_def(sym, self.ast.span(id), ctx);
         let owner = self.u.symbol(sym).owner;
         if rhs.is_some()
             && self.u.symbol(sym).name == nme::CONSTRUCTOR
@@ -145,7 +147,9 @@ impl Typer<'_> {
             if flags.has(tasty::tags::GIVEN)
                 && let Some(r) = untyped_rhs.filter(|&r| self.is_function_in_blocks(r))
             {
-                self.warning_at(self.ast.span(r), INLINE_GIVEN_FUNCTION);
+                let msg =
+                    Message::syntax(ErrorMessageId::InlineGivenShouldNotBeFunction, INLINE_GIVEN_FUNCTION);
+                self.warning_at(self.ast.span(r), msg);
             }
             if let Some(r) = rhs.filter(|_| flags.has(tasty::tags::MACRO)) {
                 self.check_macro_body(id, r);

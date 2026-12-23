@@ -5,6 +5,7 @@
 //   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
 
 mod cc_exception;
+pub(super) mod deprecation;
 mod import_scopes;
 mod marks;
 mod report;
@@ -13,6 +14,7 @@ use super::Typer;
 use super::top_level_annotations::experimental_import;
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use cc_exception::CcExperimental;
+use deprecation::{check_deprecated_overs, check_deprecated_ref, check_parents};
 use import_scopes::ImportScopes;
 use marks::{Mark, in_scope, is_marked, marked_by};
 use report::report_marked;
@@ -38,7 +40,7 @@ pub struct CrossVersionChecks {
 
 /// A tree to check, with its owner and whether an experimental language import that makes code
 /// experimental comes before it.
-struct Checked {
+pub struct Checked {
     what: What,
     span: Span,
     owner: SymbolId,
@@ -51,10 +53,13 @@ enum What {
     Ref(SymbolId),
     /// `new C`, of this type.
     New(TypeId),
-    /// A type tree, of the definitions each part of this type refers to.
-    Parts(TypeId),
-    /// The annotations of a definition.
+    /// A type tree, of the definitions each part of this type refers to, and whether it is
+    /// written.
+    Parts(TypeId, bool),
+    /// A definition: its annotations, and whether it is deprecated and overrides.
     Annotations(SymbolId),
+    /// The parents of a class.
+    Parents(TNodeId),
     /// An import that may be experimental.
     Import(TNodeId),
 }
@@ -87,8 +92,9 @@ impl CrossVersionChecks {
             let what = match *tpd.tree(n) {
                 T::Ident { .. } | T::Select { .. } => tpd.sym(n).map(What::Ref),
                 T::New { .. } => tpe.map(What::New),
-                T::TypeTree { .. } => tpe.map(What::Parts),
+                T::TypeTree { inferred } => tpe.map(|tpe| What::Parts(tpe, !inferred)),
                 T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } => tpd.sym(n).map(What::Annotations),
+                T::Template { .. } => Some(What::Parents(n)),
                 T::Import { export: false, .. } => {
                     after_import = scopes.borrow().enabled_outside();
                     Some(What::Import(n))
@@ -115,18 +121,30 @@ impl CrossVersionChecks {
     fn report(mut self, t: &mut Typer) {
         for c in std::mem::take(&mut self.checked) {
             match c.what {
-                What::Ref(s) => self.check_ref(t, s, &c),
+                What::Ref(s) => {
+                    self.check_ref(t, s, &c);
+                    check_deprecated_ref(t, s, &c);
+                }
                 What::New(tpe) => {
                     if let Some(class) = t.u.class_symbol(tpe) {
                         self.check_ref(t, class, &c);
+                        check_deprecated_ref(t, class, &c);
                     }
                 }
-                What::Parts(tpe) => {
+                What::Parts(tpe, written) => {
                     for s in referenced(t, tpe) {
                         self.check_ref(t, s, &c);
+                        if written && c.span.is_source_derived() {
+                            check_deprecated_ref(t, s, &c);
+                        }
                     }
                 }
-                What::Annotations(s) => self.check_annotations(t, s, &c),
+                What::Annotations(s) => {
+                    self.check_annotations(t, s, &c);
+                    check_deprecated_overs(t, s, c.span);
+                    t.check_inlined_anon_class(s, c.span);
+                }
+                What::Parents(template) => check_parents(t, template, &c),
                 What::Import(i) => self.check_local_import(t, i, &c),
             }
         }
@@ -160,6 +178,7 @@ impl CrossVersionChecks {
             let Some(class) = t.tpd.get(a).tpe.and_then(|tpe| t.u.class_symbol(tpe)) else { continue };
             let mark = Mark::Experimental;
             let annotation = Checked { span, ..*at };
+            check_deprecated_ref(t, class, &annotation);
             if !is_marked(t.u, class, mark) || self.allowed(t, &annotation, s, mark) {
                 continue;
             }

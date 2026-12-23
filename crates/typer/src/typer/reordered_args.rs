@@ -3,12 +3,30 @@
 //! Arguments aligned with the parameters by their names (dotty's `Application.reorder`).
 
 use super::{Refusal, Typer};
+use crate::tpd::TNodeId;
 use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Tree};
 use tasty::{NameId, TypeId};
 
 /// The arguments of a call aligned with the parameters, `None` where one gets none.
 pub type Aligned = Vec<Option<NodeId>>;
+
+/// The refusal of a named argument no parameter takes where a view of the call's qualifier may.
+pub const UNMATCHED_VIEWED: &str = "named argument without a parameter, beside a view of the qualifier";
+
+/// Why the arguments of a call do not align with its parameters.
+pub enum Misaligned {
+    /// A construct outside the subset, or an error reported where the refusal ends typing.
+    Refused(Refusal),
+    /// A named argument that no parameter left takes, as `q = 3` of `m(q = 3)` for `def m(x: Int)`.
+    Unmatched(NodeId),
+}
+
+impl From<Refusal> for Misaligned {
+    fn from(r: Refusal) -> Self {
+        Misaligned::Refused(r)
+    }
+}
 
 impl Typer<'_> {
     /// The name of argument `a` if it is named.
@@ -29,7 +47,7 @@ impl Typer<'_> {
         args: &[NodeId],
         params: &[(NameId, TypeId)],
         repeated: Option<NameId>,
-    ) -> Result<Option<Aligned>, Refusal> {
+    ) -> Result<Option<Aligned>, Misaligned> {
         let named = args.iter().any(|&a| self.arg_name(a).is_some());
         let fits = if repeated.is_some() { args.len() >= params.len() } else { args.len() == params.len() };
         let names: Vec<String> =
@@ -40,14 +58,14 @@ impl Typer<'_> {
             return Ok(None);
         }
         if repeated.is_none() && !named && args.len() > params.len() {
-            return Err(super::report::WRONG_ARITY);
+            return Err(super::report::WRONG_ARITY.into());
         }
         let mut aligned = self.ordered_args(args, &names, repeated.is_some())?;
         if repeated.is_some() && aligned.len() == params.len() + 1 && aligned[params.len()].is_none() {
             aligned.pop();
         }
         if aligned.iter().skip(params.len()).any(Option::is_none) {
-            return Err(Refusal::gap("missing element of a repeated parameter"));
+            return Err(Refusal::gap("missing element of a repeated parameter").into());
         }
         Ok(Some(aligned))
     }
@@ -59,7 +77,7 @@ impl Typer<'_> {
         args: &[NodeId],
         names: &[String],
         repeated: bool,
-    ) -> Result<Aligned, Refusal> {
+    ) -> Result<Aligned, Misaligned> {
         let mut out = Vec::new();
         let mut i = 0;
         while i < args.len() {
@@ -76,7 +94,7 @@ impl Typer<'_> {
             self.handle_named(&names[out.len().min(names.len())..], &args[i..], named, &mut out)?;
         }
         if out.len() > names.len() && !repeated {
-            return Err(Refusal::gap("too many arguments"));
+            return Err(Refusal::gap("too many arguments").into());
         }
         if out.len() < names.len() {
             out.resize(names.len(), None);
@@ -91,7 +109,7 @@ impl Typer<'_> {
         mut args: &[NodeId],
         mut named: FxHashMap<String, NodeId>,
         out: &mut Aligned,
-    ) -> Result<(), Refusal> {
+    ) -> Result<(), Misaligned> {
         let mut dropped: Vec<String> = Vec::new();
         let mut missing = false;
         loop {
@@ -120,9 +138,9 @@ impl Typer<'_> {
                     pnames = &pnames[1..];
                     missing = true;
                 }
-                Some(_) => return Err(Refusal::gap("named argument without a parameter")),
+                Some(_) => return Err(Misaligned::Unmatched(a)),
                 None if !dropped.is_empty() || missing => {
-                    return Err(Refusal::gap("positional after named argument"));
+                    return Err(Refusal::gap("positional after named argument").into());
                 }
                 None => {
                     out.push(Some(a));
@@ -131,5 +149,35 @@ impl Typer<'_> {
                 }
             }
         }
+    }
+
+    /// Reports named argument `arg` of call `call` of `f`, whose parameters are `params`, that no
+    /// parameter left takes (dotty's `handleNamed`): `method m in class Lone: (x: Int): String does
+    /// not have a parameter q`, or `parameter x of ... is already instantiated` where a parameter
+    /// has its name, as `m(1, x = 2)`; the call's error tree. `typeCheckErrors` does not list it,
+    /// where dotty also lists the missing argument of the parameter.
+    pub fn unmatched_named_arg(
+        &mut self,
+        (call, arg): (NodeId, NodeId),
+        f: TNodeId,
+        params: &[NameId],
+    ) -> TNodeId {
+        let name = self.arg_name(arg).unwrap_or_default();
+        let meth = self.tpd.sym(self.tpd.meth_part(f));
+        let located = meth.map_or_else(|| "method".to_owned(), |m| self.shown_located(m));
+        let tpe = self.tpd.tpe(f);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let info = self.zonk(info);
+        let shown = match super::overloads::method_text(self, info) {
+            Some(info) => format!("{located}: {info}"),
+            None => located,
+        };
+        let text = match params.iter().any(|&p| self.u.name(p) == name) {
+            true => format!("parameter {name} of {shown} is already instantiated"),
+            false => format!("{shown} does not have a parameter {name}"),
+        };
+        self.error(arg, text);
+        self.unlisted_messages();
+        self.error_tree(self.ast.span(call))
     }
 }

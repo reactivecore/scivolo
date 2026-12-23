@@ -3,10 +3,11 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //! dotty's `checkOverride` for each member of a class and each base member it overrides.
 
+use super::super::experimental::deprecation::{deprecated_overriding, skip, warn};
 use super::super::{Refusal, Typer};
 use super::override_kinds::{
-    INCOMPATIBLE, final_error, is_final_for_override, is_marked_override, kind_error, marking_error,
-    report_override_error, target_name_error,
+    INCOMPATIBLE, definition_span, final_error, is_final_for_override, is_marked_override, kind_error,
+    located, marking_error, of_type, report_override_error, target_name_error,
 };
 use super::{OverrideChecks, overridable};
 use names::{name_kinds, nme};
@@ -46,8 +47,12 @@ impl OverrideChecks {
                     match self.override_error(t, d, m) {
                         Err(what) => return Some(what),
                         Ok(Some(reason)) => report_override_error(t, self.site, (d, m), self.span, &reason),
-                        Ok(None) if t.is_concrete(m) && !t.is_concrete(d) => implemented.push((m, d)),
-                        Ok(None) => {}
+                        Ok(None) => {
+                            self.check_deprecated_overriding(t, d, m);
+                            if t.is_concrete(m) && !t.is_concrete(d) {
+                                implemented.push((m, d));
+                            }
+                        }
                     }
                 }
             }
@@ -81,6 +86,28 @@ impl OverrideChecks {
             return Ok(None);
         }
         Ok(t.overrides_other_nullary(self.cls, d, m).then(|| INCOMPATIBLE.into()))
+    }
+
+    /// Warns at member `d` of the class that it overrides `m`, which has `@deprecatedOverriding`,
+    /// unless the class or an owner is deprecated (dotty's `overrideDeprecation`).
+    fn check_deprecated_overriding(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) {
+        let Some((message, since)) = deprecated_overriding(t.u, m) else { return };
+        if skip(t.u, d, self.cls) {
+            return;
+        }
+        let message = match message.is_empty() {
+            true => format!(
+                "{}{} should be removed or renamed.",
+                t.syms.described(t.u, d),
+                of_type(t, self.site, d)
+            ),
+            false => message,
+        };
+        let since = if since.is_empty() { since } else { format!(" since {since}") };
+        let other = format!("{}{}", located(t, m), of_type(t, self.site, m));
+        let text = format!("overriding {other} is deprecated{since};\n  {message}");
+        let span = definition_span(t, d).unwrap_or(self.span);
+        warn(t, span, text, t.u.full_name(m));
     }
 
     /// Reports at the class that inherited concrete member `m` may not implement `d`, the abstract

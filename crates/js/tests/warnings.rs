@@ -77,21 +77,26 @@ fn parser_warnings_are_printed_also_beside_type_errors() {
 }
 
 #[test]
-fn warnings_fail_a_run_only_under_werror_and_wconf_rules_are_refused() {
+fn warnings_fail_a_run_only_under_werror_or_a_wconf_error_rule() {
     let cases: [(&str, &[&str], bool, &str); 4] = [
         ("plain", &[], true, ""),
-        ("werror", &["-Werror"], false, "No warnings can be incurred under -Werror"),
-        ("wconf-error", &["-Wconf:cat=deprecation:e"], false, lower::UNSUPPORTED_FATAL_WARNINGS),
-        ("wconf-silent", &["-Werror", "-Wconf:any:s"], false, lower::UNSUPPORTED_FATAL_WARNINGS),
+        ("werror", &["-Werror"], false, lower::WERROR),
+        ("wconf-error", &["-Wconf:msg=Enumeration:e"], false, lower::WCONF_ERROR),
+        ("wconf-other", &["-Werror", "-Wconf:cat=deprecation:s"], false, lower::WERROR),
     ];
     for (name, options, success, last) in cases {
         let (run, wrote) = compile(name, options);
         let stderr = String::from_utf8_lossy(&run.stderr);
         assert_eq!((run.status.success(), wrote), (success, success), "{name}: {stderr}");
-        assert!(stderr.starts_with(WARNING) && stderr.trim_end().ends_with(last), "{name}: {stderr}");
+        let warned = stderr.lines().next().is_some_and(|l| l.ends_with(&WARNING["warning: ".len()..]));
+        assert!(warned && stderr.trim_end().ends_with(last), "{name}: {stderr}");
     }
-    let (run, wrote) = compile("nowarn", &["-Werror", "-nowarn"]);
-    assert!(run.status.success() && wrote && run.stderr.is_empty());
+    for (name, options) in
+        [("nowarn", &["-Werror", "-nowarn"]), ("wconf-silent", &["-Werror", "-Wconf:any:s"])]
+    {
+        let (run, wrote) = compile(name, options);
+        assert!(run.status.success() && wrote && run.stderr.is_empty(), "{name}");
+    }
 }
 
 #[test]

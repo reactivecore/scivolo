@@ -3,6 +3,7 @@
 #![allow(non_upper_case_globals)]
 
 mod case_members;
+mod check_unused;
 mod completion;
 mod constraint;
 mod ctx;
@@ -112,6 +113,9 @@ pub struct Units<S = ()> {
     errors_first: bool,
     /// Whether typing stops before the inline calls expand (dotty's `-Ystop-after:typer`).
     typer_only: bool,
+    /// Whether the checks of the phases after dotty's `inlining` are left out
+    /// (`-Ystop-after:inlining`): deprecations, experimental definitions, looping implicits.
+    pub stops_after_inlining: bool,
     /// The paths of the next unit's source files, relative to the source root.
     pub source_names: Vec<String>,
     pub synthetic_members: S,

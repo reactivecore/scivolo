@@ -146,13 +146,17 @@ impl Typer<'_> {
                 class.is_some_and(|c| !self.u.is_static_owner(c))
             });
         if overloaded_accessor || !self.prefix_is_elidable(tpe, ctx) {
-            if name.is_type {
-                return self.type_tree(tpe, span, false);
+            let reference = match () {
+                _ if name.is_type => self.type_tree(tpe, span, false),
+                _ => match self.module_this(sym, span, ctx) {
+                    Some(this) => this,
+                    None => self.this_select(span, name, tpe, sym, ctx),
+                },
+            };
+            if self.u.symbol(sym).name != text {
+                self.tpd.set_original_name(reference, name);
             }
-            if let Some(this) = self.module_this(sym, span, ctx) {
-                return this;
-            }
-            return self.this_select(span, name, tpe, sym, ctx);
+            return reference;
         }
         let ident = self.tpd.node(T::Ident { name }, span, Some(tpe), Some(sym));
         if let Some(path) = found.import.and_then(|i| self.imported_path_type(i, tpe)) {

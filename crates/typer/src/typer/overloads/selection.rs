@@ -9,7 +9,10 @@ use super::named::applicable_to_proto;
 use super::normalized::normalized;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
+use crate::tpd::Tree as T;
+use crate::typer::implicits::Goal;
 use crate::typer::{Pt, Refusal, Typer};
+use syntax::ast::Span;
 use syntax::names::Name;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
@@ -66,16 +69,54 @@ impl Resolution {
 }
 
 impl Resolution {
-    /// Checks whether the result of method `alt` after its first clause has a term member `name`,
-    /// its type parameters made type variables; the constraint unchanged.
-    pub fn result_has_member(self, t: &mut Typer, alt: SymbolId, name: Name) -> Result<bool, Refusal> {
+    /// Checks whether the result of method `alt` after its first clause, its type parameters
+    /// made type variables, has the term member `name` that `expected` applies or types, also by
+    /// an implicit conversion or an extension method, as `by` of `p(1).by(2)` for
+    /// `trait X { def by(i: Int) }` (dotty's `SelectionProto.isMatchedBy` or `viewExists` with
+    /// the deepened prototype); the constraint unchanged. Where the arguments of `expected` are
+    /// not typed speculatively (`explored_arg_types`), a member of that name suffices. Without
+    /// `views`, neither the arguments nor the result are converted, as in dotty's first round
+    /// of `resolveOverloaded` without implicits.
+    pub fn result_has_member(
+        self,
+        t: &mut Typer,
+        alt: SymbolId,
+        (name, expected): (Name, Pt),
+        views: bool,
+    ) -> Result<bool, Refusal> {
         let text = t.text(name).to_owned();
+        let applied = match expected {
+            Pt::Fun(proto) => t.explored_arg_types(proto).map(|args| (proto, args)),
+            _ => None,
+        };
         t.unconstrained(|t| {
             let info = self.alt_type(t, alt);
             let info = poly_instance(t, info, alt, false);
             let Some(result) = t.u.method(info).map(|m| m.result) else { return Ok(true) };
-            has_term_member(t, (alt, result), &text, None, self.ctx)
+            let named = has_term_member(t, (alt, result), &text, None, views, self.ctx)?;
+            let applies = match (&applied, named) {
+                (Some((proto, args)), true) => {
+                    has_term_member(t, (alt, result), &text, Some((*proto, args)), views, self.ctx)?
+                }
+                (_, named) => named,
+            };
+            if applies || !views {
+                return Ok(applies);
+            }
+            view_member(t, result, &text, expected, self.ctx)
         })
+    }
+}
+
+/// Checks whether an implicit conversion or an extension method in the implicit scope gives a
+/// value of type `result` a member `text` that `expected` applies or types (dotty's
+/// `viewExists` with a `SelectionProto`), its diagnostics dropped; refuses an unsure search.
+fn view_member(t: &mut Typer, result: TypeId, text: &str, expected: Pt, ctx: Ctx) -> Result<bool, Refusal> {
+    let dummy = t.tpd.node(T::TypeTree { inferred: true }, Span::NONE, Some(result), None);
+    let tried = t.explored(|t| t.viewed(dummy, Goal::of_select(text, expected), ctx));
+    match tried.result {
+        Ok(found) if tried.clean && !tried.erred() => Ok(found.is_some()),
+        _ => Err(UNDECIDED),
     }
 }
 
@@ -94,19 +135,19 @@ fn has_member(
     applied: Applied,
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
-    if has_term_member(t, (alt, tp), text, applied, ctx)? {
+    if has_term_member(t, (alt, tp), text, applied, true, ctx)? {
         return Ok(true);
     }
     match t.u.method(tp) {
         Some(m) if m.params.is_empty() && !m.implicit => {
-            has_term_member(t, (alt, m.result), text, applied, ctx)
+            has_term_member(t, (alt, m.result), text, applied, true, ctx)
         }
         _ => Ok(false),
     }
 }
 
 /// Checks whether type `tp` of `alt`, normalized, has a term member named `text`, applicable
-/// through implicit conversions to the arguments `applied` if given (dotty's
+/// to the arguments `applied` if given, through implicit conversions if `views` (dotty's
 /// `normalizedCompatible` with the member's `FunProto`), or has unknown members; refuses an
 /// undecided applicability.
 fn has_term_member(
@@ -114,6 +155,7 @@ fn has_term_member(
     (alt, tp): (SymbolId, TypeId),
     text: &str,
     applied: Applied,
+    views: bool,
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
     t.unconstrained(|t| {
@@ -127,7 +169,7 @@ fn has_term_member(
         let applies = match applied {
             None => Some(!members.is_empty()),
             Some(args) => members.iter().try_fold(false, |any, &m| {
-                Some(any | applicable_to_proto(t, m, Some(norm), args, true, ArgMatch::Compatible, ctx)?)
+                Some(any | applicable_to_proto(t, m, Some(norm), args, views, ArgMatch::Compatible, ctx)?)
             }),
         };
         applies.ok_or(UNDECIDED)

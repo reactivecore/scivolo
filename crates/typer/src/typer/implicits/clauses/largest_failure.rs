@@ -10,10 +10,11 @@ use super::super::candidates::Candidate;
 use super::super::member_names::{ORDERED_NAMES, implicit_names};
 use super::super::rank::in_eligible_order;
 use super::ImplicitClause;
-use super::found_candidate::{applied_text, out_of_bounds, static_path};
-use super::found_tree::laid_out;
+use super::found_args::{ArgSite, failed_candidate};
+use super::found_candidate::{out_of_bounds, static_path};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
+use syntax::ast::Span;
 use tasty::{SymbolId, TypeId, TypeVars};
 
 /// How a candidate fails, as dotty's `I found:` shows it.
@@ -55,7 +56,7 @@ impl ImplicitClause {
 
         let mut failures = Vec::new();
         for c in &tried {
-            failures.push((c.sym, failure(t, c.sym, formal, self.ctx)?));
+            failures.push((c.sym, failure(t, c.sym, formal, (self.ctx, self.at))?));
         }
         let first = largest_first(t, &tried, &failures)?;
         let reversed: Vec<Candidate> = tried.iter().rev().copied().collect();
@@ -99,21 +100,15 @@ fn in_declaration_order(t: &mut Typer<'_>, first: SymbolId, failures: &[(SymbolI
 /// The failure of candidate `s` for `formal` searched in `ctx`: its implicit clause applied
 /// with a first argument no implicit supplies, or its type parameters outside their bounds;
 /// `None` for another failure or a tree dotty may lay out otherwise.
-fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, ctx: Ctx) -> Option<Failure> {
+fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, (ctx, at): (Ctx, Span)) -> Option<Failure> {
     let path = static_path(t, s)?;
     let mark = t.constraint.mark();
-    let applied = t.applied_candidate(s, formal).map(|a| (a.targs.len(), 1 + a.rest.len()));
+    let applied = t.applied_candidate(s, formal).is_some();
     t.constraint.rollback(mark);
-    if let Some((targs, params)) = applied {
-        let mark = t.constraint.mark();
-        let found = applied_text(t, s, formal, ctx, None);
-        t.constraint.rollback(mark);
-        let (args, missing) = found?;
-        let tree = laid_out(&path, &args)?;
-        let type_apply = if targs == 0 { 0 } else { 1 + targs };
-        let size = 1 + type_apply + 1 + params;
-        let reason = format!("no implicit values were found that match type {missing}");
-        return Some(Failure { tree, reason, size });
+    if applied {
+        let site = ArgSite { ctx, at, negation_at: None };
+        let failed = failed_candidate(t, &path, (s, formal), site, 0)?;
+        return Some(Failure { tree: failed.shown(), reason: failed.reason, size: failed.size });
     }
 
     let mark = t.constraint.mark();

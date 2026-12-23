@@ -158,16 +158,18 @@ impl Universe {
         self.member_where(c, name, |_, _| true)
     }
 
-    /// The class type `t` refers to, through aliases and upper bounds, if the universe has it.
+    /// Finds the class type `t` refers to, through aliases and upper bounds seen from their
+    /// prefixes, as `List` of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`
+    /// (dotty's `classSymbol`), if the universe has it.
     pub fn class_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
         self.class_symbol_within(t, MAX_ALIASES)
     }
 
     fn class_symbol_within(&mut self, t: TypeId, depth: u32) -> Option<SymbolId> {
         let depth = depth.checked_sub(1)?;
-        let s = match *self.ty(t) {
-            Type::Sym(_, s) => s,
-            Type::TypeRef(..) => self.resolve_ref(t)?,
+        let (prefix, s) = match *self.ty(t) {
+            Type::Sym(p, s) => (p, s),
+            Type::TypeRef(p, _) => (Some(p), self.resolve_ref(t)?),
             Type::Applied(inner, _)
             | Type::Annotated(inner, _)
             | Type::Flexible(inner)
@@ -183,7 +185,7 @@ impl Universe {
                 self.class_symbol_within(hi, depth).filter(|&c| c != self.defn().any)
             }
             Kind::Type | Kind::TypeParam => {
-                let info = self.info(s);
+                let info = self.named_info(prefix, s);
                 self.class_symbol_within(info, depth)
             }
             _ => None,

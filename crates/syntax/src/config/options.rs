@@ -10,14 +10,8 @@ const REWRITE: &str = "-rewrite";
 
 /// The `-language:` features that only silence feature warnings, or allow Scala 2 macro
 /// definitions with an implementation, which the typer refuses with and without them.
-const WARNING_ONLY_FEATURES: [&str; 6] = [
-    nme::IMPLICIT_CONVERSIONS,
-    "reflectiveCalls",
-    nme::HIGHER_KINDS,
-    "existentials",
-    "experimental.macros",
-    "adhocExtensions",
-];
+const WARNING_ONLY_FEATURES: [&str; 5] =
+    ["reflectiveCalls", nme::HIGHER_KINDS, "existentials", "experimental.macros", "adhocExtensions"];
 
 /// The `-language:` features that make every top-level definition experimental, in the order
 /// of `scala.language.experimental` (dotty's `experimentalAutoEnableFeatures`), as dotty's
@@ -141,13 +135,15 @@ mod tests {
             &["-Xkind-projector:other"],
             &["-Werror"],
             &["-Wconf:any:e"],
-            &["-deprecation"],
+            &["-Wunused:foo"],
         ];
         for options in bad {
             assert_eq!(Config::checked(options).err().as_deref(), Some(options[0]), "{options:?}");
         }
         let good = [
             "-nowarn",
+            "-deprecation",
+            "-Wunused:imports,privates",
             "-language:implicitConversions,postfixOps",
             "-language:experimental.macros",
             "-Xkind-projector:disable",

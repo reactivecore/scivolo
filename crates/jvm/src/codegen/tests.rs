@@ -316,6 +316,15 @@ fn a_clone_of_another_erased_result_is_called_on_the_qualifier_trait() {
 }
 
 #[test]
+#[should_panic(expected = "Object's protected method in a concrete trait method")]
+fn a_trait_s_call_of_object_s_protected_clone_is_refused() {
+    let source = "trait Copies extends Cloneable { def copy(): Object = clone() }";
+    if with_gen(source, |g, root| code(g, root, "copy")).is_none() {
+        panic!("Object's protected method in a concrete trait method: no library jars");
+    }
+}
+
+#[test]
 fn enumeration_values_keep_their_call_without_a_name() {
     let source = "object Color extends Enumeration { def up: Value = { val Up = Value(1); Up } }";
     let bytes = [0xb2, 0, 0, 0x04, 0xb6, 0, 0, 0x4c, 0x2b, 0xb0];

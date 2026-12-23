@@ -169,6 +169,13 @@ fn overrides_match_members_of_self_types_and_higher_kinded_bounds_read_from_tast
     runs_against_tasty("selftypeoverrides", "Selftypeoverrides");
 }
 
+/// The self type `PR` of `trait Builder[PR <: Builder[PR]] { self: PR => }` read from TASTy is
+/// decoded once, not again while its bound is seen from `Builder.this`.
+#[test]
+fn self_types_bounded_by_their_class_read_from_tasty_decode() {
+    runs_against_tasty("selfboundtasty", "selfboundtasty");
+}
+
 /// #1011: a member selected on a union read from TASTy, `(Readers.this | Pickle[?])#Reader`, is
 /// that of the union's join.
 #[test]
@@ -243,4 +250,11 @@ fn inlined_local_traits_get_their_super_accessors_implemented() {
 #[test]
 fn lambdas_implement_inlined_local_traits() {
     runs_against_tasty("inlinedlambdas", "inlinedlambdas");
+}
+
+/// Lambdas implement library traits whose super accessors and inline methods are no single
+/// abstract method (#1271).
+#[test]
+fn lambdas_implement_library_traits_with_super_accessors() {
+    runs_against_tasty("tastysamsuper", "Main");
 }

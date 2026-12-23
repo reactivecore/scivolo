@@ -63,7 +63,11 @@ impl Typer<'_> {
         let args = self.ast.list(&[expr]);
         let apply = self.ast.node(Tree::Apply { fun: splice, args });
         self.ast.with_span(apply, Span::synthetic(self.ast.span(id).start(), at.start()));
-        Ok(Some(self.typed(apply, pt, ctx)))
+        let tagged = self.typed(apply, pt, ctx);
+        if let Some(&written) = self.shared_trees.pattern_tpts.get(&tpt) {
+            self.tpd.set_adapted(tagged, written);
+        }
+        Ok(Some(tagged))
     }
 
     /// Extractor pattern `id`, typed as `tree` of type `own`, against `sel` as `tree: own`,

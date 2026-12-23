@@ -47,6 +47,7 @@ impl Typer<'_> {
         let (names, values) = self.derived_named_tuple_parts(fields)?;
         let text = self.text(name.name).to_owned();
         let field = values[names.iter().position(|n| *n == text)?];
+        let field = self.match_alias_reduced(field);
         let span = self.ast.span(id);
         let (fun, literal) = self.structural_fun(qual, names::nme::SELECT_DYNAMIC, &text, span);
         let (apply, _) = self.applied(fun, &[literal]);
@@ -59,5 +60,24 @@ impl Typer<'_> {
         };
         self.tpd.get_mut(result).span = span;
         Some(result)
+    }
+
+    /// Reduces `field`, an applied alias whose right-hand side is a match type, to that match
+    /// type's reduction, as `Child[Int]` for `type Child[X] = T match { … }`; `field` otherwise,
+    /// also if the match type does not reduce (dotty's `appliedTo` on an alias of a type lambda,
+    /// then `normalized`).
+    fn match_alias_reduced(&mut self, field: TypeId) -> TypeId {
+        if !matches!(*self.u.ty(field), Type::Applied(..)) {
+            return field;
+        }
+        let dealiased = self.u.dealias(field);
+        if !matches!(*self.u.ty(dealiased), Type::Match { .. }) {
+            return field;
+        }
+        let reduced = super::simplify::fully_simplified(self.u, dealiased);
+        match *self.u.ty(reduced) {
+            Type::Match { .. } => field,
+            _ => reduced,
+        }
     }
 }

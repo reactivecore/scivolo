@@ -84,6 +84,9 @@ impl Attrs {
     /// The message prefix of the error of an enum's `valueOf` or `fromOrdinal`, which the typer
     /// writes with the enum class's full name.
     pub const ENUM_LOOKUP_MESSAGE: Attrs = Attrs(1 << 26);
+    /// The selector of the match of a partial function's cases, which dotty's `ExpandSAMs` makes
+    /// exhaustive with a default case.
+    pub const PARTIAL_CASES: Attrs = Attrs(1 << 27);
 
     pub fn contains(self, a: Attrs) -> bool {
         self.0 & a.0 == a.0

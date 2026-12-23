@@ -5,6 +5,7 @@
 use super::Scanner;
 use super::chars::is_identifier_start;
 use super::region::RegionKind;
+use crate::diag::Category;
 use crate::names::Name;
 use crate::token::Token;
 use crate::token::sets::{ACCEPT_OUTDENT_TOKENS, CLOSING_PARENS, COLON_EOL_PREDECESSORS, END_MARKER_TOKENS};
@@ -91,10 +92,9 @@ impl Scanner<'_> {
     /// Turn a `:` at the end of a line into COLONeol, as the parser asks where a block may start.
     pub fn observe_colon_eol(&mut self, in_template: bool) {
         let enabled = if self.cur.token == Token::ColonOp && in_template {
-            self.diags.warning(
-                self.cur.offset,
-                "`:` after symbolic operator is deprecated; use backticks around operator instead",
-            );
+            let at = self.cur.offset;
+            let text = "`:` after symbolic operator is deprecated; use backticks around operator instead";
+            self.diags.conditional_warning_at(Category::Deprecation, at, at, at, text, None);
             true
         } else {
             self.cur.token == Token::ColonFollow

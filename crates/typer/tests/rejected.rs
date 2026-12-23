@@ -334,6 +334,29 @@ fn applications_of_values() {
     );
 }
 
+/// A named argument no parameter left takes is an error without a code at the argument (#1252),
+/// as is a summoned mirror whose expected type asks for other element types (#1246); one an
+/// extension of the qualifier's companion may take, which dotty accepts, is refused.
+#[test]
+fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
+    let lone = "class Lone { def m(x: Int): String = \"m\" }\nval a = new Lone().m(q = 3)\n";
+    let twice = "def n(x: Int, y: Int): Int = x + y\nval a = n(1, x = 2)\n";
+    check_codes(&[(lone, &[(0, "= 3")]), (twice, &[(0, "= 2")])]);
+    let mirror = "import scala.deriving.Mirror\ncase class Foo(x: Int, s: String)\n\
+                  val m = summon[Mirror.ProductOf[Foo] { type MirroredElemTypes = (Int, Int) }]\n";
+    let viewed = "class L { def m(x: Int): String = \"m\" }\nobject L { extension (l: L) def m(q: Int): String = \"e\" }\n\
+                  val a = new L().m(q = 3)\n";
+    check(
+        &[
+            (lone, "method m in class Lone: (x: Int): String does not have a parameter q"),
+            (twice, "parameter x of method n: (x: Int, y: Int): Int is already instantiated"),
+            (mirror, "MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int)."),
+            (viewed, "named argument without a parameter, beside a view of the qualifier"),
+        ],
+        &[],
+    );
+}
+
 /// An extension method `apply` in scope that does not take the applied value leaves it to a view,
 /// an extension method in its implicit scope or `applyDynamic`.
 #[test]
@@ -2657,10 +2680,36 @@ fn private_members_matching_inherited_ones_are_errors() {
                 "cannot override method p in class B",
             ),
             (named, "private method bla cannot override method foo in class A"),
+            (
+                "class B(val c: Int)\nclass P(private val c: Int) extends B(1):\n  def m = c\n",
+                "private value c cannot override value c in class B",
+            ),
+            (
+                "class B:\n  val e = 1\nclass P extends B:\n  private val e = 2\n  def m(o: P) = o.e\n",
+                "private value e cannot override value e in class B",
+            ),
         ],
         &[
             &format!("{base}class D extends B:\n  private val p: Int = super.p\n"),
             &format!("{base}class D extends B:\n  private def p(x: Int): Int = x\n"),
+            "class B(val c: Int)\nclass P(c: Int) extends B(1):\n  def m = c\n",
+        ],
+    );
+}
+
+#[test]
+fn private_term_of_an_intersection_side_accessible_where_selected_is_not_dropped() {
+    let b = "trait B:\n  def m: Int = 7\n  type W = Boolean\n";
+    check(
+        &[(
+            &format!("class A:\n  private def m: String = \"A\"\n  def t(ab: B & A): Any = ab.m\n{b}"),
+            "unsupported intersection member of an intersected type",
+        )],
+        &[
+            &format!(
+                "class A:\n  private def m: String = \"A\"\n{b}object O:\n  def t(ab: B & A): Int = ab.m\n"
+            ),
+            &format!("class A:\n  private type W = String\n  def t(ab: A & B): ab.W = true\n{b}"),
         ],
     );
 }
@@ -5052,8 +5101,13 @@ fn unused_values_of_package_types_are_warnings() {
          identity(scala.util.Try(1))\n    ()\n"
     );
     let Some(got) = warnings(&library) else { return };
-    let expected =
-        [unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"), unused(6, "scala.util.Try[Int]")];
+    let force = "method force in trait View is deprecated since 2.13.0: Views no longer know about their \
+                 underlying collection type; .force always returns an IndexedSeq";
+    let expected = [
+        unused(5, "(v.force : => scala.collection.IndexedSeq[Int])"),
+        unused(6, "scala.util.Try[Int]"),
+        (5, 0, force.to_owned()),
+    ];
     assert_eq!(got, expected);
     let unstable = format!("{opts}object M:\n  def main(): Unit =\n    List(1).headOption\n    ()\n");
     let Some(got) = warnings(&unstable) else { return };
@@ -6770,4 +6824,32 @@ fn duplicate_members_without_parameters_conflict() {
         ],
         &[],
     );
+}
+
+/// A value class result of a structural member read through `reflectiveSelectable` is refused if
+/// its underlying value may be a boxed value of the class, and taken as dotty does through a
+/// `Selectable` of its own.
+#[test]
+fn structural_value_class_results_that_may_hold_their_box_are_refused() {
+    let defs = "import scala.reflect.Selectable.reflectiveSelectable\n\
+        trait S extends Any\nclass V(val a: Any) extends AnyVal\nclass W[A](val a: A) extends AnyVal\n\
+        class Q(val s: S) extends AnyVal with S\nclass M(val i: Int) extends AnyVal\n\
+        class R(m: Map[String, Any]) extends Selectable { def selectDynamic(n: String): Any = m(n) }\n";
+    let error = "unsupported a structural member through reflectiveSelectable of a value class";
+    let rejected = [
+        "def f(r: AnyRef { def v: V }) = r.v",
+        "def f(r: AnyRef { def w: W[Any] }) = r.w",
+        "def f[T](r: AnyRef { def w: W[T] }) = r.w",
+        "def f(r: AnyRef { def q: Q }) = r.q",
+    ];
+    let accepted = [
+        "def f(r: AnyRef { def m: M }) = r.m",
+        "def f(r: AnyRef { def w: W[String] }) = r.w",
+        "def f(r: R { val v: V }) = r.v",
+        "def f(r: reflect.Selectable { def v: V }) = r.v",
+    ];
+    let rejected: Vec<_> = rejected.iter().map(|c| (format!("{defs}{c}\n"), error)).collect();
+    let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    let accepted: Vec<_> = accepted.iter().map(|c| format!("{defs}{c}\n")).collect();
+    check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
 }

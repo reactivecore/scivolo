@@ -24,6 +24,9 @@ const ERROR: i32 = 1;
 /// The `Severity` of a warning.
 const WARNING: i32 = 2;
 
+/// The `Severity` of an info.
+const INFORMATION: i32 = 3;
+
 /// Selects the diagnostics of the document of each of `sources`, in their order, among the
 /// warnings `shown` of their run, as dotty's reporter shows them, with offsets in their file
 /// (dotty's `AppendDiagnostics`): those that have a position in the file, newest first, without
@@ -49,7 +52,12 @@ pub fn by_source(shown: &Diagnostics, sources: &Sources) -> Vec<Vec<Diagnostic>>
 pub fn message(d: &Diagnostic, source: &SourceFile) -> Message {
     let mut out = Message::default();
     out.message(field::RANGE, &Range::of(Span::new(d.start, d.end, d.start), source, 0).message());
-    out.enumeration(field::SEVERITY, if d.level == Level::Error { ERROR } else { WARNING });
+    let severity = match d.level {
+        Level::Error => ERROR,
+        Level::Warning => WARNING,
+        Level::Info => INFORMATION,
+    };
+    out.enumeration(field::SEVERITY, severity);
     out.string(field::MESSAGE, &d.message);
     out
 }

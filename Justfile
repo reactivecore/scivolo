@@ -650,10 +650,12 @@ m5-build: m5-fetch fetch-scala-native
 m5-report filter="": release
     python3 scripts/m5-tests.py report {{ filter }}
 
-# Check out dotty 3.9.0's parser sources, tests/pos, tests/neg and the spec into ref/dotty (#15).
+# Check out dotty 3.9.0's parser sources, tests/pos, tests/neg, tests/warn and the spec into
+# ref/dotty (#15); adds tests/warn to an older checkout.
 [group('references')]
 syntax-fetch:
-    test -d ref/dotty || (git clone -q --depth 1 --branch {{ SCALA }} --filter=blob:none --sparse https://github.com/scala/scala3 ref/dotty && git -C ref/dotty sparse-checkout set compiler/src/dotty/tools/dotc/parsing compiler/src/dotty/tools/dotc/ast compiler/src/dotty/tools/dotc/util compiler/src/dotty/tools/dotc/config tests/pos tests/neg docs/_spec docs/_docs/reference)
+    test -d ref/dotty || (git clone -q --depth 1 --branch {{ SCALA }} --filter=blob:none --sparse https://github.com/scala/scala3 ref/dotty && git -C ref/dotty sparse-checkout set compiler/src/dotty/tools/dotc/parsing compiler/src/dotty/tools/dotc/ast compiler/src/dotty/tools/dotc/util compiler/src/dotty/tools/dotc/config tests/pos tests/neg tests/warn docs/_spec docs/_docs/reference)
+    test -d ref/dotty/tests/warn || git -C ref/dotty sparse-checkout add tests/warn
 
 # Record dotty's tokens, trees or desugared trees (`mode`) for tests/pos and tests/neg under
 # tmp/syntax (JVM).
@@ -737,6 +739,21 @@ from-tasty-libs: (_build "jvm fetch")
 [group('dotty tests'), doc("dotty's tests/neg through scivolo-jvm against their `// error` markers")]
 neg-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
     python3 scripts/neg_oracle.py '{{ filter }}'
+
+# Compile dotty's one-file tests/warn (names containing `filter`) with scivolo-jvm and compare the
+# lines warned with their `// warn` markers; rows in tmp/warn-oracle/results.tsv. Without `filter`,
+# lists the tests that differ from tests/warn-oracle/warn.tsv and fails on one that got worse;
+# `--record` (as `filter`) re-records that baseline.
+[group('dotty tests'), doc("dotty's tests/warn through scivolo-jvm against their `// warn` markers")]
+warn-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
+    python3 scripts/warn_oracle.py {{ filter }}
+
+# Record dotty's warnings on tests/warn into tmp/warn-oracle/dotty.tsv, which `warn-oracle` reads
+# to count dotty's codes on the lines we miss (scala-cli, ~6 min).
+[group('dotty tests'), doc("Record dotty's warnings on tests/warn")]
+warn-oracle-dotty: syntax-fetch
+    mkdir -p tmp/warn-oracle
+    scala-cli run --server=false scripts/WarnOracle.scala -- ref/dotty/tests/warn tmp/warn-oracle/dotty.tsv
 
 # Before a refactor that must not change behaviour: record the outcomes of the oracles (default:
 # all) under tmp/snapshot. `typer` (typer-report), `lower` (dotty-lower-report), `tokens`,

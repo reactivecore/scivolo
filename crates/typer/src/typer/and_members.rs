@@ -52,6 +52,32 @@ impl Typer<'_> {
         out
     }
 
+    /// `and_members` of `ma` and `mb`; where they give none, those of their non-private members,
+    /// as of `A & B` with `private type W = String` in `A` and `type W = Boolean` in `B`, whose
+    /// private member dotty's `mergeSingleDenot` hides outside `A` (`isHidden`); a private term
+    /// accessible in `ctx` is kept, as dotty joins it with the other side's.
+    pub fn met_members(
+        &mut self,
+        site: TypeId,
+        (ma, mb): (Vec<SymbolId>, Vec<SymbolId>),
+        ctx: Option<Ctx>,
+    ) -> Vec<SymbolId> {
+        let met = self.and_members(site, (ma.clone(), mb.clone()), ctx);
+        if !met.is_empty() || ma.is_empty() || mb.is_empty() {
+            return met;
+        }
+        let public = |t: &mut Self, side: &[SymbolId]| -> Vec<SymbolId> {
+            let shown =
+                |t: &mut Self, s| !t.u.is_type_symbol(s) && ctx.is_some_and(|ctx| t.is_accessible(s, ctx));
+            side.iter().copied().filter(|&s| !t.u.symbol(s).flags.has(PRIVATE) || shown(t, s)).collect()
+        };
+        let (pa, pb) = (public(self, &ma), public(self, &mb));
+        if pa.len() == ma.len() && pb.len() == mb.len() {
+            return met;
+        }
+        self.and_members(site, (pa, pb), ctx)
+    }
+
     /// Of matching members `a` and `b` of `site`, the one whose denotation dotty keeps: the one
     /// accessible in `ctx` if the other is not, else by `symScore` the one whose type conforms to
     /// the other's, else the one recorded as the joint member of both; `None` where dotty
@@ -108,33 +134,48 @@ impl Typer<'_> {
 
     /// Whether both sides of intersection `t`, or of one nested in it, have members `name`, types
     /// if `is_type`, else terms, that differ, which `and_members` cannot merge into one; `t` a
-    /// `this` stands for its given self type.
+    /// `this` stands for its given self type, without the members private to other classes.
     pub fn needs_joint_member(&mut self, t: TypeId, name: &str, is_type: bool) -> bool {
-        let t = match *self.u.ty(t) {
+        match *self.u.ty(t) {
             Type::This(c) => {
                 let Some(k) = self.u.class_symbol(c) else { return false };
                 self.ensure_self(k);
                 if self.u.given_self_type(k).is_none() {
                     return false;
                 }
-                self.u.self_type(k)
+                let self_type = self.u.self_type(k);
+                self.joint_needed(self_type, name, is_type, Some(k))
             }
             _ => {
                 let w = self.u.widen(t);
-                self.u.dealias(w)
+                let t = self.u.dealias(w);
+                self.joint_needed(t, name, is_type, None)
             }
-        };
+        }
+    }
+
+    /// `needs_joint_member` of `t`, without the members private to classes other than `self_of`
+    /// when `t` is its self type.
+    fn joint_needed(&mut self, t: TypeId, name: &str, is_type: bool, self_of: Option<SymbolId>) -> bool {
         let Type::And(a, b) = *self.u.ty(t) else { return false };
-        let (mut ma, mut mb) = (self.type_members(a, name), self.type_members(b, name));
+        let (mut ma, mut mb) = (self.side_members(a, name, self_of), self.side_members(b, name, self_of));
         for side in [&mut ma, &mut mb] {
             side.retain(|&s| self.u.is_type_symbol(s) == is_type);
         }
         let same = ma == mb && ma.iter().all(|&s| self.u.member_info(a, s) == self.u.member_info(b, s));
         let one_type = |t: &Self, ms: &[SymbolId]| matches!(ms, [m] if t.u.symbol(*m).kind == Kind::Type);
         let merged = one_type(self, &ma) && one_type(self, &mb);
+        let nested = |t: &mut Self, side: TypeId| match self_of {
+            Some(_) => {
+                let w = t.u.widen(side);
+                let side = t.u.dealias(w);
+                t.joint_needed(side, name, is_type, self_of)
+            }
+            None => t.needs_joint_member(side, name, is_type),
+        };
         !ma.is_empty() && !mb.is_empty() && !same && !merged
-            || ma.is_empty() && self.needs_joint_member(a, name, is_type)
-            || mb.is_empty() && self.needs_joint_member(b, name, is_type)
+            || ma.is_empty() && nested(self, a)
+            || mb.is_empty() && nested(self, b)
     }
 
     /// Positive to pick `a`, negative to pick `b` (dotty's `symScore`): the concrete one, the one

@@ -5,6 +5,7 @@
 //! goes: a tree that fits as it is, a numeric constant converted, a value discarded for `Unit`.
 
 use super::implicits::Goal;
+use super::literals::lossy_widening;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{Mark, TNodeId, Tree as T};
@@ -134,6 +135,7 @@ impl Typer<'_> {
             .is_some_and(|c| c == self.defn.unit || self.u.full_name(c) == crate::defn::UNIT)
         {
             self.check_unit_purity(tree);
+            self.check_value_discard(tree);
             return self.discarded(tree, span);
         }
         if let T::Block { expr, .. } = *self.tpd.tree(tree)
@@ -157,11 +159,15 @@ impl Typer<'_> {
         match self.converted(tree, Goal::Conform(pt), ctx) {
             Ok(Some(converted)) => converted,
             Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_in(tree, pt),
+            Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)
             }
             Ok(None) => self.type_mismatch(tree, pt).unwrap_or_else(|| {
                 let what = match self.mismatch_uncertain(tree, pt) {
+                    _ if self.constraint.is_exhausted() => {
+                        super::Refusal::gap(crate::constraint::CHECKS_TOO_DEEP)
+                    }
                     true => super::report::UNCERTAIN_MISMATCH,
                     false => super::report::MISMATCH,
                 };
@@ -209,11 +215,7 @@ impl Typer<'_> {
             _ => false,
         };
         if lossy {
-            let short = converted.tag();
-            let msg = format!(
-                "Widening conversion from {} to {short} loses precision.\nWrite `.to{short}` instead.",
-                value.tag()
-            );
+            let msg = lossy_widening(value.tag(), converted.tag());
             let span = self.tpd.span(tree);
             self.diags.warning_at(span.start(), span.end(), span.point(), msg);
         }
@@ -231,6 +233,9 @@ impl Typer<'_> {
         let pure = matches!(self.tpd.tree(tree), T::Literal { .. }) || self.is_idempotent_expr(tree);
         let literal = self.tpd.node(T::Literal { value }, span, Some(tpe), None);
         if pure {
+            if !matches!(self.tpd.tree(tree), T::Literal { .. }) {
+                self.tpd.set_adapted(literal, tree);
+            }
             return literal;
         }
         let stats = self.tpd.list(&[tree]);

@@ -1,0 +1,32 @@
+12: No best given instance of type Amb[List[Int]] was found for parameter s of method amb.
+I found:
+
+    Amb.l[Int](
+      /* ambiguous: both given instance a in object Amb and given instance b in object Amb match type Amb[Int] */
+        summon[Amb[Int]]
+    )
+
+But both given instance a in object Amb and given instance b in object Amb match type Amb[Int].
+--
+33: No given instance of type T was found for parameter x of method summon in object Predef.
+I found:
+
+    Show.l[Plain](/* missing */summon[Show[Plain]])
+
+But no implicit values were found that match type Show[Plain]
+
+where:    T is a type variable with constraint <: Show[List[Plain]]
+.
+--
+36: No given instance of type Show[List[Plain]] was found for parameter s of method sh.
+I found:
+
+    Show.l[Plain](/* missing */summon[Show[Plain]])
+
+But no implicit values were found that match type Show[Plain].
+--
+30: No given instance of type Show[Plain] was found for parameter s of method sh
+--
+48: Found:    scala.collection.mutable.ListBuffer[Int]
+Required: Int
+--

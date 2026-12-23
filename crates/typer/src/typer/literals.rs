@@ -11,7 +11,16 @@ use syntax::ast::from_digits;
 use syntax::ast::tree::NumberKind;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
 use syntax::config::Features;
+use syntax::diag::{ErrorMessageId, Message};
 use tasty::{Type, TypeId};
+
+/// Makes dotty's warning on a constant of type `from` converted to type `to` with a loss of
+/// precision (`LossyWideningConstantConversion`).
+pub fn lossy_widening(from: &str, to: &str) -> Message {
+    let text = format!("Widening conversion from {from} to {to} loses precision.\nWrite `.to{to}` instead.");
+    Message::of_kind(ErrorMessageId::LossyWideningConstantConversion, "Lossy Conversion", text)
+        .without_explanation()
+}
 
 impl Typer<'_> {
     /// A number literal: of the primitive type expected if there is one, else an `Int` or a
@@ -63,8 +72,7 @@ impl Typer<'_> {
                 if let (Ok(f), Ok(i)) = (float, digits.parse::<i32>())
                     && f as i32 != i
                 {
-                    let msg =
-                        "Widening conversion from Int to Float loses precision.\nWrite `.toFloat` instead.";
+                    let msg = lossy_widening("Int", "Float");
                     let span = self.ast.span(id);
                     self.diags.warning_at(span.start(), span.end(), span.point(), msg);
                 }

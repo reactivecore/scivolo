@@ -129,7 +129,9 @@ final class Report {
 
   /** The problem of record `f`: severity, source, line, column, offset, line text, code, message. */
   private static Problem problem(List<String> f, VirtualFile source) {
-    Severity severity = f.get(1).equals("warning") ? Severity.Warn : Severity.Error;
+    String level = f.get(1);
+    Severity severity =
+        level.equals("warning") ? Severity.Warn : level.equals("info") ? Severity.Info : Severity.Error;
     Integer line = number(f.get(3));
     Integer column = number(f.get(4));
     Integer offset = number(f.get(5));

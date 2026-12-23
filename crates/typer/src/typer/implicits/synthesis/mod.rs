@@ -11,7 +11,7 @@ mod class_tag_erasure;
 mod class_tag_unions;
 mod class_tags;
 mod manifests;
-mod mirrors;
+pub(crate) mod mirrors;
 mod special;
 mod tupled_functions;
 mod type_tests;

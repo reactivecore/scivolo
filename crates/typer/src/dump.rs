@@ -91,6 +91,7 @@ pub fn dump_with(
     let mut b = String::new();
     let mut units = if errors_first { crate::Units::errors_first() } else { crate::Units::default() };
     units.set_typer_only(!inlined);
+    units.stops_after_inlining = true;
     units.sources = vec![(SourceFile::new(source.name.clone(), source.text.clone()), 0)];
     match units.type_unit(u, &mut p.ast, (p.s.names, &mut p.fresh), (root, cfg), macros) {
         Ok(typed) => {
@@ -113,7 +114,8 @@ pub fn dump_with(
             if std::mem::take(&mut u.budgets.erasure_exhausted) {
                 return format!("== unsupported {} @ -\n", tasty::ARRAY_OF_ITSELF);
             }
-            p.s.diags.items.extend(typed.diags.items.iter().cloned());
+            let shown = typed.diags.items.iter().filter(|d| d.category.is_none_or(|c| cfg.warnings.shows(c)));
+            p.s.diags.items.extend(shown.cloned());
             diagnostics(&p.s.diags, &mut b);
         }
         Err(Fallback::Unsupported { at, what, .. }) => {

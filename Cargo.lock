@@ -738,6 +738,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "regex-lite"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -950,6 +956,7 @@ dependencies = [
 name = "scivolo-libs"
 version = "0.3.5"
 dependencies = [
+ "clap",
  "scivolo-dist",
  "scivolo-libimage",
  "scivolo-tasty",
@@ -962,6 +969,7 @@ name = "scivolo-lower"
 version = "0.3.5"
 dependencies = [
  "clap",
+ "regex-lite",
  "rustc-hash",
  "scivolo-classfile",
  "scivolo-libimage",

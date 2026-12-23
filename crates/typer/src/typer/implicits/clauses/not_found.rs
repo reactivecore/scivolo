@@ -5,6 +5,7 @@
 
 use super::super::super::Typer;
 use super::ImplicitClause;
+use super::user_text;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 const IMPLICIT_NOT_FOUND: &str = "scala.annotation.implicitNotFound";
@@ -46,11 +47,7 @@ impl ImplicitClause {
         formal: TypeId,
         shown: impl FnOnce(&mut Typer<'_>) -> Option<String>,
     ) -> Option<String> {
-        let custom = match self.param_message(t, param) {
-            Custom::None => type_message(t, formal),
-            other => other,
-        };
-        match custom {
+        match self.custom_message(t, param, formal) {
             Custom::Text(text) => Some(text),
             Custom::Unknown => None,
             Custom::None => {
@@ -60,15 +57,35 @@ impl ImplicitClause {
         }
     }
 
-    /// The `implicitNotFound` message on parameter `param` of the method, without arguments.
+    /// The `implicitNotFound` message on parameter `param` of the method, its `${X}` replaced by
+    /// the type argument of the method's type parameter `X`.
     fn param_message(&self, t: &mut Typer<'_>, param: &str) -> Custom {
         let Some(m) = self.meth else { return Custom::Unknown };
         let decls = t.u.symbol(m).decls.clone();
         let p = decls.into_iter().find(|&p| t.u.symbol(p).kind == Kind::Param && t.u.symbol(p).name == param);
         match p.map(|p| annotation(t, p)) {
-            Some(Custom::Text(raw)) if raw.contains("${") => Custom::Unknown,
+            Some(Custom::Text(raw)) if raw.contains("${") => {
+                let Some(targs) = self.type_args(t) else { return Custom::Unknown };
+                let names: Vec<String> = targs.iter().map(|&(_, p)| t.u.symbol(p).name.clone()).collect();
+                let args: Vec<TypeId> = targs.into_iter().map(|(a, _)| a).collect();
+                substituted(t, &raw, &names, &args)
+            }
             Some(found) => found,
             None => Custom::None,
+        }
+    }
+
+    /// Tells whether parameter `param` or type `formal` has an `implicitNotFound` message that
+    /// `not_found_text` cannot show.
+    pub fn has_unshown_message(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> bool {
+        matches!(self.custom_message(t, param, formal), Custom::Unknown)
+    }
+
+    /// The `implicitNotFound` message of parameter `param`, else of type `formal`.
+    fn custom_message(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Custom {
+        match self.param_message(t, param) {
+            Custom::None => type_message(t, formal),
+            other => other,
         }
     }
 }
@@ -161,40 +178,7 @@ fn annotation(t: &mut Typer<'_>, sym: SymbolId) -> Custom {
     }
 }
 
-/// `raw` with each `${X}` replaced by the argument of the type parameter `X` among `names`
-/// (dotty's `userDefinedErrorString`); `Unknown` for another variable or an argument shown
-/// otherwise.
+/// `user_text::substituted` as a message, `Unknown` where it is not known.
 fn substituted(t: &mut Typer<'_>, raw: &str, names: &[String], args: &[TypeId]) -> Custom {
-    let mut pieces = Vec::new();
-    let mut used = Vec::new();
-    let mut rest = raw;
-    while let Some(start) = rest.find("${") {
-        let Some(len) = rest[start..].find('}') else { return Custom::Unknown };
-        let name = rest[start + 2..start + len].trim();
-        let Some(&arg) = names.iter().position(|n| n == name).and_then(|i| args.get(i)) else {
-            return Custom::Unknown;
-        };
-        pieces.push(&rest[..start]);
-        used.push(arg);
-        rest = &rest[start + len + 1..];
-    }
-
-    let Some(shown) = arguments_text(t, &used) else { return Custom::Unknown };
-    let mut out: String =
-        pieces.into_iter().zip(shown).flat_map(|(piece, arg)| [piece.to_owned(), arg]).collect();
-    out.push_str(rest);
-    Custom::Text(out)
-}
-
-/// Type arguments `args` as dotty's message shows them, a constant with its type: `(1 : Int)`,
-/// as `local_message_texts` shows the others.
-fn arguments_text(t: &mut Typer<'_>, args: &[TypeId]) -> Option<Vec<String>> {
-    let is_constant = |t: &mut Typer<'_>, a: TypeId| matches!(t.u.ty(a), Type::Constant(..) | Type::Str(_));
-    let others: Vec<TypeId> = args.iter().copied().filter(|&a| !is_constant(t, a)).collect();
-    let mut others = t.local_message_texts(&others)?.into_iter();
-    let mut out = Vec::new();
-    for &a in args {
-        out.push(if is_constant(t, a) { t.found_text(a)? } else { others.next()? });
-    }
-    Some(out)
+    user_text::substituted(t, raw, names, args).map_or(Custom::Unknown, Custom::Text)
 }

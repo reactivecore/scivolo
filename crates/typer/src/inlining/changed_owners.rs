@@ -44,9 +44,10 @@ pub struct FilledHole {
 impl Reflect<'_> {
     /// Copies `t` with fresh symbols for its definitions, the outermost ones owned by `new`
     /// (dotty's `changeNonLocalOwners`, a `TreeTypeMap`); `t` itself if it is a definition, which
-    /// keeps its symbol and owner. Gives the copy and what was copied for it.
+    /// keeps its symbol and owner, or if it defines nothing. Gives the copy and what was copied
+    /// for it.
     pub fn change_owner(&mut self, t: TNodeId, new: SymbolId) -> Result<(TNodeId, Copies), Refusal> {
-        if super::macro_definitions::is_definition(self.tpd.tree(t)) {
+        if super::macro_definitions::is_definition(self.tpd.tree(t)) || !self.defines(t) {
             return Ok((t, Copies::default()));
         }
         self.copying(|i| {
@@ -80,6 +81,19 @@ impl Reflect<'_> {
             Inlining::new((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut fresh), &mut host, false);
         let made = copy(&mut i).map_err(|e| e.refusal)?;
         Ok((made, host.copied))
+    }
+
+    /// Whether `t` defines a symbol: a value, method, type, class or pattern variable.
+    pub fn defines(&self, t: TNodeId) -> bool {
+        let mut todo = vec![t];
+        while let Some(n) = todo.pop() {
+            let tree = self.tpd.tree(n);
+            if super::macro_definitions::is_definition(tree) || matches!(tree, T::Bind { .. }) {
+                return true;
+            }
+            todo.extend(self.tpd.children(n));
+        }
+        false
     }
 }
 

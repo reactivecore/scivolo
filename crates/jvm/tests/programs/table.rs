@@ -322,7 +322,17 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "structuralvalueclass",
         "structuralvalueclass",
-        "value class results of structural members through `reflectiveSelectable` are cast, not unboxed",
+        "value class results of structural members through `reflectiveSelectable` are boxed unless they are (upstream bug 61)",
+    ),
+    program(
+        "guardclasses",
+        "guardclasses",
+        "partial functions whose guards define classes run on the JVM (#1122)",
+    ),
+    program(
+        "fboundedfromproduct",
+        "fboundedfromproduct",
+        "fromProduct of F-bounded case classes casts to the bound (upstream bug 16)",
     ),
     program(
         "boundnarrowing",
@@ -1232,6 +1242,11 @@ pub const PROGRAMS: &[Program] = &[
         "liftedoverloads",
         "methods of local traits that capture values keep their signature beside overloads (#1273)",
     ),
+    program(
+        "nestedlocaltraits",
+        "nestedlocaltraits",
+        "classes in methods of local traits reach the enclosing instances (#1139)",
+    ),
     program("placeholderdefaults", "placeholderdefaults", "default arguments `identity[Request[F]](_)`"),
     program(
         "deadbranchclasses",
@@ -1256,6 +1271,14 @@ pub const PROGRAMS: &[Program] = &[
     program("selftypeparams", "Test", "a type parameter named as a private member of the self type"),
     program("staticfileorder", "Test", "`@static` fields used in a file before theirs"),
     program("anykindaliases", "Test", "an any-kinded argument of an alias with an any-kinded parameter"),
+    program("anykindalias", "anykindalias", "an alias of a type constructor seen from a prefix (#1235)"),
+    program("anykindbound", "anykindbound", "a type bounded by a type constructor of its prefix (#1286)"),
+    program(
+        "anykindprefix",
+        "anykindprefix",
+        "a pattern and a cast on a type bounded as its prefix gives (#1293, #1294)",
+    ),
+    program("prefixvalueclass", "prefixvalueclass", "a type member bounded by a value class in a refinement"),
     program("selfoverrides", "Test", "a call on `self` whose type overrides a library method"),
     program("staticclasses", "Test", "classes and closures in `@static` fields and methods"),
     program("staticlocalclasses", "Test", "local classes and partial functions using `@static` members"),
@@ -1265,6 +1288,11 @@ pub const PROGRAMS: &[Program] = &[
     program("systemstreams", "systemstreams", "`System.out`, `err` and `in` read, imported and replaced"),
     program("packageimports", "zz.Test", "an imported class of the enclosing package"),
     program("localaliasblocks", "Test", "blocks whose type applies a local type alias"),
+    program(
+        "avoidparambound",
+        "Test",
+        "a local value's class type parameter avoided by its declared bound (#1282)",
+    ),
     program("avoidedapplications", "Test", "applied match aliases and abstract types with local arguments"),
     program("tailrecviews", "Test", "tail calls of value class methods on another value"),
     program("refinedviews", "Refinedviews", "members of the refined results of views (#1221)"),
@@ -1386,5 +1414,45 @@ pub const PROGRAMS: &[Program] = &[
         "aliaslambdanesting",
         "Test",
         "a dependent result applies an alias's type lambda to a refinement of that alias (#1262)",
+    ),
+    program(
+        "viewmemberargs",
+        "viewmemberargs",
+        "ambiguous conversions decided by the arguments of the member, a block defining a method (#1182)",
+    ),
+    program(
+        "overloadmemberargs",
+        "overloadmemberargs",
+        "an overloaded call decided by the arguments of the member selected of its result (#1216)",
+    ),
+    program(
+        "overloadextmember",
+        "overloadextmember",
+        "an overloaded call decided by an extension method selected of its result (#1216)",
+    ),
+    program(
+        "overloadstructapply",
+        "overloadstructapply",
+        "an overload without parameters applied by the `apply` of its structural type (#1216)",
+    ),
+    program(
+        "overloadtupledapply",
+        "overloadtupledapply",
+        "an overload without parameters whose `apply` takes the arguments as a tuple (#1228)",
+    ),
+    program(
+        "privateselfnames",
+        "Test",
+        "names private in parts of an intersection self type yield to public and outer ones (#1218)",
+    ),
+    program(
+        "wildcardproxies",
+        "Test",
+        "a wildcard's or outer class's constructor proxy past a type without one of that name (#1250)",
+    ),
+    program(
+        "protectedselfinline",
+        "Test",
+        "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
 ];

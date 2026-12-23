@@ -16,13 +16,13 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 10 | dotty | not reported; not a bug: no observable effect | n/a |
 | 11–14 | dotty | not reported | no |
 | 15 | dotty | not reported | n/a |
-| 16 | dotty | not reported | yes (#1086) |
+| 16 | dotty | not reported | no |
 | 17, 18 | dotty | not reported | no |
 | 19 | dotty | not reported | yes (#1092) |
 | 20–27 | dotty | not reported | no |
 | 28 | dotty, Scala.js | not reported | no |
 | 29, 30 | dotty | not reported | no |
-| 31 | dotty | not reported | partly (#1087) |
+| 31 | dotty | not reported | no |
 | 32 | dotty | not reported | no |
 | 33 | dotty, Scala.js | not reported | no |
 | 34 | dotty, Scala.js | not reported | yes (#1089) |
@@ -43,7 +43,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 58 | dotty | not reported | no |
 | 59 | dotty, Scala Native | not reported | no |
 | 60 | dotty | not reported | no |
-| 61 | dotty | scala/scala3#19833 | yes (#1088) |
+| 61 | dotty | scala/scala3#19833 | no |
 | 62 | dotty | not reported; related: scala/scala3#25204 | no |
 | 63 | dotty | not reported | no |
 | 64 | dotty | scala/scala3#27009 | no |
@@ -68,7 +68,9 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 107 | dotty | not reported | no |
 | 113 | Scala Native | not reported | yes (#1217) |
 | 119, 120 | dotty | not reported | no |
-| 121 | dotty | not reported | no |
+| 121, 122 | dotty | not reported | no |
+| 135 | dotty | not reported | no |
+| 137 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -525,7 +527,8 @@ the release binaries, run from the repository root:
     - **Expected**: `Node(V(1))`.
     - **Observed**: `java.lang.ClassCastException: Cannot cast to scala.Nothing`.
     - **Checked**: 2026-12-18, reproduces.
-    - **scivolo**: yes — the JVM and the VM throw the same `ClassCastException`; #1086.
+    - **scivolo**: no — the JVM and the VM print `Node(V(1))`: `T` is instantiated to `Ordered[?]`
+      (`tests/jvm/fboundedfromproduct`, a case 3 difference in `fromProduct`'s cast).
 17. **`+=` on another object's `@static var` crashes the backend** (dotty 3.9.0).
     - `object Counter { @static var a: Int = 1 }` with `Counter.a += 5` elsewhere: `AssertionError:
       an unexpected type representation reached the compiler backend … NoType`;
@@ -967,9 +970,9 @@ the release binaries, run from the repository root:
     - **Observed**: on the JVM dotty fails with `java.lang.NoSuchMethodError: 'java.lang.Object
       Copies.clone()'`; Scala Native prints `Sheep`; Scala 2.13.16 refuses it.
     - **Checked**: 2026-12-18, reproduces, also on Scala Native and Scala 2.13.16.
-    - **scivolo**: partly — `scivolo-jvm`'s program fails with the same `NoSuchMethodError`
-      (`tests/programs/protectedaccess`, `.jvm.check`), #1087; the VM prints `Sheep`, as Scala
-      Native.
+    - **scivolo**: no — `scivolo-jvm` refuses the call, as Scala 2.13.16 does (`the JVM backend
+      does not support a call of Object's protected method in a concrete trait method on the
+      JVM`); the VM prints `Sheep`, as Scala Native (`tests/vm/traitclone`).
 32. **An outer test inside an object compares with that object, not the pattern's prefix**
     (dotty 3.9.0).
     - `PatternMatcher`'s outer test builds the prefix `other.O` with `tpd.ref`, which takes the
@@ -1721,10 +1724,11 @@ the release binaries, run from the repository root:
     - **Observed**: `ClassCastException: class java.lang.Integer cannot be cast to class Meters`;
       also for a `val`, a method with `()` and a member of a type parameter's bound.
     - **Checked**: 2026-12-18, reproduces.
-    - **scivolo**: yes — the JVM and the VM throw the same `ClassCastException`; ours copies dotty
-      (#749): boxing there breaks a member that holds the value class itself, `val v: A` of a
-      `Box[A]` read as `{ val v: V }`, which dotty's cast reads (`tests/jvm/structuralvalueclass`);
-      #1088.
+    - **scivolo**: no — the JVM and the VM print `42`: through a conversion to `Selectable` the
+      result is cast if it is a `V` already, as of a member `val v: A` of a `Box[A]` read as
+      `{ val v: V }`, else boxed (`tests/jvm/structuralvalueclass`); refused where the underlying
+      value may be a boxed `V` (`class V(val a: Any) extends AnyVal`), for which dotty's cast takes
+      the underlying value for the result.
 62. **An inner class through a structural member of singleton type crashes erasure** (dotty 3.9.0
     `Erasure.Typer.typedSelect`; related: scala/scala3#25204, the same assertion through an
     application).
@@ -2943,8 +2947,28 @@ the release binaries, run from the repository root:
 
      - **Expected**: `7`.
      - **Observed**: `java.lang.StackOverflowError`.
-     - **Checked**: 2026-12-21, reproduces.
-     - **scivolo**: no — prints `7` on the VM, as an executable and on the JVM: a method of a local trait that uses
+     - **Also**: an anonymous class outside the trait does not override it either; a named class
+       does. `scala-cli run -S 3.9.0 ov.scala`, also with `--native`, prints `K:L1 L1 L1 L1`;
+       expected `K:L1 A:L1 B B`.
+
+       ```scala
+       // ov.scala
+       object ov {
+         def mk(c: Int): String = {
+           trait L { def l: String = s"L$c" }
+           class K extends L { override def l: String = "K:" + super.l }
+           val a = new L { override def l: String = "A:" + super.l }
+           val b = new L { override def l: String = "B" }
+           s"${new K().l} ${a.l} ${b.l} ${(b: L).l}"
+         }
+         def main(args: Array[String]): Unit = println(mk(1))
+       }
+       ```
+
+     - **Checked**: 2026-12-21, reproduces; `ov.scala` 2026-12-22, reproduces on the JVM and Scala
+       Native.
+     - **scivolo**: no — prints `7` (and `K:L1 A:L1 B B` for `ov.scala`) on the VM, as an
+       executable and on the JVM: a method of a local trait that uses
        values and that a member of the unit overrides stays deferred, its body moved to a method taking them, which
        only `super` calls and the classes' forwarders call (case 3, #1144).
 101. **A lazy value or object of a local trait that uses a value of the enclosing method is computed at each use**:
@@ -3182,6 +3206,108 @@ the release binaries, run from the repository root:
      - **Evidence**: dotty accepts the programs and writes a class file the JVM rejects or that
        prints wrong values; no upstream report found (2026-12-21).
      - **Checked**: 2026-12-21, both reproduce.
+     - **Also**: a private method clashes the same way: with `private def z: Int = a` in `bug.scala`,
+       dotty writes `z(int)` twice (`Duplicate method name "z" with signature "(I)I"`).
      - **scivolo**: no — prints `4 8 s!` and `4 4 1001` on the VM, as an executable and on the JVM:
        a local trait keeps each non-private method that uses local values, deferred, with its
-       signature, and computes it in `z$capturing(int)` (case 3, #1144, #1273).
+       signature, and computes it in a method of fresh name `z$capturing$1(int)`; a private one
+       taking local values gets a fresh name, `z$1(int)`, as `LambdaLift` names lifted local methods
+       (case 3, #1144, #1273, #1276).
+
+122. **A lambda for a trait whose super call needs a super accessor fails with
+     `AbstractMethodError`**: `possibleSamMethods` leaves out super accessors, so
+     `JavaPlatform.isSam`, whose comment says they "already show up as abstract methods", takes the
+     trait for a functional interface; the `LambdaMetaFactory` class does not implement
+     `F$$super$apply`, which only `ResolveSuper` adds to classes.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`.
+
+       ```scala
+       // bug.scala
+       trait G { def apply(x: Int): Int = x }
+       trait F extends G { override def apply(x: Int): Int = super.apply(x) + 1; def h(x: Int): Int }
+       object bug {
+         def main(args: Array[String]): Unit = {
+           val f: F = x => x * 3
+           println(f(1) + f.h(2))
+         }
+       }
+       ```
+
+     - **Expected**: `8`.
+     - **Observed**: `java.lang.AbstractMethodError: Receiver class bug$$$Lambda/… does not define
+       or inherit an implementation of the resolved method 'abstract int F$$super$apply(int)' of
+       interface F.`
+     - **Evidence**: dotty accepts the program and it fails at run time; the comment in
+       `JavaPlatform.isSam` contradicts `possibleSamMethods`; no upstream report found (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces.
+     - **Also**: Scala Native 0.5.13 (`scala-cli --power run --server=false --native
+       --native-version 0.5.13 -S 3.9.0 bug.scala`) prints `7`, a wrong value without error. The
+       same on both with `trait H extends F` declaring `h` instead of `F`, and on the JVM with `F`
+       read from a library's TASTy.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable: a trait with a
+       super accessor among its bases is no functional interface, its lambdas become anonymous
+       classes (case 3, #1271).
+
+135. **A lambda for a local trait whose local parent has a super call crashes dotty in
+     erasure**: `Erasure.adaptClosure` expects one method in `possibleSamMethods` of the lambda's
+     type and finds two, the parent's outer accessor and the trait's abstract method.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 sublocal.scala`.
+
+       ```scala
+       // sublocal.scala
+       object sublocal {
+         def local(b: Int): Int = {
+           trait LG { def apply(x: Int): Int = x }
+           trait LF extends LG { override def apply(x: Int): Int = super.apply(x) + 1 }
+           trait LH extends LF { def h(x: Int): Int }
+           val f: LH = x => x * b
+           f(1) + f.h(2)
+         }
+         def main(args: Array[String]): Unit = println(local(3))
+       }
+       ```
+
+     - **Expected**: `8`.
+     - **Observed**: `unhandled exception while running erasure`, `scala.MatchError:
+       List(MethodType(List(), List(), …module class sublocal$)), MethodType(List(x), …))` at
+       `Erasure$Boxing$.adaptClosure(Erasure.scala:456)`.
+     - **Evidence**: a compiler crash on a program dotty's typer accepts; no upstream report found
+       (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`.
+     - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable (case 3, #1271).
+
+137. **A private member accessible at a selection from an intersection is joined with the other
+     side's public member of another type**: inside `A`, `ab.m` of `ab: B & A` with
+     `private def m: String` in `A` and `def m: Int` in `B` gets the joint member `m: String & Int`
+     (`Denotation.meet`, `mergeSingleDenot` does not hide the accessible private member), which
+     calls `A.m` and gives a `String` as an `Int`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 privjoint.scala`.
+
+       ```scala
+       // privjoint.scala
+       class A {
+         private def m: String = "A.m"
+         def test2(ab: B & A): Int = ab.m
+       }
+       trait B {
+         def m: Int = 7
+       }
+       class C extends A with B
+
+       object Test {
+         def main(args: Array[String]): Unit = {
+           val c = new C
+           println(c.test2(c) + 1)
+         }
+       }
+       ```
+
+     - **Expected**: a type error, or `8` (the public member `B.m`, the only `m` of `C`).
+     - **Observed**: `java.lang.ClassCastException: class java.lang.String cannot be cast to class
+       java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `A.test2`.
+     - **Evidence**: an unsound program dotty accepts (a `String` typed `Int`); no upstream report
+       found (2026-12-22).
+     - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`
+       (`ClassCastException` from `A.test2`).
+     - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
+       type`), !1983.

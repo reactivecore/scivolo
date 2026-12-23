@@ -57,7 +57,7 @@ impl Cmp<'_> {
 
     fn class_symbols_within(&mut self, t: TypeId, depth: u32) -> Vec<SymbolId> {
         let Some(depth) = depth.checked_sub(1) else { return Vec::new() };
-        let sym = match *self.u.ty(t) {
+        let (prefix, sym) = match *self.u.ty(t) {
             Type::And(x, y) => {
                 let mut cs = self.class_symbols_within(x, depth);
                 for c in self.class_symbols_within(y, depth) {
@@ -84,17 +84,17 @@ impl Cmp<'_> {
             | Type::Rec(_, inner)
             | Type::Bounds(_, inner)
             | Type::Lambda { result: inner, .. } => return self.class_symbols_within(inner, depth),
-            Type::Sym(_, s) => s,
-            Type::TypeRef(..) => {
+            Type::Sym(p, s) => (p, s),
+            Type::TypeRef(p, _) => {
                 let Some(s) = self.u.resolve_ref(t) else { return Vec::new() };
-                s
+                (Some(p), s)
             }
             _ => return Vec::new(),
         };
         match self.u.symbol(sym).kind {
             Kind::Class => vec![sym],
             Kind::Type | Kind::TypeParam => {
-                let info = self.u.info(sym);
+                let info = self.u.named_info(prefix, sym);
                 self.class_symbols_within(info, depth)
             }
             _ => Vec::new(),

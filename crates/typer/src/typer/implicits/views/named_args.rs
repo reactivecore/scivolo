@@ -4,7 +4,7 @@ use super::super::super::{Pt, Typer};
 use super::qualifier::QualifierView;
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::NodeId;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -38,6 +38,20 @@ impl Typer<'_> {
         let members = self.type_members(tpe, name);
         let fits = members.iter().any(|&s| self.has_params_named(tpe, s, &named) == Some(true));
         fits.then_some(QualifierView::Converted(q))
+    }
+
+    /// Tells whether the call of `f` with a named argument no parameter takes may be typed on its
+    /// qualifier viewed, as `l.m(q = 3)` with an extension `m(q: Int)` beside the member
+    /// `m(x: Int)`: an extension `m` is visible, or a view of the qualifier gives a member or an
+    /// extension `m` (dotty's `tryWithImplicitOnQualifier`).
+    pub fn named_args_may_view(&mut self, f: TNodeId, ctx: Ctx) -> bool {
+        let T::Select { qualifier, name, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return false };
+        let name = self.names.text(name.name).to_owned();
+        if self.extension_visible(&name, ctx) {
+            return true;
+        }
+        let (viewed, _, _) = self.speculatively(|t| t.viewed(qualifier, Goal::Member(&name), ctx));
+        !matches!(viewed, Ok(None))
     }
 
     /// Tells whether the first clause of method `s` of `prefix` has a parameter for each of

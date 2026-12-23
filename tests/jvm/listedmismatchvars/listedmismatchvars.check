@@ -1,0 +1,7 @@
+(Found:    (listedmismatchvars.other : listedmismatchvars.Getter[Int, Int])
+Required: listedmismatchvars.Setter[Int, C]
+
+where:    C is a type variable
+,14)
+(Found:    scala.collection.mutable.ListBuffer[Int]
+Required: Int,48)

@@ -51,6 +51,9 @@ pub struct History {
     tries: Tries,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
+    /// Dotty's error for the last mirror whose expected type asked for other element types or
+    /// labels (`OTHER_ELEMENTS`).
+    pub mirror_mismatch: Option<String>,
     pub failed_inlines: FailedInlines,
 }
 
