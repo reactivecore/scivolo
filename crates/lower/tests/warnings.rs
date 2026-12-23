@@ -158,6 +158,20 @@ fn wconf_acts_on_warnings_by_code_category_and_message() {
     assert_eq!(shown(&["-Wconf:name=PureExpressionInStatementPosition:e"], pure).1, Some(lower::WCONF_ERROR));
     let unchecked = "object Warned { def g(x: Any) = x match { case l: List[Int] => 1; case _ => 2 } }\n";
     assert_eq!(shown(&["-Werror", "-Wconf:cat=unchecked:s"], unchecked), (Vec::new(), None));
+    let assertion = "package lib:
+  trait Assertion
+  object Succeeded extends Assertion
+  extension (x: Long) infix def should(y: Long): Assertion = Succeeded
+object o3:
+  import lib.should
+  def main(args: Array[String]): Unit =
+    val t = 3L
+    t.should(4L)
+    println(\"done\")
+";
+    let silenced = ["-Wnonunit-statement", "-Werror", "-Wconf:msg=unused value of type lib.Assertion:s"];
+    assert_eq!(shown(&silenced, assertion), (Vec::new(), None));
+    assert_eq!(shown(&silenced[..1], assertion).0, ["E176 unused value of type lib.Assertion"]);
 }
 
 #[test]
