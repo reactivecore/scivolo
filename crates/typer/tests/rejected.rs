@@ -2859,6 +2859,21 @@ object Test {
     );
 }
 
+/// Type parameters `L1 >: L <: In1` forwarded to a method of the same bounds are inferred; given
+/// explicitly without the lower bound, they are E057 at the argument, inferred E007 at the value
+/// argument.
+#[test]
+fn forwarded_type_parameters_with_a_lower_bound_and_a_parameter_upper_bound() {
+    let sink = "final class Sink[-In, +L](val n: Int) {\n  def <*>[In1 <: In, L1 BOUNDS](that: Sink[In1, L1]): \
+                Sink[In1, L1] =\n    CALL\n  def zip[In1 <: In, L1 >: L <: In1](that: Sink[In1, L1]): Sink[In1, L1] = \
+                that\n}\n";
+    let forwarded = sink.replace("BOUNDS", ">: L <: In1").replace("CALL", "zip(that)");
+    check(&[], &[&forwarded]);
+    let unbounded = sink.replace("BOUNDS", "<: In1").replace("CALL", "zip[In1, L1](that)");
+    let inferred = sink.replace("BOUNDS", "<: In1").replace("CALL", "zip(that)");
+    check_codes(&[(&unbounded, &[(57, "L1](that)")]), (&inferred, &[(7, "that)")])]);
+}
+
 #[test]
 fn type_arguments_outside_the_bounds_of_their_parameters() {
     let upper = "Type argument Int does not conform to upper bound AnyRef";

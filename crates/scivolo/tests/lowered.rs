@@ -131,6 +131,16 @@ fn a_trait_calls_object_s_protected_clone() {
 }
 
 #[test]
+fn forwarded_type_parameters_with_a_lower_and_a_parameter_upper_bound_are_inferred() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(
+        &root.join("tests/vm"),
+        "vm-forwarded-cache",
+        &[("forwardedbounds", "forwardedbounds")],
+    );
+}
+
+#[test]
 fn extern_runtime_overloads_convert_their_arguments_as_their_bodies_or_are_refused() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     prints_the_checks(
