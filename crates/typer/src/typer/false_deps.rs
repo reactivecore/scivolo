@@ -34,14 +34,8 @@ impl Typer<'_> {
         let mut current = t;
         for _ in 0..MAX_DEALIAS_ROUNDS {
             self.complete_type_members(current);
-            let next = self.u.map_type(current, &mut |u, part| {
-                let Some((tycon, args)) = u.applied(part).map(|(c, a)| (c, a.to_vec())) else {
-                    return dealiased_member(u, part, (binder, params), method);
-                };
-                let alias = dealiased_member(u, tycon, (binder, params), method)?;
-                let applied = u.intern_applied(alias, &args);
-                Some(u.beta_reduced(applied))
-            });
+            let next =
+                self.u.map_type(current, &mut |u, part| dealiased_member(u, part, (binder, params), method));
             if next == current {
                 break;
             }
