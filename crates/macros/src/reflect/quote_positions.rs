@@ -125,15 +125,19 @@ impl Host {
 
     /// The lines and columns of offsets `start` and `end` of the library source with number
     /// `file`, by the line sizes its quote records, and the code between them, none if the source
-    /// is missing or shorter.
+    /// is missing or shorter; an offset past the end lies on the last line (dotty's
+    /// `setLineIndicesFromLineSizes` and `offsetToLine`).
     pub fn quote_position(&self, file: i32, start: u32, end: u32) -> Answer {
         let (path, sizes) = self.library_source(file)?;
         let mut line_starts = vec![0];
-        for size in sizes {
-            line_starts.push(line_starts[line_starts.len() - 1] + size + 1);
+        for (i, size) in sizes.iter().enumerate() {
+            let newline = u32::from(i + 1 < sizes.len());
+            line_starts.push(line_starts[i] + size + newline);
         }
+        let length = line_starts[line_starts.len() - 1];
         let at = |o: u32| {
-            let line = line_starts.partition_point(|&s| s <= o) - 1;
+            let past_end = usize::from(o >= length);
+            let line = (line_starts.partition_point(|&s| s <= o) - 1).saturating_sub(past_end);
             [line as i32, (o - line_starts[line]) as i32]
         };
         let text: Vec<u16> = std::fs::read_to_string(path).unwrap_or_default().encode_utf16().collect();
