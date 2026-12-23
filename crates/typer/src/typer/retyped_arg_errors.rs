@@ -36,7 +36,8 @@ impl Typer<'_> {
     /// Types the arguments of `proto`, of a call whose function `f` is erroneous, without an
     /// expected type for their errors, as the second `sh(new Plain)` of
     /// `w.c(sh(new Plain))(sh(new Plain))` or `missing` of `nope(missing)`; dotty reports none
-    /// where `f` selects a member of an erroneous qualifier, as `f(1).g(missing)`, nor in a
+    /// where `f` selects a member of an erroneous qualifier, as `f(1).g(missing)`, or refers to
+    /// a definition of an erroneous type, as `m(missing)` for `def m = undefined`, nor in a
     /// function value with a parameter without a type or a case lambda, also in braces; of a
     /// sequence argument `xs*` only `xs` (dotty's
     /// `typedApply` with an `ErrorType` function, `FunProto.typedArgs`). Not after a refusal,
@@ -48,7 +49,12 @@ impl Typer<'_> {
             }
             _ => false,
         };
-        if erroneous_qualifier || self.unsupported.is_some() || self.protos[proto].typed.is_some() {
+        let own_error = *self.u.ty(self.tpd.tpe(f)) == tasty::Type::Error;
+        if !own_error
+            || erroneous_qualifier
+            || self.unsupported.is_some()
+            || self.protos[proto].typed.is_some()
+        {
             return;
         }
         let (args, ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
