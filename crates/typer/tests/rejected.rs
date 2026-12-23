@@ -4661,6 +4661,15 @@ fn classes_of_one_binary_name_are_one_error() {
     check_codes(&[("package a\nclass P$X\nobject P { class X }\n", &[(230, "P$X"), (0, "X }")])]);
 }
 
+/// Two nested classes whose binary names are equal and longer than `compactify` keeps are one
+/// error (#1319).
+#[test]
+fn classes_of_one_long_binary_name_are_one_error() {
+    let x = format!("X{}", "a".repeat(240));
+    let code = format!("package a\nobject P {{ class Q {{ class {x} }} }}\nobject P$Q {{ class {x} }}\n");
+    check_codes(&[(&code, &[(230, "P$Q {"), (0, &format!("{x} }}\n"))])]);
+}
+
 #[test]
 fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
     let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";

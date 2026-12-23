@@ -73,7 +73,7 @@ impl Typer<'_> {
             return;
         }
 
-        let name = self.u.binary_name(cls);
+        let name = self.u.expanded_binary_name(cls);
         let mut named = Vec::new();
         classes_named(self.u, self.enclosing_package(cls), &name, &mut named);
         let s = self.u.symbol(cls);
@@ -87,11 +87,13 @@ impl Typer<'_> {
         if clashes.is_empty() || clashes.iter().any(|c| c.0 > cls.0) {
             return;
         }
+        let name = self.u.binary_name(cls);
         self.error_at(span, format!("{name} and {name} produce classes that overwrite one another"));
     }
 }
 
-/// Collects the classes declared in `owner` or its member classes whose binary name is `name`.
+/// Collects the classes declared in `owner` or its member classes whose binary name before
+/// `compactify` is `name`.
 fn classes_named(u: &Universe, owner: SymbolId, name: &str, out: &mut Vec<SymbolId>) {
     for &d in &u.symbol(owner).decls {
         let sym = u.symbol(d);
@@ -100,7 +102,7 @@ fn classes_named(u: &Universe, owner: SymbolId, name: &str, out: &mut Vec<Symbol
         {
             continue;
         }
-        let binary = u.binary_name(d);
+        let binary = u.expanded_binary_name(d);
         if binary == name {
             out.push(d);
         } else if name.starts_with(binary.trim_end_matches('$')) {

@@ -71,6 +71,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 121, 122 | dotty | not reported | no |
 | 135 | dotty | not reported | no |
 | 137 | dotty | not reported | no |
+| 154 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3332,7 +3333,9 @@ the release binaries, run from the repository root:
        (`PostProcessor.warnCaseInsensitiveOverwrite`, which the loop never reaches).
      - **Observed**: the warning that `P$X` should not contain `$`, then no end: killed by the
        timeout after 300 s; `jstack` shows `main` in `MoveStatics.move$1(MoveStatics.scala:66)`.
-       The same with `class P { class X }` in place of the object.
+       The same with `class P { class X }` in place of the object, and with `object P { class Q {
+       class X… } }` beside `object P$Q { class X… }` for a name `X…` of 241 characters, which
+       `compactify` hashes (`scala-cli compile`, killed by `timeout 400`).
      - **Evidence**: a program dotty neither compiles nor refuses; no upstream report checked.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — refused with the expected error on the VM and the JVM, by the typer that
