@@ -140,7 +140,8 @@ fn expand(l: &mut Lower, stat: TNodeId) -> Result<Expanded> {
         synced = h.wrapped(l, synced);
     }
     let init_def = method_def(l, init, result, synced);
-    let accessor = method_symbol(l, &name, owner, result);
+    let accessor_name = l.u.symbol(value).run_name().to_owned();
+    let accessor = method_symbol(l, &accessor_name, owner, result);
     l.lazies.local_accessors.insert(accessor);
     l.lazies.locals.extend([(value, accessor), (init, accessor)]);
     if let Some(&at) = l.inlined.at.get(&value) {

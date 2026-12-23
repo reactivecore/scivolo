@@ -236,6 +236,7 @@ jvm/localobjectlambdas	same
 jvm/localobjectmethods	same		
 jvm/localoverridesunforced	differ	localoverridesunforced$.class localoverridesunforced$A$4.class localoverridesunforced$K$4.class	a forwarder for the capturing method (case 3, upstream bug 121)
 jvm/localsingletontests	same		
+jvm/localtargetnames	same		
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/macrobasetypes	same		

@@ -66,24 +66,9 @@ const CASES: &[(&str, &str)] = &[
         "a second error in one inline expansion",
     ),
     (
-        "case class D[T](value: T); trait Sc[T]; \
-         object Sc { implicit def dsc[T](implicit d: D[Sc[T]]): Sc[T] = d.value; \
-         inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
-         object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "class Setter[A, B]; class Getter[A, B]; \
          object O { def later[C](o: Setter[Int, C], c: C): Int = 1; val getter = new Getter[Int, Int]; \
          def g = testing.typeCheckErrors(\"later(getter, 1)\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
-        "trait D[T]; @annotation.implicitNotFound(\"No Sc for ${T}\") trait Sc[T]; \
-         object Sc { implicit inline def va[T](implicit d: D[Sc[T]]): Sc[T] = null; \
-         implicit def un[T](implicit d: D[Sc[T]]): Sc[T] = null; \
-         inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
-         object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
@@ -1048,6 +1033,29 @@ fn type_check_errors_list_searches_worded_otherwise() {
             "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
              object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(sh(new Plain))\") }",
             "No given instance of type Sh[Plain] was found",
+        ),
+        (
+            "case class D[T](value: T); trait Sc[T]; \
+             object Sc { implicit def dsc[T](implicit d: D[Sc[T]]): Sc[T] = d.value; \
+             inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
+             object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+            "#String:\"No given instance of type Sc[Int] was found\"",
+        ),
+        (
+            "trait D[T]; @annotation.implicitNotFound(\"No Sc for ${T}\") trait Sc[T]; \
+             object Sc { implicit inline def va[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+             implicit def un[T](implicit d: D[Sc[T]]): Sc[T] = null; \
+             inline def derived[T]: Sc[T] = summonInline[Sc[T]] }; \
+             object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
+            "#String:\"No Sc for Int\"",
+        ),
+        (
+            "class Plain(val i: Int); object O { \
+             inline def m[T]: deriving.Mirror.ProductOf[T] = summonInline[deriving.Mirror.ProductOf[T]]; \
+             def g = testing.typeCheckErrors(\"m[Plain]\") }",
+            "#String:\"No given instance of type scala.deriving.Mirror.ProductOf[Plain] was found. \
+             Failed to synthesize an instance of type scala.deriving.Mirror.ProductOf[Plain]: \
+             class Plain is not a generic product because it is not a case class\"",
         ),
     ];
     for (case, message) in cases {

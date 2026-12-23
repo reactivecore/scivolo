@@ -71,6 +71,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 121, 122 | dotty | not reported | no |
 | 135 | dotty | not reported | no |
 | 137 | dotty | not reported | no |
+| 146 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3311,3 +3312,28 @@ the release binaries, run from the repository root:
        (`ClassCastException` from `A.test2`).
      - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
        type`), !1983.
+
+146. **`@unroll` on a parameter of a private method fails after the typer**: dotty's typer and
+     `PostTyper.isValidUnrolledMethod` accept it (a private method is effectively final), then
+     `UnrollDefinitions` makes a forwarder that calls the private default getter, which a later
+     access check refuses with an error without a position.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 -O -experimental unrollprivate.scala`.
+
+       ```scala
+       // unrollprivate.scala
+       import scala.annotation.unroll
+       object P {
+         private def p(x: Int, @unroll y: Int = 2): Int = x + y
+         def main(args: Array[String]): Unit = println(p(1))
+       }
+       ```
+
+     - **Expected**: `3`.
+     - **Observed**: `method p$default$2 cannot be accessed as a member of (P : P.type) from
+       package <empty>. private method p$default$2 can only be accessed from object P.`, no
+       position, `1 error found`.
+     - **Evidence**: an error on a program the spec of `@unroll` (SIP-61) and dotty's typer accept;
+       no upstream report found (2026-12-23).
+     - **Checked**: 2026-12-23, reproduces on the JVM.
+     - **scivolo**: no — prints `3` on the VM and the JVM; a private method of a class that is
+       not final is refused (`@unroll on a parameter of a private or inline method`), #765.

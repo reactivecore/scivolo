@@ -6853,3 +6853,37 @@ fn structural_value_class_results_that_may_hold_their_box_are_refused() {
     let accepted: Vec<_> = accepted.iter().map(|c| format!("{defs}{c}\n")).collect();
     check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
 }
+
+/// A `summonInline` no implicit supplies in a reduced inline match is E172 at the call with the
+/// type's `implicitNotFound` text (dotty's `neg/summonInline.scala`); local definitions whose
+/// `@targetName` clashes in their block are errors, those whose target names do not are accepted
+/// (`neg/targetName-early.scala`), a `@targetName` without one argument is the error of its
+/// constructor call; a mirror mismatch names an open variable in a `where:` clause
+/// (`neg/deriving-from-product-typed.scala`).
+#[test]
+fn missing_summons_local_target_names_and_mirrors_of_open_elements() {
+    let summon = "import scala.compiletime.summonInline\n@annotation.implicitNotFound(\"Missing One\") trait M1\n\
+                  @annotation.implicitNotFound(\"Missing Two\") trait M2\n\
+                  transparent inline def check[T <: Int](inline t: T): Any = inline t match\n  \
+                  case 1 => summonInline[M1]\n  case 2 => summonInline[M2]\n\
+                  val m1 = check(1)\nval m2 = check(2)\n";
+    check_codes(&[(summon, &[(172, "(1)\n"), (172, "(2)\n")])]);
+    let clashes = "import annotation.targetName\nclass G {\n  def f() = {\n    def bar = 1\n    \
+                   @targetName(\"bar\") def baz = 2\n    @targetName(\"bam\") def x1 = 0\n    \
+                   @targetName(\"bam\") def y1 = 0\n  }\n}\n";
+    let unnamed = "import annotation.targetName\nobject N {\n  @targetName() def f = 1\n  \
+                   @targetName(\"a\", \"b\") def g = 1\n  def h() = { @targetName() def k = 1; k }\n}\n";
+    check_codes(&[
+        (clashes, &[(0, "baz"), (0, "y1 = 0")]),
+        (unnamed, &[(171, "targetName() def f"), (7, "\"a\", \"b\""), (171, "targetName() def k")]),
+    ]);
+    let mirror = "import deriving.Mirror\ncase class A(x: Int, y: String)\ncase class B(a: Any, b: Any)\n\
+                  def i = summon[Mirror.ProductOf[A]].fromProductTyped(B(1, \"\"))\n";
+    let text = "MirroredElemTypes mismatch, expected: (Any, Any), found:  = Elems.\n\n\
+                where:    Elems is a type variable with constraint <: (Int, String)";
+    check(
+        &[(summon, "Missing One"), (mirror, text)],
+        &["import annotation.targetName\n\
+           def f() = { @targetName(\"bam\") def x1 = 40; x1 }\n"],
+    );
+}

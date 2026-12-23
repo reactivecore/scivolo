@@ -74,7 +74,7 @@ impl ImplicitClause {
             return Some(text);
         }
 
-        let suppliers = t.suppliers_of(formal, self.ctx.into());
+        let suppliers = t.suppliers_of(formal, self.ctx);
         if let Some(s) = &suppliers
             && let Some(text) = self.candidates_failed(t, param, formal, s)
         {

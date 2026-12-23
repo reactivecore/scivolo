@@ -23,12 +23,11 @@ impl Typer<'_> {
     ///   (`checkNoTargetNameConflict`).
     ///
     /// The setter `y_=` of `@targetName("b") var y` keeps its name, as `PostTyper` drops the
-    /// annotation from it. Refuses another local definition and a type, class or object in a class.
+    /// annotation from it. An annotation without one argument gets no name; the typer reports its
+    /// constructor call (E171). Refuses a type, class or object in a class.
     pub fn enter_target_name(&mut self, sym: SymbolId, tree: NodeId, annot: NodeId) {
         let refused = self.ast.span(annot);
-        let Some(arg) = self.sole_arg(annot) else {
-            return self.unsupported_at(refused, "@targetName without one argument");
-        };
+        let Some(arg) = self.sole_arg(annot) else { return };
         let named = matches!(self.ast.tree(arg), Tree::NamedArg { .. });
         let name = match self.string_value(arg).filter(|_| !named) {
             Some(name) if name.is_empty() => {
@@ -67,8 +66,6 @@ impl Typer<'_> {
             let text =
                 format!("@targetName annotation \"{name}\" clashes with other definition in same scope");
             self.error_at(at, text);
-        } else {
-            self.unsupported_at(refused, "@targetName on a local definition");
         }
     }
 

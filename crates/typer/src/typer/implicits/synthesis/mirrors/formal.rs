@@ -84,8 +84,9 @@ impl MirrorFormal {
         for (name, expected) in [("MirroredElemTypes", types), ("MirroredElemLabels", labels)] {
             if let Some(actual) = mismatched_refinement(&mut t.types(), self.pt, name, expected) {
                 let expected = shown_type(t, expected);
+                let found = found_info(t, actual);
                 t.history.mirror_mismatch =
-                    Some(format!("{name} mismatch, expected: {expected}, found: {}.", shown_info(t, actual)));
+                    Some(format!("{name} mismatch, expected: {expected}, found: {found}"));
                 return Err(OTHER_ELEMENTS);
             }
         }
@@ -141,6 +142,18 @@ fn mismatched_refinement(ops: &mut TypeOps<'_>, pt: TypeId, name: &str, expected
         _ => (info, info),
     };
     (!(ops.conforms(lo, expected) && ops.conforms(expected, hi))).then_some(info)
+}
+
+/// Shows the found info `info` of a mismatched member and the full stop after it, its open
+/// variables named by the type parameters they stand for and explained in a `where:` clause, as
+/// ` = Elems.` and `where:    Elems is a type variable with constraint <: (Int, String)`.
+fn found_info(t: &mut Typer<'_>, info: TypeId) -> String {
+    let named = t.vars_by_origins(info).filter(|(_, named)| !named.is_empty());
+    let Some((shown, named)) = named else { return format!("{}.", shown_info(t, info)) };
+    match t.where_clause(&named) {
+        Some(clause) => format!("{}.\n\n{clause}", shown_info(t, shown)),
+        None => format!("{}.", shown_info(t, shown)),
+    }
 }
 
 /// Shows type member info `info` as dotty does after the member's name: ` = (Int, Int)`,

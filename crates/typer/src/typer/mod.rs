@@ -111,7 +111,6 @@ mod extension_alternatives;
 mod extension_calls;
 mod extension_setters;
 mod extractor_members;
-mod failing_candidates;
 mod false_deps;
 mod feature_checks;
 mod features;
@@ -388,7 +387,6 @@ use syntax::names::{FreshNames, Names};
 use tasty::{Kind, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
-pub use failing_candidates::SearchSite;
 pub use features::source_versions;
 pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
 pub use inline_accessors::RETAINED_BODY;
