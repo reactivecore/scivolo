@@ -1,0 +1,3 @@
+scala.collection.immutable.List[scala.Predef.String]
+scala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Int]]
+List() scala.List.empty[scala.Boolean]

@@ -1,0 +1,10 @@
+import scala.quoted.*
+
+object Lib {
+  inline def listOf[T](using Type[T], Quotes): String =
+    Type.show[List[T]]
+  inline def mapOf[T](using Type[T], Quotes): String =
+    Type.show[Map[T, List[T]]]
+  inline def emptyOf[T](using Type[T], Quotes): Expr[List[T]] =
+    '{ List.empty[T] }
+}

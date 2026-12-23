@@ -25,6 +25,22 @@ pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
     healer.walk(root);
 }
 
+/// Records the tags of the quotes at level 0 of definition `def` of member `meth` read from TASTy
+/// alone, as `quote_tags` does in its unit: with the implicit and given members of the classes
+/// enclosing `meth`.
+pub fn member_quote_tags(u: &mut Universe, tpd: &mut Tpd, def: TNodeId, meth: SymbolId) {
+    let Some(quotes) = Quotes::of(u) else { return };
+    let mut classes: Vec<SymbolId> = std::iter::successors(u.symbol(meth).owner, |&o| u.symbol(o).owner)
+        .filter(|&o| u.is_class(o))
+        .collect();
+    classes.reverse();
+    let mut healer = Healer { u, tpd, quotes, evidence: Vec::new(), level: 0 };
+    for c in classes {
+        healer.member_evidence(c);
+    }
+    healer.walk(def);
+}
+
 struct Healer<'a> {
     u: &'a mut Universe,
     tpd: &'a mut Tpd,
