@@ -47,9 +47,10 @@ pub fn constructor(l: &Lower, td: TNodeId) -> SymbolId {
     l.tpd.sym(constr).expect("a constructor's symbol")
 }
 
-/// A symbol of `owner` standing for value `v`, named as `v` until named `v$N`.
+/// A symbol of `owner` standing for value `v`, named as `v` (its `@targetName`) until named
+/// `v$N`.
 pub fn proxy(l: &mut Lower, v: SymbolId, owner: SymbolId, kind: Kind, flags: Flags) -> SymbolId {
-    let name = l.u.symbol(v).name.clone();
+    let name = l.u.symbol(v).run_name().to_owned();
     let p = l.u.define(symbol(&name, kind, owner, flags));
     let info = l.u.info(v);
     l.u.set_info(p, info);

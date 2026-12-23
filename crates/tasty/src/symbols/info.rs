@@ -49,7 +49,8 @@ impl Universe {
                 let t = self.with_declared_constant(sym, file, t);
                 let t = self.with_java_param_names(sym, t);
                 let t = self.with_java_strings(sym, t);
-                self.with_java_wildcards(sym, t)
+                let t = self.with_java_wildcards(sym, t);
+                self.with_earlier_run_projections(sym, file, t)
             }
         };
         self.infos.insert(sym, t);

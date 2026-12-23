@@ -1,0 +1,15 @@
+Scala 3.9's `Symbol.newClass` names its first parameter `owner`, not `parent`.
+
+diff --git a/core/shared/src/main/scala-3/zio/IsReloadableVersionSpecific.scala b/core/shared/src/main/scala-3/zio/IsReloadableVersionSpecific.scala
+index 753fc7e..b6a846d 100644
+--- a/core/shared/src/main/scala-3/zio/IsReloadableVersionSpecific.scala
++++ b/core/shared/src/main/scala-3/zio/IsReloadableVersionSpecific.scala
+@@ -129,7 +129,7 @@ private object IsReloadableMacros {
+         TypeTree.of[A] :: Nil
+ 
+     val cls = Symbol.newClass(
+-      parent = Symbol.spliceOwner,
++      owner = Symbol.spliceOwner,
+       name = s"_ZIOProxy_${tpe.typeSymbol.name}",
+       parents = parents.map(_.tpe),
+       decls = forwarders,

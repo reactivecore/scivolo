@@ -68,7 +68,7 @@ abstract-inline-val.scala	refused	the typer does not support inline value of a t
 abstract-override.scala	refused	the lowering does not support super calls of abstract members	lowering	
 abstract-tracked-1.scala	passed			
 abstract-tracked.scala	passed			
-adhoc-extension	missing warning error	#110 warnings as errors		
+adhoc-extension	passed			
 aliasing-subtypes.scala	refused	the typer does not support new of a class not conforming to its self type	typer	gap
 alloc-abstract.scala	missing errors	alloc-abstract.scala:12		
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside	typer	gap
@@ -514,7 +514,7 @@ i13851b.scala	refused	the typer does not support inline value of a type that is 
 i13852.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 i13864.scala	passed			
 i1392.scala	refused	the JVM backend does not support a super call of a Java or class method via a trait on the JVM	JVM backend	
-i13946	missing warning error	#110 warnings as errors		
+i13946	passed			
 i13960.scala	refused	the typer does not support extractor result type	typer	gap
 i13991.scala	passed			
 i13997.scala	passed			
@@ -765,7 +765,7 @@ i1905.scala	passed
 i1907.scala	passed			
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name	typer	gap
 i19100.scala	passed			
-i19198.scala	missing errors	i19198.scala:13		
+i19198.scala	passed			
 i19248	passed			
 i19320.scala	passed			
 i19328.scala	passed			
@@ -934,7 +934,7 @@ i2470.scala	passed
 i24711-java-nested-types.scala	passed			
 i2473.scala	passed			
 i24745.scala	passed			
-i24789.scala	missing errors	no position		
+i24789.scala	passed			
 i24825.scala	missing errors	i24825.scala:1 i24825.scala:2		
 i24825b.scala	passed			
 i24825c.scala	passed			
@@ -1306,7 +1306,7 @@ i8623.scala	refused	the typer does not support implicit scope with an inner comp
 i8623a.scala	passed			
 i8632.scala	passed			
 i866.scala	passed			
-i8681.scala	missing errors	no position		
+i8681.scala	passed			
 i871.scala	passed			
 i8711.scala	passed			
 i8715.scala	passed			
@@ -1361,7 +1361,7 @@ i9332.scala	refused	the typer does not support enum extending java.lang.Enum out
 i9344.scala	passed			
 i9408b	refused	the typer does not support source version 3.0-migration	typer	gap
 i941.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
-i9432.scala	refused	the typer does not support annotation @scala.native	typer	gap
+i9432.scala	passed			
 i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6		
 i9436.scala	refused	the typer does not support default argument	typer	gap
 i9437.scala	passed			
@@ -1700,7 +1700,7 @@ subtyping.scala	passed
 summon-function.scala	passed			
 summonFrom-ambiguous-bind.scala	refused	the typer does not support ambiguous implicit arguments	typer	dotty_error
 summonFrom-ambiguous.scala	refused	the typer does not support ambiguous implicit arguments	typer	dotty_error
-summonInline.scala	errors elsewhere	summonInline.scala:15 No given instance of the required type was found		
+summonInline.scala	passed			
 supertraits.scala	passed			
 surrogates.scala	passed			
 symlits.scala	passed			
@@ -1763,7 +1763,7 @@ tailrec-2.scala	passed
 tailrec-3.scala	passed			
 tailrec-and-or.scala	passed			
 tailrec.scala	passed			
-targetName-early.scala	refused	the typer does not support @targetName on a local definition	typer	gap
+targetName-early.scala	passed			
 targetName-illegal.scala	passed			
 targetName-late.scala	passed			
 targetName-override-2.scala	passed			

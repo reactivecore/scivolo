@@ -8,10 +8,10 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark, SearchSite};
+use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark};
 use names::nme;
 use syntax::ast::{Span, TName};
-use syntax::diag::Level;
+use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -79,18 +79,11 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
-    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing from
-    /// `site`, at `at` about inlined code at `inner`, where no implicit of its context can supply
-    /// `pt` and dotty's text is known; where each implicit that may supply `pt` fails, without
-    /// dotty's `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` with
-    /// an error `typeCheckErrors` cannot list; false where it reports nothing.
-    fn missing_summoned(
-        &mut self,
-        lent: Lent<'_>,
-        pt: TypeId,
-        at_inner: (Span, Span),
-        site: SearchSite,
-    ) -> bool;
+    /// Reports dotty's `MissingImplicitArgument` (E172) for `summonInline[pt]` that found nothing
+    /// in `ctx`, at `at` about inlined code at `inner`: dotty's text where it is known, else
+    /// plain words that `typeCheckErrors` does not list; false, reporting nothing, where a
+    /// `derives` clause may give an instance the search did not see.
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, at_inner: (Span, Span), ctx: Ctx) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, Refusal>;
@@ -123,9 +116,11 @@ pub trait Host {
         meth: Option<SymbolId>,
     ) -> TNodeId;
     /// Reports error `msg` at `at` about inlined code at `inner`, which hides later ones there.
-    fn inlined_error(&mut self, at: Span, inner: Span, msg: String);
-    /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`.
-    fn warning(&mut self, at: Span, msg: String, call: Span);
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: Message);
+    /// Reports warning `msg` at `at`, of the expansion of the outermost inline call at `call`; a
+    /// `@nowarn` silences it by enclosing one of `nowarn_at` if given, else `at`. The first of
+    /// `nowarn_at`, the position in inlined code, hides later diagnostics there.
+    fn warning(&mut self, at: Span, msg: String, call: Span, nowarn_at: Option<&[Span]>);
     /// Whether an error has been reported.
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
@@ -161,6 +156,9 @@ pub trait Host {
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId);
+    /// Reports two members of one of `classes`, defined by the expansion of the inline call at
+    /// `at`, that clash after erasure (E120).
+    fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _at: Span) {}
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;
     /// The inline calls whose expansion failed while an implicit argument found after the typer
@@ -257,8 +255,9 @@ impl Inlining<'_> {
         }
     }
 
-    /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, where dotty's
-    /// message is known, and returns an error tree; refused elsewhere.
+    /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, and returns an
+    /// error tree; refused with local implicits of the expansion, after an error of the same
+    /// expansion, or where the host reports nothing (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {
@@ -269,8 +268,7 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let site = SearchSite { ctx, checked: self.checked };
-        if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
             return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;
@@ -349,15 +347,29 @@ impl Inlining<'_> {
         self.host.error(at, msg);
     }
 
-    /// Reports the errors and warnings `reports` of a macro.
+    /// Reports the errors and warnings `reports` of a macro; one at a position outside the
+    /// outermost inline call, in inlined code, at that call (dotty's `SourcePosition.nonInlined`),
+    /// silenced by a `@nowarn` around that position, or around a call around it in its file. One
+    /// in the code of `typeChecks` stays where it is.
     pub fn report(&mut self, reports: Reports) {
+        let call = self.outermost_span;
         for (level, at, msg) in reports {
+            let inside = call.without_inlined_call().contains(at.without_inlined_call());
+            let moved = at.is_in_other_source() || !inside;
+            let inlined = self.depth > 0 && call.exists() && !call.is_in_other_source() && moved;
+            let shown = if inlined { call } else { at };
             match level {
                 Level::Error => {
                     self.count_speculative_error();
-                    self.host.error(at, msg);
+                    self.host.error(shown, msg);
                 }
-                Level::Warning | Level::Info => self.host.warning(at, msg, self.outermost_span),
+                Level::Warning | Level::Info => {
+                    let in_file =
+                        !at.is_in_other_source() && self.host.file_of(at) == self.host.file_of(call);
+                    let calls = self.typer_calls.iter().map(|&(s, _)| s).chain(self.calls.iter().copied());
+                    let stack: Vec<Span> = std::iter::once(at).chain(calls.filter(|_| in_file)).collect();
+                    self.host.warning(shown, msg, call, inlined.then_some(&stack));
+                }
             }
         }
     }

@@ -176,6 +176,13 @@ fn self_types_bounded_by_their_class_read_from_tasty_decode() {
     runs_against_tasty("selfboundtasty", "selfboundtasty");
 }
 
+/// #1300: a higher-kinded type member refined as `T { type F[x] <: List[x] }` read from TASTy is
+/// bounded by its refinement: `t.F[Int]` erases to `List`, an anonymous class aliasing `F` fits.
+#[test]
+fn higher_kinded_member_refinements_read_from_tasty_bound_their_member() {
+    runs_against_tasty("hkrefinedtasty", "hkrefinedtasty");
+}
+
 /// #1011: a member selected on a union read from TASTy, `(Readers.this | Pickle[?])#Reader`, is
 /// that of the union's join.
 #[test]
@@ -257,4 +264,20 @@ fn lambdas_implement_inlined_local_traits() {
 #[test]
 fn lambdas_implement_library_traits_with_super_accessors() {
     runs_against_tasty("tastysamsuper", "Main");
+}
+
+/// A curried library method whose second clause selects a higher-kinded alias refinement of its
+/// first parameter, `(t: T1 { type F[x] = List[x] })(x: t.F[Int])`, takes `List[Int]`, also of a
+/// value class, by name, of a contravariant alias and nested ten times (#1315).
+#[test]
+fn clauses_selecting_higher_kinded_alias_refinements_of_tasty_parameters_take_the_alias() {
+    runs_against_tasty("dependenthkaliases", "dependenthkaliases");
+}
+
+/// Alias refinements of library parameters read from TASTy keep a sibling member through the
+/// refinement's `this`, `T3 { type F[x] = Map[x, E] }` and `Box { type L = List[E] }` (#1329),
+/// and a wildcard body, `T4 { type F[x] = Map[x, ?] }` (#1328).
+#[test]
+fn alias_refinements_of_tasty_parameters_keep_siblings_and_wildcards() {
+    runs_against_tasty("refinementaliases", "refinementaliases");
 }

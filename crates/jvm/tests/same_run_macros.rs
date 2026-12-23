@@ -870,6 +870,185 @@ object M:
     }
 }
 
+/// Inline methods of another file of the run whose bodies hold quotes, one with a quote in a
+/// splice, at offsets beyond the end of the file of the macro implementations that call them: the
+/// implementations, read from their TASTy, keep the quotes in the inline methods' source, and the
+/// program prints dotty's output, the quote's position that of the macro call (#1305).
+#[test]
+fn quotes_inlined_from_another_file_of_the_run_keep_their_source() {
+    let pad =
+        "// xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n";
+    let m = format!("import scala.quoted.*\n{}{M_BODY}", pad.repeat(4));
+    let sources = [("M.scala", m.as_str()), ("U.scala", U_IMPLS), ("Use.scala", U_USE)];
+    let expected =
+        "(scala.collection.immutable.List[scala.Int],scala.List.apply[scala.Int](1),Use.scala:0:78)\n";
+    compiles_and_prints("samerunmacro-inlined-quotes", &sources, expected);
+}
+
+/// The inline methods with quotes of `quotes_inlined_from_another_file_of_the_run_keep_their_source`.
+const M_BODY: &str = "object M {
+  transparent inline def direct(inline x: Any)(using q: Quotes): String =
+    Type.show[List[Int]]
+  inline def nested(using Quotes): String =
+    '{ List(${ val one = '{ 1 }; one }) }.show
+  inline def where(using q: Quotes): String =
+    import q.reflect.*
+    val p = '{ 1 }.asTerm.pos
+    s\"${p.sourceFile.name}:${p.startLine}:${p.startColumn}\"
+}
+";
+
+/// The macros whose implementations call the methods of [`M_BODY`].
+const U_IMPLS: &str = "import scala.quoted.*
+object N {
+  def impl(using Quotes): Expr[String] = Expr(M.direct(0))
+  inline def name: String = ${ impl }
+  def nestedImpl(using Quotes): Expr[String] = Expr(M.nested)
+  inline def nested: String = ${ nestedImpl }
+  def whereImpl(using Quotes): Expr[String] = Expr(M.where)
+  inline def where: String = ${ whereImpl }
+}
+";
+
+/// Calls the macros of [`U_IMPLS`].
+const U_USE: &str =
+    "object Use { def main(args: Array[String]): Unit = println((N.name, N.nested, N.where)) }\n";
+
+/// Quotes of an inline method that inlines one of a third file, its argument a quote, read by a
+/// macro implementation from its TASTy: the argument lies in the source of the calling method,
+/// not the called one; the spans lie inside the file of the implementation (`K`, `M`) or past its
+/// end (`FarK`, `FarM`), where they are on its last line. The program prints dotty's output.
+#[test]
+fn nested_inlined_quotes_keep_the_sources_of_their_parts() {
+    let pad = format!("// {}\n", "0".repeat(90)).repeat(12);
+    let far = |text: &str| text.replacen('\n', &format!("\n{pad}"), 1).replace("object ", "object Far");
+    let (far_k, far_m) = (far(NEST_K), far(NEST_M).replace("K.k", "FarK.k"));
+    let sources = [
+        ("K.scala", NEST_K),
+        ("M.scala", NEST_M),
+        ("FarK.scala", far_k.as_str()),
+        ("FarM.scala", far_m.as_str()),
+        ("U.scala", NEST_IMPLS),
+        ("Use.scala", NEST_USE),
+    ];
+    let expected = "K.scala:3:13 7@M.scala:3:18 3@M.scala:3:22 2@K.scala:3:22\n\
+        FarK.scala:17:467 7@FarM.scala:17:475 3@FarM.scala:17:479 2@FarK.scala:17:476\n";
+    compiles_and_prints("samerunmacro-nested-quote-sources", &sources, expected);
+}
+
+/// The inner inline method of `nested_inlined_quotes_keep_the_sources_of_their_parts`.
+const NEST_K: &str = "import scala.quoted.*
+object K {
+  inline def k(e: Expr[Int])(using Quotes): Expr[List[Int]] = '{ List($e, 2) }
+}
+";
+
+/// The outer inline method of `nested_inlined_quotes_keep_the_sources_of_their_parts`.
+const NEST_M: &str = "import scala.quoted.*
+object M {
+  inline def m(e: Expr[Int])(using Quotes): Expr[List[Int]] = K.k('{ $e + 3 })
+}
+";
+
+/// The macros printing the positions of the quotes of [`NEST_M`] and its far copy.
+const NEST_IMPLS: &str = "import scala.quoted.*
+object N {
+  def lits(using q: Quotes)(e: Expr[Any]): String =
+    import q.reflect.*
+    def at(t: Tree): String = s\"${t.pos.sourceFile.name}:${t.pos.startLine}:${t.pos.startColumn}\"
+    val out = scala.collection.mutable.ListBuffer(at(e.asTerm))
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case Literal(c) => out += s\"${c.value}@${at(t)}\"; case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(e.asTerm)(Symbol.spliceOwner)
+    out.mkString(\" \")
+  def nearImpl(using Quotes): Expr[String] = Expr(lits(M.m('{ 7 })))
+  inline def near: String = ${ nearImpl }
+  def farImpl(using Quotes): Expr[String] = Expr(lits(FarM.m('{ 7 })))
+  inline def far: String = ${ farImpl }
+}
+";
+
+/// Calls the macros of [`NEST_IMPLS`].
+const NEST_USE: &str =
+    "object Use { def main(args: Array[String]): Unit = { println(N.near); println(N.far) } }\n";
+
+/// An inline method of a quote holding a `2`.
+const REPORT_QUOTE: &str = "import scala.quoted.*
+object M {
+  inline def w(using Quotes): Expr[List[Int]] = '{ List(1, 2) }
+}
+";
+
+/// Macros warning at the `2` of the quote of `REPORT_QUOTE` and at their argument.
+const REPORT_MACROS: &str = "import scala.quoted.*
+object N {
+  def impl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    var at: Option[Position] = None
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case Literal(IntConstant(2)) => at = Some(t.pos); case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(M.w.asTerm)(Symbol.spliceOwner)
+    report.warning(\"here\", at.get)
+    Expr(\"ok\")
+  inline def where: String = ${ impl }
+  def argImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    report.warning(\"arg\", x.asTerm.pos)
+    x
+  inline def arg(inline x: Int): Int = ${ argImpl('x) }
+}
+";
+
+/// A macro warning at a tree of a quote of an inline method of another file, or at an argument in
+/// the body of an inline method, warns at the outermost inline call, as dotty's (#1320).
+#[test]
+fn reports_inside_quotes_of_other_files_are_at_the_inline_call() {
+    let use_ = "object Use {
+  inline def a: Int = N.arg(41 + 1)
+  def main(args: Array[String]): Unit = println((N.where, a))
+}
+";
+    let sources = [("M.scala", REPORT_QUOTE), ("U.scala", REPORT_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-report-in-quote", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    for at in ["warning: ", "Use.scala:3:51: here", "Use.scala:3:58: arg"] {
+        assert!(stderr.contains(at), "{stderr}");
+    }
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(ok,42)\n");
+    }
+}
+
+/// A macro warning moved to the outermost inline call is silenced by a `@nowarn` around its
+/// position in the file or around an inline call around it in that file, not by one around the
+/// call alone when the position is in another file's quote; it hides a later warning at that
+/// position, as dotty's (#1320).
+#[test]
+fn nowarn_silences_reports_in_inlined_code_as_dotty() {
+    let use_ = "import scala.annotation.nowarn
+object Use {
+  inline def b: Int = N.arg(1 + 1)
+  @nowarn inline def a: Int = N.arg(41 + 1)
+  @nowarn inline def c: Int = b
+  @nowarn def d: Int = b
+  @nowarn def e: String = N.where
+  def g: String = N.where
+  def main(args: Array[String]): Unit = println((a, c, d, e, g))
+}
+";
+    let sources = [("M.scala", REPORT_QUOTE), ("U.scala", REPORT_MACROS), ("Use.scala", use_)];
+    let (_, run) = compile_sources("samerunmacro-report-nowarn", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:7:28: here"), "{stderr}");
+    assert!(!stderr.contains(": arg") && !stderr.contains("Use.scala:8"), "{stderr}");
+}
+
 /// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
 /// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
 /// placed twice in an expansion runs twice (#1267).
@@ -1031,6 +1210,79 @@ object Main:
     assert_eq!(out, "(1,x)\n(1,x);1;(1,x);(1,x);((1,x),2);-1\n");
 }
 
+/// The macros of a library whose quotes define a local class with `f(a: V)` beside
+/// `f(a: (Int, String))`.
+const CLASHING_LIB: &str = "package lib
+import scala.quoted.*
+object Lib:
+  inline def overload[V](v: V): String = ${ overloadImpl[V]('v) }
+  def overloadImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }
+      new Box().f($v) + new Box().f((1, \"y\"))
+    }
+  inline def shaped[V](v: V): String = ${ shapedImpl[V]('v) }
+  def shapedImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }
+      val o: Option[V] = None
+      new Box().f($v) + new Box().f((1, \"y\")) + o.size
+    }
+";
+
+/// Class path macros whose quoted local class gets two methods `f(a: (Int, String))` once `V` is
+/// spliced as `(Int, String)` are refused with E120 at their calls, as dotty 3.10.1 refuses them
+/// (scala/scala3#26307), whether the class's block mentions `V` only in its members (#1076) or
+/// also beside them (#1318).
+#[test]
+fn quoted_local_classes_clashing_after_splicing_are_refused() {
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.overload((1, \"x\")))
+    println(lib.Lib.shaped((1, \"x\")))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-clashes");
+    let run = compile_against_lib(&dir, CLASHING_LIB, &[("Main.scala", main)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let clash = "Conflicting definitions:\ndef f(a: (Int, String)): String in class Box and\n";
+    assert!(stderr.contains(&format!("Main.scala:4:28: {clash}")), "{stderr}");
+    assert!(stderr.contains(&format!("Main.scala:5:26: {clash}")), "{stderr}");
+}
+
+/// Class path macros whose quoted local classes have members of the spliced type `V` used as
+/// `V` (`param`) and as the spliced type (`cell`) run and print what dotty 3.10.1 prints; dotty
+/// 3.9.0 fails `param` with a `VerifyError` and refuses `cell` (E007), `docs/upstream-bugs.md` 150.
+#[test]
+fn quoted_local_classes_with_members_of_spliced_types_run_as_in_dotty_3_10() {
+    let lib = "package lib
+import scala.quoted.*
+object Lib:
+  inline def param[V](v: V): String = ${ paramImpl[V]('v) }
+  def paramImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class B { def f(a: V): String = { val b: V = a; List[V](b, a).toString } }
+      new B().f($v)
+    }
+  inline def cell[V](v: V): String = ${ cellImpl[V]('v) }
+  def cellImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Cell(val x: V) { def get: V = x }
+      new Cell($v).get.toString
+    }
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.param(2))
+    println(lib.Lib.cell((1, \"x\")))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-params");
+    let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) else { return };
+    assert_eq!(out, "List(2, 2)\n(1,x)\n");
+}
+
 /// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
 /// `dir`/out, and runs `app.Main`; its output, or none without `java`.
 fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Option<String> {
@@ -1043,7 +1295,8 @@ fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Opti
     let (lib, out) = (dir.join("lib"), dir.join("out"));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-cp", &classpath, "app.Main"]).output().expect("java");
+    let run =
+        Command::new("java").args(["-Xverify:all", "-cp", &classpath, "app.Main"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
@@ -1290,4 +1543,36 @@ object Use:
     let run = Command::new("java").args(["-cp", &classpath, "ps.Use"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(String::from_utf8_lossy(&run.stdout), "made\n");
+}
+
+const PROJECTION_MAC: &str = "package lib
+import scala.quoted.*
+class C:
+  type Pair[X] = (X, X)
+class D:
+  def k(c: C#Pair[Int]): Unit = ()
+object M:
+  inline def probe: String = ${ probeImpl }
+  def probeImpl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val d = TypeRepr.of[D]
+    Expr(d.memberType(d.typeSymbol.methodMember(\"k\").head).show)
+";
+
+const PROJECTION_USE: &str = "object Use { def main(args: Array[String]): Unit = println(lib.M.probe) }\n";
+
+/// A macro shows the type of a parameter declared with a projection to an alias of a class: in
+/// the run that typed its source, the declaration the suspended file reads has the alias's
+/// right-hand side; from the class path the projection stays; both as with dotty (#1062).
+#[test]
+fn projections_of_the_run_are_reduced_and_those_of_the_class_path_kept() {
+    let sources = [("P.scala", PROJECTION_MAC), ("Use.scala", PROJECTION_USE)];
+    let one_run = "(c: scala.Tuple2[scala.Int, scala.Int])scala.Unit\n";
+    compiles_and_prints("samerunmacro-projection", &sources, one_run);
+
+    let (dir, run) = compile_against("samerunmacro-projection-cp", PROJECTION_MAC, PROJECTION_USE);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "(c: lib.C#Pair[scala.Int])scala.Unit\n");
+    }
 }

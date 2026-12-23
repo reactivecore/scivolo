@@ -1,0 +1,20 @@
+module	state	passed	failed	ignored	failing tests
+stacktracerJVM	ok	0	0	0	
+internalMacrosJVM	ok	0	0	0	
+coreJVM	ok	0	0	0	
+streamsJVM	ok	0	0	0	
+testsJVM	ok	0	0	0	
+testRunnerJVM	ok	17	0	1	
+concurrentJVM	ok	78	0	0	
+managedJVM	ok	0	0	0	
+macrosJVM	ok	0	0	0	
+testMagnoliaJVM	ok	0	0	0	
+testRefinedJVM	ok	0	0	0	
+testScalaCheckJVM	ok	0	0	0	
+testJunitRunner	ok	0	0	0	
+coreTestsJVM	ok	2906	0	20	
+streamsTestsJVM	ok	1138	0	2	
+managedTestsJVM	ok	209	0	15	
+macrosTestsJVM	ok	2	0	0	
+testTestsJVM	ok	907	0	64	
+testMagnoliaTestsJVM	ok	49	0	0	

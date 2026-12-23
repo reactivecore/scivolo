@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 49] = [
+const JVM_PROGRAMS: [(&str, &str); 50] = [
     ("guardclasses", "guardclasses"),
     ("fboundedfromproduct", "fboundedfromproduct"),
     ("structuralvalueclass", "structuralvalueclass"),
@@ -61,6 +61,7 @@ const JVM_PROGRAMS: [(&str, &str); 49] = [
     ("overloadextmember", "overloadextmember"),
     ("overloadstructapply", "overloadstructapply"),
     ("overloadtupledapply", "overloadtupledapply"),
+    ("valueclasslambdaowner", "valueclasslambdaowner"),
 ];
 
 #[test]
@@ -160,6 +161,12 @@ fn stackalloc_allocates_at_least_its_computed_size() {
         "stackalloc-sizes-cache",
         &[("stackallocsizes", "stackallocsizes")],
     );
+}
+
+#[test]
+fn uuids_and_secure_randoms_read_the_os() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    prints_the_checks(&root.join("tests/aot"), "secure-random-cache", &[("securerandom", "securerandom")]);
 }
 
 /// Requires no `failures` of `programs`.

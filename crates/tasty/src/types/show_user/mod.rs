@@ -42,6 +42,21 @@ impl Universe {
         printer.text(t, GLOBAL)
     }
 
+    /// Shows match type case `case` as `show_user` shows types, its captures by their names:
+    /// `case x *: _ => x`.
+    pub fn show_match_case(&mut self, case: TypeId) -> String {
+        let mut printer = Printer::new(self);
+        let case = match *printer.u.ty(case) {
+            Type::Lambda { binder, params, result } => {
+                let names = printer.u.params_of(params).iter().map(|&(n, _)| n).collect();
+                printer.binders.push((binder, names));
+                result
+            }
+            _ => case,
+        };
+        printer.text(case, GLOBAL)
+    }
+
     /// Shows the definition of `s` as dotty's error messages do: `def f(x: Int): Int`, `val x: Int`,
     /// `type T = Int`, `class C`.
     pub fn show_def(&mut self, s: SymbolId) -> String {

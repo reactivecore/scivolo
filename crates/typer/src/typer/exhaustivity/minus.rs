@@ -2,7 +2,8 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! The difference of two spaces (dotty's `minus`).
 
-use super::space::{Prod, Space, is_sub};
+use super::intersect::is_sub;
+use super::space::{Prod, Space};
 use super::{Exhaustivity, Res};
 use crate::typer::Typer;
 

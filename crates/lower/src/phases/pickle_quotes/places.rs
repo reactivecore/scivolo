@@ -13,16 +13,16 @@ pub struct Place {
 }
 
 impl Place {
-    /// The place of the parts of `t`, its bindings and expansion, if it is the expansion of a
-    /// library inline method; not for a macro's, whose trees lie in the source of the call.
-    pub fn of_expansion(&self, l: &Lower, t: TNodeId) -> Option<(Place, Vec<TNodeId>)> {
-        let Tree::Inlined { call: Some(mut call), bindings, expansion } = *l.tpd.tree(t) else { return None };
+    /// The place of the expansion of `t` and the expansion, if `t` is the expansion of a library
+    /// inline method; not for a macro's, whose trees lie in the source of the call. The bindings
+    /// of `t` lie in the source of the call.
+    pub fn of_expansion(&self, l: &Lower, t: TNodeId) -> Option<(Place, TNodeId)> {
+        let Tree::Inlined { call: Some(mut call), expansion, .. } = *l.tpd.tree(t) else { return None };
         while let Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } = *l.tpd.tree(call) {
             call = fun;
         }
         let method = l.tpd.sym(call).filter(|&m| !has(l.u, m, MACRO))?;
         let library = l.u.source_path(method);
-        let parts = l.tpd.items(bindings).iter().copied().chain([expansion]).collect();
-        library.is_some().then(|| (Place { library, ..self.clone() }, parts))
+        library.is_some().then(|| (Place { library, ..self.clone() }, expansion))
     }
 }

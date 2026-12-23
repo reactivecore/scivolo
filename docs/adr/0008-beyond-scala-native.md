@@ -2,7 +2,8 @@
 
 Status: accepted · Date: 2026-09-28 · Amended 2026-09-29: implemented in the overlay (ADR 0009);
 lambda bridges and `getInterfaces` added · Amended 2026-10-31: `Class.getCanonicalName` ·
-Amended 2026-12-16: native executables get the overlay methods too
+Amended 2026-12-16: native executables get the overlay methods too · Amended 2026-12-23: JDK
+classes javalib lacks that the OS backs (`SecureRandom`)
 
 ## Context
 Scala Native's javalib stubs or leaves out some JDK methods; its test suite sometimes asserts the
@@ -22,6 +23,13 @@ against the JDK expect its behaviour.
     before a member's name becomes `.`, a module class keeps its final `$`; `null` when a
     segment is empty or starts with a digit (a local or anonymous class), as the JDK gives
     for these. Names with `$` of their own (`$plus`) differ from the JDK's.
+- A JDK class javalib lacks is added, as a whole class of the overlay with its declaration in
+  `libs/jdk-stubs/JdkClasses.scala`, where the OS backs it on macOS and Linux:
+  - `java.security.SecureRandom` reads `/dev/urandom`, as the JDK's default `NativePRNG`, for
+    each algorithm `getInstance` accepts (`NativePRNG*`, `SHA1PRNG`, `DRBG`), with the JDK's
+    `toString` per algorithm; a seed adds nothing to its bytes. Seeding a `SHA1PRNG` before its
+    first use (but with `setSeed(0L)`, which the JDK ignores), whose JDK output repeats for a
+    seed, throws `UnsupportedOperationException`. `UUID.randomUUID` works through it.
 - Where Scala Native's compiler or linker produces something the JVM would not, and the VM can
   correct it at run time:
   - a virtual call of a method a class lacks calls a bridge the VM synthesizes as NIR, as the

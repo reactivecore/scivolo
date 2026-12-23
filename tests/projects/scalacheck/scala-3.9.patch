@@ -1,0 +1,24 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 3.3.8 for Scala 3.
+
+diff --git a/build.sbt b/build.sbt
+index 59f3d1e..e9b0b0c 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -1,6 +1,6 @@
+ val Scala212 = "2.12.21"
+ val Scala213 = "2.13.18"
+-val Scala3 = "3.3.8"
++val Scala3 = "3.9.0"
+
+ name := "scalacheck"
+ ThisBuild / organization := "org.scalacheck"
+@@ -19,6 +19,8 @@ ThisBuild / developers := List(
+ ThisBuild / tlCiReleaseBranches := Seq("main")
+
+ ThisBuild / crossScalaVersions := Seq(Scala3, Scala212, Scala213)
++ThisBuild / scalaVersion := Scala3
++ThisBuild / tlJdkRelease := Some(17)
+ val Java8 = JavaSpec.temurin("8")
+ ThisBuild / githubWorkflowJavaVersions := Seq(Java8, JavaSpec.temurin("11"))
+ ThisBuild / githubWorkflowBuildMatrixAdditions += "workers" -> List("1", "4")

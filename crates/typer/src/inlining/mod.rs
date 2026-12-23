@@ -27,6 +27,8 @@ mod erased;
 mod error_sources;
 mod escaped_variables;
 mod expand;
+mod expanded_classes;
+mod healed_quotes;
 mod host;
 mod implicit_args;
 mod implicit_expansions;
@@ -126,8 +128,8 @@ pub struct Inlining<'a> {
     pub enclosing_class: Option<SymbolId>,
     /// The owner of the children of the tree being retyped.
     pub owner: Option<SymbolId>,
-    /// The span of the call being expanded.
-    pub call_span: Span,
+    /// The spans of the calls being expanded, one inside another, outermost first.
+    calls: Vec<Span>,
     /// The classes of the unit whose templates run code.
     with_inits: FxHashSet<SymbolId>,
     /// Whether only calls of transparent inline methods expand, as in the typer.
@@ -193,6 +195,11 @@ impl AsMut<Tpd> for Inlining<'_> {
 }
 
 impl<'a> Inlining<'a> {
+    /// The span of the call being expanded.
+    pub fn call_span(&self) -> Span {
+        self.calls.last().copied().unwrap_or(Span::NONE)
+    }
+
     /// Makes `under`, separator `sep` and the next number for both in the file of the outermost
     /// call.
     pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
@@ -216,7 +223,7 @@ impl<'a> Inlining<'a> {
             staging: 0,
             enclosing_class: None,
             owner: None,
-            call_span: Span::NONE,
+            calls: Vec::new(),
             with_inits: FxHashSet::default(),
             transparent_only,
             force_inline: false,

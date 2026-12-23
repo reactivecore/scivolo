@@ -30,7 +30,7 @@ impl Typer<'_> {
         };
         match self.u.full_name(annot_class).as_str() {
             UNROLL => self.report_misplaced_unroll(self.ast.span(id).focus()),
-            NOWARN_ANNOT => self.register_nowarn(annot_tree, id),
+            NOWARN_ANNOT => self.register_nowarn(annot_tree, annot, id),
             _ => {}
         }
         let arg = self.typed(arg, pt, ctx);
@@ -66,7 +66,7 @@ impl Typer<'_> {
         let meta = self.u.full_name(annot_class);
         match meta.as_str() {
             UNROLL => self.report_misplaced_unroll(self.ast.span(id).focus()),
-            NOWARN_ANNOT => self.register_nowarn(annot_tree, id),
+            NOWARN_ANNOT => self.register_nowarn(annot_tree, annot, id),
             _ => {}
         }
         if meta.strip_prefix("scala.annotation.meta.").is_some_and(|m| !ACCESSOR_METAS.contains(&m))

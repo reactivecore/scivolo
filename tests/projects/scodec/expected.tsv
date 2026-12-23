@@ -1,0 +1,4 @@
+module	state	passed	failed	ignored	failing tests
+coreJVM	ok	0	0	0	
+testkitJVM	ok	0	0	0	
+unitTestsJVM	ok	362	0	2	

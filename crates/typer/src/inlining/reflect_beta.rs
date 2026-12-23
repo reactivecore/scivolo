@@ -8,7 +8,7 @@ use super::{
 };
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::{Refusal, SearchSite};
+use crate::typer::Refusal;
 use syntax::ast::Span;
 use syntax::names::FreshNames;
 use tasty::{SymbolId, TypeId};
@@ -47,7 +47,7 @@ impl Host for NoHost {
         Err(Refusal::gap("an implicit search in Term.betaReduce"))
     }
 
-    fn missing_summoned(&mut self, _: Lent<'_>, _: TypeId, _: (Span, Span), _: SearchSite) -> bool {
+    fn missing_summoned(&mut self, _: Lent<'_>, _: TypeId, _: (Span, Span), _: Ctx) -> bool {
         false
     }
 
@@ -79,9 +79,9 @@ impl Host for NoHost {
         arg
     }
 
-    fn inlined_error(&mut self, _: Span, _: Span, _: String) {}
+    fn inlined_error(&mut self, _: Span, _: Span, _: syntax::diag::Message) {}
 
-    fn warning(&mut self, _: Span, _: String, _: Span) {}
+    fn warning(&mut self, _: Span, _: String, _: Span, _: Option<&[Span]>) {}
 
     fn has_errors(&self) -> bool {
         false

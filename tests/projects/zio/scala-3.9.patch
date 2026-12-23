@@ -1,0 +1,37 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 2.13 by default, with 3.3.9 for Scala 3 and for Java 11.
+Under 3.9 explicit arguments to context bounds need `using`; `-source:3.3` keeps the old rule.
+
+diff --git a/project/BuildHelper.scala b/project/BuildHelper.scala
+index b7af2b9..b5e0fde 100644
+--- a/project/BuildHelper.scala
++++ b/project/BuildHelper.scala
+@@ -12,9 +12,9 @@ import scala.scalanative.sbtplugin.ScalaNativePlugin.autoImport.*
+ object BuildHelper {
+   val Scala212: String = "2.12.21"
+   val Scala213: String = "2.13.18"
+-  val Scala3: String   = "3.3.9"
++  val Scala3: String   = "3.9.0"
+ 
+-  val JdkReleaseVersion: String = "11"
++  val JdkReleaseVersion: String = "17"
+ 
+   lazy val isRelease = {
+     val value = sys.env.contains("CI_RELEASE_MODE")
+@@ -135,6 +135,7 @@ object BuildHelper {
+         Seq(
+           "-language:implicitConversions",
+           "-language:noAutoTupling",
++          "-source:3.3",
+           "-Xignore-scala2-macros",
+           "-Xmax-inlines:64",
+           "-noindent",
+@@ -208,7 +209,7 @@ object BuildHelper {
+   def stdSettings(prjName: String) = Seq(
+     name                     := s"$prjName",
+     crossScalaVersions       := Seq(Scala212, Scala213, Scala3),
+-    ThisBuild / scalaVersion := Scala213,
++    ThisBuild / scalaVersion := Scala3,
+     javacOptions ++= Seq("--release", JdkReleaseVersion),
+     scalacOptions ++= stdOptions ++ extraOptions(
+       scalaVersion.value,

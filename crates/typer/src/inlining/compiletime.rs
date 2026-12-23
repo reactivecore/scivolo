@@ -126,7 +126,7 @@ impl Inlining<'_> {
         let shown = self.code(arg, false).ok_or((span, "requireConst of a value it does not show"))?;
         let at = if self.depth == 0 { span } else { self.outermost_span };
         self.count_speculative_error();
-        self.host.inlined_error(at, span, format!("{NOT_CONSTANT}{shown}"));
+        self.host.inlined_error(at, span, format!("{NOT_CONSTANT}{shown}").into());
         Ok(())
     }
 

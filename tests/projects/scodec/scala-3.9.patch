@@ -1,0 +1,45 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 3.3.6. Without `-source:future`, which under 3.9.0 removes the old given syntax the
+sources use; they compile with 3.9.0's default source version.
+
+diff --git a/build.sbt b/build.sbt
+index ae053f6..55cabcf 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -7,7 +7,8 @@ ThisBuild / organizationName := "Scodec"
+
+ ThisBuild / startYear := Some(2013)
+
+-ThisBuild / crossScalaVersions := Seq("3.3.6")
++ThisBuild / crossScalaVersions := Seq("3.9.0")
++ThisBuild / tlJdkRelease := Some(17)
+
+ ThisBuild / githubWorkflowJavaVersions := Seq(JavaSpec.temurin("8"))
+
+@@ -53,7 +54,7 @@ lazy val core = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+       "org.scodec" %%% "scodec-bits" % "1.2.4"
+     ),
+     scalacOptions := scalacOptions.value
+-      .filterNot(_ == "-source:3.0-migration") :+ "-source:future",
++      .filterNot(_ == "-source:3.0-migration"),
+     Test / scalacOptions := (Compile / scalacOptions).value,
+     Compile / unmanagedResources ++= {
+       val base = baseDirectory.value
+@@ -80,7 +81,7 @@ lazy val testkit = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+   .settings(
+     name := "scodec-testkit",
+     libraryDependencies += "org.scalameta" %%% "munit-scalacheck" % "1.1.0",
+-    scalacOptions := scalacOptions.value.filterNot(_ == "-source:3.0-migration") :+ "-source:future"
++    scalacOptions := scalacOptions.value.filterNot(_ == "-source:3.0-migration")
+   )
+   .dependsOn(core % "compile->compile")
+
+@@ -94,7 +95,7 @@ lazy val unitTests = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+   .settings(
+     scalacOptions := scalacOptions.value.filterNot(
+       _ == "-source:3.0-migration"
+-    ) :+ "-source:future",
++    ),
+     Test / scalacOptions := (Compile / scalacOptions).value
+   )
+   .jvmSettings(

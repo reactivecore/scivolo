@@ -42,15 +42,19 @@ pub fn implicit_value_type(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId, pt: Ty
 }
 
 /// Whether implicit `sym` of type `tpe` fits `pt`: `Some(true)` if its value type conforms,
-/// `Some(false)` if it does once context function types on either side are replaced by their
-/// results (dotty's `normalize` following them).
+/// `Some(false)` if it does with context function types replaced by their results (`normalize`),
+/// else `Some(true)` if `sym` takes no implicit arguments and it does once `defined_further`.
 pub fn implicit_fit(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId, pt: TypeId) -> Option<bool> {
     let value = implicit_value_type(t, tpe, sym, pt)?;
     if t.types().conforms(value, pt) {
         return Some(true);
     }
     let (result, pt_result) = (t.context_result(value), t.context_result(pt));
-    ((result != value || pt_result != pt) && t.types().conforms(result, pt_result)).then_some(false)
+    if (result != value || pt_result != pt) && t.types().conforms(result, pt_result) {
+        return Some(false);
+    }
+    let method = matches!(t.u.ty(tpe), Type::Method { implicit: true, .. });
+    (!method && t.defined_further(value, pt)).then_some(true)
 }
 
 impl ImplicitSearch {

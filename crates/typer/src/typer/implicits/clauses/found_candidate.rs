@@ -42,7 +42,7 @@ impl ImplicitClause {
     /// The one implicit the search for `formal` sees that may supply it, where no implicit of the
     /// context may be converted to it and no import suggestion names one.
     pub fn one_candidate(&self, t: &mut Typer<'_>, formal: TypeId) -> Option<SymbolId> {
-        let s = t.suppliers_of(formal, self.ctx.into())?;
+        let s = t.suppliers_of(formal, self.ctx)?;
         match (&s.found[..], &s.bounded[..]) {
             (&[(c, true)], []) if !s.convertible && !s.suggested => Some(c),
             _ => None,

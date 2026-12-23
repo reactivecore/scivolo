@@ -1,0 +1,8 @@
+module	state	passed	failed	ignored	failing tests
+chimneyEngineTestExtension	other compiler	0	0	0	
+chimney	other compiler	1257	0	4	
+chimneyChimneyExtensionTest	other compiler	5	0	0	
+chimneyCats	other compiler	312	0	0	
+chimneyJavaCollections	tests refused	0	0	0	
+chimneyMacroSettingsTest	tests refused	0	0	0	
+chimneyProtobufs	other compiler	39	0	0	

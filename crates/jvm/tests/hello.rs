@@ -2994,3 +2994,29 @@ fn an_infix_tuple_is_one_argument_of_overloaded_extensions() {
                 object X:\n  def main(args: Array[String]): Unit = println(Box() `over` (1, 2))\n";
     refuses("infixoverloads", code, "Required: String");
 }
+
+/// A top-level `class P$X` and a class `X` of `object P` are refused, not written to one class
+/// file, in one file and in two files of either order (#1319).
+#[test]
+fn classes_of_one_binary_name_are_refused() {
+    let message = "a.P$X and a.P$X produce classes that overwrite one another";
+    let (top, nested) = ("package a\nclass P$X { def v = \"top\" }\n", "package a\nobject P { class X }\n");
+    refuses("binaryclash", &format!("{top}object P {{ class X }}\n"), message);
+    let dir = root().join("tmp/jvm-test/binaryclash-src");
+    std::fs::create_dir_all(&dir).expect("tmp/jvm-test");
+    let files = [dir.join("a.scala"), dir.join("b.scala")];
+    std::fs::write(&files[0], top).expect("writing");
+    std::fs::write(&files[1], nested).expect("writing");
+    for order in [[0, 1], [1, 0]] {
+        let (_, compiled) = compile_all("binaryclash2", &order.map(|i| files[i].clone()));
+        let stderr = String::from_utf8_lossy(&compiled.stderr);
+        assert!(!compiled.status.success() && stderr.matches(message).count() == 1, "{stderr}");
+    }
+}
+
+/// A clause selecting an alias refinement with a wildcard body of its first parameter,
+/// `(t: T4 { type F[x] = Map[x, ?] })(x: t.F[Int])`, takes `Map[Int, ?]` (#1328).
+#[test]
+fn clauses_selecting_wildcard_alias_refinements_take_the_alias() {
+    runs_on_the_jvm("onerunrefinementaliases", "onerunrefinementaliases");
+}

@@ -7,7 +7,7 @@ use crate::defn::COMPILETIME_OPS;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
 use tasty::tags::{FINAL, OBJECT};
-use tasty::{Kind, Type, TypeId};
+use tasty::{Binder, Kind, Type, TypeId, Universe};
 
 /// How many different types `has_unevaluated_op` looks into, the aliases in one expanded.
 const MAX_OP_ALIASES: usize = 256;
@@ -102,12 +102,22 @@ impl Typer<'_> {
         !open_this && !self.refers_to_abstract(t, false) && !self.u.certainly_stuck(t)
     }
 
-    /// Whether `t` is a match type that refers to no type parameter, parameter or type with
-    /// distinct bounds, and whose selector matches none of its cases (dotty's `NoMatches`), as
-    /// `M[Boolean]` with only `case Int` or `Tuple.Head[EmptyTuple]`.
+    /// Whether `t` is a closed match type whose selector matches none of its cases (dotty's
+    /// `NoMatches`), as `M[Boolean]` with only `case Int`, `Tuple.Head[EmptyTuple]` or
+    /// `g.Wrap[String]` of a parameter `g`.
     pub fn matches_no_case(&mut self, t: TypeId) -> bool {
+        self.is_closed_match(t) && self.u.matches_no_case(t)
+    }
+
+    /// Whether `t` is a match type that, dealiased, refers to no type parameter, parameter or type
+    /// with distinct bounds, and to no capture of an enclosing case, as `Tuple.Elem[xs, n]` in a
+    /// case body.
+    pub fn is_closed_match(&mut self, t: TypeId) -> bool {
+        if has_free_param(self.u, t, &mut Vec::new()) {
+            return false;
+        }
         let dealiased = self.u.dealias(t);
-        let open = self.u.any_part_mut(t, &mut |u, part| {
+        let open = self.u.any_part_mut(dealiased, &mut |u, part| {
             let Some(s) = u.sym_of(part) else { return false };
             match u.symbol(s).kind {
                 Kind::TypeParam | Kind::Param => true,
@@ -118,7 +128,7 @@ impl Typer<'_> {
                 _ => false,
             }
         });
-        matches!(self.u.ty(dealiased), Type::Match { .. }) && !open && self.u.matches_no_case(t)
+        matches!(self.u.ty(dealiased), Type::Match { .. }) && !open
     }
 
     /// Whether `t` refers to a type parameter, a parameter or an abstract type, also one only a
@@ -141,5 +151,20 @@ impl Typer<'_> {
                 _ => false,
             }
         })
+    }
+}
+
+/// Whether `t` refers to a parameter of a lambda, method or case outside it, given the binders of
+/// those enclosing it in `t` so far, `scope`.
+fn has_free_param(u: &Universe, t: TypeId, scope: &mut Vec<Binder>) -> bool {
+    match *u.ty(t) {
+        Type::Param(binder, _) => !scope.contains(&binder),
+        Type::Lambda { binder, .. } | Type::Poly { binder, .. } | Type::Method { binder, .. } => {
+            scope.push(binder);
+            let free = u.parts(t).any(|p| has_free_param(u, p, scope));
+            scope.pop();
+            free
+        }
+        _ => u.parts(t).any(|p| has_free_param(u, p, scope)),
     }
 }

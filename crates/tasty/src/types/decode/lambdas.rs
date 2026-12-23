@@ -3,7 +3,11 @@
 use super::Decoder;
 use crate::NodeId;
 use crate::tags::*;
-use crate::types::Type;
+use crate::types::{Type, TypeId};
+use names::nme;
+
+/// The simple name of class `scala.Nothing`.
+const NOTHING: &str = "Nothing";
 
 impl Decoder<'_> {
     /// A `POLYtype`, `METHODtype` or `TYPELAMBDAtype`: its result, then each parameter's type
@@ -46,6 +50,27 @@ impl Decoder<'_> {
         });
         let params = self.types.intern_params(&params);
         Type::Lambda { binder, params, result }
+    }
+
+    /// Distributes type lambda `info` over the bounds it yields, as dotty forms the info of a type
+    /// member such as `type F[X] <: List[X]` in a refinement: `[X] =>> (L .. H)` becomes
+    /// `([X] =>> L) .. ([X] =>> H)`, a lower bound `scala.Nothing` kept (dotty's
+    /// `HKTypeLambda.boundsFromParams`); another type is returned as it is.
+    pub fn bounds_from_params(&mut self, info: TypeId) -> TypeId {
+        let Type::Lambda { binder, params, result } = *self.types.get(info) else { return info };
+        let Type::Bounds(lo, hi) = *self.types.get(result) else { return info };
+        let hi = self.intern(Type::Lambda { binder, params, result: hi });
+        let lo = match self.is_nothing(lo) {
+            true => lo,
+            false => self.intern(Type::Lambda { binder, params, result: lo }),
+        };
+        self.intern(Type::Bounds(lo, hi))
+    }
+
+    /// Whether decoded type `t` refers to `scala.Nothing`.
+    fn is_nothing(&self, t: TypeId) -> bool {
+        matches!(*self.types.get(t), Type::TypeRef(p, n)
+            if self.types.name(n) == NOTHING && self.is_package(p, nme::SCALA))
     }
 
     /// Runs `f` with the references to the parameters of `LAMBDAtpt` `id` decoded as parameters

@@ -101,3 +101,8 @@ fn classes_of_the_empty_package_have_it_as_prefix_and_owner() {
 fn macros_see_the_types_spliced_into_quotes() {
     prints_the_check("splicedquotetypes");
 }
+
+#[test]
+fn inline_methods_that_match_quote_patterns_expand_in_macros() {
+    prints_the_check("inlinequotepatterns");
+}

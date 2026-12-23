@@ -3,13 +3,14 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //! The message of `summonInline` whose every candidate failed its inline expansion.
 
-use super::super::super::{SearchSite, Typer};
+use super::super::super::Typer;
 use super::found_candidate::static_path;
 use super::missing_given::candidate_shown;
 use super::not_found::summoned_not_found_text;
+use crate::ctx::Ctx;
 use tasty::TypeId;
 
-/// Determines dotty's text for `summonInline[formal]` from `site` whose candidates all failed
+/// Determines dotty's text for `summonInline[formal]` in `ctx` whose candidates all failed
 /// their inline expansion, as `inline given firstD: TD[Int] = error("...")`: `No given instance
 /// ... was found` with an `I found:` note of the failure dotty keeps, the first found of those
 /// with the largest tree (`rfailures.reverse.maxBy(_.tree.treeSize)` in `Implicits.rank`), named
@@ -18,16 +19,12 @@ use tasty::TypeId;
 /// from one prefix, several only if each body is a `compiletime.error` of a literal of one size,
 /// so all of one tree size, the first a member of an object, and `formal` has no
 /// `implicitNotFound` message.
-pub fn summoned_expansion_failure_text(
-    t: &mut Typer<'_>,
-    formal: TypeId,
-    site: SearchSite,
-) -> Option<String> {
+pub fn summoned_expansion_failure_text(t: &mut Typer<'_>, formal: TypeId, ctx: Ctx) -> Option<String> {
     let failed = t.history.failed_inlines.expanded().to_vec();
-    if failed.is_empty() || !t.derives_nothing(site.ctx) || !t.is_fully_defined(formal) {
+    if failed.is_empty() || !t.derives_nothing(ctx) || !t.is_fully_defined(formal) {
         return None;
     }
-    let suppliers = t.suppliers_of(formal, site)?;
+    let suppliers = t.suppliers_of(formal, ctx)?;
     let supplies = |m| suppliers.found.iter().any(|&(s, _)| s == m);
     let only_failed = suppliers.found.iter().all(|&(s, _)| failed.iter().any(|f| f.method == s))
         && failed.iter().all(|f| supplies(f.method));

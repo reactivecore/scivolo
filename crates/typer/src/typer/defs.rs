@@ -140,7 +140,7 @@ impl Typer<'_> {
             return self.unsupported(id, "inline constructor");
         }
         if flags.has(tasty::tags::INLINE) {
-            self.late.erasure.items.truncate(erasure_mark);
+            self.drop_late_diagnostics_of_inline_body(erasure_mark);
             if self.u.has_recorded_annotation(sym, crate::defn::TAILREC) {
                 return self.unsupported(id, "tailrec inline method");
             }

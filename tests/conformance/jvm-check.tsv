@@ -49,6 +49,7 @@ jvm/boundvalueclasses	same
 jvm/boxedcasts	same		
 jvm/boxedoperands	same		
 jvm/boxedunitlubs	same		
+jvm/bridgesignatures	same		
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
@@ -76,6 +77,7 @@ jvm/constructortries	same
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
+jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
@@ -83,7 +85,9 @@ jvm/ctorlocalclasses	same
 jvm/cyclicbounds	same		
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
+jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
+jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib
 jvm/divergentviews	same		
@@ -93,6 +97,7 @@ jvm/enumcompanionanon	same
 jvm/enumsinclassbodies	differ	Members$Same$3$Both.class Sub$InSuper$1.class Sub$InSuper$2.class Sub$InSuper$3$$anon$9.class Sub$InSuper$3$.class Sub.class Suite$Opt$3$Full.class	names of outer accessors and numbers of local classes (case 1)
 jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dotty keeps an unused val of a scrutinee folded to a constant
 jvm/erasedcontexts	same		
+jvm/erroneousfunargs	same		
 jvm/etaqualifiers	same		
 jvm/explicitnulls	same		
 jvm/exportedopaqueextensions	same		
@@ -124,6 +129,8 @@ jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
 jvm/hkmemberarrays	same		
+jvm/hkrefinedpatterns	same		
+jvm/hkrefinedtasty	scalac failed		compiles against its lib
 jvm/hkwildcardpatterns	same		
 jvm/iarraymaps	same		
 jvm/implicitclassapply	same		
@@ -152,6 +159,8 @@ jvm/inlinegivens	same
 jvm/inlinematchalias	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
+jvm/inlinequotepatterns	differ	Macros$.class	numbers in the names of the givens of type variables in a pickled quote pattern inlined twice (case 1)
+jvm/inlinequotetags	differ	Macros$.class	line of the LazyRef of an inlined local given (cosmetic, #1349)
 jvm/inlinevals	same		
 jvm/inlinevarargaccessors	same		
 jvm/innerdependentresults	differ	Test$.class	#1032
@@ -236,6 +245,7 @@ jvm/localobjectlambdas	same
 jvm/localobjectmethods	same		
 jvm/localoverridesunforced	differ	localoverridesunforced$.class localoverridesunforced$A$4.class localoverridesunforced$K$4.class	a forwarder for the capturing method (case 3, upstream bug 121)
 jvm/localsingletontests	same		
+jvm/localtargetnames	same		
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/macrobasetypes	same		
@@ -259,10 +269,13 @@ jvm/namedthendefault	same
 jvm/namedthroughviews	same		
 jvm/namedtupleinit	same		
 jvm/namedvarargs	same		
+jvm/nativemethods	same		
 jvm/nestedanonouter	same		
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
 jvm/nestedintersections	same		
+jvm/nestedlambdacopy	same		
+jvm/nestedlambdatypes	same		
 jvm/nestedlocaltraits	differ	nestedlocaltraits$.class nestedlocaltraits$H2C$L$3.class nestedlocaltraits$H2C$L2$2.class nestedlocaltraits$H2C$R$3.class nestedlocaltraits$H2C.class nestedlocaltraits$M$1.class nestedlocaltraits$M2$1.class nestedlocaltraits$Q$2$K$2.class nestedlocaltraits$Q$2$L$2.class nestedlocaltraits$Q$2$R$2.class nestedlocaltraits$Q$2.class nestedlocaltraits$Q$5$R$5$S$1.class nestedlocaltraits$Q$5$R$5$T$1.class nestedlocaltraits$Q$5$R$5.class nestedlocaltraits$Q$5$U$1.class nestedlocaltraits$Q$5$U2$1.class nestedlocaltraits$Q$5.class nestedlocaltraits$Q$6$R$6$T$2.class nestedlocaltraits$Q$6$R$6.class nestedlocaltraits$Q$6$U$2.class nestedlocaltraits$Q$6$U2$2.class nestedlocaltraits$Q$6.class nestedlocaltraits$Q$7$R$7$T$3.class nestedlocaltraits$Q$7$R$7.class nestedlocaltraits$Q$7$U$3.class nestedlocaltraits$Q$7$U2$3.class nestedlocaltraits$Q$7.class nestedlocaltraits$V$1.class nestedlocaltraits$V$2.class nestedlocaltraits$V$3.class nestedlocaltraits$V2$1.class nestedlocaltraits$V2$2.class nestedlocaltraits$V2$3.class	Class files of local traits keep each non-private method using local values, deferred, with a body taking them (case 3, upstream bug 121); local methods of nested local traits lifted into the outer trait (#1284); fresh names of capturing local trait methods (#1276)
 jvm/nestedmacrocalls	same		
 jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
@@ -283,6 +296,7 @@ jvm/nothingcaptures	same
 jvm/nothingconstructors	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
+jvm/onerunrefinementaliases	same		
 jvm/opaquegivens	same		
 jvm/opaqueinlinematch	same		
 jvm/opaqueunions	same		
@@ -340,6 +354,7 @@ jvm/refinedselfbounds	same
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedviews	same		
+jvm/refinementaliases	scalac failed		compiles against its lib
 jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
@@ -412,6 +427,7 @@ jvm/summonfromfailing	same
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		
+jvm/superargparams	differ	Ctor.class Over$$anon$2.class Over.class	line of the getter of a value initialized by a match (cosmetic, #1306); singleton pattern of a partial function (cosmetic, #1312)
 jvm/syncvalue	same		
 jvm/synthintersections	differ	synthintersections$.class	#1060
 jvm/systemstreams	same		
@@ -469,6 +485,7 @@ jvm/valtrystash	same
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasshashes	differ	Event$Never.class OnlyUnit.class UnionOnly$.class UnionOnly.class	a unit value popped and read again; the generic signature of `Lng | Dbl`, `Object` for `Serializable`
+jvm/valueclasslambdaowner	same		
 jvm/valueclasstry	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/valuevars	differ	valuevars/Contexts$Fresh$.class	#954
 jvm/vcintersectionfields	same		
@@ -877,7 +894,7 @@ programs/typetests	same
 programs/typetests3	same		
 programs/typetests4	same		
 programs/uninitfields	same		
-programs/unionparamtests	differ	Ctor.class	constructor parameter named by a type pattern keeps a field (#1303)
+programs/unionparamtests	differ	Ctor.class	line of the getter of a value initialized by a match (cosmetic, #1306)
 programs/unions	same		
 programs/uniquenames	same		
 programs/unitarrays	same		

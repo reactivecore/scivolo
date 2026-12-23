@@ -1,0 +1,42 @@
+Passes orderings with `using` to the context bounds of the sorted collections, which 3.9.0 demands,
+also in a test file.
+
+diff --git a/core/shared/src/main/scala/monocle/function/Empty.scala b/core/shared/src/main/scala/monocle/function/Empty.scala
+index a661933..a05041b 100644
+--- a/core/shared/src/main/scala/monocle/function/Empty.scala
++++ b/core/shared/src/main/scala/monocle/function/Empty.scala
+@@ -66,7 +66,7 @@ object Empty extends EmptyFunctions {
+
+   implicit def sortedMapEmpty[K, V](implicit ok: Order[K]): Empty[SortedMap[K, V]] =
+     Empty(
+-      Prism[SortedMap[K, V], Unit](m => if (m.isEmpty) Some(()) else None)(_ => SortedMap.empty(ok.toOrdering))
++      Prism[SortedMap[K, V], Unit](m => if (m.isEmpty) Some(()) else None)(_ => SortedMap.empty(using ok.toOrdering))
+     )
+
+   implicit def optionEmpty[A]: Empty[Option[A]] =
+diff --git a/core/shared/src/main/scala/monocle/function/FilterIndex.scala b/core/shared/src/main/scala/monocle/function/FilterIndex.scala
+index e67c669..f4c6dac 100644
+--- a/core/shared/src/main/scala/monocle/function/FilterIndex.scala
++++ b/core/shared/src/main/scala/monocle/function/FilterIndex.scala
+@@ -91,7 +91,7 @@ object FilterIndex extends FilterIndexFunctions {
+               .traverse { case (k, v) =>
+                 (if (predicate(k)) f(v) else v.pure[F]).tupleLeft(k)
+               }
+-              .map(kvs => SortedMap(kvs: _*)(ok.toOrdering))
++              .map(kvs => SortedMap(kvs: _*)(using ok.toOrdering))
+         }
+     }
+
+diff --git a/test/shared/src/test/scala/monocle/function/Data.scala b/test/shared/src/test/scala/monocle/function/Data.scala
+index 6d9afe9..b7d7e5f 100644
+--- a/test/shared/src/test/scala/monocle/function/Data.scala
++++ b/test/shared/src/test/scala/monocle/function/Data.scala
+@@ -16,7 +16,7 @@ object MSorteMap {
+
+   implicit def mmapEq[K, V]: Eq[MSorteMap[K, V]] = Eq.fromUniversalEquals
+   implicit def mmapArb[K: Arbitrary, V: Arbitrary](implicit ok: Order[K]): Arbitrary[MSorteMap[K, V]] =
+-    Arbitrary(Arbitrary.arbitrary[List[(K, V)]].map(kvs => MSorteMap(SortedMap(kvs: _*)(ok.toOrdering))))
++    Arbitrary(Arbitrary.arbitrary[List[(K, V)]].map(kvs => MSorteMap(SortedMap(kvs: _*)(using ok.toOrdering))))
+ }
+
+ case class MMap[K, V](map: Map[K, V])

@@ -92,10 +92,8 @@ impl<'a> Reporting<'a> {
             return true;
         }
         let path = self.path(d);
-        let matches = |s: &Suppression| {
-            let (start, end) = s.nowarn.range;
-            start <= d.start && d.end <= end && s.filters.iter().all(|f| f.matches(d, path))
-        };
+        let matches =
+            |s: &Suppression| d.in_nowarn(s.nowarn.range) && s.filters.iter().all(|f| f.matches(d, path));
         let mut matching = suppressions.iter_mut().filter(|s| matches(s));
         let Some(first) = matching.next() else { return true };
         first.used = Use::Used;

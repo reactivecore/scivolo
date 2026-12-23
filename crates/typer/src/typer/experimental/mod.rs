@@ -143,6 +143,7 @@ impl CrossVersionChecks {
                     self.check_annotations(t, s, &c);
                     check_deprecated_overs(t, s, c.span);
                     t.check_inlined_anon_class(s, c.span);
+                    t.check_hidden_extension(s, c.span);
                 }
                 What::Parents(template) => check_parents(t, template, &c),
                 What::Import(i) => self.check_local_import(t, i, &c),

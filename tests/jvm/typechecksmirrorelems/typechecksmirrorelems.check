@@ -1,3 +1,11 @@
 false
 true
 MirroredElemLabels mismatch, expected: (("x" : String), ("s" : String)), found:  = (("x" : String), ("t" : String)).
+MirroredElemTypes mismatch, expected: (Int, Int), found:  = Elems.
+
+where:    Elems is a type variable with constraint <: (Int, String & Int)
+
+MirroredElemTypes mismatch, expected: (Any, Any), found:  = Elems.
+
+where:    Elems is a type variable with constraint <: (Int, String)
+

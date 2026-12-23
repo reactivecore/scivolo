@@ -8,21 +8,16 @@
 use crate::ctx::Ctx;
 use crate::defn::PUBLIC_IN_BINARY;
 use crate::typer::Typer;
-use crate::typer::nowarn::NOWARN_ANNOT;
 use crate::typer::patterns::MAX_ALIAS_STEPS;
 use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, TypeId};
 
-/// The annotation classes refused: those whose meaning dotty's later phases implement and the
-/// lowering does not, but where only TASTy is written. A backend's own annotations are its code
-/// generator's to read or refuse.
-const REFUSED: [&str; 1] = ["scala.native"];
-
 impl Typer<'_> {
     /// Records the classes of the annotations of definition `tree` on its symbol `sym` in the
     /// universe, and the annotations to type in `ctx`; a `@targetName` names `sym` at run time.
+    /// Then checks `tree` as a declaration if `await_annotations` kept it.
     pub fn add_annotations(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) {
         let (Tree::ValDef { mods, .. } | Tree::DefDef { mods, .. } | Tree::TypeDef { mods, .. }) =
             *self.ast.tree(tree)
@@ -34,6 +29,7 @@ impl Typer<'_> {
             return;
         }
         let ctx = self.annot_ctx(sym, ctx);
+        let mut native = false;
         for annot in annots {
             let annotation = self.annotation_type(annot, ctx);
             if annotation.as_ref().is_some_and(|&(t, _)| *self.u.ty(t) == tasty::Type::Error) {
@@ -45,8 +41,8 @@ impl Typer<'_> {
                 continue;
             };
             let name = self.u.full_name(class);
-            if REFUSED.contains(&name.as_str()) && !(self.u.is_tasty_only() && self.may_be_native(sym)) {
-                self.unsupported_text(annot, format!("annotation @{name}"));
+            native |= name == tasty::defn::NATIVE_ANNOT;
+            if !self.check_native(sym, tree, annot, &name) {
                 continue;
             }
             self.check_java_annotation_args(annot, class);
@@ -54,7 +50,6 @@ impl Typer<'_> {
                 "scala.annotation.targetName" => self.enter_target_name(sym, tree, annot),
                 tasty::defn::UNROLL => self.check_unroll(sym, tree, annot),
                 PUBLIC_IN_BINARY => self.check_public_in_binary(sym, tree),
-                NOWARN_ANNOT => self.register_nowarn(annot, tree),
                 _ => {}
             }
             metas.into_iter().for_each(|m| self.u.annotate_meta(sym, class, m));
@@ -71,13 +66,7 @@ impl Typer<'_> {
                 }
             }
         }
-    }
-
-    /// Whether `sym` is a method without a body of a class other than a trait, as dotty's
-    /// `checkWellFormed` asks of a `@native` one.
-    fn may_be_native(&self, sym: SymbolId) -> bool {
-        let owner = self.u.symbol(sym).owner;
-        self.u.is_deferred(sym) && owner.is_some_and(|o| self.u.is_class(o) && !self.u.is_trait(o))
+        self.check_awaiting_declaration(tree, native);
     }
 
     /// The class of annotation `annot`, its type tree typed in `ctx` (dotty's

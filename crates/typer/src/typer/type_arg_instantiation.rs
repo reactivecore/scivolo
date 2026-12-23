@@ -6,7 +6,7 @@
 use super::type_arg_bounds::Violation;
 use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
-use tasty::{ANY, NOTHING, NameId, TypeId, TypeVars};
+use tasty::{ANY, NOTHING, NameId, SymbolId, TypeId, TypeVars, Universe};
 
 impl Typer<'_> {
     /// The type of polymorphic `f` applied to `args`, which must be within the bounds of its
@@ -43,7 +43,7 @@ impl Typer<'_> {
         let method = self.tpd.sym(self.tpd.meth_part(f));
         let of_java = method.is_some_and(|m| self.is_java_member(m));
         let class_params = self.java_class_params(method.filter(|_| of_java));
-        let tparams = method.map(|m| self.u.type_params(m)).filter(|p| fresh && p.len() == args.len());
+        let tparams = method.and_then(|m| self.clause_type_params(m, &names)).filter(|_| fresh);
         for (i, (&(_, bounds), &arg)) in params.iter().zip(args).enumerate() {
             let bounds = self.instantiate_poly(bounds, binder, &names, args, method);
             let (lo, hi, arity) = self.bounds_of(bounds);
@@ -138,5 +138,21 @@ impl Typer<'_> {
         let body = self.u.lambda(lo).map_or(lo, |l| l.result);
         let below_nothing = !self.u.is_nothing_bound(body) && self.conforms(body, NOTHING);
         below_nothing || !self.conforms(lo, hi)
+    }
+
+    /// Determines the type parameters of method `m` that a clause of type parameters `names`
+    /// declares: all of them, else those of an extension (`extension [T](p: P[T])`) or of the
+    /// method after it, as `[A, Elems]` of `fromProductTyped`.
+    fn clause_type_params(&self, m: SymbolId, names: &[NameId]) -> Option<Vec<SymbolId>> {
+        let all = self.u.type_params(m);
+        if all.len() == names.len() {
+            return Some(all);
+        }
+        let n = names.len().min(all.len());
+        let named = |u: &Universe, ps: &[SymbolId]| {
+            ps.len() == names.len() && ps.iter().zip(names).all(|(&p, &n)| u.symbol(p).name == u.name(n))
+        };
+        let (first, last) = (&all[..n], &all[all.len() - n..]);
+        [first, last].into_iter().find(|ps| named(self.u, ps)).map(<[SymbolId]>::to_vec)
     }
 }

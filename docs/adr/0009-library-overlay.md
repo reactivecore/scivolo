@@ -19,7 +19,8 @@ against it directly.
   uses but does not change is a stub, a method whose body only calls `???`. Helper classes go
   into package `scivolo` (the macro runtime's into `scala.quoted.runtime.impl`, the dotty
   exceptions a macro may catch into `dotty.tools.dotc.core`) and are taken whole, as are the JDK
-  classes javalib lacks that the overlay defines (`java.lang.reflect.Method`).
+  classes javalib lacks that the overlay defines (`java.lang.reflect.Method`,
+  `java.security.SecureRandom`).
 - **Member-level precedence:** when a library class the overlay also declares is loaded,
   each overlay method replaces the library's or is added to the class, including the ones the
   compiler generates (static forwarders, `writeReplace`), which match the library's. The

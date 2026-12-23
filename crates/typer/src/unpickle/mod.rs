@@ -40,6 +40,7 @@ use syntax::ast::{Span, TName};
 use syntax::names::Names;
 use tasty::{Ast, FileId, NameRef, NodeId, SymbolId, TypeId, Universe};
 
+pub use heal::{Quotes, called, class_evidence, evidence_type, level_zero_types};
 pub use quote_patterns::{PatternBody, QuotePattern};
 pub use quotes::{Quote, QuoteHole, QuotedType, Unpickled, quote, quoted_type};
 pub use stubs::{Stubbed, UNSUPPORTED_PREFIX, throw_unsupported};
@@ -62,6 +63,8 @@ pub struct Unpickler<'a> {
     holes: Option<Vec<quotes::QuoteHole>>,
     /// The members whose bodies are replaced by throws, if a whole file is read.
     stubs: Option<stubs::Stubs>,
+    /// The addresses of the trees of a whole file read that lie in another source than the file.
+    foreign: rustc_hash::FxHashSet<u32>,
     /// The staging level of the tree read: its quotes around it less its splices.
     level: i32,
     /// The spliced type symbols of the quote read with abstract types bounded by the types of their
@@ -78,8 +81,9 @@ impl<'a> Unpickler<'a> {
         file: FileId,
         owner: SymbolId,
     ) -> Self {
-        let (holes, stubs, pickled_holes, quoted) = (None, None, Vec::new(), Default::default());
-        Unpickler { u, tpd, names, file, meth: owner, owner, holes, stubs, level: 0, pickled_holes, quoted }
+        let (holes, stubs, foreign, pickled_holes, quoted) = Default::default();
+        let (meth, level) = (owner, 0);
+        Unpickler { u, tpd, names, file, meth, owner, holes, stubs, foreign, level, pickled_holes, quoted }
     }
 }
 

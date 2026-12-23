@@ -39,7 +39,7 @@ impl Unpickler<'_> {
         let mut cases = Vec::new();
         let mut finalizer = None;
         for &c in &k[1..] {
-            match self.tag(c) {
+            match self.tag(self.ast().deref(c)) {
                 CASEDEF => cases.push(self.case_def(c)?),
                 _ => finalizer = Some(self.term(c)?),
             }
@@ -70,6 +70,11 @@ impl Unpickler<'_> {
     }
 
     fn case_def(&mut self, id: NodeId) -> Result<TNodeId, Refusal> {
+        if self.tag(id) == SHAREDterm {
+            let addr = self.ast().node(id).a as u32;
+            let target = self.ast().at(addr).ok_or("a dangling shared tree read from TASTy")?;
+            return self.case_def(target);
+        }
         let View::CaseDef { pat, rhs, guard } = view(self.ast(), id) else {
             return Err("case of another kind read from TASTy");
         };

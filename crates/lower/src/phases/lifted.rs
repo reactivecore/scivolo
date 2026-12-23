@@ -196,7 +196,7 @@ pub fn define(
     l.u.set_lifted(sym);
     let mut proxies = Vec::new();
     for &s in captured {
-        let name = l.u.symbol(s).name.clone();
+        let name = l.u.symbol(s).run_name().to_owned();
         let proxy = l.u.define(symbol(&name, Kind::Param, sym, Flags::default()));
         let info = l.u.info(s);
         l.u.set_info(proxy, info);

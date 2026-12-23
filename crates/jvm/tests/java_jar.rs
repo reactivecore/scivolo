@@ -429,3 +429,33 @@ fn scala2_case_classes_are_matched_by_accessors_as_in_dotty() {
     assert!(text.contains("(Lextractors/Many;)Lscala/Option;"));
     assert!(!text.contains("(Lextractors/Prefixed;)Lscala/Option;"));
 }
+
+/// tests/jvm/scala2/arrays/inter.scala passes an `Array[B & A]` to a Scala 2 method erased as
+/// `B[]` and fails with dotty's `ClassCastException`, as upstream entry 92 states (#1099);
+/// skipped without java.
+#[test]
+fn an_array_of_an_intersection_into_a_scala2_method_fails_as_in_dotty() {
+    if Command::new("java").arg("--version").output().is_err() {
+        eprintln!("no java on the PATH: skipped");
+        return;
+    }
+    let source = root().join("tests/jvm/scala2/arrays/inter.scala");
+    let jar = root().join("tests/jvm/scala2/arrays/arrays.jar");
+    let out = root().join("tmp/jvm-test/scala2-inter");
+    let _ = std::fs::remove_dir_all(&out);
+    run(Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+        .arg("--cp")
+        .arg(&jar)
+        .arg("-d")
+        .arg(&out)
+        .arg(&source));
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    let classpath = format!("{}:{}:{}", out.display(), jar.display(), library.display());
+    let ran = output(Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Inter"]));
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    assert!(!ran.status.success());
+    assert!(
+        stderr.contains("ClassCastException: class [Larrays.A; cannot be cast to class [Larrays.B;"),
+        "{stderr}"
+    );
+}

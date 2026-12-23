@@ -75,9 +75,8 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
             | Type::ByName(_)
             | Type::Method { .. }
             | Type::Poly { .. } => Some(part),
-            Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::Type && is_class_type(u, p) => {
-                let alias = u.referenced_alias(part)?;
-                (!selects_term_of_class_type(u, alias)).then(|| u.dealias(alias))
+            Type::Sym(Some(_), s) if u.symbol(s).kind == tasty::Kind::Type => {
+                u.reduced_class_projection(part)
             }
             Type::Sym(Some(p), s) if u.symbol(s).kind == tasty::Kind::TypeParam => {
                 let pre = simplify(u, p, keep);
@@ -90,33 +89,6 @@ fn simplify(u: &mut tasty::Universe, t: TypeId, keep: bool) -> TypeId {
             _ => None,
         }
     })
-}
-
-/// Whether type alias member `t` of a class type, as seen from that class type, still selects
-/// a term of it whose type is not a singleton: `this.tail.T` of `C[A, B]#T` becomes
-/// `C[A, B].tail.T`, which dotty approximates by a range over the term's type.
-pub fn selects_term_of_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
-    u.any_part_mut(t, &mut |u, part| {
-        let prefix = match *u.ty(part) {
-            Type::Sym(Some(p), s) if u.symbol(s).kind.is_term() => p,
-            Type::TermRef(p, _) => p,
-            _ => return false,
-        };
-        is_class_type(u, prefix)
-    })
-}
-
-/// Whether `t` is a class type, or an alias of one, and not a path: a projection `t#X` of an
-/// alias `X` is its alias (dotty's `reduceProjection`).
-fn is_class_type(u: &mut tasty::Universe, t: TypeId) -> bool {
-    let t = u.dealias(t);
-    match *u.ty(t) {
-        Type::Sym(_, c) => u.symbol(c).kind == tasty::Kind::Class,
-        Type::Applied(tycon, _) => {
-            u.class_symbol(tycon).is_some_and(|c| u.symbol(c).kind == tasty::Kind::Class)
-        }
-        _ => false,
-    }
 }
 
 /// `t` with match types reduced and compile-time operations folded, everywhere but in the bodies

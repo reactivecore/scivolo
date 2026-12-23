@@ -114,7 +114,8 @@ pub struct Units<S = ()> {
     /// Whether typing stops before the inline calls expand (dotty's `-Ystop-after:typer`).
     typer_only: bool,
     /// Whether the checks of the phases after dotty's `inlining` are left out
-    /// (`-Ystop-after:inlining`): deprecations, experimental definitions, looping implicits.
+    /// (`-Ystop-after:inlining`): deprecations, experimental definitions, looping implicits, the
+    /// pattern matcher's warnings.
     pub stops_after_inlining: bool,
     /// The paths of the next unit's source files, relative to the source root.
     pub source_names: Vec<String>,

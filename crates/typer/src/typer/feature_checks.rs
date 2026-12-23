@@ -2,7 +2,9 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //   compiler/src/dotty/tools/dotc/core/SymUtils.scala
 //   compiler/src/dotty/tools/dotc/report.scala
-//! The feature warnings on implicit conversions not enabled by `scala.language`.
+//   compiler/src/dotty/tools/dotc/typer/Namer.scala
+//! The feature warnings on implicit conversions and ad hoc extensions not enabled by
+//! `scala.language`.
 
 use super::Typer;
 use super::experimental::deprecation::located;
@@ -10,13 +12,15 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::Span;
-use syntax::config::Features;
+use syntax::config::{Features, SourceVersion};
 use syntax::diag::Category;
-use tasty::tags::{GIVEN, IMPLICIT, INTO, SYNTHETIC};
+use tasty::tags::{ABSTRACT, GIVEN, IMPLICIT, INTO, OPEN, PRIVATE, SEALED, SYNTHETIC, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
+/// The feature `implicitConversions`, by flag and name.
+const IMPLICIT_CONVERSIONS: (Features, &str) = (Features::IMPLICIT_CONVERSIONS, nme::IMPLICIT_CONVERSIONS);
 /// How deep `is_conversion_target` looks into a type.
 const MAX_INTO_DEPTH: u32 = 32;
 
@@ -30,7 +34,7 @@ impl Typer<'_> {
         }
         let site = self.top_level_class(sym);
         let description = format!("Definition of implicit conversion {}", self.syms.described(self.u, sym));
-        self.check_feature(description, site, span, ctx);
+        self.check_feature(IMPLICIT_CONVERSIONS, description, site, span, ctx);
     }
 
     /// Warns at `converted`, a tree converted by implicit value `conversion` to `pt` if given, if it
@@ -58,7 +62,7 @@ impl Typer<'_> {
             return;
         }
         let description = format!("Use of implicit conversion {}", located(self, conversion));
-        self.check_feature(description, None, self.tpd.span(converted), ctx);
+        self.check_feature(IMPLICIT_CONVERSIONS, description, None, self.tpd.span(converted), ctx);
     }
 
     /// Whether `pt` is a class or opaque type declared `into`, an `into[T]` or `T @$into`, or an
@@ -126,21 +130,48 @@ impl Typer<'_> {
         }
     }
 
-    /// Warns at `span` that `description` should be enabled where implicit conversions are not
-    /// enabled in `ctx`, explaining the feature at the first warning for `site`; once for a tree
-    /// typed again (dotty's `checkFeature`, `report.featureWarning`).
-    fn check_feature(&mut self, description: String, site: Option<SymbolId>, span: Span, ctx: Ctx) {
+    /// Warns at `span`, parent `c` of class `cls`, under `-source future` where `adhocExtensions` is
+    /// not enabled in `ctx`, if `c` is defined in another file and is a class neither `open`,
+    /// abstract, Java-defined nor of Scala 2 (or Java-defined and sealed), or private, as `class B
+    /// extends A` for `class A` of another file (dotty's `checkedParentType` in `Namer`). A class
+    /// named as a JDK one counts as Java-defined, also javalib's.
+    pub fn check_adhoc_extension(&mut self, cls: SymbolId, c: SymbolId, span: Span, ctx: Ctx) {
+        let flags = self.u.symbol(c).flags;
+        let java = self.u.is_java_defined(c) || self.is_java_class_name(c);
+        let open = [ABSTRACT, OPEN, TRAIT].into_iter().any(|f| flags.has(f)) || java || self.u.is_scala2(c);
+        let sealed = flags.has(SEALED) && java || !open || flags.has(PRIVATE);
+        let file = |t: &Self, s: SymbolId| t.syms.def_trees.get(&s).map(|&d| t.file_of(t.ast.span(d)));
+        if !self.source_version.is_at_least(SourceVersion::FUTURE_VERSION)
+            || !sealed
+            || file(self, c) == file(self, cls)
+        {
+            return;
+        }
+        let shown = self.syms.described(self.u, c);
+        let description = format!("Unless {shown} is declared 'open', its extension in a separate file");
+        let site = self.top_level_class(cls);
+        self.check_feature((Features::ADHOC_EXTENSIONS, nme::ADHOC_EXTENSIONS), description, site, span, ctx);
+    }
+
+    /// Warns at `span` that `description` should be enabled where `feature`, by flag and name, is
+    /// not enabled in `ctx`, explaining the feature at the first warning for `site`; once for a
+    /// tree typed again (dotty's `checkFeature`, `report.featureWarning`).
+    fn check_feature(
+        &mut self,
+        (flag, name): (Features, &str),
+        description: String,
+        site: Option<SymbolId>,
+        span: Span,
+        ctx: Ctx,
+    ) {
         let (start, end, point) = (span.start(), span.end(), span.point());
         let warned = |d: &syntax::diag::Diagnostic| {
             d.category == Some(Category::Feature) && (d.start, d.end, d.offset) == (start, end, Some(point))
         };
-        if !span.exists()
-            || self.diags.items.iter().any(warned)
-            || self.feature_enabled(Features::IMPLICIT_CONVERSIONS, nme::IMPLICIT_CONVERSIONS, ctx)
-        {
+        if !span.exists() || self.diags.items.iter().any(warned) || self.feature_enabled(flag, name, ctx) {
             return;
         }
-        let feature = format!("scala.language.{}", nme::IMPLICIT_CONVERSIONS);
+        let feature = format!("scala.language.{name}");
         let explain = match self.feature_sites.insert(site) {
             true => format!(
                 "\nSee the Scala docs for value {feature} for a discussion\nwhy the feature should be explicitly enabled."
@@ -149,8 +180,7 @@ impl Typer<'_> {
         };
         let text = format!(
             "{description} should be enabled\nby adding the import clause 'import {feature}'\nor by setting \
-             the compiler option -language:{}.{explain}",
-            nme::IMPLICIT_CONVERSIONS
+             the compiler option -language:{name}.{explain}"
         );
         self.diags.conditional_warning_at(Category::Feature, start, end, point, text, None);
     }

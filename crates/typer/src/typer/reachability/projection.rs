@@ -155,7 +155,7 @@ impl Typer<'_> {
 
     /// Whether `tycon` is `Array` or an opaque type whose right-hand side is an `Array`, as
     /// `IArray` (dotty's `translucentSuperType.isRef(defn.ArrayClass)`).
-    fn is_array_or_opaque_array(&mut self, tycon: TypeId) -> bool {
+    pub fn is_array_or_opaque_array(&mut self, tycon: TypeId) -> bool {
         if self.is_array(tycon) {
             return true;
         }
@@ -174,7 +174,7 @@ impl Typer<'_> {
     }
 
     /// Whether `t` refers to a type a pattern binds, applied or not.
-    fn is_pattern_bound_ref(&mut self, t: TypeId) -> bool {
+    pub fn is_pattern_bound_ref(&mut self, t: TypeId) -> bool {
         matches!(self.u.sym_ref(t), Some((None, s)) if self.u.is_pattern_bound(s))
     }
 }

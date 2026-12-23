@@ -32,6 +32,7 @@ pub const ALONE: &[&str] = &[
     "staticlocalclasses",
     "superaccessors",
     "superargclasses",
+    "bridgesignatures",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -1066,6 +1067,11 @@ pub const PROGRAMS: &[Program] = &[
         "an inline accessor of a method bounded by its class's type parameter, which dotty refuses",
     ),
     program(
+        "contrabinders",
+        "contrabinders",
+        "a type variable of an inline match bound by both halves of an intersection of a contravariant class, which dotty refuses",
+    ),
+    program(
         "wildcardtrees",
         "wildcardtrees",
         "macros that copy and traverse matches with wildcard patterns and wildcard types",
@@ -1176,6 +1182,11 @@ pub const PROGRAMS: &[Program] = &[
         "superarglocaldefs",
         "superarglocaldefs",
         "a class in a by-name super call argument calls a local method without an outer instance",
+    ),
+    program(
+        "superargparams",
+        "Superargparams",
+        "parameters only super arguments and constructor patterns use keep no field",
     ),
     program(
         "unitvalueclassfields",
@@ -1454,5 +1465,47 @@ pub const PROGRAMS: &[Program] = &[
         "protectedselfinline",
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
+    ),
+    program("localtargetnames", "localtargetnames", "a local method lifted under its @targetName (#765)"),
+    program(
+        "inlinequotepatterns",
+        "inlinequotepatterns",
+        "transparent inline methods that match quote patterns, with splices and type variables (#1212)",
+    ),
+    program(
+        "nativemethods",
+        "nativemethods",
+        "methods annotated @native are ACC_NATIVE without code (#1272)",
+    ),
+    program(
+        "bridgesignatures",
+        "bridgesignatures",
+        "the outer accessor bridge of an anonymous class has no generic signature (#1296)",
+    ),
+    program(
+        "nestedlambdacopy",
+        "NestCopy",
+        "copy of a case class whose type lambda holds the same type lambda again (#1154)",
+    ),
+    program(
+        "nestedlambdatypes",
+        "NestTyped",
+        "a type lambda substituted into itself conforms to the same type written out (#1154)",
+    ),
+    program(
+        "hkrefinedpatterns",
+        "Test",
+        "members of `t.F[Int]` for `t: T { type F[x] <: List[x] }` are those of the refined bound (#1301)",
+    ),
+    program("deprecatednames", "deprecatednames", "arguments named by deprecated parameter names (#1292)"),
+    program(
+        "erroneousfunargs",
+        "erroneousfunargs",
+        "typeCheckErrors lists the errors of the arguments of an erroneous function (#1291)",
+    ),
+    program(
+        "valueclasslambdaowner",
+        "valueclasslambdaowner",
+        "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
 ];

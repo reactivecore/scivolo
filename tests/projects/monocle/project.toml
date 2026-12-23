@@ -1,0 +1,7 @@
+title = "Monocle"
+repository = "https://github.com/optics-dev/Monocle"
+tag = "v3.3.0"
+commit = "ae59b9ad07a5b6f1addac2117fd71dec2664d513"
+jdk = 17
+# The sbt projects on Scala 3 and the JVM.
+modules = ["coreJVM", "lawJVM", "macrosJVM", "refinedJVM", "stateJVM", "unsafeJVM", "testJVM"]

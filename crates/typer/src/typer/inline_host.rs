@@ -2,8 +2,11 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{OTHER_ELEMENTS, UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
-use super::{Refusal, SearchSite, Typer, errors};
+use super::implicits::{
+    OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
+};
+use super::refusal_errors::MISSING_GIVEN;
+use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector, Inlining, Lent,
@@ -12,7 +15,7 @@ use crate::inlining::{
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use syntax::ast::Span;
-use syntax::diag::{Pass, ReportedAt};
+use syntax::diag::{Message, Pass, ReportedAt};
 use tasty::tags::{INLINE, MACRO};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -155,30 +158,22 @@ impl Host for Typer<'_> {
         found.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    fn missing_summoned(
-        &mut self,
-        lent: Lent<'_>,
-        pt: TypeId,
-        (at, inner): (Span, Span),
-        site: SearchSite,
-    ) -> bool {
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let failed = summoned_expansion_failure_text(self, pt, site);
-            let unsupplied = failed.is_some() || self.summon_unsupplied(pt, site);
-            let fails = !unsupplied && self.summon_fails(pt, inner, site);
-            let listed = unsupplied || fails && self.found_note_unknown(pt, site);
-            if !listed && !(site.checked && fails) {
+            if !self.derives_nothing(ctx) {
                 return false;
             }
-            let text = failed.or_else(|| summoned_not_found_text(self, pt));
-            let text = text.or_else(|| (!listed).then(|| UNLISTED.to_owned()));
-            let Some(text) = text else { return false };
-            if listed {
-                let at = if inner.exists() { inner } else { at };
-                self.late.expansions.push(NotedText { at, text: text.clone() });
+            let noted = if inner.exists() { inner } else { at };
+            let known = summoned_expansion_failure_text(self, pt, ctx);
+            let known = known.or_else(|| summoned_unsynthesized_text(self, pt, noted, ctx));
+            let known = known.or_else(|| summoned_not_found_text(self, pt));
+            match &known {
+                Some(text) => self.late.expansions.push(NotedText { at: noted, text: text.clone() }),
+                None => self.unlisted_messages(),
             }
+            let text = known.unwrap_or_else(|| MISSING_GIVEN.text.to_owned());
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
         }));
@@ -245,15 +240,24 @@ impl Host for Typer<'_> {
         self.on_lent(lent, |t| t.macro_vararg(arg, param, meth))
     }
 
-    fn inlined_error(&mut self, at: Span, inner: Span, msg: String) {
+    fn inlined_error(&mut self, at: Span, inner: Span, msg: Message) {
         let noted = if inner.exists() { inner } else { at };
-        self.late.expansions.push(NotedText { at: noted, text: msg.clone() });
+        self.late.expansions.push(NotedText { at: noted, text: msg.text.clone() });
         self.inlined_error_at(at, inner, msg);
     }
 
-    fn warning(&mut self, at: Span, msg: String, call: Span) {
+    fn warning(&mut self, at: Span, msg: String, call: Span, nowarn_at: Option<&[Span]>) {
         let from = self.diags.items.len();
         self.warning_at(at, msg);
+        if let (Some(spans), Some(d)) =
+            (nowarn_at, self.diags.items.get_mut(from).filter(|d| d.offset.is_some()))
+        {
+            if let Some(inner) = spans.first().filter(|s| s.exists()) {
+                d.logged = (inner.start(), inner.end());
+            }
+            let own = spans.iter().map(|s| s.without_inlined_call()).filter(|s| !s.is_in_other_source());
+            d.nowarn_at = Some(own.map(|s| (s.start(), s.end())).collect());
+        }
         let file = Typer::file_of(self, call);
         self.diags.mark_reported(from, ReportedAt { pass: Pass::Inlining, file });
     }
@@ -344,6 +348,10 @@ impl Host for Typer<'_> {
 
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId> {
         self.syms.annotations.get(&s).cloned().unwrap_or_default()
+    }
+
+    fn check_expanded_classes(&mut self, lent: Lent<'_>, classes: &[SymbolId], at: Span) {
+        self.on_lent(lent, |t| classes.iter().for_each(|&c| t.check_expanded_name_clashes(c, at)));
     }
 
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId) {

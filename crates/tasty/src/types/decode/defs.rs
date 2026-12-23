@@ -124,8 +124,11 @@ impl Decoder<'_> {
                 }
                 let mut info = self.definition_type(m);
                 self.captures.truncate(outer);
-                if self.ast.tag(m) == TYPEDEF && !self.is_bounds_or_alias(info) {
-                    info = self.intern(Type::Alias(info));
+                if self.ast.tag(m) == TYPEDEF {
+                    info = self.bounds_from_params(info);
+                    if !matches!(self.types.get(info), Type::Alias(_) | Type::Bounds(..)) {
+                        info = self.intern(Type::Alias(info));
+                    }
                 }
                 if parameterless {
                     info = self.intern(Type::ByName(info));
@@ -135,15 +138,6 @@ impl Decoder<'_> {
             }
         }
         t
-    }
-
-    /// Whether type member info `t` is bounds or an alias, of a type lambda's result too.
-    fn is_bounds_or_alias(&self, t: TypeId) -> bool {
-        match *self.types.get(t) {
-            Type::Alias(_) | Type::Bounds(..) => true,
-            Type::Lambda { result, .. } => matches!(self.types.get(result), Type::Bounds(..)),
-            _ => false,
-        }
     }
 
     /// The bounds of the opaque type defined at `id`, when it states them; type lambdas over

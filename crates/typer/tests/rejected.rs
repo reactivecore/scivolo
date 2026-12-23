@@ -531,6 +531,43 @@ fn error_codes(text: &str) -> Vec<(Option<u16>, Option<usize>)> {
     d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset.map(|o| o as usize))).collect()
 }
 
+/// The arguments of a call whose function is erroneous are typed for their errors (#1291): E172
+/// at both `sh(new Plain)`, E006 and E008 with the E172 of their argument; not the body of a
+/// function value without a parameter type, which dotty leaves without errors there, nor those
+/// of a call of a definition of an erroneous type; an argument the typer refuses leaves the
+/// program with its errors, not refused.
+#[test]
+fn arguments_of_erroneous_functions_report_their_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let prelude = "trait Sh[A]\nclass Plain\nclass Wrap:\n  def c(x: Int)(y: Int): Int = x + y\n\
+                   def sh[A](a: A)(using Sh[A]): Int = 1\n";
+    let curried = format!("{prelude}def m = Wrap().c(sh(new Plain))(sh(new Plain))\n");
+    let ends: Vec<_> = curried.match_indices("Plain))").map(|(i, _)| Some(i + 6)).collect();
+    assert_eq!(error_codes(&curried), [(Some(172), ends[0]), (Some(172), ends[1])]);
+
+    let missing =
+        format!("{prelude}def m = nope(sh(new Plain))\ndef n = Wrap().d(sh(new Plain), x => undefinedZ)\n");
+    let ends: Vec<_> = missing.match_indices("Plain)").map(|(i, _)| Some(i + 6)).collect();
+    let errors = error_codes(&missing);
+    assert_eq!(errors.iter().map(|e| e.0).collect::<Vec<_>>(), [Some(6), Some(172), Some(8), Some(172)]);
+    assert_eq!((errors[1].1, errors[3].1), (ends[0], ends[1]));
+
+    let sequence = "val s = \"s\"\ndef m = nope(s*)\n";
+    assert_eq!(error_codes(sequence), [(Some(6), sequence.find("nope"))]);
+
+    let erroneous_def = format!("{prelude}def b = undefinedZ\ndef m = b(sh(new Plain))\n");
+    assert_eq!(error_codes(&erroneous_def), [(Some(6), erroneous_def.find("undefinedZ"))]);
+
+    let refused_arg =
+        "class P:\n  type B = Undef.L[Unit]\n  var b: B | Null = null\n  def m = nope(b.asInstanceOf[B])\n";
+    assert_eq!(
+        error_codes(refused_arg),
+        [(Some(6), refused_arg.find("Undef")), (Some(6), refused_arg.find("nope"))]
+    );
+}
+
 /// A member no conversion or extension gives (E008, dotty's `i1640.scala` at 3:15), an unbound
 /// function of an application (E006) and overloaded inaccessible members (E173) are reported as
 /// dotty reports them, not refused.
@@ -2978,6 +3015,43 @@ fn inferred_types_with_arguments_outside_their_bounds() {
     );
 }
 
+/// A given whose type argument is bounded by two abstract types fits their lower bound, which is
+/// then checked against the upper bound after typing (E057), so `NotGiven` of it fails (E172).
+#[test]
+fn givens_bounded_by_two_abstract_types_fit_unchecked() {
+    let not_given = "import scala.util.NotGiven\ntrait T[L, U] {\n  trait TC[A]\n  \
+        given lo[A >: L <: U]: TC[A] = new TC[A] {}\n  \
+        def m(using NotGiven[TC[L]]): String = \"none\"\n  def n: String = m\n}\n";
+    let given = |bounds: &str| {
+        format!(
+            "trait T[L, U] {{\n  trait TC[A] {{ def get(l: L): A }}\n\
+             given lo[A {bounds}]: TC[A] = new TC[A] {{ def get(l: L): A = l }}\n\
+             def m(using tc: TC[L]): TC[L] = tc\n  def n(l: L): L = m.get(l)\n}}\n"
+        )
+    };
+    check_codes(&[(not_given, &[(172, "\n}")]), (&given(">: L <: U"), &[(57, ".get")])]);
+    check(&[], &[&given(">: L")]);
+}
+
+/// A given with a `using` clause whose result fits only once its type variable is instantiated
+/// does not fit, so `NotGiven` of it holds and a given of lower priority is taken.
+#[test]
+fn givens_with_using_clauses_bounded_by_two_abstract_types_do_not_fit() {
+    let program = |using: &str| {
+        format!(
+            "import scala.util.NotGiven\ntrait TC[A] {{ def name: String }}\n\
+             trait Show[A] {{ def show: String }}\ntrait T[L, U] {{\n  object Lib {{\n    \
+             given lo[A >: L <: U](using s: Show[{using}]): TC[A] = new TC[A] {{ def name = s.show }}\n  }}\n  \
+             given showL: Show[L] = new Show[L] {{ def show = \"showL\" }}\n  \
+             def o: String = {{\n    given direct: TC[L] = new TC[L] {{ def name = \"direct\" }}\n    \
+             import Lib.given\n    summon[TC[L]].name\n  }}\n  \
+             def m(using NotGiven[TC[L]]): String = \"none\"\n  \
+             def p: String = {{\n    import Lib.given\n    m\n  }}\n}}\n"
+        )
+    };
+    check(&[], &[&program("A"), &program("L")]);
+}
+
 #[test]
 fn higher_kinded_abstract_types_applied_to_wildcards() {
     let error = "unreducible application of higher-kinded type";
@@ -3940,6 +4014,22 @@ fn double_definitions_are_e120_and_e161_errors() {
     );
 }
 
+/// A local class of an inline method whose members clash once its type parameter is bound is
+/// reported at the outermost call (E120), also when a nested inline call defines it, as dotty
+/// reports it; it runs where they do not clash (#1076).
+#[test]
+fn local_classes_of_inline_expansions_clashing_after_erasure_are_e120_errors() {
+    let lib = "inline def plain[V](v: V): String =\n  \
+               class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }\n  \
+               new Box().f(v) + new Box().f((1, \"y\"))\n";
+    let direct = format!("{lib}object T:\n  val a = plain((1, \"x\"))\n");
+    let nested = format!(
+        "{lib}inline def outer[W](w: W): String = plain[W](w)\nobject T:\n  val a = outer((1, \"x\"))\n"
+    );
+    check_codes(&[(&direct, &[(120, "((1, \"x")]), (&nested, &[(120, "((1, \"x")])]);
+    check(&[], &[&format!("{lib}object T:\n  val a = plain(2)\n")]);
+}
+
 #[test]
 fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     if universe().is_none() {
@@ -4643,6 +4733,33 @@ fn main_proxies_named_like_an_object_without_companion_class_are_errors() {
     );
 }
 
+/// Two member classes of one binary name, a top-level `P$X` and a class `X` of `P`, are one error
+/// at the last entered (#1319); a local class is none.
+#[test]
+fn classes_of_one_binary_name_are_one_error() {
+    let text = "a.P$X and a.P$X produce classes that overwrite one another";
+    check(
+        &[
+            ("package a\nclass P$X\nobject P { class X }\n", text),
+            ("package a\nobject P { class X }\nclass P$X\n", text),
+            ("package a\nclass P { class X }\nclass P$X\n", text),
+            ("package a\nobject P { object X }\nobject P$X\n", "a.P$X$ and a.P$X$ produce"),
+            ("package a\nobject P { object Q { class X } }\ntrait P$Q$X\n", "a.P$Q$X and a.P$Q$X"),
+        ],
+        &["package a\nclass P$Y\nobject P { class X }\n", "package a\nclass P$X\ndef f = { class P; 1 }\n"],
+    );
+    check_codes(&[("package a\nclass P$X\nobject P { class X }\n", &[(230, "P$X"), (0, "X }")])]);
+}
+
+/// Two nested classes whose binary names are equal and longer than `compactify` keeps are one
+/// error (#1319).
+#[test]
+fn classes_of_one_long_binary_name_are_one_error() {
+    let x = format!("X{}", "a".repeat(240));
+    let code = format!("package a\nobject P {{ class Q {{ class {x} }} }}\nobject P$Q {{ class {x} }}\n");
+    check_codes(&[(&code, &[(230, "P$Q {"), (0, &format!("{x} }}\n"))])]);
+}
+
 #[test]
 fn uses_of_experimental_definitions_outside_experimental_scopes_are_errors() {
     let lib = "import scala.annotation.experimental\n@experimental def foo: Int = 1\n";
@@ -4930,6 +5047,115 @@ fn imported_enum_value_cases_are_unreachable() {
     let text = "enum E { case A, B }\nimport E.*\ndef z = A match { case A => 1; case B => 2 }\n";
     let Some(got) = points(text, syntax::diag::Level::Warning, 30) else { return };
     assert_eq!(got, [(3, 36, "Unreachable case".to_owned())]);
+}
+
+/// A warning's line, column and code.
+type Warned = (usize, usize, u16);
+
+/// The lines, columns and codes of the E029, E030 and E121 warnings of typing `text` alone.
+fn match_warnings(text: &str) -> Option<Vec<Warned>> {
+    let mut all = Vec::new();
+    for code in [29, 30, 121] {
+        let got = points(text, syntax::diag::Level::Warning, code)?;
+        all.extend(got.into_iter().map(|(l, c, _)| (l, c, code)));
+    }
+    all.sort();
+    Some(all)
+}
+
+/// Cases the spaces of the earlier cases cover are E030 warnings and a wildcard only `null`
+/// reaches is E121, as dotty gives them (#110): `Some(_)` after `Some(true)` and `Some(false)`,
+/// a wildcard after alternatives with `null`, `null` after a wildcard, an extractor whose typed
+/// argument covers the selector's field, an extractor whose wildcard argument's type has no values
+/// (`tests/warn/i20121`). Two extractor patterns of a case class do not cover it, nor do the
+/// cases of a `this` selector's children named after it, nor `EmptyTuple` a `Tuple`, as for
+/// dotty.
+#[test]
+fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
+    let cases: [(&str, &[Warned]); 10] = [
+        (
+            "def a(x: Option[Boolean]) = x match\n  case Some(true) => 1\n  case Some(false) => 2\n  \
+             case Some(_) => 3\n  case None => 4\n",
+            &[(4, 7, 30)],
+        ),
+        (
+            "class A\nclass B\nclass C\ndef f2(s: A | B | C) = s match\n  case _: A => 0\n  \
+             case _: C | null | _: B => 1\n  case _ => 3\n",
+            &[(7, 7, 30)],
+        ),
+        (
+            "class A\nclass B\ndef f3(s: A | B) = s match\n  case _: A =>\n  case _ =>\n  case _: B =>\n  \
+             case null =>\n",
+            &[(6, 7, 30), (7, 7, 30)],
+        ),
+        (
+            "sealed trait Exp[T]\ncase class Fun[A, B](f: Exp[A => B]) extends Exp[A => B]\n\
+             def eval(e: Fun[Int, Int]) = e match\n  case Fun(x: Exp[Int => String]) => 1\n  case _ => 2\n",
+            &[(5, 7, 121)],
+        ),
+        (
+            "def e(x: Either[Int, String]) = x match\n  case Left(_) => 1\n  case Right(_) => 2\n  case _ => 3\n",
+            &[(4, 7, 121)],
+        ),
+        (
+            "sealed trait T\ncase class P(a: Boolean) extends T\ncase object Q extends T\n\
+             def b(x: T) = x match\n  case P(true) => 1\n  case Q => 2\n  case P(false) => 3\n  case _ => 4\n",
+            &[],
+        ),
+        (
+            "sealed trait TC {\n  final def neg: TC = this match {\n    case Neg(c) => c\n    case c: PTC => Neg(c)\n  }\n}\n\
+             case class Neg(c: PTC) extends TC\nsealed trait PTC extends TC\ncase object Dummy extends PTC\n",
+            &[],
+        ),
+        (
+            "enum Color(rgb: Int) {\n  case Red extends Color(1)\n  case Green extends Color(2)\n  \
+             final def code: Option[Int] = this match {\n    case Red => None\n    case _ => Some(rgb)\n  }\n}\n",
+            &[],
+        ),
+        (
+            "sealed trait T_A[A, B]\ntype X = T_A[Byte, Byte]\ncase class CC_B[A](a: A) extends T_A[A, X]\n\
+             val v_a: T_A[X, X] = CC_B(null)\nval v_b = v_a match\n  case CC_B(_) => 0\n  case _ => 1\n",
+            &[(6, 7, 30)],
+        ),
+        ("def m(self: Tuple) = self match\n  case EmptyTuple => 1\n  case _ => 2\n", &[]),
+    ];
+    for (text, expected) in cases {
+        let Some(got) = match_warnings(text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
+/// A match on a sealed trait whose result type a child's value infers is typed without a cyclic
+/// reference to that value, by a typed pattern or by extractors, and warns not, as for dotty (#110).
+#[test]
+fn matches_whose_type_a_child_infers_are_not_cyclic() {
+    for cases in
+        ["case d: Dog => d.n.length\n    case _ => 0", "case Dog(n) => n.length\n    case Cat(n) => 0"]
+    {
+        let text = format!(
+            "sealed trait Pet:\n  def tag = this match\n    {cases}\ncase class Dog(n: String) extends Pet:\n  \
+             val t2 = tag\ncase class Cat(n: String) extends Pet\n"
+        );
+        let Some(got) = match_warnings(&text) else { return };
+        assert_eq!(got, [], "{text}");
+    }
+}
+
+/// A match in the body of an inline method is checked at the definition, as dotty does (#900):
+/// E029 for a non-exhaustive one, also with an inline parameter or in a transparent method, and
+/// E030; not an `inline` match, and the unchecked type test is not reported there.
+#[test]
+fn matches_of_inline_method_bodies_warn_at_the_definition() {
+    let text = "object C:\n  inline def g(x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def u(x: Any): Int = x match\n    case _: List[Int] => 1\n    case _ => 2\n  \
+                inline def r(x: Option[Int]): Int = x match\n    case _ => 1\n    case Some(v) => 2\n  \
+                transparent inline def t(x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def i(inline x: Option[Int]): Int = x match\n    case Some(v) => v\n  \
+                inline def m(x: Option[Int]): Int = inline x match\n    case Some(v) => v\n";
+    let Some(got) = match_warnings(text) else { return };
+    assert_eq!(got, [(2, 38, 29), (9, 9, 30), (10, 50, 29), (12, 45, 29)]);
+    let Some(unchecked) = points(text, syntax::diag::Level::Warning, 92) else { return };
+    assert_eq!(unchecked, []);
 }
 
 /// An `int` or `long` `/` or `%` of `scala.compiletime.ops` by zero is dotty's error `/ by zero`
@@ -6852,4 +7078,38 @@ fn structural_value_class_results_that_may_hold_their_box_are_refused() {
     let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<_> = accepted.iter().map(|c| format!("{defs}{c}\n")).collect();
     check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+/// A `summonInline` no implicit supplies in a reduced inline match is E172 at the call with the
+/// type's `implicitNotFound` text (dotty's `neg/summonInline.scala`); local definitions whose
+/// `@targetName` clashes in their block are errors, those whose target names do not are accepted
+/// (`neg/targetName-early.scala`), a `@targetName` without one argument is the error of its
+/// constructor call; a mirror mismatch names an open variable in a `where:` clause
+/// (`neg/deriving-from-product-typed.scala`).
+#[test]
+fn missing_summons_local_target_names_and_mirrors_of_open_elements() {
+    let summon = "import scala.compiletime.summonInline\n@annotation.implicitNotFound(\"Missing One\") trait M1\n\
+                  @annotation.implicitNotFound(\"Missing Two\") trait M2\n\
+                  transparent inline def check[T <: Int](inline t: T): Any = inline t match\n  \
+                  case 1 => summonInline[M1]\n  case 2 => summonInline[M2]\n\
+                  val m1 = check(1)\nval m2 = check(2)\n";
+    check_codes(&[(summon, &[(172, "(1)\n"), (172, "(2)\n")])]);
+    let clashes = "import annotation.targetName\nclass G {\n  def f() = {\n    def bar = 1\n    \
+                   @targetName(\"bar\") def baz = 2\n    @targetName(\"bam\") def x1 = 0\n    \
+                   @targetName(\"bam\") def y1 = 0\n  }\n}\n";
+    let unnamed = "import annotation.targetName\nobject N {\n  @targetName() def f = 1\n  \
+                   @targetName(\"a\", \"b\") def g = 1\n  def h() = { @targetName() def k = 1; k }\n}\n";
+    check_codes(&[
+        (clashes, &[(0, "baz"), (0, "y1 = 0")]),
+        (unnamed, &[(171, "targetName() def f"), (7, "\"a\", \"b\""), (171, "targetName() def k")]),
+    ]);
+    let mirror = "import deriving.Mirror\ncase class A(x: Int, y: String)\ncase class B(a: Any, b: Any)\n\
+                  def i = summon[Mirror.ProductOf[A]].fromProductTyped(B(1, \"\"))\n";
+    let text = "MirroredElemTypes mismatch, expected: (Any, Any), found:  = Elems.\n\n\
+                where:    Elems is a type variable with constraint <: (Int, String)";
+    check(
+        &[(summon, "Missing One"), (mirror, text)],
+        &["import annotation.targetName\n\
+           def f() = { @targetName(\"bam\") def x1 = 40; x1 }\n"],
+    );
 }

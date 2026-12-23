@@ -49,21 +49,32 @@ pub fn decode_positions(bytes: &[u8]) -> Result<FxHashMap<u32, TastySpan>> {
     Ok(spans)
 }
 
-/// Lists the name references of the source paths the Positions section `bytes` records, the first
-/// the root tree's (dotty's `sourcePathAt` of the first tree), a path again at each change to it.
-pub fn sources(bytes: &[u8]) -> Result<Vec<u32>> {
+/// A change of source file: the tree at `addr` and the trees in it lie in the source of path
+/// `path`, a name reference, unless a tree in it changes the source again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SourceChange {
+    pub addr: u32,
+    pub path: u32,
+}
+
+/// Lists the source changes the Positions section `bytes` records, the first the root tree's
+/// (dotty's `PositionUnpickler.sourceNameRefs`, `sourcePathAt` of the first tree).
+pub fn sources(bytes: &[u8]) -> Result<Vec<SourceChange>> {
     let mut sources = Vec::new();
     let mut cur = Cursor::new(bytes);
     let lines = cur.nat()?;
     for _ in 0..lines {
         cur.nat()?;
     }
+    let mut addr = 0i64;
     while !cur.at_end() {
         let header = cur.long_int()?;
         if header == SOURCE {
-            sources.push(cur.nat32()?);
+            let addr = u32::try_from(addr).or_else(|_| cur.err(format!("source change at {addr}")))?;
+            sources.push(SourceChange { addr, path: cur.nat32()? });
             continue;
         }
+        addr += header >> 3;
         for bit in [4, 2, 1] {
             if header & bit != 0 {
                 cur.long_int()?;
@@ -82,14 +93,15 @@ pub fn line_sizes(bytes: &[u8]) -> Result<Vec<u32>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{TastySpan, decode_positions};
+    use super::{SourceChange, TastySpan, decode_positions, sources};
 
     #[test]
-    fn deltas_accumulate_and_source_changes_are_skipped() {
+    fn deltas_accumulate_and_source_changes_are_kept_apart() {
         let bytes = [0x81, 0x85, 0x97, 0x8A, 0x94, 0x83, 0x84, 0x81, 0x8A, 0x85];
         let spans = decode_positions(&bytes).unwrap();
         assert_eq!(spans.len(), 2);
         assert_eq!(spans[&2], TastySpan { start: 10, end: 20, point: Some(13) });
         assert_eq!(spans[&3], TastySpan { start: 10, end: 25, point: None });
+        assert_eq!(sources(&bytes).unwrap(), [SourceChange { addr: 2, path: 1 }]);
     }
 }

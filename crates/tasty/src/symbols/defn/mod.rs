@@ -124,6 +124,8 @@ pub const TAILREC: &str = "scala.annotation.tailrec";
 pub const STATIC_ANNOT: &str = "scala.annotation.static";
 pub const VARARGS: &str = "scala.annotation.varargs";
 pub const UNROLL: &str = "scala.annotation.unroll";
+/// The annotation of a method implemented in native code (dotty's `NativeAnnot`).
+pub const NATIVE_ANNOT: &str = "scala.native";
 pub const EXPERIMENTAL: &str = "scala.annotation.experimental";
 pub const PREVIEW: &str = "scala.annotation.internal.preview";
 pub const STABLE_NULL: &str = "scala.annotation.stableNull";

@@ -95,12 +95,39 @@ fn a_package_private_jdk_constructor_is_inaccessible_elsewhere() {
     assert!(stderr.contains(why), "{stderr}");
 }
 
+/// `@native` methods without a body of classes compile, with a body (E066) or in a trait (E159)
+/// they are rejected, also where only TASTy is written.
 #[test]
-fn only_tasty_has_native_methods_without_a_body_of_classes() {
+fn native_methods_have_no_body_and_belong_to_classes() {
     let accepted = "abstract class N { @native def f(): Int }\n";
-    assert!(compiled("native", &["--tasty-only"], accepted).status.success());
-    for code in ["class N { @native def f(): Int = 1 }\n", "trait N { @native def f(): Int }\n"] {
-        assert!(!compiled("native", &["--tasty-only"], code).status.success(), "{code}");
+    for flags in [&["--tasty-only"][..], &[]] {
+        assert!(compiled("native", flags, accepted).status.success());
+        for code in ["class N { @native def f(): Int = 1 }\n", "trait N { @native def f(): Int }\n"] {
+            assert!(!compiled("native", flags, code).status.success(), "{code}");
+        }
     }
-    assert!(!compiled("native", &[], accepted).status.success());
+}
+
+/// A declaration is checked for its owner and modifiers unless an annotation resolves to
+/// `scala.native`, whatever its written name; a `@native` value stays abstract.
+#[test]
+fn native_declarations_are_known_by_their_resolved_annotation() {
+    let user = "package u\nclass native extends scala.annotation.StaticAnnotation\n";
+    let accepted = [
+        "import scala.native as n\nobject N { @n private def f(): Int }\n".to_owned(),
+        format!("{user}abstract class N {{ @native def f(): Int }}\n"),
+    ];
+    for code in &accepted {
+        let out = compiled("native-names", &[], code);
+        assert!(out.status.success(), "{code}\n{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let rejected = [
+        (format!("{user}object N {{ @native def f(): Int }}\n"), "only classes can have declared"),
+        ("class N { @native val x: Int }\n".to_owned(), "needs to be abstract"),
+    ];
+    for (code, why) in &rejected {
+        let out = compiled("native-names", &[], code);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && stderr.contains(why), "{code}\n{stderr}");
+    }
 }

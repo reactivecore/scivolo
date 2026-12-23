@@ -1,0 +1,4 @@
+module	state	passed	failed	ignored	failing tests
+scoptJVM	tests refused	0	0	0	
+scoptJS	refused	0	0	0	
+scoptNative	refused	0	0	0	
