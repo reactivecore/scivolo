@@ -60,7 +60,7 @@ impl Gen<'_, '_> {
     /// synthetic (dotty's `varsInScope`).
     pub fn name_block_local(&mut self, b: &mut Body, sym: SymbolId, desc: &str, slot: u16) {
         if !self.l.u.symbol(sym).flags.has(SYNTHETIC) {
-            let name = tasty::encode(&self.l.u.symbol(sym).name.clone());
+            let name = tasty::encode(&self.l.u.symbol(sym).run_name().to_owned());
             b.code.block_local(&name, desc, slot);
         }
     }
@@ -106,7 +106,7 @@ impl Gen<'_, '_> {
         force: bool,
     ) {
         if force || !self.l.u.symbol(sym).flags.has(SYNTHETIC) {
-            let name = tasty::encode(&self.l.u.symbol(sym).name.clone());
+            let name = tasty::encode(&self.l.u.symbol(sym).run_name().to_owned());
             let end = b.code.mark();
             b.code.local_var(&name, desc, (start, end), slot);
         }
