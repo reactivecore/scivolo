@@ -1031,6 +1031,79 @@ object Main:
     assert_eq!(out, "(1,x)\n(1,x);1;(1,x);(1,x);((1,x),2);-1\n");
 }
 
+/// The macros of a library whose quotes define a local class with `f(a: V)` beside
+/// `f(a: (Int, String))`.
+const CLASHING_LIB: &str = "package lib
+import scala.quoted.*
+object Lib:
+  inline def overload[V](v: V): String = ${ overloadImpl[V]('v) }
+  def overloadImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }
+      new Box().f($v) + new Box().f((1, \"y\"))
+    }
+  inline def shaped[V](v: V): String = ${ shapedImpl[V]('v) }
+  def shapedImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box { def f(a: V): String = \"V\"; def f(a: (Int, String)): String = \"T\" }
+      val o: Option[V] = None
+      new Box().f($v) + new Box().f((1, \"y\")) + o.size
+    }
+";
+
+/// Class path macros whose quoted local class gets two methods `f(a: (Int, String))` once `V` is
+/// spliced as `(Int, String)` are refused with E120 at their calls, as dotty 3.10.1 refuses them
+/// (scala/scala3#26307), whether the class's block mentions `V` only in its members (#1076) or
+/// also beside them (#1318).
+#[test]
+fn quoted_local_classes_clashing_after_splicing_are_refused() {
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.overload((1, \"x\")))
+    println(lib.Lib.shaped((1, \"x\")))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-clashes");
+    let run = compile_against_lib(&dir, CLASHING_LIB, &[("Main.scala", main)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let clash = "Conflicting definitions:\ndef f(a: (Int, String)): String in class Box and\n";
+    assert!(stderr.contains(&format!("Main.scala:4:28: {clash}")), "{stderr}");
+    assert!(stderr.contains(&format!("Main.scala:5:26: {clash}")), "{stderr}");
+}
+
+/// Class path macros whose quoted local classes have members of the spliced type `V` used as
+/// `V` (`param`) and as the spliced type (`cell`) run and print what dotty 3.10.1 prints; dotty
+/// 3.9.0 fails `param` with a `VerifyError` and refuses `cell` (E007), `docs/upstream-bugs.md` 150.
+#[test]
+fn quoted_local_classes_with_members_of_spliced_types_run_as_in_dotty_3_10() {
+    let lib = "package lib
+import scala.quoted.*
+object Lib:
+  inline def param[V](v: V): String = ${ paramImpl[V]('v) }
+  def paramImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class B { def f(a: V): String = { val b: V = a; List[V](b, a).toString } }
+      new B().f($v)
+    }
+  inline def cell[V](v: V): String = ${ cellImpl[V]('v) }
+  def cellImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Cell(val x: V) { def get: V = x }
+      new Cell($v).get.toString
+    }
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.param(2))
+    println(lib.Lib.cell((1, \"x\")))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-params");
+    let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) else { return };
+    assert_eq!(out, "List(2, 2)\n(1,x)\n");
+}
+
 /// Compiles `lib_code` into `dir`/lib, then the other `sources` (name and code) against it into
 /// `dir`/out, and runs `app.Main`; its output, or none without `java`.
 fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Option<String> {
@@ -1043,7 +1116,8 @@ fn run_against_lib(dir: &Path, lib_code: &str, sources: &[(&str, &str)]) -> Opti
     let (lib, out) = (dir.join("lib"), dir.join("out"));
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{}:{}:{}", out.display(), lib.display(), library.display());
-    let run = Command::new("java").args(["-cp", &classpath, "app.Main"]).output().expect("java");
+    let run =
+        Command::new("java").args(["-Xverify:all", "-cp", &classpath, "app.Main"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }

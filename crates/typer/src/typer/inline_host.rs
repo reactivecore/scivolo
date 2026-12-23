@@ -346,6 +346,10 @@ impl Host for Typer<'_> {
         self.syms.annotations.get(&s).cloned().unwrap_or_default()
     }
 
+    fn check_expanded_classes(&mut self, lent: Lent<'_>, classes: &[SymbolId], at: Span) {
+        self.on_lent(lent, |t| classes.iter().for_each(|&c| t.check_expanded_name_clashes(c, at)));
+    }
+
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId) {
         self.syms.copy_origins.insert(copy, s);
         if let Some(annots) = self.syms.annotations.get(&s).cloned() {

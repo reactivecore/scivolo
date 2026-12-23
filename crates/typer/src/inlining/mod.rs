@@ -27,6 +27,7 @@ mod erased;
 mod error_sources;
 mod escaped_variables;
 mod expand;
+mod expanded_classes;
 mod host;
 mod implicit_args;
 mod implicit_expansions;

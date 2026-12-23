@@ -80,6 +80,19 @@ impl Typer<'_> {
         OverrideChecks { cls, span, site, bases }.run(self);
     }
 
+    /// Reports two members of class `cls`, defined by the macro expansion at `span`, that clash
+    /// after erasure (E120), at once, as dotty's `ElimErasedValueType` checks the classes of
+    /// expansions, as for a quoted `class Box { def f(a: V); def f(a: (Int, String)) }` with `V`
+    /// spliced as `(Int, String)`.
+    pub fn check_expanded_name_clashes(&mut self, cls: SymbolId, span: Span) {
+        let site = crate::defn::type_ref(self.u, cls);
+        let bases = self.u.linearization(cls).into_iter().skip(1).collect();
+        let noted = self.late.name_clashes.len();
+        OverrideChecks { cls, span, site, bases }.name_clash(self);
+        let clashes: Vec<_> = self.late.name_clashes.drain(noted..).collect();
+        clashes.into_iter().for_each(|e| self.error_at(e.at, e.msg));
+    }
+
     /// Checks the classes with macro annotations on them or their declarations for unimplemented
     /// members, as dotty's `RefChecks` does after `MacroAnnotations`.
     pub fn check_macro_annotated(&mut self) {

@@ -94,6 +94,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0149](0149-nested-macro-runs-while-the-vm-is-idle.md) | Nested macro runs | Macro calls in such an implementation run while the VM is idle | |
 | [0152](0152-quirks-for-libraries-relying-on-compiler-internals.md) | Quirks | Switchable compatibility for libraries using compiler internals | |
 | [0156](0156-macro-runs-park-in-implicit-searches.md) | Implicit searches of macros | The run parks in a search; reruns where it cannot park | |
+| [0193](0193-quoted-local-classes-follow-dotty-3-10.md) | Quoted local classes | Members spliced as in dotty 3.10; clashes in expansions refused (E120) | |
 
 ## JVM
 

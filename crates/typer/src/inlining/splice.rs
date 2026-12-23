@@ -6,7 +6,7 @@
 
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
-use crate::tpd::{Mark, TNodeId, Tree as T, map_traversed};
+use crate::tpd::{TNodeId, Tree as T, map_traversed};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
@@ -64,10 +64,7 @@ impl Inlining<'_> {
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
         self.in_macro_result = outer;
-        if made_in_call && let Ok(r) = retyped {
-            self.tpd.mark(r, Mark::SplicedInCall);
-        }
-        retyped.map(Some)
+        retyped.map(|r| Some(self.spliced_result(r, made_in_call)))
     }
 
     /// Makes splice `t`, whose macro stopped, erroneous, as dotty's expansion of it is.
