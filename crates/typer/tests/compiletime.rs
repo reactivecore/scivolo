@@ -30,11 +30,6 @@ const CASES: &[(&str, &str)] = &[
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
-        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
-         object O { def c(x: Int)(y: Int) = x; def g = testing.typeCheckErrors(\"O.c(sh(new Plain))(sh(new Plain))\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "object O { given a: Show[String] = new Show[String] { def show(t: String) = \"\" }; \
          given b: Show[String] = a; inline def f: Boolean = summonFrom { case _: Show[String] => true }; \
          def g = f }",

@@ -46,7 +46,8 @@ impl Typer<'_> {
             return self.probe_selection(id, qual, ctx);
         }
         if self.selects_from_error(qual) {
-            return self.error_tree(self.ast.span(id));
+            let error = self.u.intern_type(tasty::Type::Error);
+            return self.tpd.node(T::Select { qualifier: qual, name }, self.ast.span(id), Some(error), None);
         }
         if redundant && self.is_unapplied_method(qual) {
             self.tpd.get_mut(qual).span = self.ast.span(id);

@@ -531,6 +531,28 @@ fn error_codes(text: &str) -> Vec<(Option<u16>, Option<usize>)> {
     d.unique().iter().map(|d| (d.id.map(|i| i.code.number()), d.offset.map(|o| o as usize))).collect()
 }
 
+/// The arguments of a call whose function is erroneous are typed for their errors (#1291): E172
+/// at both `sh(new Plain)`, E006 and E008 with the E172 of their argument; not the body of a
+/// function value without a parameter type, which dotty leaves without errors there.
+#[test]
+fn arguments_of_erroneous_functions_report_their_errors() {
+    if universe().is_none() {
+        return;
+    }
+    let prelude = "trait Sh[A]\nclass Plain\nclass Wrap:\n  def c(x: Int)(y: Int): Int = x + y\n\
+                   def sh[A](a: A)(using Sh[A]): Int = 1\n";
+    let curried = format!("{prelude}def m = Wrap().c(sh(new Plain))(sh(new Plain))\n");
+    let ends: Vec<_> = curried.match_indices("Plain))").map(|(i, _)| Some(i + 6)).collect();
+    assert_eq!(error_codes(&curried), [(Some(172), ends[0]), (Some(172), ends[1])]);
+
+    let missing =
+        format!("{prelude}def m = nope(sh(new Plain))\ndef n = Wrap().d(sh(new Plain), x => undefinedZ)\n");
+    let ends: Vec<_> = missing.match_indices("Plain)").map(|(i, _)| Some(i + 6)).collect();
+    let errors = error_codes(&missing);
+    assert_eq!(errors.iter().map(|e| e.0).collect::<Vec<_>>(), [Some(6), Some(172), Some(8), Some(172)]);
+    assert_eq!((errors[1].1, errors[3].1), (ends[0], ends[1]));
+}
+
 /// A member no conversion or extension gives (E008, dotty's `i1640.scala` at 3:15), an unbound
 /// function of an application (E006) and overloaded inaccessible members (E173) are reported as
 /// dotty reports them, not refused.

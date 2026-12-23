@@ -31,7 +31,8 @@ pub fn applicable_to_proto(
     let info = t.u.strip_poly(info);
     let Some(params) = t.u.method(info).map(|m| m.params.to_vec()) else { return Some(false) };
     let repeated = params.last().is_some_and(|&(_, p)| t.repeated_param_elem(p).is_some());
-    let names: Vec<String> = params.into_iter().map(|(n, _)| t.u.name(n).to_owned()).collect();
+    let names: Vec<_> = params.into_iter().map(|(n, _)| n).collect();
+    let names = t.param_names(Some(alt), &names, &args);
     let Ok(aligned) = t.ordered_args(&args, &names, repeated) else { return Some(false) };
     let slots: Vec<Option<TypeId>> = aligned
         .iter()

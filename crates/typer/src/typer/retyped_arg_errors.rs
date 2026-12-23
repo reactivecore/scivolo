@@ -3,7 +3,8 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 
-use super::Typer;
+use super::overloads::unknown_param_function;
+use super::{Pt, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
@@ -32,24 +33,36 @@ impl Typer<'_> {
         }
     }
 
-    /// Marks the messages of the code of `typeChecks` as not listed where the arguments of `proto`
-    /// are left untyped after a missing implicit argument in `f`, the erroneous function of their
-    /// call, as `w.c(sh(new Plain))(sh(new Plain))`, which dotty's `typedApply` types.
-    pub fn note_untyped_args(&mut self, f: TNodeId, proto: usize) {
-        let span = self.tpd.span(f);
-        let missing = |d: &Diagnostic| {
-            d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::MissingImplicitArgument)
-                && d.start >= span.start()
-                && d.end <= span.end()
+    /// Types the arguments of `proto`, of a call whose function `f` is erroneous, without an
+    /// expected type for their errors, as the second `sh(new Plain)` of
+    /// `w.c(sh(new Plain))(sh(new Plain))` or `missing` of `nope(missing)`; dotty reports none
+    /// where `f` selects a member of an erroneous qualifier, as `f(1).g(missing)`, nor in a
+    /// function value with a parameter without a type or a case lambda, also in braces (dotty's
+    /// `typedApply` with an `ErrorType` function, `FunProto.typedArgs`). Not after a refusal,
+    /// which may have left `f` erroneous without an error.
+    pub fn type_args_of_erroneous(&mut self, f: TNodeId, proto: usize) {
+        let erroneous_qualifier = match *self.tpd.tree(f) {
+            T::Select { qualifier, .. } => {
+                self.tpd.get(qualifier).tpe.is_some() && self.selects_from_error(qualifier)
+            }
+            _ => false,
         };
-        let args = self.protos[proto].args.clone();
-        let literal =
-            |t: &Self, a: NodeId| matches!(t.ast.tree(a), Tree::Literal { .. } | Tree::Number { .. });
-        if self.checked_code.is_some()
-            && !args.iter().all(|&a| literal(self, a))
-            && self.diags.items.iter().any(missing)
-        {
-            self.unlisted_messages();
+        if erroneous_qualifier || self.unsupported.is_some() || self.protos[proto].typed.is_some() {
+            return;
+        }
+        let (args, ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
+        for a in args {
+            let arg = match *self.ast.tree(a) {
+                Tree::NamedArg { arg, .. } => arg,
+                _ => a,
+            };
+            if unknown_param_function(self, arg).is_some() {
+                continue;
+            }
+            match self.is_sequence_arg(arg) {
+                true => self.sequence_arg(arg, None, ctx),
+                false => self.typed(arg, Pt::Any, ctx),
+            };
         }
     }
 
@@ -59,7 +72,7 @@ impl Typer<'_> {
     /// leaves `a` an error tree.
     fn arg_error(&mut self, a: TNodeId, formal: bool, searches: bool) -> bool {
         let span = self.tpd.span(a);
-        if !matches!(self.tpd.tree(a), T::Ident { .. }) || !self.is_error(a) {
+        if !matches!(self.tpd.tree(a), T::Ident { .. } | T::Select { .. }) || !self.is_error(a) {
             return self.outer_error(a, formal, searches);
         }
         let own = |d: &Diagnostic| is_search(d) && d.end == span.end();
@@ -99,6 +112,8 @@ impl Typer<'_> {
         if same_span.into_iter().any(|c| self.outer_error(c, formal, searches)) {
             return true;
         }
+        let erroneous =
+            matches!(self.tpd.tree(t), T::Select { .. }) && self.tpd.get(t).tpe.is_some() && self.is_error(t);
         match *self.tpd.tree(t) {
             T::Typed { expr, .. } => self.outer_error(expr, false, searches),
             T::NamedArg { arg, .. } => self.outer_error(arg, formal, searches),
@@ -122,6 +137,10 @@ impl Typer<'_> {
                     || wrapped.into_iter().any(|a| self.arg_error(a, false, searches))
             }
             T::TypeApply { fun, .. } => self.outer_error(fun, false, searches),
+            T::Select { .. } if erroneous => {
+                let inside = |d: &Diagnostic| d.start >= span.start() && d.end <= span.end();
+                self.diags.items.iter().any(|d| counts(d, span, formal, searches) && inside(d))
+            }
             T::Select { qualifier, .. } if self.tpd.span(qualifier).end() == span.end() => {
                 self.outer_error(qualifier, false, searches)
             }

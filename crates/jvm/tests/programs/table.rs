@@ -1455,4 +1455,10 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
+    program("deprecatednames", "deprecatednames", "arguments named by deprecated parameter names (#1292)"),
+    program(
+        "erroneousfunargs",
+        "erroneousfunargs",
+        "typeCheckErrors lists the errors of the arguments of an erroneous function (#1291)",
+    ),
 ];

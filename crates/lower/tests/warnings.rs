@@ -101,6 +101,31 @@ class G extends F { @deprecated override def g = 2 }
     assert_eq!(shown(&["-Werror"], text), (vec![summary.to_owned()], Some(lower::WERROR)));
 }
 
+/// An argument named by a parameter's `@deprecatedName` goes to that parameter, also of a library
+/// method, and warns; naming a parameter whose `@deprecatedName` has no name warns (#1292).
+#[test]
+fn arguments_named_by_deprecated_names_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "def named(@deprecatedName(\"old\", \"1.1\") neu: Int) = neu
+def plain(@deprecatedName x: Int) = x
+def two(a: Int, @deprecatedName(\"bb\") b: Int, c: Int = 3) = a + b + c
+def calls = named(old = 1) + named(neu = 2) + plain(x = 3) + two(c = 0, bb = 7, a = 1) + two(1, bb = 6)
+def library = \"abc\".forall(f = _ != 'z')
+";
+    let warnings = [
+        "- the parameter name old is deprecated (since 1.1): use neu instead",
+        "- naming parameter x is deprecated",
+        "- the parameter name bb is deprecated: use b instead",
+        "- the parameter name bb is deprecated: use b instead",
+        "- the parameter name f is deprecated (since 2.13.3): use p instead",
+    ];
+    assert_eq!(shown(&["-deprecation"], text).0, warnings);
+    let summary = "- there were 5 deprecation warnings; re-run with -deprecation for details";
+    assert_eq!(shown(&[], text).0, [summary]);
+}
+
 #[test]
 fn deprecations_of_package_object_members_match_origins_without_the_object() {
     if universe().is_none() {
