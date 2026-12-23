@@ -1,0 +1,48 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 2.13 by default, with 3.3.9 for Scala 3 and for Java 8 in three modules. `-source:3.3`
+accepts arguments of context bounds without `using`.
+
+diff --git a/build.sbt b/build.sbt
+index 8cf0d16..25c795d 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -13,8 +13,10 @@ ThisBuild / startYear := Some(2013)
+
+ val Scala213 = "2.13.18"
+
+-ThisBuild / scalaVersion := Scala213
+-ThisBuild / crossScalaVersions := Seq("2.12.21", Scala213, "3.3.9")
++ThisBuild / scalaVersion := "3.9.0"
++ThisBuild / crossScalaVersions := Seq("2.12.21", Scala213, "3.9.0")
++ThisBuild / tlJdkRelease := Some(17)
++ThisBuild / scalacOptions += "-source:3.3"
+ ThisBuild / tlVersionIntroduced := Map("3" -> "3.0.3")
+
+ ThisBuild / githubWorkflowOSes := Seq("ubuntu-latest")
+@@ -575,7 +577,7 @@ lazy val scodec = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+                                                                "1.11.11"
+                                                              else "2.3.3"),
+     tlVersionIntroduced := List("2.12", "2.13", "3").map(_ -> "3.2.0").toMap,
+-    tlJdkRelease := Some(8)
++    tlJdkRelease := Some(17)
+   )
+   .jsSettings(
+     scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.CommonJSModule))
+@@ -589,7 +591,7 @@ lazy val protocols = crossProject(JVMPlatform, JSPlatform, NativePlatform)
+   .settings(
+     name := "fs2-protocols",
+     tlVersionIntroduced := List("2.12", "2.13", "3").map(_ -> "3.2.0").toMap,
+-    tlJdkRelease := Some(8)
++    tlJdkRelease := Some(17)
+   )
+   .jsSettings(
+     scalaJSLinkerConfig ~= (_.withModuleKind(ModuleKind.CommonJSModule))
+@@ -608,7 +610,7 @@ lazy val reactiveStreams = project
+       "org.reactivestreams" % "reactive-streams-tck" % "1.0.4" % "test",
+       "org.scalatestplus" %% "testng-7-5" % "3.2.17.0" % "test"
+     ),
+-    tlJdkRelease := Some(8),
++    tlJdkRelease := Some(17),
+     Test / fork := true // Otherwise SubscriberStabilitySpec fails
+   )
+   .dependsOn(coreJVM % "compile->compile;test->test")

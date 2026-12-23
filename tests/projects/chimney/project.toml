@@ -1,0 +1,11 @@
+title = "Chimney"
+repository = "https://github.com/scalalandio/chimney"
+tag = "2.1.3"
+commit = "f00f42714fef8caa91eb461fcbea66a302169e9d"
+jdk = 17
+# The sbt projects on Scala 3 and the JVM. Compiled by dotty: those with Hearth's compiler plugin
+# `hearth-cross-quotes`. Refused: the tests of `chimneyJavaCollections` and `chimneyMacroSettingsTest` (#1310).
+modules = [
+    "chimneyEngineTestExtension", "chimney", "chimneyChimneyExtensionTest", "chimneyCats", "chimneyJavaCollections",
+    "chimneyMacroSettingsTest", "chimneyProtobufs",
+]

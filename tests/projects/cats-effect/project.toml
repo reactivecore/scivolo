@@ -1,0 +1,9 @@
+title = "Cats Effect"
+repository = "https://github.com/typelevel/cats-effect"
+tag = "v3.7.1"
+commit = "eb0cc258fc732fc37f22f117c2e81d5554d67024"
+jdk = 17
+# Tests about 15 min with dotty.
+compile-only = true
+# The sbt projects on Scala 3 and the JVM. Tests aborted: `lawsJVM` (#1327).
+modules = ["kernelJVM", "kernelTestkitJVM", "lawsJVM", "coreJVM", "testkitJVM", "stdJVM", "testsJVM"]

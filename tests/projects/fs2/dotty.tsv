@@ -1,0 +1,7 @@
+module	state	passed	failed	ignored	failing tests
+coreJVM	ok	1910	0	25	
+ioJVM	ok	267	0	4	
+scodecJVM	ok	16	0	0	
+protocolsJVM	ok	22	0	0	
+reactiveStreams	ok	98	0	0	
+integration	ok	29	0	0	

@@ -1,0 +1,8 @@
+module	state	passed	failed	ignored	failing tests
+coreJVM	ok	134	0	0	
+lawJVM	ok	0	0	0	
+macrosJVM	ok	130	0	0	
+refinedJVM	ok	46	0	0	
+stateJVM	ok	0	0	0	
+unsafeJVM	ok	0	0	0	
+testJVM	ok	1595	0	0	

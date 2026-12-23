@@ -1,0 +1,92 @@
+Passes class tags and orderings with `using` to `Array.ofDim` and the context bound of
+`SortedMap.empty`, which 3.9.0 demands, also under `-source:3.3`.
+
+diff --git a/core/shared/src/main/scala/zio/Chunk.scala b/core/shared/src/main/scala/zio/Chunk.scala
+index 8e6b9d1..c310b57 100644
+--- a/core/shared/src/main/scala/zio/Chunk.scala
++++ b/core/shared/src/main/scala/zio/Chunk.scala
+@@ -2907,7 +2907,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3016,7 +3016,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3125,7 +3125,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3234,7 +3234,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3343,7 +3343,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3452,7 +3452,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3559,7 +3559,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+@@ -3670,7 +3670,7 @@ object Chunk extends ChunkFactory with ChunkPlatformSpecific {
+       else {
+         val oldArr = array
+         val head   = f(oldArr(0))
+-        var newArr = Array.ofDim[B](len)(Chunk.Tags.fromValue(head))
++        var newArr = Array.ofDim[B](len)(using Chunk.Tags.fromValue(head))
+         var i      = 1
+         newArr(0) = head
+         while (i < len) {
+diff --git a/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala b/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala
+index 70bf174..23e9125 100644
+--- a/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala
++++ b/core/shared/src/main/scala/zio/stm/TPriorityQueue.scala
+@@ -144,7 +144,7 @@ final class TPriorityQueue[A] private (private val ref: TRef[SortedMap[A, ::[A]]
+     ref.modify { map =>
+       val builder = ChunkBuilder.make[A]()
+       map.foreach(builder ++= _._2)
+-      (builder.result(), SortedMap.empty(map.ordering))
++      (builder.result(), SortedMap.empty(using map.ordering))
+     }
+ 
+   /**

@@ -1,0 +1,3 @@
+module	state	passed	failed	ignored	failing tests
+coreJVM	tests refused	0	0	0	
+coreJS	refused	0	0	0	

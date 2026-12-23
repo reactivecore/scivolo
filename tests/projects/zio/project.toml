@@ -1,0 +1,11 @@
+title = "ZIO"
+repository = "https://github.com/zio/zio"
+tag = "v2.1.28"
+commit = "5e1cbe833745ff1389b4bc8246f4af8e473a3f5a"
+jdk = 17
+# The sbt projects on Scala 3 and the JVM. Refused: `streamsJVM` and all that depend on it (#1337).
+modules = [
+    "stacktracerJVM", "internalMacrosJVM", "coreJVM", "streamsJVM", "testsJVM", "testRunnerJVM", "concurrentJVM",
+    "managedJVM", "macrosJVM", "testMagnoliaJVM", "testRefinedJVM", "testScalaCheckJVM", "testJunitRunner",
+    "coreTestsJVM", "streamsTestsJVM", "managedTestsJVM", "macrosTestsJVM", "testTestsJVM", "testMagnoliaTestsJVM",
+]

@@ -1,0 +1,43 @@
+Compiles with Scala 3.9.0, the version our compiler has; the project builds with 2.13 by default and
+with 3.3.9 for Scala 3.
+
+diff --git a/build.sbt b/build.sbt
+index fe75edb..fb1e7d1 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -21,7 +21,7 @@ lazy val commonSettings = Seq(
+       url = url("https://twitter.com/aplokhotnyuk")
+     )
+   ),
+-  scalaVersion := "2.13.18",
++  scalaVersion := "3.9.0",
+   scalacOptions ++= Seq(
+     "-deprecation",
+     "-encoding", "UTF-8",
+@@ -185,7 +185,7 @@ lazy val `jsoniter-scala-core` = crossProject(JVMPlatform, JSPlatform, NativePla
+   .settings(commonSettings)
+   .settings(publishSettings)
+   .settings(
+-    crossScalaVersions := Seq("3.3.9", "2.13.18", "2.12.21"),
++    crossScalaVersions := Seq("3.9.0", "2.13.18", "2.12.21"),
+     scalacOptions ++= (CrossVersion.partialVersion(scalaVersion.value) match {
+       case Some((2, _)) => Seq()
+       case _ => Seq(
+@@ -222,7 +222,7 @@ lazy val `jsoniter-scala-macros` = crossProject(JVMPlatform, JSPlatform, NativeP
+   .settings(commonSettings)
+   .settings(publishSettings)
+   .settings(
+-    crossScalaVersions := Seq("3.3.9", "2.13.18", "2.12.21"),
++    crossScalaVersions := Seq("3.9.0", "2.13.18", "2.12.21"),
+     scalacOptions ++= (CrossVersion.partialVersion(scalaVersion.value) match {
+       case Some((2, _)) => Seq()
+       case _ => Seq(
+@@ -285,7 +285,7 @@ lazy val `jsoniter-scala-circe` = crossProject(JVMPlatform, JSPlatform, NativePl
+   .settings(commonSettings)
+   .settings(publishSettings)
+   .settings(
+-    crossScalaVersions := Seq("3.3.9", "2.13.18", "2.12.21"),
++    crossScalaVersions := Seq("3.9.0", "2.13.18", "2.12.21"),
+     scalacOptions ++= (CrossVersion.partialVersion(scalaVersion.value) match {
+       case Some((2, _)) => Seq()
+       case _ => Seq(

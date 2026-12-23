@@ -1,0 +1,4 @@
+module	state	passed	failed	ignored	failing tests
+jsoniter-scala-coreJVM	ok	439	0	0	
+jsoniter-scala-macrosJVM	tests refused	0	0	0	
+jsoniter-scala-circeJVM	ok	38	0	0	

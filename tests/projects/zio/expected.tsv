@@ -1,0 +1,20 @@
+module	state	passed	failed	ignored	failing tests
+stacktracerJVM	ok	0	0	0	
+internalMacrosJVM	ok	0	0	0	
+coreJVM	ok	0	0	0	
+streamsJVM	refused	0	0	0	
+testsJVM	refused	0	0	0	
+testRunnerJVM	refused	0	0	0	
+concurrentJVM	tests refused	0	0	0	
+managedJVM	refused	0	0	0	
+macrosJVM	refused	0	0	0	
+testMagnoliaJVM	refused	0	0	0	
+testRefinedJVM	refused	0	0	0	
+testScalaCheckJVM	refused	0	0	0	
+testJunitRunner	refused	0	0	0	
+coreTestsJVM	refused	0	0	0	
+streamsTestsJVM	refused	0	0	0	
+managedTestsJVM	refused	0	0	0	
+macrosTestsJVM	refused	0	0	0	
+testTestsJVM	refused	0	0	0	
+testMagnoliaTestsJVM	refused	0	0	0	
