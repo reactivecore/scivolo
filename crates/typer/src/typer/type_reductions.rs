@@ -7,7 +7,7 @@ use crate::defn::COMPILETIME_OPS;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
 use tasty::tags::{FINAL, OBJECT};
-use tasty::{Kind, Type, TypeId};
+use tasty::{Binder, Kind, Type, TypeId, Universe};
 
 /// How many different types `has_unevaluated_op` looks into, the aliases in one expanded.
 const MAX_OP_ALIASES: usize = 256;
@@ -110,8 +110,12 @@ impl Typer<'_> {
     }
 
     /// Whether `t` is a match type that, dealiased, refers to no type parameter, parameter or type
-    /// with distinct bounds.
+    /// with distinct bounds, and to no capture of an enclosing case, as `Tuple.Elem[xs, n]` in a
+    /// case body.
     pub fn is_closed_match(&mut self, t: TypeId) -> bool {
+        if has_free_param(&self.u, t, &mut Vec::new()) {
+            return false;
+        }
         let dealiased = self.u.dealias(t);
         let open = self.u.any_part_mut(dealiased, &mut |u, part| {
             let Some(s) = u.sym_of(part) else { return false };
@@ -147,5 +151,20 @@ impl Typer<'_> {
                 _ => false,
             }
         })
+    }
+}
+
+/// Whether `t` refers to a parameter of a lambda, method or case outside it, given the binders of
+/// those enclosing it in `t` so far, `scope`.
+fn has_free_param(u: &Universe, t: TypeId, scope: &mut Vec<Binder>) -> bool {
+    match *u.ty(t) {
+        Type::Param(binder, _) => !scope.contains(&binder),
+        Type::Lambda { binder, .. } | Type::Poly { binder, .. } | Type::Method { binder, .. } => {
+            scope.push(binder);
+            let free = u.parts(t).any(|p| has_free_param(u, p, scope));
+            scope.pop();
+            free
+        }
+        _ => u.parts(t).any(|p| has_free_param(u, p, scope)),
     }
 }
