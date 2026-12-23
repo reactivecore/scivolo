@@ -395,7 +395,8 @@ object UWarn:
   def p(x: M) = x.isInstanceOf[K | M]
   inline def il[T](x: T) = x.isInstanceOf[K]
   inline def im[T](x: T) = x match { case _: K => 1; case _ => 2 }
-  def c(x: M) = il(x) && im(x) == 1
+  inline def ipf(xs: List[M]) = xs.collect { case k: K => 1 }
+  def c(x: M) = il(x) && im(x) == 1 && ipf(List(x)).isEmpty
 ";
     let never = "this will always yield false since";
     assert_eq!(
