@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! The parts a type splits into (dotty's `decompose`).
 
-use super::fields::has_uninhabited_field;
+use super::fields::{complete_unless_completing, has_uninhabited_field};
 use super::space::Space;
 use super::{Exhaustivity, Res, Unsupported};
 use crate::typer::Typer;
@@ -97,9 +97,9 @@ impl Exhaustivity {
         leaf_children(t, direct, &mut leaves)?;
         let mut parts = Vec::new();
         for c in leaves {
-            t.complete(c);
+            complete_unless_completing(t, c);
             if let Some(class) = t.u.module_class(c) {
-                t.complete(class);
+                complete_unless_completing(t, class);
             }
             let child = child_type(t, c, tp, None).ok().filter(|&child| t.u.is_subtype(child, tp));
             let Some(child) = child else {
@@ -108,7 +108,7 @@ impl Exhaustivity {
                 }
                 continue;
             };
-            if !has_uninhabited_field(t, child) {
+            if !has_uninhabited_field(t, child)? {
                 parts.push(child);
             }
         }

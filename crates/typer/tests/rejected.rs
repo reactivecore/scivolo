@@ -5008,6 +5008,22 @@ fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
     }
 }
 
+/// A match on a sealed trait whose result type a child's value infers is typed without a cyclic
+/// reference to that value, by a typed pattern or by extractors, and warns not, as for dotty (#110).
+#[test]
+fn matches_whose_type_a_child_infers_are_not_cyclic() {
+    for cases in
+        ["case d: Dog => d.n.length\n    case _ => 0", "case Dog(n) => n.length\n    case Cat(n) => 0"]
+    {
+        let text = format!(
+            "sealed trait Pet:\n  def tag = this match\n    {cases}\ncase class Dog(n: String) extends Pet:\n  \
+             val t2 = tag\ncase class Cat(n: String) extends Pet\n"
+        );
+        let Some(got) = match_warnings(&text) else { return };
+        assert_eq!(got, [], "{text}");
+    }
+}
+
 /// A match in the body of an inline method is checked at the definition, as dotty does (#900):
 /// E029 for a non-exhaustive one, also with an inline parameter or in a transparent method, and
 /// E030; not an `inline` match, and the unchecked type test is not reported there.
