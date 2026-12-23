@@ -44,8 +44,10 @@ pub struct Exhaustivity {
     empty_fields: FxHashMap<TypeId, bool>,
     /// The case classes whose fields are being simplified.
     expanding: Vec<SymbolId>,
-    /// Whether the spaces are those of the reachability check, whose extractor patterns keep
-    /// their `unapply` reference.
+    /// Whether the spaces are those of the reachability check (dotty's without
+    /// `ExpandingCaseClassesKey`): extractor patterns keep their `unapply` reference and type
+    /// arguments, wildcards have their type, `null` its constant type, and case classes with a
+    /// field without values are not empty.
     reachability: bool,
 }
 

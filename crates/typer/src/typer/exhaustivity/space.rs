@@ -41,8 +41,9 @@ pub struct Extractor {
 impl Exhaustivity {
     /// Simplifies `s` so that a space without values becomes `Empty` (dotty's `simplify`): a
     /// product with an empty argument or of a type without parts, a union of empty spaces, a
-    /// sealed type all of whose children are left out, and a case class with a field without
-    /// values (dotty's `expandCaseClass`), as `S(witness: Eq[Int, String])`.
+    /// sealed type all of whose children are left out, and, but for the reachability check, a
+    /// case class with a field without values (dotty's `expandCaseClass`), as
+    /// `S(witness: Eq[Int, String])`.
     pub fn simplify(&mut self, t: &mut Typer<'_>, s: &Space) -> Res<Space> {
         self.step()?;
         Ok(match s {
@@ -68,7 +69,9 @@ impl Exhaustivity {
                     _ => Space::Or(out),
                 }
             }
-            Space::Typ(tp, _) if self.is_uninhabited(t, *tp)? || self.has_empty_field(t, *tp)? => {
+            Space::Typ(tp, _)
+                if self.is_uninhabited(t, *tp)? || !self.reachability && self.has_empty_field(t, *tp)? =>
+            {
                 Space::Empty
             }
             s => s.clone(),

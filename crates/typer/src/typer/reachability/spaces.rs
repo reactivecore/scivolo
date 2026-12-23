@@ -9,7 +9,7 @@ use crate::typer::Typer;
 use crate::typer::exhaustivity::space::Space;
 use crate::typer::exhaustivity::{Exhaustivity, Res, type_space};
 use tasty::tags::NULLconst;
-use tasty::{Type, TypeId};
+use tasty::{ANY, Type, TypeId};
 
 /// The spaces of the earlier cases of one match (dotty's `prevs`) and of its selector.
 pub struct Spaces {
@@ -52,7 +52,7 @@ impl Spaces {
         had_null_only: bool,
     ) -> Res<Verdict> {
         let a = &mut self.arithmetic;
-        let mut curr = a.project(t, pat)?;
+        let mut curr = if wildcard { Space::Typ(ANY, false) } else { a.project(t, pat)? };
         if let (true, Some(null)) = (wildcard, &self.null) {
             curr = Space::Or(vec![curr, null.clone()]);
         }

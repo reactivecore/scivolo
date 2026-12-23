@@ -4932,8 +4932,11 @@ fn imported_enum_value_cases_are_unreachable() {
     assert_eq!(got, [(3, 36, "Unreachable case".to_owned())]);
 }
 
+/// A warning's line, column and code.
+type Warned = (usize, usize, u16);
+
 /// The lines, columns and codes of the E029, E030 and E121 warnings of typing `text` alone.
-fn match_warnings(text: &str) -> Option<Vec<(usize, usize, u16)>> {
+fn match_warnings(text: &str) -> Option<Vec<Warned>> {
     let mut all = Vec::new();
     for code in [29, 30, 121] {
         let got = points(text, syntax::diag::Level::Warning, code)?;
@@ -4946,11 +4949,12 @@ fn match_warnings(text: &str) -> Option<Vec<(usize, usize, u16)>> {
 /// Cases the spaces of the earlier cases cover are E030 warnings and a wildcard only `null`
 /// reaches is E121, as dotty gives them (#110): `Some(_)` after `Some(true)` and `Some(false)`,
 /// a wildcard after alternatives with `null`, `null` after a wildcard, an extractor whose typed
-/// argument covers the selector's field. Two extractor patterns of a case class do not cover
-/// it, as for dotty.
+/// argument covers the selector's field, an extractor whose wildcard argument's type has no values
+/// (`tests/warn/i20121`). Two extractor patterns of a case class do not cover it, nor do the
+/// cases of a `this` selector's children named after it, as for dotty.
 #[test]
 fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
-    let cases: [(&str, &[(usize, usize, u16)]); 8] = [
+    let cases: [(&str, &[Warned]); 9] = [
         (
             "def a(x: Option[Boolean]) = x match\n  case Some(true) => 1\n  case Some(false) => 2\n  \
              case Some(_) => 3\n  case None => 4\n",
@@ -4989,6 +4993,11 @@ fn cases_covered_by_the_spaces_of_earlier_cases_are_unreachable() {
             "enum Color(rgb: Int) {\n  case Red extends Color(1)\n  case Green extends Color(2)\n  \
              final def code: Option[Int] = this match {\n    case Red => None\n    case _ => Some(rgb)\n  }\n}\n",
             &[],
+        ),
+        (
+            "sealed trait T_A[A, B]\ntype X = T_A[Byte, Byte]\ncase class CC_B[A](a: A) extends T_A[A, X]\n\
+             val v_a: T_A[X, X] = CC_B(null)\nval v_b = v_a match\n  case CC_B(_) => 0\n  case _ => 1\n",
+            &[(6, 7, 30)],
         ),
     ];
     for (text, expected) in cases {
