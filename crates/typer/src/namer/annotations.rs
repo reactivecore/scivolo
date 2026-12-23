@@ -18,6 +18,7 @@ use tasty::{Kind, SymbolId, TypeId};
 impl Typer<'_> {
     /// Records the classes of the annotations of definition `tree` on its symbol `sym` in the
     /// universe, and the annotations to type in `ctx`; a `@targetName` names `sym` at run time.
+    /// Then checks `tree` as a declaration if `await_annotations` kept it.
     pub fn add_annotations(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) {
         let (Tree::ValDef { mods, .. } | Tree::DefDef { mods, .. } | Tree::TypeDef { mods, .. }) =
             *self.ast.tree(tree)
@@ -29,6 +30,7 @@ impl Typer<'_> {
             return;
         }
         let ctx = self.annot_ctx(sym, ctx);
+        let mut native = false;
         for annot in annots {
             let annotation = self.annotation_type(annot, ctx);
             if annotation.as_ref().is_some_and(|&(t, _)| *self.u.ty(t) == tasty::Type::Error) {
@@ -40,6 +42,7 @@ impl Typer<'_> {
                 continue;
             };
             let name = self.u.full_name(class);
+            native |= name == tasty::defn::NATIVE_ANNOT;
             if !self.check_native(sym, tree, annot, &name) {
                 continue;
             }
@@ -65,6 +68,7 @@ impl Typer<'_> {
                 }
             }
         }
+        self.check_awaiting_declaration(tree, native);
     }
 
     /// The class of annotation `annot`, its type tree typed in `ctx` (dotty's

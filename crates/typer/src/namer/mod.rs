@@ -39,7 +39,7 @@ mod java_annotation_args;
 mod java_source_annotations;
 mod modifier_errors;
 mod module_vals;
-mod native_methods;
+pub(crate) mod native_methods;
 mod nested_classes;
 mod non_cyclic;
 mod opaque_cycles;

@@ -107,3 +107,27 @@ fn native_methods_have_no_body_and_belong_to_classes() {
         }
     }
 }
+
+/// A declaration is checked for its owner and modifiers unless an annotation resolves to
+/// `scala.native`, whatever its written name; a `@native` value stays abstract.
+#[test]
+fn native_declarations_are_known_by_their_resolved_annotation() {
+    let user = "package u\nclass native extends scala.annotation.StaticAnnotation\n";
+    let accepted = [
+        "import scala.native as n\nobject N { @n private def f(): Int }\n".to_owned(),
+        format!("{user}abstract class N {{ @native def f(): Int }}\n"),
+    ];
+    for code in &accepted {
+        let out = compiled("native-names", &[], code);
+        assert!(out.status.success(), "{code}\n{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let rejected = [
+        (format!("{user}object N {{ @native def f(): Int }}\n"), "only classes can have declared"),
+        ("class N { @native val x: Int }\n".to_owned(), "needs to be abstract"),
+    ];
+    for (code, why) in &rejected {
+        let out = compiled("native-names", &[], code);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && stderr.contains(why), "{code}\n{stderr}");
+    }
+}

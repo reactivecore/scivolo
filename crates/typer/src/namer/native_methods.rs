@@ -2,28 +2,31 @@
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //! Methods annotated `@native`: compiled for the JVM only, checked as dotty's `checkWellFormed`.
 
+use super::modifier_errors::Modified;
 use crate::typer::Typer;
 use crate::typer::errors::message;
+use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::ErrorMessageId::{NativeMembersMayNotHaveImplementation, TraitMayNotDefineNativeMethod};
-use tasty::SymbolId;
 use tasty::defn::NATIVE_ANNOT;
+use tasty::{Kind, SymbolId};
 
-/// The simple name of `scala.native`.
-const NATIVE: &str = "native";
+/// A declaration of a term without a body whose checks as a declaration wait for its
+/// annotations, as `@native` leaves them out.
+#[derive(Clone)]
+pub struct AwaitingAnnotations {
+    name: String,
+    kind: Kind,
+    owner: SymbolId,
+    flags: FlagSet,
+}
 
 impl Typer<'_> {
     /// Checks annotation `annot` of class `class` (a full name) on definition `tree` of `sym`; returns
     /// whether it is kept. `@native` is refused unless the JVM is the target; there, a member with
-    /// a body (E066) or of a trait (E159) is reported at its name. A declaration whose annotation
-    /// is written `native` but is another class is refused, as `written_native` left its checks
-    /// out.
+    /// a body (E066) or of a trait (E159) is reported at its name.
     pub fn check_native(&mut self, sym: SymbolId, tree: NodeId, annot: NodeId, class: &str) -> bool {
         if class != NATIVE_ANNOT {
-            if self.u.is_deferred(sym) && self.is_written_native(annot) {
-                self.unsupported_text(annot, format!("a declaration annotated with another `{NATIVE}`"));
-                return false;
-            }
             return true;
         }
         if !self.u.targets_jvm() {
@@ -42,29 +45,35 @@ impl Typer<'_> {
         true
     }
 
-    /// Whether an annotation of definition `tree` is written as a class named `native`, before
-    /// the annotations are resolved: dotty checks no declaration annotated `@native` for its owner
-    /// or its modifiers (`checkWellFormed`).
-    pub fn written_native(&self, tree: NodeId) -> bool {
+    /// Keeps declaration `tree` of term `d` without a body for `check_awaiting_declaration` if
+    /// it has annotations; returns whether it does: dotty checks no declaration annotated
+    /// `@native` for its owner or its modifiers (`checkWellFormed`).
+    pub fn await_annotations(&mut self, tree: NodeId, d: &Modified) -> bool {
+        if !d.kind.is_term() || !d.flags.is(f::DEFERRED) || d.flags.is(f::TERM_PARAM) {
+            return false;
+        }
         let (Tree::ValDef { mods, .. } | Tree::DefDef { mods, .. }) = *self.ast.tree(tree) else {
             return false;
         };
-        self.ast.items(self.ast.modifiers(mods).annotations).iter().any(|&a| self.is_written_native(a))
+        if self.ast.items(self.ast.modifiers(mods).annotations).is_empty() {
+            return false;
+        }
+        let awaiting =
+            AwaitingAnnotations { name: d.name.to_owned(), kind: d.kind, owner: d.owner, flags: d.flags };
+        self.syms.awaiting_annotations.insert(tree, awaiting);
+        true
     }
 
-    /// Whether annotation `annot` is written as a class named `native`.
-    fn is_written_native(&self, annot: NodeId) -> bool {
-        let mut t = annot;
-        while let Tree::Apply { fun: inner, .. }
-        | Tree::TypeApply { fun: inner, .. }
-        | Tree::Select { qualifier: inner, .. } = *self.ast.tree(t)
-        {
-            t = inner;
-        }
-        let Tree::New { tpt } = *self.ast.tree(t) else { return false };
-        match *self.ast.tree(tpt) {
-            Tree::Ident { name } | Tree::Select { name, .. } => self.text(name.name) == NATIVE,
-            _ => false,
+    /// Checks declaration `tree` kept by `await_annotations` as `check_declared_modifiers` does,
+    /// unless one of its annotations is `@native`.
+    pub fn check_awaiting_declaration(&mut self, tree: NodeId, native: bool) {
+        let Some(d) = self.syms.awaiting_annotations.remove(&tree) else { return };
+        if !native {
+            let at = self.ast.span(tree).focus();
+            self.check_declared_modifiers(
+                at,
+                &Modified { name: &d.name, kind: d.kind, owner: d.owner, flags: d.flags },
+            );
         }
     }
 }

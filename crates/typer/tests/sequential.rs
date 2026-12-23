@@ -1075,10 +1075,6 @@ fn constructs_diverging_from_dotty_are_refused() {
         ("object N { @native def f(): Int = 1 }", "annotation @scala.native"),
         ("class Nv { @native def f(): Int }", "annotation @scala.native"),
         ("object Nw { @native def f(): Int }", "annotation @scala.native"),
-        (
-            "object Nx { class native extends scala.annotation.StaticAnnotation; @native def f(): Int }",
-            "a declaration annotated with another `native`",
-        ),
         ("object Lv { def f() = { var x: Int = _; x } }", "`_` other than as a variable field's value"),
         (
             "class Fi(i: java.io.InputStream) extends java.io.FilterInputStream(i) { def d(): Unit = in = null }",
