@@ -19,6 +19,7 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | [circe](https://github.com/circe/circe) | [v0.14.17](../tests/projects/circe) | 9 of 14 | 66 of 66 | 14 of 14 | 2161 of 2161 |
 | [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 1 of 2 | 4 of 4 | 2 of 2 | 320 of 320 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
+| [Monocle](https://github.com/optics-dev/Monocle) | [v3.3.0](../tests/projects/monocle) | 7 of 7 | 1905 of 1905 | 7 of 7 | 1905 of 1905 |
 | [native-io](https://github.com/reactivecore/native-io) | [v0.1.0](../tests/projects/native-io) | 14 of 14 | 1016 of 1016 | 14 of 14 | 1016 of 1016 |
 | [Ox](https://github.com/softwaremill/ox) | [v1.1.1](../tests/projects/ox) | 8 of 8 | 1029 of 1029 | 8 of 8 | 1029 of 1029 |
 | [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 9 of 9 | 1794 of 1795, not in CI | 9 of 9 | 1794 of 1795 |

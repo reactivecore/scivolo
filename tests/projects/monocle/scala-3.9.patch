@@ -1,0 +1,35 @@
+Compiles with Scala 3.9.0, the version our compiler has; the project builds with 2.13 by default and
+with 3.3.3 for Scala 3. `-source:3.3` accepts arguments of context bounds without `using`; it
+replaces `-source:3.0-migration`, which the module `core` leaves out.
+
+diff --git a/build.sbt b/build.sbt
+index a50cb18..44ad771 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -19,7 +19,7 @@ inThisBuild(
+         Developer(username, fullName, s"@$username", url(s"https://github.com/$username"))
+       },
+     run / fork              := true,
+-    scalaVersion            := scala2Version,
++    scalaVersion            := scala3Version,
+     crossScalaVersions      := Seq(scala2Version, scala3Version),
+     tlSonatypeUseLegacyHost := false,
+     tlCiScalafmtCheck       := true,
+@@ -52,7 +52,7 @@ lazy val buildSettings = Seq(
+   scalacOptions ++= {
+     if (tlIsScala3.value)
+       Seq(
+-        "-source:3.0-migration",
++        "-source:3.3",
+         "-Ykind-projector",
+         "-language:implicitConversions,higherKinds,postfixOps",
+         "-Wunused:all"
+@@ -97,7 +97,7 @@ lazy val buildSettings = Seq(
+
+ lazy val catsVersion   = "2.12.0"
+ lazy val scala2Version = "2.13.14"
+-lazy val scala3Version = "3.3.3"
++lazy val scala3Version = "3.9.0"
+
+ lazy val cats              = Def.setting("org.typelevel" %%% "cats-core" % catsVersion)
+ lazy val catsFree          = Def.setting("org.typelevel" %%% "cats-free" % catsVersion)
