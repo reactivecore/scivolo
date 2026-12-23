@@ -1,0 +1,8 @@
+module	state	passed	failed	ignored	failing tests
+chimneyEngineTestExtension	ok	0	0	0	
+chimney	ok	1257	0	4	
+chimneyChimneyExtensionTest	ok	5	0	0	
+chimneyCats	ok	312	0	0	
+chimneyJavaCollections	ok	70	0	0	
+chimneyMacroSettingsTest	ok	3	0	0	
+chimneyProtobufs	ok	39	0	0	
