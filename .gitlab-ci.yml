@@ -636,7 +636,7 @@ projects:linux:
       allow_failure: true
   parallel:
     matrix:
-      - PROJECT: [cats, cats-effect, chimney, circe, doobie, kreuzberg, monocle, native-io, ox, pekko, play-json, scalacheck, scodec, scopt, sttp, tapir, usql]
+      - PROJECT: [cats, cats-effect, chimney, circe, doobie, jsoniter-scala, kreuzberg, monocle, native-io, ox, pekko, play-json, scalacheck, scodec, scopt, sttp, tapir, usql]
   services:
     - name: postgres:15
       alias: postgres

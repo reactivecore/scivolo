@@ -1,0 +1,8 @@
+title = "jsoniter-scala"
+repository = "https://github.com/plokhotnyuk/jsoniter-scala"
+tag = "v2.45.0"
+commit = "458eb4e64a739b9c3e8c907b8c1c304361ded0c3"
+jdk = 17
+# The sbt projects on Scala 3.9 and the JVM; the next tests need Scala 3.10.
+# Refused: the tests of `jsoniter-scala-macrosJVM` (#1334).
+modules = ["jsoniter-scala-coreJVM", "jsoniter-scala-macrosJVM", "jsoniter-scala-circeJVM"]
