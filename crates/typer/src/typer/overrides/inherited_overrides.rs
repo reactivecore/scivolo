@@ -18,13 +18,20 @@ impl OverrideChecks {
     /// whose overriding member overrides a final member, inherits in conflict, overrides by
     /// accident, is of another kind, as a `def` implementing a `val`, or has an incompatible type,
     /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`; whether
-    /// it noted one.
+    /// it noted one. Warns at the class of the first other pair whose overridden member has
+    /// `@deprecatedOverriding`; later ones at the same place are hidden, as by dotty's reporter.
     pub fn inherited_overrides(&self, t: &mut Typer<'_>) -> bool {
-        let mut reported = false;
+        let (mut reported, mut deprecation_warned) = (false, false);
         for (d, m) in self.inherited_pairs(t) {
             if let Some(reason) = self.inherited_error(t, d, m) {
                 report_override_error(t, self.site, (d, m), self.span, &reason);
                 reported = true;
+            } else if !reported
+                && !deprecation_warned
+                && t.u.info_matches(self.site, d, m)
+                && t.u.parameters_agree(self.site, d, m)
+            {
+                deprecation_warned = self.check_deprecated_overriding(t, d, m);
             }
         }
         reported

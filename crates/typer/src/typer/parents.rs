@@ -119,6 +119,7 @@ impl Typer<'_> {
                 if !self.check_parent((cls, tree), p, tpe, &types) {
                     continue;
                 }
+                self.check_adhoc_extension(cls, c, self.ast.span(p), ctx);
                 if matches!(self.ast.tree(p), Tree::Apply { .. }) && self.u.is_trait(cls) {
                     let (cls, c) = (self.syms.described(self.u, cls), self.syms.described(self.u, c));
                     let text = format!("{cls} may not call constructor of {c}");

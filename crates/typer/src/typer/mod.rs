@@ -130,6 +130,7 @@ mod gadt_register;
 mod generic_arrays;
 mod harden_unions;
 mod harmonize;
+mod hidden_extensions;
 mod ident_hint;
 mod idents;
 mod implicit_suppliers;

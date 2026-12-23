@@ -17,7 +17,10 @@ impl Typer<'_> {
     pub fn check_looping_implicits(&mut self, root: TNodeId) {
         let mut defs = Vec::new();
         let mut enter = |tpd: &mut tpd::Tpd, n: TNodeId, _: SymbolId| {
-            if let T::ValDef { rhs: Some(rhs), .. } | T::DefDef { rhs: Some(rhs), .. } = *tpd.tree(n) {
+            let written = tpd.span(n).is_source_derived();
+            if let T::ValDef { rhs: Some(rhs), .. } | T::DefDef { rhs: Some(rhs), .. } = *tpd.tree(n)
+                && written
+            {
                 defs.extend(tpd.sym(n).map(|s| (s, rhs)));
             }
             Walk::Children
@@ -27,7 +30,7 @@ impl Typer<'_> {
         for (sym, rhs) in defs {
             if self.may_loop(sym) && self.calls_itself(sym, rhs) {
                 let span = self.tpd.span(rhs);
-                if span.exists() && span.is_source_derived() {
+                if span.exists() {
                     self.diags.warning_at(
                         span.start(),
                         span.end(),

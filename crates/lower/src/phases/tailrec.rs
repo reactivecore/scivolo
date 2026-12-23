@@ -7,6 +7,7 @@
 //! and classes nested in them read and capture by value; `transform` makes the members loops
 //! after `lambda_lift` and erasure.
 
+use super::infinite_recursion;
 use super::lazy_trees::{block, local, return_, val_def};
 use super::local_free::{enclosing_class, is_term};
 use super::tail_calls::TailCalls;
@@ -142,6 +143,8 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mod
     }
     let Some(label) = calls.label else { return Vec::new() };
     substitute(l, rhs, &calls);
+    let vars: Vec<SymbolId> = calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var).collect();
+    infinite_recursion::check(l, stat, rhs, label, &vars);
     let mut defs = Vec::new();
     if let Some(v) = calls.this_var {
         let this = l.this(class, Span::NONE);
@@ -163,7 +166,7 @@ fn rewrite(l: &mut Lower, stat: TNodeId, class: SymbolId, m: SymbolId, mode: Mod
     l.tpd.mark(looped, Mark::EndlessLoop);
     let rhs = block(l, &defs, looped);
     l.tpd.get_mut(stat).tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };
-    calls.vars.iter().map(|&(_, v)| v).chain(calls.this_var).collect()
+    vars
 }
 
 impl TailCalls {

@@ -88,26 +88,29 @@ impl OverrideChecks {
         Ok(t.overrides_other_nullary(self.cls, d, m).then(|| INCOMPATIBLE.into()))
     }
 
-    /// Warns at member `d` of the class that it overrides `m`, which has `@deprecatedOverriding`,
-    /// unless the class or an owner is deprecated (dotty's `overrideDeprecation`).
-    fn check_deprecated_overriding(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) {
-        let Some((message, since)) = deprecated_overriding(t.u, m) else { return };
+    /// Warns that member `d` overrides `m`, which has `@deprecatedOverriding`, unless the class or
+    /// an owner is deprecated: at `d` if the class declares it, else at the class with `d`'s owner
+    /// shown, as `object E extends B, D` where `D.f` overrides `B.f` (dotty's
+    /// `overrideDeprecation`). Returns whether it warned.
+    pub fn check_deprecated_overriding(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+        let Some((message, since)) = deprecated_overriding(t.u, m) else { return false };
         if skip(t.u, d, self.cls) {
-            return;
+            return false;
         }
+        let own = t.u.symbol(d).owner == Some(self.cls);
         let message = match message.is_empty() {
-            true => format!(
-                "{}{} should be removed or renamed.",
-                t.syms.described(t.u, d),
-                of_type(t, self.site, d)
-            ),
+            true => {
+                let shown = if own { t.syms.described(t.u, d) } else { located(t, d) };
+                format!("{shown}{} should be removed or renamed.", of_type(t, self.site, d))
+            }
             false => message,
         };
         let since = if since.is_empty() { since } else { format!(" since {since}") };
         let other = format!("{}{}", located(t, m), of_type(t, self.site, m));
         let text = format!("overriding {other} is deprecated{since};\n  {message}");
-        let span = definition_span(t, d).unwrap_or(self.span);
+        let span = if own { definition_span(t, d).unwrap_or(self.span) } else { self.span };
         warn(t, span, text, t.u.full_name(m));
+        true
     }
 
     /// Reports at the class that inherited concrete member `m` may not implement `d`, the abstract

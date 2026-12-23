@@ -43,6 +43,8 @@ impl Features {
     pub const STRICT_EQUALITY_PATTERN_MATCHING: Features = Features(1 << 18);
     /// Silences the feature warnings on implicit conversions.
     pub const IMPLICIT_CONVERSIONS: Features = Features(1 << 19);
+    /// Silences the feature warnings on extending a class that is not `open` in another file.
+    pub const ADHOC_EXTENSIONS: Features = Features(1 << 20);
 
     /// The feature a `-language:` option or `import scala.language.` path names.
     pub fn named(name: &str) -> Option<Features> {
@@ -69,6 +71,7 @@ impl Features {
             "experimental.packageObjectValues" => Features::PACKAGE_OBJECT_VALUES,
             nme::STRICT_EQUALITY_PATTERN_MATCHING => Features::STRICT_EQUALITY_PATTERN_MATCHING,
             nme::IMPLICIT_CONVERSIONS => Features::IMPLICIT_CONVERSIONS,
+            nme::ADHOC_EXTENSIONS => Features::ADHOC_EXTENSIONS,
             _ => return None,
         })
     }
