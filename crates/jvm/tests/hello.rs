@@ -3013,3 +3013,10 @@ fn classes_of_one_binary_name_are_refused() {
         assert!(!compiled.status.success() && stderr.matches(message).count() == 1, "{stderr}");
     }
 }
+
+/// A clause selecting an alias refinement with a wildcard body of its first parameter,
+/// `(t: T4 { type F[x] = Map[x, ?] })(x: t.F[Int])`, takes `Map[Int, ?]` (#1328).
+#[test]
+fn clauses_selecting_wildcard_alias_refinements_take_the_alias() {
+    runs_on_the_jvm("onerunrefinementaliases", "onerunrefinementaliases");
+}

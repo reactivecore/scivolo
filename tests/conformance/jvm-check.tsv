@@ -295,7 +295,8 @@ jvm/notgivensingletons	same
 jvm/nothingcaptures	same		
 jvm/nothingconstructors	same		
 jvm/nullsingletoncasts	same		
-jvm/objects	same		
+jvm/objects	same
+jvm/onerunrefinementaliases	same
 jvm/opaquegivens	same		
 jvm/opaqueinlinematch	same		
 jvm/opaqueunions	same		
@@ -353,7 +354,8 @@ jvm/refinedselfbounds	same
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedviews	same		
-jvm/refinementprojections	same		
+jvm/refinementaliases	scalac failed		compiles against its lib
+jvm/refinementprojections	same
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
 jvm/refused	ours failed		a refusal test
