@@ -85,14 +85,26 @@ impl Typer<'_> {
         }
     }
 
-    /// The applied types and match types among the parts of `tpe`.
+    /// The applied types and match types among the parts of `tpe`, outermost first; a match type
+    /// that reduces is followed by the parts of its reduction instead of its own, as dotty
+    /// reduces it before it could reach a later case.
     fn applied_parts(&mut self, tpe: TypeId) -> Vec<TypeId> {
-        let mut parts = Vec::new();
-        self.u.for_each_part(tpe, &mut |u, x| {
-            if matches!(u.ty(x), Type::Applied(..) | Type::Match { .. }) {
+        let (mut parts, mut todo) = (Vec::new(), vec![tpe]);
+        while let Some(x) = todo.pop() {
+            let kind = self.u.ty(x);
+            let is_match = matches!(kind, Type::Match { .. });
+            if is_match || matches!(kind, Type::Applied(..)) {
                 parts.push(x);
             }
-        });
+            let reduced = if is_match { self.u.try_normalize(x).filter(|&r| r != x) } else { None };
+            if let Some(reduced) = reduced {
+                todo.push(reduced);
+                continue;
+            }
+            let start = todo.len();
+            todo.extend(self.u.parts(x));
+            todo[start..].reverse();
+        }
         parts
     }
 

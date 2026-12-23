@@ -145,6 +145,31 @@ def viaStuck(g: Gen[String]): Unit =
     assert_eq!(positioned(field), [format!("12:6 {}", no_match("String"))]);
 }
 
+/// No E184 for a match type in a case of a match type that reduces to an earlier case, inside a
+/// match type that does not reduce (#1309, dotty's tests/pos/10747-onnxmin.scala).
+#[test]
+fn match_types_in_cases_a_reduction_skips_do_not_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let skipped = "sealed trait Shape
+final case class #:[+H <: Int, +T <: Shape](head: H, tail: T) extends Shape
+sealed trait SNil extends Shape
+sealed trait INil
+final case class Cons(i: Int)
+type Has[I] <: Boolean = I match
+  case 0 => true
+type Loop[First <: Shape, Second <: Shape, Axis, I] <: Shape = First match
+  case head #: tail => Has[I] match
+    case true => Second match
+      case h #: t => head #: tail
+      case SNil => Axis match
+        case INil => SNil
+def concat: Loop[Int #: Shape, Int #: Shape, Cons, Int & Singleton] = ???
+";
+    assert_eq!(positioned(skipped), Vec::<String>::new());
+}
+
 #[test]
 fn wconf_acts_on_warnings_by_code_category_and_message() {
     if universe().is_none() {
