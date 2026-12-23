@@ -152,9 +152,9 @@ impl Unpickler<'_> {
     }
 
     /// Determines whether member `member` at `id` can be left out of its owner with only its
-    /// calls refused: not a value initialized with its owner (`val r = new SecureRandom`), not a
+    /// calls refused: not a value initialized with its owner (`val r = new KeyStore`), not a
     /// given or implicit, and not overriding a member of a base class, as
-    /// `override def make(): SecureRandom` does `def make(): Object`.
+    /// `override def make(): KeyStore` does `def make(): Object`.
     fn is_separable(&mut self, id: NodeId, member: SymbolId) -> bool {
         let flags = self.u.symbol(member).flags;
         let initialized =
