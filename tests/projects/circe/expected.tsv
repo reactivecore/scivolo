@@ -1,0 +1,15 @@
+module	state	passed	failed	ignored	failing tests
+numbersTestingJVM	ok	0	0	0	
+numbersJVM	ok	32	0	0	
+coreJVM	ok	0	0	0	
+jawnJVM	ok	4	0	0	
+parserJVM	ok	0	0	0	
+testingJVM	ok	0	0	0	
+testsJVM	refused	0	0	0	
+genericJVM	tests refused	0	0	0	
+literalJVM	tests refused	0	0	0	
+scodecJVM	tests refused	0	0	0	
+pointerJVM	ok	21	0	0	
+pointerLiteralJVM	ok	9	0	0	
+hygieneJVM	ok	0	0	0	
+extrasJVM	tests refused	0	0	0	

@@ -16,6 +16,7 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 |---|---|---:|---:|---:|---:|
 | [Cats](https://github.com/typelevel/cats) | [v2.13.0](../tests/projects/cats) | 11 of 11 | 17989 of 17989 | 11 of 11 | 17989 of 17989 |
 | [Chimney](https://github.com/scalalandio/chimney) | [2.1.3](../tests/projects/chimney) | 0 of 7 | 1613 of 1613 | 7 of 7 | 1686 of 1686 |
+| [circe](https://github.com/circe/circe) | [v0.14.17](../tests/projects/circe) | 9 of 14 | 66 of 66 | 14 of 14 | 2161 of 2161 |
 | [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 1 of 2 | 4 of 4 | 2 of 2 | 320 of 320 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
 | [native-io](https://github.com/reactivecore/native-io) | [v0.1.0](../tests/projects/native-io) | 14 of 14 | 1016 of 1016 | 14 of 14 | 1016 of 1016 |

@@ -1,0 +1,28 @@
+Compiles with Scala 3.9.0, the version our compiler has, whose oldest Java release is 17; the project
+builds with 2.13 by default and with 3.3.8 for Scala 3. `-source:3.3` accepts arguments of context
+bounds without `using`.
+
+diff --git a/build.sbt b/build.sbt
+index 0b29d0a..5ee559e 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -3,7 +3,7 @@ import com.typesafe.tools.mima.core._
+
+ val Scala212V: String = "2.12.21"
+ val Scala213V: String = "2.13.18"
+-val Scala3V: String = "3.3.8"
++val Scala3V: String = "3.9.0"
+
+ ThisBuild / startYear := Some(2024)
+ ThisBuild / tlBaseVersion := "0.14"
+@@ -13,7 +13,9 @@ ThisBuild / tlFatalWarnings := false // we currently have a lot of warnings that
+
+ ThisBuild / organization := "io.circe"
+ ThisBuild / crossScalaVersions := List(Scala3V, Scala212V, Scala213V)
+-ThisBuild / scalaVersion := Scala213V
++ThisBuild / scalaVersion := Scala3V
++ThisBuild / tlJdkRelease := Some(17)
++ThisBuild / scalacOptions += "-source:3.3"
+
+ ThisBuild / githubWorkflowJavaVersions := Seq("8", "11", "17").map(JavaSpec.temurin)
+

@@ -1,0 +1,24 @@
+Passes orderings with `using` to the context bounds of the sorted collections, which 3.9.0 demands.
+
+diff --git a/modules/core/shared/src/main/scala/io/circe/Decoder.scala b/modules/core/shared/src/main/scala/io/circe/Decoder.scala
+index adb7711..9add191 100644
+--- a/modules/core/shared/src/main/scala/io/circe/Decoder.scala
++++ b/modules/core/shared/src/main/scala/io/circe/Decoder.scala
+@@ -1171,7 +1171,7 @@ object Decoder
+   implicit final def decodeNonEmptySet[A](implicit decodeA: Decoder[A], orderA: Order[A]): Decoder[NonEmptySet[A]] =
+     new NonEmptySeqDecoder[A, SortedSet, NonEmptySet[A]](decodeA) {
+       final protected def createBuilder(): Builder[A, SortedSet[A]] =
+-        SortedSet.newBuilder[A](Order.catsKernelOrderingForOrder(orderA))
++        SortedSet.newBuilder[A](using Order.catsKernelOrderingForOrder(orderA))
+       final protected val create: (A, SortedSet[A]) => NonEmptySet[A] =
+         (h, t) => NonEmptySet(h, t)
+     }
+@@ -1186,7 +1186,7 @@ object Decoder
+   ): Decoder[NonEmptyMap[K, V]] =
+     new MapDecoder[K, V, SortedMap](decodeK, decodeV) {
+       final protected def createBuilder(): Builder[(K, V), SortedMap[K, V]] =
+-        SortedMap.newBuilder[K, V](Order.catsKernelOrderingForOrder(orderK))
++        SortedMap.newBuilder[K, V](using Order.catsKernelOrderingForOrder(orderK))
+     }.emap { map =>
+       NonEmptyMap.fromMap(map).toRight("NonEmptyMap: expected a non-empty JSON object")
+     }
