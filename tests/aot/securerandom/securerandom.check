@@ -1,0 +1,7 @@
+36 4 true
+NativePRNG true
+true
+5 0 true
+NativePRNGBlocking
+sha1prng
+NoSuch SecureRandom not available
