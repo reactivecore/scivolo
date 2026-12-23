@@ -255,53 +255,57 @@ impl Syms {
     }
 }
 
+/// The dotty flags pickled as one TASTy modifier each, of terms and types.
+const COMMON_TAGS: [(FlagSet, u8); 20] = [
+    (f::PRIVATE, t::PRIVATE),
+    (f::PROTECTED, t::PROTECTED),
+    (f::CASE, t::CASE),
+    (f::OVERRIDE, t::OVERRIDE),
+    (f::INLINE, t::INLINE),
+    (f::MACRO, t::MACRO),
+    (f::JAVA_STATIC, t::STATIC),
+    (f::MODULE, t::OBJECT),
+    (f::ENUM, t::ENUM),
+    (f::LOCAL, t::LOCAL),
+    (f::SYNTHETIC, t::SYNTHETIC),
+    (f::ARTIFACT, t::ARTIFACT),
+    (f::TRANSPARENT, t::TRANSPARENT),
+    (f::INFIX, t::INFIX),
+    (f::INVISIBLE, t::INVISIBLE),
+    (f::ERASED, t::ERASED),
+    (f::EXPORTED, t::EXPORTED),
+    (f::GIVEN, t::GIVEN),
+    (f::IMPLICIT, t::IMPLICIT),
+    (f::TRACKED, t::TRACKED),
+];
+/// The dotty flags pickled as one TASTy modifier each, of terms only.
+const TERM_TAGS: [(FlagSet, u8); 7] = [
+    (f::MUTABLE, t::MUTABLE),
+    (f::ACCESSOR, t::FIELDaccessor),
+    (f::CASE_ACCESSOR, t::CASEaccessor),
+    (f::HAS_DEFAULT, t::HASDEFAULT),
+    (f::EXTENSION_METHOD, t::EXTENSION),
+    (f::PARAM_ACCESSOR, t::PARAMsetter),
+    (f::SUPER_PARAM_ALIAS, t::PARAMalias),
+];
+/// The dotty flags pickled as one TASTy modifier each, of types only.
+const TYPE_TAGS: [(FlagSet, u8); 8] = [
+    (f::SEALED, t::SEALED),
+    (f::ABSTRACT, t::ABSTRACT),
+    (f::TRAIT, t::TRAIT),
+    (f::COVARIANT, t::COVARIANT),
+    (f::CONTRAVARIANT, t::CONTRAVARIANT),
+    (f::OPAQUE, t::OPAQUE),
+    (f::OPEN, t::OPEN),
+    (f::INTO, t::INTO),
+];
+
 /// The TASTy modifiers `TreePickler.pickleFlags` writes for dotty flags `flags`.
 pub fn pickled(flags: FlagSet, is_term: bool) -> Flags {
-    let common = [
-        (f::PRIVATE, t::PRIVATE),
-        (f::PROTECTED, t::PROTECTED),
-        (f::CASE, t::CASE),
-        (f::OVERRIDE, t::OVERRIDE),
-        (f::INLINE, t::INLINE),
-        (f::MACRO, t::MACRO),
-        (f::JAVA_STATIC, t::STATIC),
-        (f::MODULE, t::OBJECT),
-        (f::ENUM, t::ENUM),
-        (f::LOCAL, t::LOCAL),
-        (f::SYNTHETIC, t::SYNTHETIC),
-        (f::ARTIFACT, t::ARTIFACT),
-        (f::TRANSPARENT, t::TRANSPARENT),
-        (f::INFIX, t::INFIX),
-        (f::INVISIBLE, t::INVISIBLE),
-        (f::ERASED, t::ERASED),
-        (f::EXPORTED, t::EXPORTED),
-        (f::GIVEN, t::GIVEN),
-        (f::IMPLICIT, t::IMPLICIT),
-        (f::TRACKED, t::TRACKED),
-    ];
-    let terms = [
-        (f::MUTABLE, t::MUTABLE),
-        (f::ACCESSOR, t::FIELDaccessor),
-        (f::CASE_ACCESSOR, t::CASEaccessor),
-        (f::HAS_DEFAULT, t::HASDEFAULT),
-        (f::EXTENSION_METHOD, t::EXTENSION),
-        (f::PARAM_ACCESSOR, t::PARAMsetter),
-        (f::SUPER_PARAM_ALIAS, t::PARAMalias),
-    ];
-    let types = [
-        (f::SEALED, t::SEALED),
-        (f::ABSTRACT, t::ABSTRACT),
-        (f::TRAIT, t::TRAIT),
-        (f::COVARIANT, t::COVARIANT),
-        (f::CONTRAVARIANT, t::CONTRAVARIANT),
-        (f::OPAQUE, t::OPAQUE),
-        (f::OPEN, t::OPEN),
-        (f::INTO, t::INTO),
-    ];
     let flags = if is_term { flags.to_term_flags() } else { flags.to_type_flags() };
     let mut out = Flags::default();
-    let kind_specific: &[(FlagSet, u8)] = if is_term { &terms } else { &types };
-    for &(flag, tag) in common.iter().chain(kind_specific) {
+    let kind_specific: &[(FlagSet, u8)] = if is_term { &TERM_TAGS } else { &TYPE_TAGS };
+    for &(flag, tag) in COMMON_TAGS.iter().chain(kind_specific) {
         if flags.is(flag) {
             out = out.with(tag);
         }
@@ -320,6 +324,34 @@ pub fn pickled(flags: FlagSet, is_term: bool) -> Flags {
         if flags.is_all_of(f::METHOD.or(f::STABLE_REALIZABLE)) {
             out = out.with(t::STABLE);
         }
+    }
+    out
+}
+
+/// Determines the dotty flags of symbol `s` read from TASTy, as `pickled` writes them: its
+/// modifiers, `METHOD` for a method and `DEFERRED` for an abstract member.
+pub fn unpickled(u: &Universe, s: SymbolId) -> FlagSet {
+    let sym = u.symbol(s);
+    let is_term = sym.kind.is_term();
+    let kind_specific: &[(FlagSet, u8)] = if is_term { &TERM_TAGS } else { &TYPE_TAGS };
+    let mut out = FlagSet::default();
+    for &(flag, tag) in COMMON_TAGS.iter().chain(kind_specific) {
+        if sym.flags.has(tag) {
+            out = out.or(flag);
+        }
+    }
+    let marks = [(t::FINAL, f::FINAL), (t::LAZY, f::LAZY)];
+    for (_, flag) in marks.into_iter().filter(|&(tag, _)| sym.flags.has(tag)) {
+        out = out.or(flag);
+    }
+    if is_term && sym.flags.has(t::ABSTRACT) && sym.flags.has(t::OVERRIDE) {
+        out = out.or(f::ABS_OVERRIDE);
+    }
+    if sym.kind == Kind::Def {
+        out = out.or(f::METHOD);
+    }
+    if u.is_deferred(s) {
+        out = out.or(f::DEFERRED);
     }
     out
 }

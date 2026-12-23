@@ -3956,6 +3956,35 @@ fn local_classes_of_inline_expansions_clashing_after_erasure_are_e120_errors() {
     check(&[], &[&format!("{lib}object T:\n  val a = plain(2)\n")]);
 }
 
+/// A member of an anonymous class of an inline method that, once its type parameter is bound,
+/// overrides a final member or one without `override` is E164 at the call, as dotty reports it;
+/// one that overrides with `override` beside one that overrides nothing is accepted (#1331).
+#[test]
+fn local_classes_of_inline_expansions_overriding_wrongly_are_e164_errors() {
+    let program = "abstract class Fin { final def f(x: Int): String = \"Fin\" }
+trait Foo { def f(x: Int): String = \"Foo\" }
+inline def fin[V](v: V): String =
+  val o: Fin = new Fin { def f(x: V): String = \"V\" }
+  o.f(1)
+inline def over[V](v: V): String =
+  val o: Foo = new Foo { def f(x: V): String = \"V\" }
+  o.f(1)
+object T:
+  val a = fin(2)
+  val b = over(3)
+";
+    check_codes(&[(program, &[(164, "(2)"), (164, "(3)")])]);
+    let correct = "trait Foo { def f(x: Int): String = \"Foo\" }
+inline def over[V](v: V): String =
+  val o: Foo = new Foo { override def f(x: Int): String = \"I\"; def f(x: V, y: Int): String = \"V\" }
+  o.f(1)
+object T:
+  val a = over(2)
+  val b = over(\"s\")
+";
+    check(&[], &[correct]);
+}
+
 #[test]
 fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     if universe().is_none() {
