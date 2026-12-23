@@ -426,6 +426,7 @@ object O {
   def a(x: Any) = x.isInstanceOf[List[String]]
   def b(x: Any) = (x: @unchecked).isInstanceOf[List[String]]
   def foo[T](x: C[T]) = x match { case _: D[T] => 1; case _: C[Int] => 2 }
+  def again(from: Iterator[Int]): Boolean = from.isInstanceOf[Iterable[?]]
 }
 ";
     let warned = |what: &str, why: &str| {
