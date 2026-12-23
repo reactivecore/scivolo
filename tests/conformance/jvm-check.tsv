@@ -152,7 +152,7 @@ jvm/inlinegivens	same
 jvm/inlinematchalias	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
-jvm/inlinequotepatterns	same		
+jvm/inlinequotepatterns	differ	Macros$.class	numbers in the names of the givens of type variables in a pickled quote pattern inlined twice (case 1)
 jvm/inlinevals	same		
 jvm/inlinevarargaccessors	same		
 jvm/innerdependentresults	differ	Test$.class	#1032

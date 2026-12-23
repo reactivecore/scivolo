@@ -2,3 +2,11 @@ one
 int 1
 length of "ab"
 other true
+(x,1)
+no pair
+scala.Int scala.Int inner 2 | scala.Boolean java.lang.String inner "s"
+no pair | java.lang.String scala.Char inner 'c'
+not scala.Predef.String
+is scala.Predef.String
+direct pos 2, inline pos 2
+direct other, inline other
