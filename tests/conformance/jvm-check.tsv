@@ -337,7 +337,7 @@ jvm/privateobjects	same
 jvm/privateopaques	same		
 jvm/privateselfnames	same		
 jvm/privatestatics	same		
-jvm/protectedselfinline	same
+jvm/protectedselfinline	same		
 jvm/qualifiedprivate	scalac failed		compiles against its lib
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
