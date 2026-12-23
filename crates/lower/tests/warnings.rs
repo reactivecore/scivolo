@@ -219,7 +219,10 @@ object E2 extends D2
 trait T { @deprecatedOverriding def g: Int }
 trait U { def g: Int = 3 }
 object E4 extends T, U
+object E5 extends B, D { @deprecated def old = 1; def k = old }
 ";
+    let f = "- overriding method f in class B of type => Int is deprecated;
+  method f in trait D of type => Int should be removed or renamed.";
     let warnings = [
         "- overriding method f in class B of type => Int is deprecated;
   method f in trait D of type => Int should be removed or renamed.",
@@ -227,6 +230,8 @@ object E4 extends T, U
   method h of type => Int should be removed or renamed.",
         "- overriding method g in trait T of type => Int is deprecated;
   method g in trait U of type => Int should be removed or renamed.",
+        f,
+        "- method old in object E5 is deprecated",
     ];
     assert_eq!(shown(&["-deprecation"], text).0, warnings);
 }
@@ -268,6 +273,22 @@ why the feature should be explicitly enabled.";
     let enabled = ["-source", "future", "-feature", "-language:adhocExtensions"];
     assert_eq!(shown_files(&enabled, &[a, b]), Vec::<String>::new());
     assert_eq!(shown_files(&["-feature"], &[a, b]), Vec::<String>::new());
+}
+
+#[test]
+fn ad_hoc_extensions_of_qualified_classes_warn_at_the_start_of_the_parent() {
+    if universe().is_none() {
+        return;
+    }
+    let options = lower::Options::checked(&["-source", "future", "-feature"]).unwrap();
+    let a = SourceFile::new("a.scala", "package adhoc\nobject H { class I }\n");
+    let b = SourceFile::new("b.scala", "package adhoc\nclass B extends adhoc.H.I\n");
+    let sources = [a, b];
+    let compiled = lower::compile_sources(&mut universe().unwrap(), &sources, options.config, None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
+    let shown = options.shown_warnings(diags, &sources);
+    let at: Vec<_> = shown.items.iter().map(|d| (d.offset, d.start)).collect();
+    assert!(matches!(&at[..], [(Some(point), start)] if point == start), "{at:?}");
 }
 
 #[test]
@@ -321,6 +342,28 @@ object N1:
         hidden("length", "S"),
     ];
     assert_eq!(shown(&[], text).0, expected);
+}
+
+#[test]
+fn extension_methods_on_singleton_receivers_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "class C { def f(x: Int): Int = x }
+object O { def f(x: Int): Int = x }
+val c: C = C()
+trait S { self: C => extension (s: this.type) def f(x: Int): Int = 0 }
+object X1 { extension (o: O.type) def f(x: Int): Int = 0 }
+object X2 { extension (o: c.type) def f(x: Int): Int = 0 }
+object X3 { extension (o: 1) def +(x: Int): Int = 0 }
+object X4 { extension (o: O.type) def f(x: String): Int = 0 }
+";
+    let shown: Vec<String> =
+        shown(&[], text).0.iter().map(|w| w.split_once('\n').map_or(w.clone(), |(l, _)| l.into())).collect();
+    let hidden = |name: &str, receiver: &str| {
+        format!("E194 Extension method {name} will never be selected from type {receiver}")
+    };
+    assert_eq!(shown, [hidden("f", "O$"), hidden("f", "C"), hidden("+", "Int")]);
 }
 
 #[test]

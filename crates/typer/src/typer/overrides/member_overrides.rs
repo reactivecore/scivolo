@@ -89,8 +89,8 @@ impl OverrideChecks {
     }
 
     /// Warns that member `d` overrides `m`, which has `@deprecatedOverriding`, unless the class or
-    /// an owner is deprecated: at `d` if the class declares it, else at the class with `d`'s owner
-    /// shown, as `object E extends B, D` where `D.f` overrides `B.f` (dotty's
+    /// an owner is deprecated: at `d` if the class declares it, else at the class's name with `d`'s
+    /// owner shown, as `object E extends B, D` where `D.f` overrides `B.f` (dotty's
     /// `overrideDeprecation`). Returns whether it warned.
     pub fn check_deprecated_overriding(&self, t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
         let Some((message, since)) = deprecated_overriding(t.u, m) else { return false };
@@ -108,7 +108,7 @@ impl OverrideChecks {
         let since = if since.is_empty() { since } else { format!(" since {since}") };
         let other = format!("{}{}", located(t, m), of_type(t, self.site, m));
         let text = format!("overriding {other} is deprecated{since};\n  {message}");
-        let span = if own { definition_span(t, d).unwrap_or(self.span) } else { self.span };
+        let span = if own { definition_span(t, d).unwrap_or(self.span) } else { self.span.focus() };
         warn(t, span, text, t.u.full_name(m));
         true
     }

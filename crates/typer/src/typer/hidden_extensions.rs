@@ -25,7 +25,8 @@ impl Typer<'_> {
     /// takes no parameters after the receiver; else one whose first parameters the extension's
     /// first explicit ones conform to, opaque where they are, or one with a leading `using`
     /// clause where the extension has none, as `extension (c: C) def equals(that: Any)` (dotty's
-    /// `checkExtensionMethods`). A receiver of another type, as an intersection, is not checked.
+    /// `checkExtensionMethods`). A receiver of an object's type is its module class's; one of another
+    /// type, as an intersection, is not checked.
     pub fn check_hidden_extension(&mut self, sym: SymbolId, span: Span) {
         let s = self.u.symbol(sym);
         if s.kind != Kind::Def
@@ -74,12 +75,15 @@ impl Typer<'_> {
         t
     }
 
-    /// The symbol of type `t`, aliases but opaque ones followed, an extension's type parameter by
-    /// its upper bound: a class, an opaque type, or an abstract type (dotty's `typeSymbol` of
-    /// `dealiasKeepOpaques`).
+    /// The symbol of type `t`, singleton types widened, aliases but opaque ones followed, an
+    /// extension's type parameter by its upper bound: a class, an opaque type, or an abstract type
+    /// (dotty's `typeSymbol` of `dealiasKeepOpaques`).
     fn receiver_symbol(&mut self, t: TypeId, params: &TypeParams, depth: u32) -> Option<SymbolId> {
         if depth > MAX_RECEIVER_DEPTH {
             return None;
+        }
+        if let Some(wide) = self.u.widen_once(t) {
+            return self.receiver_symbol(wide, params, depth + 1);
         }
         let tycon = self.u.applied(t).map_or(t, |(tycon, _)| tycon);
         match *self.u.ty(tycon) {
