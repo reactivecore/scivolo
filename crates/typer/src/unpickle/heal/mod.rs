@@ -8,7 +8,7 @@ mod evidence;
 mod quotes;
 mod used_types;
 
-pub use evidence::evidence_type;
+pub use evidence::{class_evidence, evidence_type};
 pub use quotes::Quotes;
 pub use used_types::{called, level_zero_types};
 

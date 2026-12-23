@@ -29,31 +29,10 @@ impl Healer<'_> {
         self.parameter_evidence(stat);
     }
 
-    /// Adds the implicit and given values `Type[T]` of class `c`, its inherited ones as seen
-    /// from it unless overridden, as the evidence of their types `T`; a member of a subclass
-    /// before one of its base classes (dotty's `compareOwner`).
+    /// Adds the evidence of class `c` (`class_evidence`).
     pub fn member_evidence(&mut self, c: SymbolId) {
-        let this = ref_type(self.u, None, c);
-        let this = self.u.intern_type(Type::This(this));
-        let (mut seen, mut found) = (FxHashSet::default(), Vec::new());
-        for base in self.u.linearization(c) {
-            for d in self.u.symbol(base).decls.clone() {
-                let sym = self.u.symbol(d);
-                if !matches!(sym.kind, Kind::Val | Kind::Def) || !seen.insert(sym.name.clone()) {
-                    continue;
-                }
-                if !sym.flags.has(IMPLICIT) && !sym.flags.has(GIVEN) {
-                    continue;
-                }
-                let info = self.u.info(d);
-                let info = self.u.as_seen_from(info, this, base);
-                if let Some(t) = self.tagged(info) {
-                    let path = ref_type(self.u, Some(this), d);
-                    found.push((t, path));
-                }
-            }
-        }
-        self.evidence.extend(found.into_iter().rev());
+        let found = class_evidence(self.u, self.quotes.type_class, c);
+        self.evidence.extend(found);
     }
 
     fn tagged(&mut self, info: TypeId) -> Option<TypeId> {
@@ -77,6 +56,34 @@ impl Healer<'_> {
             todo.extend(self.tpd.children(t));
         }
     }
+}
+
+/// Lists the implicit and given values `Type[T]` (`type_class`) of class `c`, its inherited ones
+/// as seen from it unless overridden, as (`TaggedType::tpe` of `T`, path from `c.this`), innermost
+/// last: a member of a subclass after one of its base classes (dotty's `compareOwner`).
+pub fn class_evidence(u: &mut Universe, type_class: SymbolId, c: SymbolId) -> Vec<(TypeId, TypeId)> {
+    let this = ref_type(u, None, c);
+    let this = u.intern_type(Type::This(this));
+    let (mut seen, mut found) = (FxHashSet::default(), Vec::new());
+    for base in u.linearization(c) {
+        for d in u.symbol(base).decls.clone() {
+            let sym = u.symbol(d);
+            if !matches!(sym.kind, Kind::Val | Kind::Def) || !seen.insert(sym.name.clone()) {
+                continue;
+            }
+            if !sym.flags.has(IMPLICIT) && !sym.flags.has(GIVEN) {
+                continue;
+            }
+            let info = u.info(d);
+            let info = u.as_seen_from(info, this, base);
+            if let Some(t) = evidence_type(u, type_class, info) {
+                let path = ref_type(u, Some(this), d);
+                found.push((t, path));
+            }
+        }
+    }
+    found.reverse();
+    found
 }
 
 /// Finds the type of level 0 `info` is the `Type` of (`type_class`), if it is one, dealiased, as

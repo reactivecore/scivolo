@@ -7,7 +7,7 @@
 use super::Inlining;
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
-use crate::unpickle::{Quotes, called, evidence_type, level_zero_types};
+use crate::unpickle::{Quotes, called, class_evidence, evidence_type, level_zero_types};
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message};
 use tasty::tags::{GIVEN, IMPLICIT};
@@ -22,7 +22,8 @@ impl Inlining<'_> {
     /// the typer, as dotty's `Staging` does after the inlining (`HealType.tryHeal`): each abstract
     /// type of level 0 a quote's body refers to (`level_zero_types`) gets as its tag the innermost
     /// implicit or given `Type` of it the expansion has in scope of the quote (parameters of a
-    /// method, values of a block, the given of a quote pattern), else the reference to a term an
+    /// method, values of a block, members of a class, the given of a quote pattern), else the
+    /// reference to a term an
     /// implicit search of its `Type` at the call finds; reports dotty's `QuotedTypeMissing`
     /// (E202) where that search finds none or another tree. The bindings of the call's parameters
     /// (an explicitly passed `Type`) are not in scope. Leaves the tags as they are in a
@@ -39,10 +40,18 @@ impl Inlining<'_> {
     /// Heals the quotes in `t` at quote level `level` with `evidence` in scope of `t`.
     fn heal_in(&mut self, t: TNodeId, level: i32, evidence: &mut Evidence, quotes: &Quotes) {
         let scope = evidence.len();
-        if matches!(self.tpd.tree(t), T::DefDef { .. } | T::Block { .. }) {
-            for c in self.tpd.children(t) {
-                self.given_evidence(c, evidence, quotes);
+        match self.tpd.tree(t) {
+            T::DefDef { .. } | T::Block { .. } => {
+                for c in self.tpd.children(t) {
+                    self.given_evidence(c, evidence, quotes);
+                }
             }
+            T::TypeDef { .. } => {
+                if let Some(c) = self.tpd.sym(t).filter(|&c| self.u.is_class(c)) {
+                    evidence.extend(class_evidence(self.u, quotes.type_class, c));
+                }
+            }
+            _ => {}
         }
         if level == 0 {
             self.heal_quote(t, evidence, quotes);

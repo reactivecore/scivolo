@@ -24,4 +24,11 @@ object Lib {
     given Type[T] = Type.of[Boolean].asInstanceOf[Type[T]]
     Type.show[List[T]]
   }
+  inline def localClass[T](using Quotes): String = {
+    class C {
+      given Type[T] = Type.of[Short].asInstanceOf[Type[T]]
+      def shown: String = Type.show[Set[T]]
+    }
+    new C().shown
+  }
 }
