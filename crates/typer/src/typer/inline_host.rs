@@ -251,9 +251,16 @@ impl Host for Typer<'_> {
         self.inlined_error_at(at, inner, msg);
     }
 
-    fn warning(&mut self, at: Span, msg: String, call: Span) {
+    fn warning(&mut self, at: Span, msg: String, call: Span, nowarn_at: Option<&[Span]>) {
         let from = self.diags.items.len();
         self.warning_at(at, msg);
+        if let (Some(spans), Some(d)) = (nowarn_at, self.diags.items.get_mut(from).filter(|d| d.offset.is_some())) {
+            if let Some(inner) = spans.first().filter(|s| s.exists()) {
+                d.logged = (inner.start(), inner.end());
+            }
+            let own = spans.iter().map(|s| s.without_inlined_call()).filter(|s| !s.is_in_other_source());
+            d.nowarn_at = Some(own.map(|s| (s.start(), s.end())).collect());
+        }
         let file = Typer::file_of(self, call);
         self.diags.mark_reported(from, ReportedAt { pass: Pass::Inlining, file });
     }

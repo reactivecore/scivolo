@@ -142,7 +142,7 @@ impl Reducer<'_, '_> {
             self.i.u.set_info(s, tpe);
         }
         self.rhs_of.insert(s, reduced);
-        let span = self.i.call_span;
+        let span = self.i.call_span();
         Ok(self.val_def(s, reduced, span))
     }
 

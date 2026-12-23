@@ -92,8 +92,12 @@ pub struct Diagnostic {
     /// Whether the error is about input ending where more was expected.
     pub incomplete: bool,
     /// The range whose offsets hide later diagnostics: `start..end`, or for one about inlined
-    /// code the position inside it.
+    /// code the position inside it, with the mark of another source for one in a library.
     pub logged: (Offset, Offset),
+    /// The ranges a `@nowarn` silences the warning by enclosing one of, if not `start..end`: for
+    /// a macro's warning about inlined code, the position inside it and the calls around it
+    /// (dotty's `inlinePosStack`).
+    pub nowarn_at: Option<Box<[(Offset, Offset)]>>,
     /// The phase of dotty that reports it.
     pub phase: Phase,
     /// Whether it reports the error of a refusal of the typer, taken back with a failed trial.
@@ -129,6 +133,18 @@ impl Diagnostic {
     pub fn moved(&mut self, to: impl Fn(Offset) -> Offset) {
         (self.start, self.end, self.offset) = (to(self.start), to(self.end), self.offset.map(&to));
         self.logged = (to(self.logged.0), to(self.logged.1));
+        if let Some(ranges) = &mut self.nowarn_at {
+            ranges.iter_mut().for_each(|r| *r = (to(r.0), to(r.1)));
+        }
+    }
+
+    /// Whether a `@nowarn` annotating range `start..end` encloses the warning.
+    pub fn in_nowarn(&self, (start, end): (Offset, Offset)) -> bool {
+        let within = |&(s, e): &(Offset, Offset)| start <= s && e <= end;
+        match &self.nowarn_at {
+            Some(ranges) => ranges.iter().any(within),
+            None => within(&(self.start, self.end)),
+        }
     }
 }
 
@@ -189,6 +205,7 @@ impl Diagnostics {
             id,
             incomplete,
             logged,
+            nowarn_at: None,
             phase,
             for_refusal,
             reported,

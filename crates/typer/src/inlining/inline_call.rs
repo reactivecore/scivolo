@@ -118,15 +118,16 @@ impl Inlining<'_> {
         if !self.transparent_only {
             self.type_this_qualifiers(call);
         }
-        let outer_call = std::mem::replace(&mut self.call_span, span);
+        self.calls.push(span);
         let outer_implicits = self.local_implicits;
         self.local_implicits |= self.defines_implicit(def);
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
         let expanding = self.enter_library_body(def);
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
         self.expanding.truncate(expanding);
-        (self.call_span, self.local_implicits, self.in_macro_result, self.after_typer) =
-            (outer_call, outer_implicits, outer_macro, outer_after_typer);
+        self.calls.pop();
+        (self.local_implicits, self.in_macro_result, self.after_typer) =
+            (outer_implicits, outer_macro, outer_after_typer);
         self.in_transparent = outer_transparent;
         self.depth -= 1;
         let expand::Expanded { bindings, expansion, this_proxied } = expanded?;
