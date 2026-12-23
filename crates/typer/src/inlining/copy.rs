@@ -81,6 +81,9 @@ impl<'a> Inlining<'a> {
             T::CaseDef { pat, .. } => {
                 let vars = self.pattern_vars(pat);
                 self.fresh_symbols(m, &vars, hook)?;
+                let givens: Vec<SymbolId> = vars.iter().filter_map(|&v| self.tpd.pattern_given(v)).collect();
+                self.fresh_symbols(m, &givens, hook)?;
+                self.copy_pattern_givens(m, &vars);
             }
             T::TypeDef { .. } if sym.is_some_and(|s| self.u.symbol(s).kind == Kind::TypeParam) => {
                 self.fresh_symbols(m, &[sym.expect("a type parameter")], hook)?;

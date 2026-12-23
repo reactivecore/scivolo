@@ -139,6 +139,8 @@ impl Inlining<'_> {
             | T::Bind { .. }
             | T::Alternative { .. }
             | T::UnApply { .. }
+            | T::QuotePattern { .. }
+            | T::SplicePattern { .. }
             | T::TypeDef { .. }
             | T::Template { .. } => {
                 let call = if let T::Inlined { call, .. } = *self.tpd.tree(t) { call } else { None };

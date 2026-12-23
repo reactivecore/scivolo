@@ -1455,4 +1455,9 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
+    program(
+        "inlinequotepatterns",
+        "inlinequotepatterns",
+        "transparent inline methods that match quote patterns, with splices and type variables (#1212)",
+    ),
 ];

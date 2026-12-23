@@ -1,8 +1,9 @@
-//! The tags of a copied quote.
+//! The tags of a copied quote and the givens of a copied quote pattern's type variables.
 
 use super::Inlining;
 use crate::tpd::TNodeId;
 use crate::tpd::TreeTypeMap;
+use tasty::SymbolId;
 
 impl Inlining<'_> {
     /// Gives `copy`, made from `t` with map `m`, the tags of `t` if it is a quote, their types and
@@ -22,6 +23,17 @@ impl Inlining<'_> {
         }
         if !mapped.is_empty() {
             self.tpd.set_quote_tags(copy, mapped);
+        }
+    }
+
+    /// Records for the copy of each quote pattern type variable among pattern variables `vars`
+    /// the copy of its given `Type[t]`, both renamed by `m`.
+    pub fn copy_pattern_givens(&mut self, m: &TreeTypeMap, vars: &[SymbolId]) {
+        for &v in vars {
+            let Some(given) = self.tpd.pattern_given(v) else { continue };
+            if let (Some(&v), Some(&given)) = (m.syms.get(&v), m.syms.get(&given)) {
+                self.tpd.set_pattern_given(v, given);
+            }
         }
     }
 }
