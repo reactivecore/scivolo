@@ -84,16 +84,18 @@ object Use:
   def f = { 1; 2 }
 ";
     let expected = [
-        "- filter needs to be a compile-time constant string",
         "E129 A pure expression does nothing in statement position",
+        "- filter needs to be a compile-time constant string",
     ];
     assert_eq!(shown(&[], not_constant).0, expected);
 }
 
-/// The warnings of compiling `text` alone, each as `line:column` and the first line of its message.
-fn positioned(u: &mut Universe, text: &str) -> Vec<String> {
+/// The warnings of compiling `text` alone, in a universe of its own, each as `line:column` and the
+/// first line of its message.
+fn positioned(text: &str) -> Vec<String> {
     let source = SourceFile::new("case.scala", text);
-    let (_, diags) = lower::compile_with(u, &source, Config::from_options(&[]), None).unwrap();
+    let compiled = lower::compile_with(&mut universe().unwrap(), &source, Config::from_options(&[]), None);
+    let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
     let at = |d: &syntax::diag::Diagnostic| {
         let before = &text[..d.start as usize];
         let column = before.len() - before.rfind('\n').map_or(0, |i| i + 1);
@@ -106,7 +108,9 @@ fn positioned(u: &mut Universe, text: &str) -> Vec<String> {
 /// match type only a reduction reaches (#792), and for a `Selectable` field of a parameter (#1302).
 #[test]
 fn match_types_matching_no_case_warn_in_parents_captures_reductions_and_fields() {
-    let Some(mut u) = universe() else { return };
+    if universe().is_none() {
+        return;
+    }
     let parents = "type M[X] = X match { case Int => String }
 class Box[T]
 class D extends Box[M[Boolean]]
@@ -114,16 +118,16 @@ val h: Tuple.Head[EmptyTuple] = ???
 ";
     let no_match = |s: &str| format!("Match type reduction failed since selector {s}");
     assert_eq!(
-        positioned(&mut u, parents),
+        positioned(parents),
         [format!("3:16 {}", no_match("Boolean")), format!("4:4 {}", no_match("EmptyTuple"))]
     );
     let ctor = "type M[X] = X match { case Int => String }\nclass Box[T]\nclass J[A](using x: Int) extends Box[M[Boolean]]\n";
-    assert_eq!(positioned(&mut u, ctor), [format!("3:7 {}", no_match("Boolean"))]);
+    assert_eq!(positioned(ctor), [format!("3:7 {}", no_match("Boolean"))]);
     let nested = "@main def Test(): Unit =
   val n: Tuple.Elem[(Int, Int), 5] = null.asInstanceOf[Tuple.Elem[(Int, Int), 5]]
   println(\"ok\")
 ";
-    assert_eq!(positioned(&mut u, nested), [format!("2:6 {}", no_match("EmptyTuple.type"))]);
+    assert_eq!(positioned(nested), [format!("2:6 {}", no_match("EmptyTuple.type"))]);
     let field = "class Gen[T](vals: Map[String, Any]) extends Selectable:
   type Wrap[X] = X match
     case Int => Long
@@ -138,7 +142,7 @@ def viaStuck(g: Gen[String]): Unit =
   val x = g.x
   println(x)
 ";
-    assert_eq!(positioned(&mut u, field), [format!("12:6 {}", no_match("String"))]);
+    assert_eq!(positioned(field), [format!("12:6 {}", no_match("String"))]);
 }
 
 #[test]
