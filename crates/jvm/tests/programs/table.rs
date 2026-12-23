@@ -1503,4 +1503,9 @@ pub const PROGRAMS: &[Program] = &[
         "erroneousfunargs",
         "typeCheckErrors lists the errors of the arguments of an erroneous function (#1291)",
     ),
+    program(
+        "valueclasslambdaowner",
+        "valueclasslambdaowner",
+        "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
+    ),
 ];
