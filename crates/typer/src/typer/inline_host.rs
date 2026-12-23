@@ -2,8 +2,9 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{OTHER_ELEMENTS, UNLISTED, summoned_expansion_failure_text, summoned_not_found_text};
-use super::{Refusal, SearchSite, Typer, errors};
+use super::implicits::{OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text};
+use super::refusal_errors::MISSING_GIVEN;
+use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector, Inlining, Lent,
@@ -155,30 +156,23 @@ impl Host for Typer<'_> {
         found.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    fn missing_summoned(
-        &mut self,
-        lent: Lent<'_>,
-        pt: TypeId,
-        (at, inner): (Span, Span),
-        site: SearchSite,
-    ) -> bool {
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let reported = catch_unwind(AssertUnwindSafe(|| {
-            let failed = summoned_expansion_failure_text(self, pt, site);
-            let unsupplied = failed.is_some() || self.summon_unsupplied(pt, site);
-            let fails = !unsupplied && self.summon_fails(pt, inner, site);
-            let listed = unsupplied || fails && self.found_note_unknown(pt, site);
-            if !listed && !(site.checked && fails) {
+            if !self.derives_nothing(ctx) {
                 return false;
             }
-            let text = failed.or_else(|| summoned_not_found_text(self, pt));
-            let text = text.or_else(|| (!listed).then(|| UNLISTED.to_owned()));
-            let Some(text) = text else { return false };
-            if listed {
-                let at = if inner.exists() { inner } else { at };
-                self.late.expansions.push(NotedText { at, text: text.clone() });
+            let known = summoned_expansion_failure_text(self, pt, ctx);
+            let known = known.or_else(|| summoned_not_found_text(self, pt));
+            match &known {
+                Some(text) => {
+                    let at = if inner.exists() { inner } else { at };
+                    self.late.expansions.push(NotedText { at, text: text.clone() });
+                }
+                None => self.unlisted_messages(),
             }
+            let text = known.unwrap_or_else(|| MISSING_GIVEN.text.to_owned());
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
         }));

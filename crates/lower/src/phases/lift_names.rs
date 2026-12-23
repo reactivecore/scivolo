@@ -134,7 +134,7 @@ pub fn name_all(l: &mut Lower, classes: &[TNodeId], named: &[Named], pending: &m
         let name = if f.is_anonymous(l) {
             fresh(l, f.sym, &name_kinds::anon_fun(&prefix(l, n.class, n.functions, n.methods, f)))
         } else {
-            fresh(l, f.sym, &l.u.symbol(f.sym).name.clone())
+            fresh(l, f.sym, &l.u.symbol(f.sym).run_name().to_owned())
         };
         l.u.rename(n.methods[i].sym, &name);
     }

@@ -127,12 +127,15 @@ fn arg(t: &mut Typer<'_>, p: TypeId, site: ArgSite, depth: usize, last: bool) ->
     if !t.is_fully_defined(p) || t.u.by_name(p).is_some() {
         return None;
     }
-    if negated_given_exists(t, p, site.negation_at, site.ctx) || t.unsuppliable(p, site.ctx.into()) {
+    let suppliers = t.suppliers_of(p, site.ctx);
+    if negated_given_exists(t, p, site.negation_at, site.ctx)
+        || suppliers.as_ref().is_some_and(|s| s.is_empty())
+    {
         let shown = t.message_text(p).filter(|s| unsplit(s.len() + SUMMON.len(), depth))?;
         let reason = format!("no implicit values were found that match type {shown}");
         return Some(Arg::Failed(failure_ident("/* missing */", &shown, reason)));
     }
-    let suppliers = t.suppliers_of(p, site.ctx.into())?;
+    let suppliers = suppliers?;
     if suppliers.convertible || suppliers.suggested || !suppliers.bounded.is_empty() {
         return None;
     }

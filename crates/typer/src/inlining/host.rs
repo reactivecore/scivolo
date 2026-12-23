@@ -8,7 +8,7 @@ use super::{
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark, SearchSite};
+use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark};
 use names::nme;
 use syntax::ast::{Span, TName};
 use syntax::diag::Level;
@@ -79,18 +79,11 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
-    /// Reports dotty's `MissingImplicitArgument` for `summonInline[pt]` that found nothing from
-    /// `site`, at `at` about inlined code at `inner`, where no implicit of its context can supply
-    /// `pt` and dotty's text is known; where each implicit that may supply `pt` fails, without
-    /// dotty's `I found:` note if it cannot be rebuilt, else only in the code of `typeChecks` with
-    /// an error `typeCheckErrors` cannot list; false where it reports nothing.
-    fn missing_summoned(
-        &mut self,
-        lent: Lent<'_>,
-        pt: TypeId,
-        at_inner: (Span, Span),
-        site: SearchSite,
-    ) -> bool;
+    /// Reports dotty's `MissingImplicitArgument` (E172) for `summonInline[pt]` that found nothing
+    /// in `ctx`, at `at` about inlined code at `inner`: dotty's text where it is known, else
+    /// plain words that `typeCheckErrors` does not list; false, reporting nothing, where a
+    /// `derives` clause may give an instance the search did not see.
+    fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, at_inner: (Span, Span), ctx: Ctx) -> bool;
     /// Whether `ctx` is in `this(...)` arguments of a class whose body has implicits they do not
     /// see.
     fn this_call_hides_implicits(&mut self, lent: Lent<'_>, ctx: Ctx) -> Result<bool, Refusal>;
@@ -269,8 +262,7 @@ impl Inlining<'_> {
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let site = SearchSite { ctx, checked: self.checked };
-        if !self.host.missing_summoned(lent, pt, (reported_at, span), site) {
+        if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
             return Err((span.focus(), NOT_FOUND).into());
         }
         self.reported = true;

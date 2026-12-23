@@ -1455,4 +1455,5 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
+    program("localtargetnames", "localtargetnames", "a local method lifted under its @targetName (#765)"),
 ];
