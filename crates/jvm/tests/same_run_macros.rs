@@ -974,6 +974,41 @@ object N {
 const NEST_USE: &str =
     "object Use { def main(args: Array[String]): Unit = { println(N.near); println(N.far) } }\n";
 
+/// A macro warning at a tree of a quote of an inline method of another file warns at the macro
+/// call, as dotty's (#1320).
+#[test]
+fn reports_inside_quotes_of_other_files_are_at_the_inline_call() {
+    let m = "import scala.quoted.*
+object M {
+  inline def w(using Quotes): Expr[List[Int]] = '{ List(1, 2) }
+}
+";
+    let u = "import scala.quoted.*
+object N {
+  def impl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    var at: Option[Position] = None
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case Literal(IntConstant(2)) => at = Some(t.pos); case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(M.w.asTerm)(Symbol.spliceOwner)
+    report.warning(\"here\", at.get)
+    Expr(\"ok\")
+  inline def where: String = ${ impl }
+}
+";
+    let use_ = "object Use { def main(args: Array[String]): Unit = println(N.where) }\n";
+    let sources = [("M.scala", m), ("U.scala", u), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-report-in-quote", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("warning: ") && stderr.contains("Use.scala:1:61: here"), "{stderr}");
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "ok\n");
+    }
+}
+
 /// A quote without holes and definitions unpickled twice, and a tree `changeOwner` leaves as it
 /// is, are the same tree, as dotty's `QuotesCache` and `changeNonLocalOwners` give it; such a tree
 /// placed twice in an expansion runs twice (#1267).

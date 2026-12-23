@@ -349,9 +349,11 @@ impl Inlining<'_> {
         self.host.error(at, msg);
     }
 
-    /// Reports the errors and warnings `reports` of a macro.
+    /// Reports the errors and warnings `reports` of a macro; one at a position in another source
+    /// file, inlined code, at the outermost inline call (dotty's `SourcePosition.nonInlined`).
     pub fn report(&mut self, reports: Reports) {
         for (level, at, msg) in reports {
+            let at = if at.is_in_other_source() { self.outermost_span } else { at };
             match level {
                 Level::Error => {
                     self.count_speculative_error();
