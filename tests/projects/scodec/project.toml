@@ -1,0 +1,6 @@
+title = "scodec"
+repository = "https://github.com/scodec/scodec"
+tag = "v2.3.3"
+commit = "e1cef6425b59bf5d7bcdc0ec9c2487524dd8496c"
+jdk = 17
+modules = ["coreJVM", "testkitJVM", "unitTestsJVM"]

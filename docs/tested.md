@@ -25,6 +25,7 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 9 of 9 | 1794 of 1795, not in CI | 9 of 9 | 1794 of 1795 |
 | [Play JSON](https://github.com/playframework/play-json) | [3.0.6](../tests/projects/play-json) | 2 of 2 | 593 of 596 | 2 of 2 | 593 of 596 |
 | [ScalaCheck](https://github.com/typelevel/scalacheck) | [v1.20.0](../tests/projects/scalacheck) | 0 of 2 | 0 of 0 | 2 of 2 | 544 of 544 |
+| [scodec](https://github.com/scodec/scodec) | [v2.3.3](../tests/projects/scodec) | 3 of 3 | 362 of 362 | 3 of 3 | 362 of 362 |
 | [scopt](https://github.com/scopt/scopt) | [v4.2.0](../tests/projects/scopt) | 0 of 3 | 0 of 0 | 3 of 3 | 347 of 347 |
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 | 1 of 1 | 706 of 706 |
 | [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 85 of 85 | 7513 of 7513, not in CI | 85 of 85 | 7513 of 7513 |
