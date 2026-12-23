@@ -41,6 +41,7 @@ impl Typer<'_> {
         let tpt = self.typed_type(tpt, ctx.with_mode(mode));
         if pattern {
             self.shared_trees.pattern_tpts.insert(tpt_id, tpt);
+            self.check_simple_kinded_tree(tpt, tpt_id);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
         if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {
@@ -49,13 +50,13 @@ impl Typer<'_> {
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}
                 Ok(None) if self.is_erased_test_type(tpe) => {
                     let span = self.typed_pattern_span(id);
-                    self.warn_unchecked_type_test(pt, tpe, span);
+                    self.warn_unchecked_pattern(pt, tpe, span, ctx);
                     self.check_untestable_pattern(tpe, span.start(), ctx);
                 }
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
-        } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) {
+        } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) && ctx.staging <= 0 {
             let span = self.typed_pattern_span(id);
             self.warn_unchecked_type_test(pt, tpe, span);
             self.check_reachable_type_test(pt, tpe, span.start(), ctx);

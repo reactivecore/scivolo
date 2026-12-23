@@ -71,6 +71,12 @@ impl Diagnostics {
         (d.category, d.origin) = (Some(category), origin);
     }
 
+    /// Reports a warning of `category` without a position.
+    pub fn conditional_warning_unpositioned(&mut self, category: Category, message: impl Into<Message>) {
+        self.warning_unpositioned(message);
+        self.items.last_mut().expect("just reported").category = Some(category);
+    }
+
     /// Records `@nowarn` annotation `nowarn`, unless it is recorded.
     pub fn add_nowarn(&mut self, nowarn: Nowarn) {
         if !self.nowarns.contains(&nowarn) {

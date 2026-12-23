@@ -4,6 +4,7 @@
 
 use super::irrefutable::UNCHECKED;
 use super::{Pt, Typer};
+use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
@@ -13,11 +14,21 @@ use tasty::{ANY, NOTHING, Type, TypeId};
 const ABSTRACT: &str = "it refers to an abstract type member or type parameter";
 
 impl Typer<'_> {
+    /// Warns as `warn_unchecked_type_test` about a pattern typed in context `ctx`, unless it is in
+    /// a quote.
+    pub fn warn_unchecked_pattern(&mut self, pt: Pt, tpe: TypeId, span: Span, ctx: Ctx) {
+        if ctx.staging <= 0 {
+            self.warn_unchecked_type_test(pt, tpe, span);
+        }
+    }
+
     /// Warns at `span`, as dotty's unchecked warning, about testing a value of type `pt` for
     /// `tpe` that refers to an abstract type, is a refinement or has type arguments the value's
     /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is
     /// `@unchecked`, also as the selector of the match whose case's pattern this is;
-    /// pattern-bound and `@unchecked` arguments count as determined.
+    /// pattern-bound and `@unchecked` arguments count as determined. The GADT bounds of the
+    /// cases being typed do not count, as erasure sees none. A `span` in another source than the
+    /// unit's gives no position.
     pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
         let Pt::Type(p) = pt else { return };
         if self.is_unchecked(p) || self.pattern.unchecked_selector == Some(p) {
@@ -25,14 +36,28 @@ impl Typer<'_> {
         }
         let x = self.u.widen(p);
         let replaced = self.replace_p(tpe);
-        let Some(why) = self.unchecked_reason(x, replaced) else { return };
+        let gadt = std::mem::take(self.u.gadt_mut());
+        let why = self.unchecked_reason(x, replaced);
+        *self.u.gadt_mut() = gadt;
+        let Some(why) = why else { return };
         let shown = self.plain_text(tpe).unwrap_or_else(|| self.u.show_user(tpe));
         let text = format!("the type test for {shown} cannot be checked at runtime because {why}");
         let id =
             MessageId { code: ErrorMessageId::UncheckedTypePattern, kind: "Pattern Match", explained: true };
         let message = Message { text, id: Some(id) };
-        let (start, end, at) = (span.start(), span.end(), span.point());
-        self.late.erasure.conditional_warning_at(Category::Unchecked, start, end, at, message, None);
+        let span = span.without_inlined_call();
+        let erasure = &mut self.late.erasure;
+        match span.exists() && !span.is_in_other_source() {
+            true => erasure.conditional_warning_at(
+                Category::Unchecked,
+                span.start(),
+                span.end(),
+                span.point(),
+                message,
+                None,
+            ),
+            false => erasure.conditional_warning_unpositioned(Category::Unchecked, message),
+        }
     }
 
     /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,
