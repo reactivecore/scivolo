@@ -118,7 +118,7 @@ i19031.ci-reg1.scala	no-markers	0	0	0
 i19031.ci-reg2.scala	no-markers	0	0	0				
 i19031.scala	no-markers	0	0	0				
 i19031b.scala	no-markers	0	0	0				
-i19077.scala	refused	7	7	0	-deprecation	12,13,14,15,16,20,26		method f in object empty: (x: Int): Int does not have a parameter y
+i19077.scala	all	7	0	0	-deprecation		-:11	
 i19252.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i19275.scala	no-markers	0	0	0				
 i19302.scala	all	5	0	0	-deprecation		-:5	

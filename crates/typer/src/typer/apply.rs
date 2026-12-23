@@ -42,7 +42,7 @@ impl Typer<'_> {
         let f = match self.with_apply(f, Pt::Fun(proto), fun_ctx) {
             Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
             Ok(f) if self.is_error(f) => {
-                self.note_untyped_args(f, proto);
+                self.type_args_of_erroneous(f, proto);
                 return self.error_tree(self.ast.span(id));
             }
             Ok(f) => f,
@@ -128,14 +128,16 @@ impl Typer<'_> {
         });
         let named_seq = seq_arg.is_some_and(|a| names_repeated(self, a));
         let unnamed = &arg_ids[..arg_ids.len() - usize::from(named_seq)];
-        let aligned = match self.aligned_args(unnamed, &params, repeated.and(names.last().copied())) {
+        let param_names = self.param_names(meth, &names, &arg_ids);
+        let aligned = match self.aligned_args(unnamed, &param_names, repeated.is_some()) {
             Ok(aligned) => aligned,
             Err(Misaligned::Unmatched(_)) if self.named_args_may_view(f, fun_ctx) => {
                 return self.unsupported(id, super::reordered_args::UNMATCHED_VIEWED);
             }
-            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &names),
+            Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &param_names),
             Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
+        self.check_deprecated_arg_names(&arg_ids, aligned.as_ref(), &param_names);
         let formals: Vec<TypeId> =
             params.iter().map(|&(_, p)| p).chain(repeated).map(|p| self.u.by_name(p).unwrap_or(p)).collect();
         let clause = ((binder, &names[..]), meth);

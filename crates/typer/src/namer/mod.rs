@@ -17,7 +17,7 @@ mod cyclic_errors;
 mod cyclic_inherited;
 mod def_names;
 mod defaults;
-mod deprecated_names;
+pub(crate) mod deprecated_names;
 mod double_definitions;
 mod erased;
 mod export_annotations;

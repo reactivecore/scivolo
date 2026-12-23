@@ -1497,4 +1497,10 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "members of `t.F[Int]` for `t: T { type F[x] <: List[x] }` are those of the refined bound (#1301)",
     ),
+    program("deprecatednames", "deprecatednames", "arguments named by deprecated parameter names (#1292)"),
+    program(
+        "erroneousfunargs",
+        "erroneousfunargs",
+        "typeCheckErrors lists the errors of the arguments of an erroneous function (#1291)",
+    ),
 ];
