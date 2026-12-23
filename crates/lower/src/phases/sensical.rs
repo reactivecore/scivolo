@@ -7,7 +7,7 @@ use super::casts::class_named;
 use super::type_tests::Site;
 use crate::Lower;
 use syntax::ast::Span;
-use syntax::diag::{ErrorMessageId, Message, MessageId};
+use syntax::diag::{ErrorMessageId, Message, MessageId, Phase};
 use tasty::defn::PrimitiveClass;
 use tasty::{Erased, SymbolId, Type, TypeId};
 
@@ -35,12 +35,19 @@ pub fn never_instance(l: &mut Lower, tpe: TypeId, test: &Erased, unboxed: &Erase
 }
 
 /// Reports a type test at `at` that never holds for reason `why` unless `site` says not to: in a
-/// pattern as the error `Unreachable case`, else as the warning `this will always yield false`.
+/// pattern as the error `Unreachable case`, else as the warning `this will always yield false`,
+/// both of erasure.
 pub fn report_never(l: &mut Lower, at: Span, why: String, site: Site) {
     if !site.flag_unrelated {
         return;
     }
-    if site.in_match {
+    let before = l.warnings.items.len();
+    report_never_now(l, at, why, site.in_match);
+    l.warnings.items[before..].iter_mut().for_each(|d| d.phase = Phase::Erasure);
+}
+
+fn report_never_now(l: &mut Lower, at: Span, why: String, in_match: bool) {
+    if in_match {
         let code = ErrorMessageId::MatchCaseUnreachable;
         let id = MessageId { code, kind: "Match case Unreachable", explained: true };
         l.report_error(at, Message { text: "Unreachable case".into(), id: Some(id) });
