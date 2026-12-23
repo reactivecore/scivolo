@@ -126,6 +126,26 @@ def library = \"abc\".forall(f = _ != 'z')
     assert_eq!(shown(&[], text).0, [summary]);
 }
 
+/// A call of an overloaded method warns of a deprecated name of an alternative its arity leaves
+/// in, also where another alternative is called; dotty 3.9.0 shows two and counts three (#1292).
+#[test]
+fn deprecated_names_of_overload_alternatives_warn() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "object O:
+  def ov(@deprecatedName(\"old\") neu: Int) = neu
+  def ov(old: String) = old.length
+  def ox(@deprecatedName(\"old\") neu: Int, b: Int) = neu
+  def ox(old: String) = old.length
+def calls = O.ov(old = \"s\") + O.ox(old = \"t\") + O.ov(old = 1)
+";
+    let warning = "- the parameter name old is deprecated: use neu instead";
+    assert_eq!(shown(&["-deprecation"], text).0, [warning, warning]);
+    let summary = "- there were 3 deprecation warnings; re-run with -deprecation for details";
+    assert_eq!(shown(&[], text).0, [summary]);
+}
+
 #[test]
 fn deprecations_of_package_object_members_match_origins_without_the_object() {
     if universe().is_none() {
