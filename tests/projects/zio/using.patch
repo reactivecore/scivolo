@@ -1,28 +1,6 @@
-Passes class tags and orderings with `using` to `Array.ofDim`, `sorted` and the context bound of
-`SortedMap.empty`, which 3.9.0 demands.
+Passes class tags and orderings with `using` to `Array.ofDim` and the context bound of
+`SortedMap.empty`, which 3.9.0 demands, also under `-source:3.3`.
 
-diff --git a/core/jvm-native/src/main/scala/zio/internal/metrics/ConcurrentMetricHooksPlatformSpecific.scala b/core/jvm-native/src/main/scala/zio/internal/metrics/ConcurrentMetricHooksPlatformSpecific.scala
-index 961f513..1734feb 100644
---- a/core/jvm-native/src/main/scala/zio/internal/metrics/ConcurrentMetricHooksPlatformSpecific.scala
-+++ b/core/jvm-native/src/main/scala/zio/internal/metrics/ConcurrentMetricHooksPlatformSpecific.scala
-@@ -131,7 +131,7 @@ private[zio] class ConcurrentMetricHooksPlatformSpecific extends ConcurrentMetri
-     val min    = AtomicDouble.make(Double.MaxValue)
-     val max    = AtomicDouble.make(Double.MinValue)
- 
--    val sortedQuantiles: Chunk[Double] = quantiles.sorted(DoubleOrdering)
-+    val sortedQuantiles: Chunk[Double] = quantiles.sorted(using DoubleOrdering)
- 
-     def getCount(): Long =
-       count.longValue
-@@ -167,7 +167,7 @@ private[zio] class ConcurrentMetricHooksPlatformSpecific extends ConcurrentMetri
-         }
-       }
- 
--      zio.internal.metrics.calculateQuantiles(sortedQuantiles, builder.result().sorted(DoubleOrdering))
-+      zio.internal.metrics.calculateQuantiles(sortedQuantiles, builder.result().sorted(using DoubleOrdering))
-     }
- 
-     // Assuming that the instant of observed values is continuously increasing
 diff --git a/core/shared/src/main/scala/zio/Chunk.scala b/core/shared/src/main/scala/zio/Chunk.scala
 index 8e6b9d1..c310b57 100644
 --- a/core/shared/src/main/scala/zio/Chunk.scala
