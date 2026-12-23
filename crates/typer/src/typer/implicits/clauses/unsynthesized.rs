@@ -6,6 +6,8 @@
 use super::super::super::Typer;
 use super::super::not_given::{negation_exists, not_given_arg};
 use super::ImplicitClause;
+use crate::ctx::Ctx;
+use syntax::ast::Span;
 use tasty::TypeId;
 
 impl ImplicitClause {
@@ -14,13 +16,10 @@ impl ImplicitClause {
     pub fn unsynthesized(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> Option<String> {
         let errors = t.mirror_failure(formal, self.at, self.ctx)?;
         let (place, shown) = (self.place(t, param)?, t.message_text(formal)?);
-        let listed = match errors.len() {
-            1 => format!(" {}", errors[0]),
-            _ => errors.iter().map(|e| format!("\n\t* {e}")).collect(),
-        };
         Some(format!(
             "No given instance of type {shown} was found for {place}. \
-             Failed to synthesize an instance of type {shown}:{listed}"
+             Failed to synthesize an instance of type {shown}:{}",
+            listed(&errors)
         ))
     }
 
@@ -33,5 +32,24 @@ impl ImplicitClause {
         }
         let place = self.place(t, param)?;
         self.not_found_text(t, param, formal, &place)
+    }
+}
+
+/// Determines dotty's text for `summonInline[formal]` at `at` in `ctx` that found nothing, a
+/// mirror the compiler fails to synthesize, with dotty's errors of the synthesis.
+pub fn summoned_unsynthesized_text(t: &mut Typer<'_>, formal: TypeId, at: Span, ctx: Ctx) -> Option<String> {
+    let errors = t.mirror_failure(formal, at, ctx)?;
+    let shown = t.message_text(formal)?;
+    Some(format!(
+        "No given instance of type {shown} was found. Failed to synthesize an instance of type {shown}:{}",
+        listed(&errors)
+    ))
+}
+
+/// The errors of a failed synthesis after its headline: one on the same line, else one per line.
+fn listed(errors: &[String]) -> String {
+    match errors {
+        [one] => format!(" {one}"),
+        _ => errors.iter().map(|e| format!("\n\t* {e}")).collect(),
     }
 }

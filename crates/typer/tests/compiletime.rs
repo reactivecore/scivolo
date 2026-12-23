@@ -1049,6 +1049,14 @@ fn type_check_errors_list_searches_worded_otherwise() {
              object O { def g = testing.typeCheckErrors(\"Sc.derived[Int]\") }",
             "#String:\"No Sc for Int\"",
         ),
+        (
+            "class Plain(val i: Int); object O { \
+             inline def m[T]: deriving.Mirror.ProductOf[T] = summonInline[deriving.Mirror.ProductOf[T]]; \
+             def g = testing.typeCheckErrors(\"m[Plain]\") }",
+            "#String:\"No given instance of type scala.deriving.Mirror.ProductOf[Plain] was found. \
+             Failed to synthesize an instance of type scala.deriving.Mirror.ProductOf[Plain]: \
+             class Plain is not a generic product because it is not a case class\"",
+        ),
     ];
     for (case, message) in cases {
         let mut u = Universe::open(&jars).expect("the library");

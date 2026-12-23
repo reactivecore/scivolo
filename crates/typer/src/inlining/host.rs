@@ -250,8 +250,9 @@ impl Inlining<'_> {
         }
     }
 
-    /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, where dotty's
-    /// message is known, and returns an error tree; refused elsewhere.
+    /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, and returns an
+    /// error tree; refused with local implicits of the expansion, after an error of the same
+    /// expansion, or where the host reports nothing (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {

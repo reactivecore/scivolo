@@ -765,7 +765,7 @@ i1905.scala	passed
 i1907.scala	passed			
 i19077.scala	refused	the typer does not support parameter name equal to a deprecated name	typer	gap
 i19100.scala	passed			
-i19198.scala	missing errors	i19198.scala:13		
+i19198.scala	passed			
 i19248	passed			
 i19320.scala	passed			
 i19328.scala	passed			
@@ -1700,7 +1700,7 @@ subtyping.scala	passed
 summon-function.scala	passed			
 summonFrom-ambiguous-bind.scala	refused	the typer does not support ambiguous implicit arguments	typer	dotty_error
 summonFrom-ambiguous.scala	refused	the typer does not support ambiguous implicit arguments	typer	dotty_error
-summonInline.scala	errors elsewhere	summonInline.scala:15 No given instance of the required type was found		
+summonInline.scala	passed			
 supertraits.scala	passed			
 surrogates.scala	passed			
 symlits.scala	passed			
@@ -1763,7 +1763,7 @@ tailrec-2.scala	passed
 tailrec-3.scala	passed			
 tailrec-and-or.scala	passed			
 tailrec.scala	passed			
-targetName-early.scala	refused	the typer does not support @targetName on a local definition	typer	gap
+targetName-early.scala	passed			
 targetName-illegal.scala	passed			
 targetName-late.scala	passed			
 targetName-override-2.scala	passed			

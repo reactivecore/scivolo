@@ -2,7 +2,9 @@
 //! context of each inline call and searches implicit arguments for them.
 
 use super::deferred_errors::NotedText;
-use super::implicits::{OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text};
+use super::implicits::{
+    OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
+};
 use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
@@ -163,13 +165,12 @@ impl Host for Typer<'_> {
             if !self.derives_nothing(ctx) {
                 return false;
             }
+            let noted = if inner.exists() { inner } else { at };
             let known = summoned_expansion_failure_text(self, pt, ctx);
+            let known = known.or_else(|| summoned_unsynthesized_text(self, pt, noted, ctx));
             let known = known.or_else(|| summoned_not_found_text(self, pt));
             match &known {
-                Some(text) => {
-                    let at = if inner.exists() { inner } else { at };
-                    self.late.expansions.push(NotedText { at, text: text.clone() });
-                }
+                Some(text) => self.late.expansions.push(NotedText { at: noted, text: text.clone() }),
                 None => self.unlisted_messages(),
             }
             let text = known.unwrap_or_else(|| MISSING_GIVEN.text.to_owned());
