@@ -3,6 +3,17 @@ use syntax::ast::Span;
 use tasty::SymbolId;
 
 impl Typer<'_> {
+    /// Checks each of `classes`, defined by the inline expansion at `span`, as `check_expanded_class`
+    /// does; reports its errors at once if `checked`, for the code of `typeChecks`, as dotty runs
+    /// `RefChecks` on that code.
+    pub fn check_expanded_classes(&mut self, classes: &[SymbolId], span: Span, checked: bool) {
+        let noted = self.deferred_marks();
+        classes.iter().for_each(|&c| self.check_expanded_class(c, span));
+        if checked {
+            self.report_checks_since(noted);
+        }
+    }
+
     /// Notes errors at `span`, for the reports after typing, or refuses class `cls`, defined by the
     /// inline expansion at `span`, if dotty's `RefChecks` or `ElimErasedValueType` reject it, as
     /// they check the classes of expansions: for `new Fin { def f(x: V) = "V" }` of an inline
@@ -12,7 +23,7 @@ impl Typer<'_> {
     /// TASTy modifiers. The double definitions and unimplemented members are left to the checks of
     /// the class where it was written: binding a type parameter makes no two members differ that
     /// matched before.
-    pub fn check_expanded_class(&mut self, cls: SymbolId, span: Span) {
+    fn check_expanded_class(&mut self, cls: SymbolId, span: Span) {
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
         let own = self.u.symbol(cls).decls.clone();

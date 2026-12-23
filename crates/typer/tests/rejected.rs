@@ -3986,6 +3986,27 @@ object T:
     check(&[], &[correct]);
 }
 
+/// The code of `typeChecks` whose inline expansion defines a class overriding a final member
+/// (E164) or with members clashing after erasure (E120) does not type-check, the errors staying
+/// inside it, as in dotty (#1331).
+#[test]
+fn expansion_checks_in_type_checks_code_stay_inside_it() {
+    let program = "import scala.compiletime.testing.typeChecks
+abstract class Fin { final def f(x: Int): String = \"Fin\" }
+inline def fin[V](v: V): String =
+  val o: Fin = new Fin { def f(x: V): String = \"V\" }
+  o.f(1)
+inline def clash[V](v: V): String =
+  class Box { def g(a: V): String = \"V\"; def g(a: Int): String = \"I\" }
+  new Box().g(1)
+object T:
+  val a: false = typeChecks(\"fin(2)\")
+  val b: false = typeChecks(\"clash(2)\")
+  val c: true = typeChecks(\"fin(\\\"s\\\") + clash(\\\"s\\\")\")
+";
+    check(&[], &[program]);
+}
+
 #[test]
 fn wildcards_in_opaque_types_being_defined_are_not_wildcard_errors() {
     if universe().is_none() {

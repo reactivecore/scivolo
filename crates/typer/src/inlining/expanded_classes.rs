@@ -32,7 +32,7 @@ impl Inlining<'_> {
         }
         if !classes.is_empty() {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            self.host.check_expanded_classes(lent, &classes, self.outermost_span);
+            self.host.check_expanded_classes(lent, &classes, (self.outermost_span, self.checked));
         }
     }
 }

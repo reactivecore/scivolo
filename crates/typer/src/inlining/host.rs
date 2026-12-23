@@ -163,8 +163,9 @@ pub trait Host {
     fn copied_symbol(&mut self, s: SymbolId, copy: SymbolId);
     /// Reports or refuses each of `classes`, defined by the expansion of the inline call at `at`,
     /// that dotty's `RefChecks` or `ElimErasedValueType` reject, as for a member overriding a final
-    /// one (E164) or two members that clash after erasure (E120).
-    fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _at: Span) {}
+    /// one (E164) or two members that clash after erasure (E120); at once if `checked`, for the
+    /// code of `typeChecks`.
+    fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _in: (Span, bool)) {}
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;
     /// The inline calls whose expansion failed while an implicit argument found after the typer
