@@ -18,7 +18,8 @@ impl Typer<'_> {
     /// from a parameter of the clause is seen from the parameter's type in the method type, as
     /// `y.TT` of `def foo[U](y: C[U])(z: y.TT)` with `class C[T] { type TT = T }` gives the type
     /// variable for `U`, and `x.A` of `def co(x: Co[?]) = x.a` with `class Co[+A](val a: A)`
-    /// gives `Any`.
+    /// gives `Any`. A type lambda alias applied to arguments is beta-reduced, as `t.F[Int]` of
+    /// `def a(t: T { type F[x] = List[x] })(x: t.F[Int])` gives `List[Int]`.
     pub fn without_false_deps(
         &mut self,
         t: TypeId,
@@ -34,22 +35,12 @@ impl Typer<'_> {
         for _ in 0..MAX_DEALIAS_ROUNDS {
             self.complete_type_members(current);
             let next = self.u.map_type(current, &mut |u, part| {
-                if let Type::TypeRef(pre, _) = *u.ty(part) {
-                    let i = clause_param(u, pre, (binder, &names), method)?;
-                    let seen = alias_seen_from_param(u, (pre, part), params[i].1)?;
-                    return (!has_wildcard(u, seen)).then_some(seen);
-                }
-                let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
-                let member = matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam);
-                if !member || !mentions_clause_params(u, pre, clause, method) {
-                    return None;
-                }
-                let seen = match clause_param(u, pre, (binder, &names), method) {
-                    Some(i) => alias_seen_from_param(u, (pre, part), params[i].1)?,
-                    None => u.referenced_alias(part)?,
+                let Some((tycon, args)) = u.applied(part).map(|(c, a)| (c, a.to_vec())) else {
+                    return dealiased_member(u, part, (binder, params), method);
                 };
-                let declared = u.alias_of(s).is_some_and(|a| has_wildcard(u, a));
-                (declared || !has_wildcard(u, seen)).then_some(seen)
+                let alias = dealiased_member(u, tycon, (binder, params), method)?;
+                let applied = u.intern_applied(alias, &args);
+                Some(u.beta_reduced(applied))
             });
             if next == current {
                 break;
@@ -72,6 +63,40 @@ impl Typer<'_> {
             false => self.u.intern_method(binder, &params, dealiased, implicit, contextual),
         }
     }
+}
+
+/// Determines the alias type member selection `part` stands for when its prefix refers to a
+/// parameter of `params` of binder `binder` of method `method`, unless the alias, or the body of a
+/// type lambda it is, has a wildcard the member's declared alias lacks.
+fn dealiased_member(
+    u: &mut Universe,
+    part: TypeId,
+    (binder, params): (Binder, &[(NameId, TypeId)]),
+    method: Option<SymbolId>,
+) -> Option<TypeId> {
+    let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
+    if let Type::TypeRef(pre, _) = *u.ty(part) {
+        let i = clause_param(u, pre, (binder, &names), method)?;
+        let seen = alias_seen_from_param(u, (pre, part), params[i].1)?;
+        return (!has_wildcard_in_body(u, seen)).then_some(seen);
+    }
+    let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
+    let member = matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam);
+    if !member || !mentions_clause_params(u, pre, (binder, &names), method) {
+        return None;
+    }
+    let seen = match clause_param(u, pre, (binder, &names), method) {
+        Some(i) => alias_seen_from_param(u, (pre, part), params[i].1)?,
+        None => u.referenced_alias(part)?,
+    };
+    let declared = u.alias_of(s).is_some_and(|a| has_wildcard(u, a));
+    (declared || !has_wildcard_in_body(u, seen)).then_some(seen)
+}
+
+/// Whether `t`, or the body of type lambda `t`, has a wildcard type argument or is one.
+fn has_wildcard_in_body(u: &Universe, t: TypeId) -> bool {
+    let body = u.lambda(t).map_or(t, |l| l.result);
+    has_wildcard(u, body)
 }
 
 /// Determines the alias that type member selection `member` of parameter reference `param`
