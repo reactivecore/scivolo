@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //! Implicit members of classes and imports, and references to them.
 
-use super::super::did_you_mean::is_jdk;
 use super::super::paths::MAX_PATH_DEPTH;
 use super::super::{Refusal, Typer};
 use super::member_names::in_member_name_order;
@@ -188,10 +187,10 @@ pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> R
     Ok(t.ref_(c.prefix, c.sym, tpe, span, ctx))
 }
 
-/// Tells whether `s` is in a root package of the JDK, as `is_jdk` of its full name.
+/// Tells whether `s` is in package `java` or below it, where javalib defines its classes.
 fn in_jdk(u: &tasty::Universe, mut s: SymbolId) -> bool {
     while let Some(o) = u.symbol(s).owner.filter(|&o| o != u.root()) {
         s = o;
     }
-    is_jdk(&u.symbol(s).name)
+    u.symbol(s).name == nme::JAVA
 }

@@ -1251,6 +1251,37 @@ object Main:
     assert!(stderr.contains(&format!("Main.scala:5:26: {clash}")), "{stderr}");
 }
 
+/// Class path macros whose quoted anonymous class gets a member that overrides a final one or
+/// one without `override` once `V` is spliced as `Int` are refused with E164 at their calls, as
+/// dotty 3.10.1 refuses them (#1331).
+#[test]
+fn quoted_local_classes_overriding_wrongly_after_splicing_are_refused() {
+    let lib = "package lib
+import scala.quoted.*
+abstract class Fin { final def f(x: Int): String = \"Fin\" }
+trait Foo { def f(x: Int): String = \"Foo\" }
+object Lib:
+  inline def fin[V](v: V): String = ${ finImpl[V] }
+  def finImpl[V: Type](using Quotes): Expr[String] =
+    '{ val o: Fin = new Fin { def f(x: V): String = \"V\" }; o.f(1) }
+  inline def over[V](v: V): String = ${ overImpl[V] }
+  def overImpl[V: Type](using Quotes): Expr[String] =
+    '{ val o: Foo = new Foo { def f(x: V): String = \"V\" }; o.f(1) }
+";
+    let main = "package app
+object Main:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.fin(2))
+    println(lib.Lib.over(3))
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-spliced-overrides");
+    let run = compile_against_lib(&dir, lib, &[("Main.scala", main)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    assert!(stderr.contains("Main.scala:4:23: error overriding method f in class Fin"), "{stderr}");
+    assert!(stderr.contains("Main.scala:5:24: error overriding method f in trait Foo"), "{stderr}");
+}
+
 /// Class path macros whose quoted local classes have members of the spliced type `V` used as
 /// `V` (`param`) and as the spliced type (`cell`) run and print what dotty 3.10.1 prints; dotty
 /// 3.9.0 fails `param` with a `VerifyError` and refuses `cell` (E007), `docs/upstream-bugs.md` 150.

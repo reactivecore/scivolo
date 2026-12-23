@@ -281,3 +281,9 @@ fn clauses_selecting_higher_kinded_alias_refinements_of_tasty_parameters_take_th
 fn alias_refinements_of_tasty_parameters_keep_siblings_and_wildcards() {
     runs_against_tasty("refinementaliases", "refinementaliases");
 }
+
+/// Implicits `private[lib]` in package `org.lib.util` are no candidates outside `org.lib` (#1311).
+#[test]
+fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
+    runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
+}
