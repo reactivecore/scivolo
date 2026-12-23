@@ -30,7 +30,8 @@ impl Typer<'_> {
     }
 
     /// `{ val x$1 = call; if x$1.isInstanceOf[V] then x$1.asInstanceOf[V] else new V(x$1.asInstanceOf[U]) }`
-    /// for value class type `tpe`, `V`, of underlying type `U`: reflection returns a member
+    /// for value class type `tpe`, `V` (tested with wildcard type arguments), of underlying type
+    /// `U`: reflection returns a member
     /// declared of type `V` unboxed, one of a type parameter instantiated to `V` boxed. Refuses
     /// a `V` whose underlying value may be a boxed `V` (`class V(val a: Any) extends AnyVal`).
     pub fn structural_box_unless_boxed(
@@ -55,7 +56,15 @@ impl Typer<'_> {
         let mods = self.ast.mods(Modifiers::default());
         let def = self.ast_at(Tree::ValDef { name, tpt, rhs, mods }, at);
         let value = v.value;
-        let cond = self.ast_type_op(name, nme::IS_INSTANCE_OF, value, at);
+        let tested = match self.u.applied(value).map(|(tycon, args)| (tycon, args.len())) {
+            Some((tycon, arity)) => {
+                let wild = self.u.intern_type(tasty::Type::Bounds(tasty::NOTHING, tasty::ANY));
+                let wildcards = self.u.intern_types(&vec![wild; arity]);
+                self.u.intern_type(tasty::Type::Applied(tycon, wildcards))
+            }
+            None => value,
+        };
+        let cond = self.ast_type_op(name, nme::IS_INSTANCE_OF, tested, at);
         let thenp = self.ast_type_op(name, nme::AS_INSTANCE_OF, value, at);
         let unboxed = self.ast_type_op(name, nme::AS_INSTANCE_OF, v.underlying, at);
         let elsep = Some(self.new_value_class(&v, unboxed, span));

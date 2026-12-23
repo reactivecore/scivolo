@@ -4,34 +4,74 @@
 //! value's class is final and no subclass of the tested class, or the two are unrelated classes.
 
 use super::casts::class_named;
+use super::type_tests::Site;
 use crate::Lower;
 use crate::symbols::has;
+use syntax::ast::Span;
+use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::defn::PrimitiveClass;
 use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId, Type, TypeId};
 
-/// Whether a value of type `tpe` can be an instance of erased class `test`, the box class of
-/// primitive `unboxed` if they differ.
-pub fn sensical(l: &mut Lower, tpe: TypeId, test: &Erased, unboxed: &Erased) -> bool {
-    let Some(test) = class_of(l, test) else { return true };
+/// Determines why a value of type `tpe` cannot be an instance of erased class `test`, the box
+/// class of primitive `unboxed` if they differ: none if it can, else the reason dotty's warning
+/// `this will always yield false since …` gives for the first class of `tpe` it finds.
+pub fn never_instance(l: &mut Lower, tpe: TypeId, test: &Erased, unboxed: &Erased) -> Option<String> {
+    let test = class_of(l, test)?;
     let unboxed = class_of(l, unboxed).unwrap_or(test);
     let found = found_classes(l, tpe);
-    found.is_empty() || found.into_iter().any(|f| check(l, f, test, unboxed))
+    let mut first = None;
+    for f in found.into_iter().rev() {
+        let why = check(l, f, test, unboxed)?;
+        first.get_or_insert(why);
+    }
+    let why = first?;
+    let widened = l.u.widen(tpe);
+    let shown = l.u.show_user(widened);
+    let kind = if l.u.is_trait(test) { "trait" } else { "class" };
+    let class = format!("{kind} {}", l.u.symbol(test).name);
+    Some(match why {
+        Never::NotSubclass => format!("type {shown} is not a subclass of {class}"),
+        Never::Unrelated => format!("type {shown} and {class} are unrelated"),
+    })
 }
 
-fn check(l: &mut Lower, found: SymbolId, test: SymbolId, unboxed: SymbolId) -> bool {
+/// Reports a type test at `at` that never holds for reason `why` unless `site` says not to: in a
+/// pattern as the error `Unreachable case`, else as the warning `this will always yield false`.
+pub fn report_never(l: &mut Lower, at: Span, why: String, site: Site) {
+    if !site.flag_unrelated {
+        return;
+    }
+    if site.in_match {
+        let code = ErrorMessageId::MatchCaseUnreachable;
+        let id = MessageId { code, kind: "Match case Unreachable", explained: true };
+        l.report_error(at, Message { text: "Unreachable case".into(), id: Some(id) });
+    } else {
+        let text = format!("this will always yield false since {why}");
+        l.warnings.warning_at(at.start(), at.end(), at.point(), text);
+    }
+}
+
+/// Why a value of a class is never an instance of another.
+enum Never {
+    /// The value's class is final and does not derive from the other.
+    NotSubclass,
+    /// Neither class derives from the other, and one is final or neither is a trait.
+    Unrelated,
+}
+
+fn check(l: &mut Lower, found: SymbolId, test: SymbolId, unboxed: SymbolId) -> Option<Never> {
     let b = l.u.defn();
     if [b.any, b.object, b.any_ref, b.matchable].contains(&found) {
-        return true;
+        return None;
     }
     if !checkable(l, found, test) || l.u.derives_from(found, test) {
-        return true;
+        return None;
     }
-    let final_found = has(l.u, found, FINAL);
     let unrelated = !l.u.derives_from(test, found)
         && !l.u.derives_from(unboxed, found)
         && (has(l.u, test, FINAL) || !l.u.is_trait(test) && !l.u.is_trait(found));
-    !final_found && !unrelated
+    if has(l.u, found, FINAL) { Some(Never::NotSubclass) } else { unrelated.then_some(Never::Unrelated) }
 }
 
 /// Whether tests of values of class `found` for class `test` can be decided statically.
