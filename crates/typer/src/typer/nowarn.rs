@@ -18,7 +18,8 @@ const NOT_CONSTANT: &str = "filter needs to be a compile-time constant string";
 
 impl Typer<'_> {
     /// Records annotation `annot` of definition `sym`, typed as `typed`, if it is a `@nowarn` of
-    /// the definition's own tree: not one copied to an export forwarder or a bean accessor.
+    /// the definition's own tree, an object's value and class each with its own: not one copied
+    /// to an export forwarder or a bean accessor.
     pub fn register_definition_nowarn(&mut self, sym: SymbolId, annot: NodeId, typed: TNodeId) {
         if !self.u.is_class_named(self.tpd.tpe(typed), NOWARN_ANNOT) {
             return;
@@ -39,8 +40,8 @@ impl Typer<'_> {
     /// `annotated` (dotty's `Typer.registerNowarn`). Its filter is `""` for `@nowarn` and
     /// `@nowarn()`, else the argument's constant string, as `@nowarn("msg=x")` or
     /// `@nowarn(Conf.Quiet)` with `final val Quiet = "msg=x"`; another argument, as
-    /// `@nowarn(x.toString)`, is warned about and matches no warning. An annotated tree without
-    /// extent, and an annotation recorded before, are left out.
+    /// `@nowarn(x.toString)`, is warned about once and matches no warning. An annotated tree
+    /// without extent, and an annotation recorded before, are left out.
     pub fn register_nowarn(&mut self, annot: NodeId, typed: TNodeId, annotated: NodeId) {
         let (at, range) = (self.ast.span(annot), self.ast.span(annotated));
         let untyped_args = match *self.ast.tree(annot) {
@@ -55,7 +56,9 @@ impl Typer<'_> {
             None => (Some(String::new()), at),
             Some(arg) => (self.constant_string(arg), self.tpd.span(arg)),
         };
-        if filter.is_none() {
+        let warned =
+            self.diags.items.iter().any(|d| d.start == filter_at.start() && d.message == NOT_CONSTANT);
+        if filter.is_none() && !warned {
             self.warning_at(filter_at, NOT_CONSTANT);
         }
 

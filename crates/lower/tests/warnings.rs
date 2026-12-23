@@ -72,6 +72,11 @@ object Use:
   def g(x: Int): Int = 2
 ";
     assert_eq!(shown(&["-Wunused:all", "-Werror"], reference), (Vec::new(), None));
+    let object = "import scala.annotation.nowarn
+@deprecated case object A { def use: Any = A }
+@nowarn object Test { A.use }
+";
+    assert_eq!(shown(&["-deprecation", "-Werror"], object), (Vec::new(), None));
     let not_constant = "import scala.annotation.nowarn
 object Use:
   def t = 1
