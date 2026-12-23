@@ -1,6 +1,6 @@
 //! The order the phases run in over a unit.
 
-use super::walk::{class_defs, retain_in_tree, retain_outside};
+use super::walk::{class_defs, retain_in_tree, retain_outside, sort_in_tree};
 use super::*;
 use crate::{Lower, Result};
 use typer::tpd::TNodeId;
@@ -44,6 +44,9 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     protected_accessors::transform(l, root, &classes)?;
     let moved = extension_methods::transform(l, &classes)?;
+    if !moved.is_empty() {
+        sort_in_tree(l.tpd, root, &mut classes);
+    }
     uncache_given_aliases::transform(l, root);
     param_forwarding::transform(l, root, &classes);
     if l.backend == crate::Backend::Js {

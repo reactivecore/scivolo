@@ -2,7 +2,7 @@
 //! trees, and the symbols trees refer to.
 
 use crate::{Lower, Result};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
 use tasty::{SymbolId, TypeId, Universe};
@@ -152,6 +152,13 @@ pub fn retain_outside(tpd: &Tpd, classes: &mut Vec<TNodeId>, dropped: Vec<TNodeI
 pub fn retain_in_tree(tpd: &Tpd, root: TNodeId, classes: &mut Vec<TNodeId>) {
     let present: FxHashSet<TNodeId> = class_defs(tpd, root).into_iter().collect();
     classes.retain(|td| present.contains(td));
+}
+
+/// Sorts `classes` in the order of the tree of unit `root`, each before the classes it contains.
+pub fn sort_in_tree(tpd: &Tpd, root: TNodeId, classes: &mut [TNodeId]) {
+    let at: FxHashMap<TNodeId, usize> =
+        class_defs(tpd, root).into_iter().enumerate().map(|(i, td)| (td, i)).collect();
+    classes.sort_by_key(|td| at.get(td).copied().unwrap_or(usize::MAX));
 }
 
 /// Whether `t` is a type tree: a type, applied or singleton type tree, or a reference to a type

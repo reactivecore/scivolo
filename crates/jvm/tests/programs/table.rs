@@ -1455,4 +1455,9 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "an inline method reads a protected member of its self type's class in its package (#1254)",
     ),
+    program(
+        "valueclasslambdaowner",
+        "valueclasslambdaowner",
+        "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
+    ),
 ];
