@@ -24,25 +24,9 @@ impl Inlining<'_> {
         owner: SymbolId,
         span: Span,
     ) -> Result<(String, CheckedErrors), Unsupported> {
-        let mut r = super::Reflect { u: &mut *self.u, tpd: &mut *self.tpd, names: &mut *self.names, span };
-        let underlying = r.underlying(arg);
-        let mut code = self.stripped(underlying);
-        let meth = self.tpd.sym(self.tpd.meth_part(code)).map(|m| self.u.symbol(m));
-        if meth.is_some_and(|m| m.kind == Kind::Def && m.flags.has(INLINE)) {
-            let outer = std::mem::replace(&mut self.force_inline, true);
-            let inlined = self.transform(code, owner);
-            self.force_inline = outer;
-            code = inlined?;
-        }
-        let Some(C::String(code)) = self.code_constant(code) else {
-            let message = match self.code(underlying, false) {
-                Some(shown) => format!("{NOT_CONSTANT} but was: {shown}"),
-                None => NOT_CONSTANT.to_owned(),
-            };
-            self.error(self.tpd.span(self.stripped(underlying)), message);
+        let Some(code) = self.checked_code(arg, owner, span)? else {
             return Ok((String::new(), Some(Vec::new())));
         };
-        let code = String::from_utf16_lossy(&code);
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
         let ctx = self.phase_ctx(ctx);
         let ctx = self.within_imports(ctx);
@@ -83,6 +67,36 @@ impl Inlining<'_> {
             }
         };
         Ok((code, errors))
+    }
+
+    /// Determines the constant string the argument `arg` of `typeChecks` is, a call of an inline
+    /// method in it expanded; `None` for another argument, after reporting an error.
+    fn checked_code(
+        &mut self,
+        arg: TNodeId,
+        owner: SymbolId,
+        span: Span,
+    ) -> Result<Option<String>, Unsupported> {
+        let mut r = super::Reflect { u: &mut *self.u, tpd: &mut *self.tpd, names: &mut *self.names, span };
+        let underlying = r.underlying(arg);
+        let mut code = self.stripped(underlying);
+        let meth = self.tpd.sym(self.tpd.meth_part(code)).map(|m| self.u.symbol(m));
+        if meth.is_some_and(|m| m.kind == Kind::Def && m.flags.has(INLINE)) {
+            let outer = std::mem::replace(&mut self.force_inline, true);
+            let inlined = self.transform(code, owner);
+            self.force_inline = outer;
+            code = inlined?;
+        }
+
+        if let Some(C::String(code)) = self.code_constant(code) {
+            return Ok(Some(String::from_utf16_lossy(&code)));
+        }
+        let message = match self.code(underlying, false) {
+            Some(shown) => format!("{NOT_CONSTANT} but was: {shown}"),
+            None => NOT_CONSTANT.to_owned(),
+        };
+        self.error(self.tpd.span(self.stripped(underlying)), message);
+        Ok(None)
     }
 
     /// The constant `t` is without typed, empty blocks and inlined trees without bindings, or
