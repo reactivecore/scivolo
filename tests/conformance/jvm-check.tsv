@@ -177,6 +177,7 @@ jvm/javainterfaceparents	same
 jvm/javajar	scalac failed		compiles against its jar
 jvm/javalibhelperparents	same		
 jvm/javalibwildcards	same		
+jvm/javaobjectargs	same		
 jvm/javaoutputversion	same		
 jvm/javaoutputversioninherit	same		
 jvm/javaparamfields	same		
