@@ -988,6 +988,7 @@ dependencies = [
 name = "scivolo-macros"
 version = "0.3.5"
 dependencies = [
+ "rustc-hash",
  "scivolo-libs",
  "scivolo-lower",
  "scivolo-names",

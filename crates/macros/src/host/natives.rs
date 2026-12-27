@@ -110,7 +110,7 @@ impl Host {
         let annotated = annotations.iter().map(|&(s, _)| s).collect();
         self.made.quote_annotations.extend(annotations);
         self.note_copies(copies);
-        self.made.quote_files.insert(root, file);
+        self.note_quote(root, file);
         let holes: Vec<_> = holes
             .into_iter()
             .map(|h| {

@@ -11,6 +11,7 @@ name = "macros"
 
 [dependencies]
 names.workspace = true
+rustc-hash.workspace = true
 syntax.workspace = true
 tasty.workspace = true
 typer.workspace = true

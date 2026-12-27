@@ -15,12 +15,16 @@ const OUTSIDE: Refusal = Refusal::gap("a position outside the sources of the uni
 
 impl Host {
     /// Answers the position of `t` in a library's source if `t` is the tree of a quote pickled
-    /// there or a tree inside it: a number past those of the run's sources, and the offsets the
-    /// quote records. Refuses a tree no quote holds and a quote with trees of several sources.
+    /// there or a tree inside it, or code of the macro's argument that an inline method of the
+    /// library gave: a number past those of the run's sources, and the offsets the TASTy file
+    /// records. Refuses another tree and a file with trees of several sources.
     pub fn quote_pos(&self, t: TNodeId) -> Answer {
         let (file, span) = match self.made.at_holes.get(&t) {
             Some(&at_hole) => at_hole.ok_or(OUTSIDE)?,
-            None => (self.quote_file(t).ok_or(OUTSIDE)?, self.tpd.span(t)),
+            None => {
+                let inlined = || self.made.inlined_files.get(&t).copied();
+                (self.quote_file(t).or_else(inlined).ok_or(OUTSIDE)?, self.tpd.span(t))
+            }
         };
         if !span.exists() {
             return Err(OUTSIDE);
@@ -35,21 +39,18 @@ impl Host {
     /// copies of the quotes in `fillings`, its filled holes, also inside a filling; places the
     /// copy of a filling at its hole as `hole_position` does.
     pub fn note_filled(&mut self, root: TNodeId, filled: TNodeId, fillings: Vec<FilledHole>) {
+        self.made.fillings.extend(fillings.iter().map(|f| f.copy));
         if let Some(&file) = self.made.quote_files.get(&root) {
-            self.made.quote_files.insert(filled, file);
+            self.note_quote(filled, file);
         }
 
         for f in fillings {
             let own = self.made.quote_files.get(&f.filling).copied();
-            if let Some(file) = own {
-                self.made.quote_files.insert(f.copy, file);
-            }
             if let Some(&outer) = self.made.quote_files.get(&f.quote)
                 && let Some(at_hole) = self.hole_position(outer, own)
             {
                 self.made.at_holes.insert(f.copy, at_hole.then_some((outer, f.hole)));
             }
-            self.made.fillings.insert(f.copy);
             self.note_copied(f.filling, f.copy);
         }
     }
@@ -61,13 +62,12 @@ impl Host {
         if original == copy {
             return;
         }
-        if let Some(file) = self.quote_file(original) {
-            self.made.quote_files.entry(copy).or_insert(file);
-        }
+        let mut quotes: Vec<(TNodeId, FileId)> =
+            self.quote_file(original).map(|file| (copy, file)).into_iter().collect();
         let mut todo = vec![(original, copy)];
         while let Some((o, c)) = todo.pop() {
-            if let Some(&file) = self.made.quote_files.get(&o) {
-                self.made.quote_files.insert(c, file);
+            if let Some(&file) = self.made.quote_files.get(&o).filter(|_| c != copy) {
+                quotes.push((c, file));
             }
             if self.made.fillings.contains(&o) {
                 self.made.fillings.insert(c);
@@ -75,11 +75,16 @@ impl Host {
             if let Some(&at_hole) = self.made.at_holes.get(&o) {
                 self.made.at_holes.insert(c, at_hole);
             }
+            if let Some(&file) = self.made.inlined_files.get(&o) {
+                self.made.inlined_files.insert(c, file);
+            }
             let (from, to) = (self.tpd.children(o), self.tpd.children(c));
             if from.len() == to.len() {
                 todo.extend(from.into_iter().zip(to));
             }
         }
+        self.made.quote_files.extend(quotes.iter().copied());
+        quotes.into_iter().for_each(|(quote, file)| self.note_quote(quote, file));
     }
 
     /// Whether the copy of a tree filling a hole of a quote of file `outer` is placed at the hole,
@@ -94,33 +99,6 @@ impl Host {
             (Some(_), Some(_)) => Some(true),
             _ => Some(false),
         }
-    }
-
-    /// The TASTy file of the quote whose tree holds `t` outside the fillings of its holes, none if
-    /// no quote or quotes of several files hold it.
-    fn quote_file(&self, t: TNodeId) -> Option<FileId> {
-        if let Some(&file) = self.made.quote_files.get(&t) {
-            return Some(file);
-        }
-        let mut files =
-            self.made.quote_files.iter().filter(|&(&root, _)| self.holds(root, t)).map(|(_, &f)| f);
-        let file = files.next()?;
-        files.all(|f| f == file).then_some(file)
-    }
-
-    /// Whether `t` is a subtree of quote `root`, not inside a filling of its holes or another
-    /// quote.
-    fn holds(&self, root: TNodeId, t: TNodeId) -> bool {
-        let mut todo = vec![root];
-        while let Some(n) = todo.pop() {
-            if n == t {
-                return true;
-            }
-            let inner =
-                |c: &TNodeId| !self.made.fillings.contains(c) && !self.made.quote_files.contains_key(c);
-            todo.extend(self.tpd.children(n).into_iter().filter(inner));
-        }
-        false
     }
 
     /// The lines and columns of offsets `start` and `end` of the library source with number
@@ -149,7 +127,8 @@ impl Host {
     /// number `quote_pos` gave no quote.
     pub fn library_source(&self, file: i32) -> Fallible<(String, Vec<u32>)> {
         let number = usize::try_from(file).ok().and_then(|f| f.checked_sub(self.sources.len()));
-        let quoted = self.made.quote_files.values().find(|f| number == Some(f.0 as usize));
+        let mut files = self.made.quote_files.values().chain(self.made.inlined_files.values());
+        let quoted = files.find(|f| number == Some(f.0 as usize));
         match quoted.and_then(|&f| self.u.only_source(f)) {
             Some(source) => Ok(source),
             None => unsupported("a position in no source file"),
