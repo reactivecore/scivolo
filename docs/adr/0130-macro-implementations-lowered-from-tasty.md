@@ -18,6 +18,7 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
 - **Refusals**: a member whose body is not read throws `InternalError("scivolo: unsupported:
   <reason> (<member>)")`; the VM records it when thrown during an expansion, so the expansion is
   refused as "a macro implementation the VM cannot run: …" also when the macro caught it. A
+  member of a class in a quote is code of the calling program: the method with the quote throws. A
   file refused whole is a missing class, and the expansion that missed it is refused as "a macro
   implementation read from TASTy: <reason> (<class>)", also when the macro caught the error. A
   macro call inside such a file (TASTy holds it unexpanded) runs while the VM is idle (ADR
