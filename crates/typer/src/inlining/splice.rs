@@ -60,6 +60,7 @@ impl Inlining<'_> {
         if self.reports_escaped_variables(tree, &args, fresh) || self.reports_named_closure(tree) {
             return Ok(Some(t));
         }
+        self.reown(tree, owner);
         let made_in_call = self.tpd.respan_macro_result(tree, span);
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
