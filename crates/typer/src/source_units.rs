@@ -113,6 +113,7 @@ impl<S: SyntheticMembers> Units<S> {
         if let Some(group) = self.file_group {
             stub_other_groups(&mut typer, group, &file_roots);
         }
+        typer.record_capture_syntax();
         for (file, roots) in file_roots.iter().enumerate() {
             let from = typer.diags.items.len();
             typer.enter_file(file);
