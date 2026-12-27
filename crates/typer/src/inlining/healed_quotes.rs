@@ -23,11 +23,12 @@ impl Inlining<'_> {
     /// type of level 0 a quote's body refers to (`level_zero_types`) gets as its tag the innermost
     /// implicit or given `Type` of it the expansion has in scope of the quote (parameters of a
     /// method, values and imports of a block, members of a class, the given of a quote pattern),
-    /// else the reference to a term an implicit search of its `Type` at the call finds; reports dotty's `QuotedTypeMissing`
-    /// (E202) where that search finds none or another tree. The bindings of the call's parameters
-    /// (an explicitly passed `Type`) are not in scope. Leaves the tags as they are in a
-    /// transparent expansion of the typer and without the call's context, and leaves a type
-    /// without a tag where the search is refused, which the lowering then refuses.
+    /// else the reference to a term an implicit search of its `Type` at the call finds; reports
+    /// dotty's `QuotedTypeMissing` (E202) where that search finds none or another tree. The
+    /// bindings of the call's parameters (an explicitly passed `Type`) are not in scope. Leaves
+    /// the tags as they are in a transparent expansion of the typer and without the call's
+    /// context, and leaves a type without a tag where the search is refused, which the lowering
+    /// then refuses.
     pub fn heal_quotes(&mut self, expansion: TNodeId) {
         if self.transparent_only || self.ctx.is_none() {
             return;
@@ -43,7 +44,7 @@ impl Inlining<'_> {
             T::DefDef { .. } | T::Block { .. } => {
                 for c in self.tpd.children(t) {
                     self.given_evidence(c, evidence, quotes);
-                    evidence.extend(import_evidence((self.u, self.tpd, self.names), quotes.type_class, c));
+                    evidence.extend(import_evidence(self.u, self.tpd, self.names, quotes.type_class, c));
                 }
             }
             T::TypeDef { .. } => {

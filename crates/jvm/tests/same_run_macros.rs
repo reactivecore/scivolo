@@ -1607,3 +1607,238 @@ fn projections_of_the_run_are_reduced_and_those_of_the_class_path_kept() {
         assert_eq!(out, "(c: lib.C#Pair[scala.Int])scala.Unit\n");
     }
 }
+
+/// Checks that `Use` of `code` prints `expected`, with `mac` compiled in its run and before it.
+fn prints_both_ways(name: &str, mac: &str, code: &str, expected: &str) {
+    compiles_and_prints(name, &[("Mac.scala", mac), ("Use.scala", code)], expected);
+    let (dir, run) = compile_against(&format!("{name}-cp"), mac, code);
+    assert!(run.status.success(), "{name}: {}", String::from_utf8_lossy(&run.stderr));
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, expected, "{name} against the class path");
+    }
+}
+
+/// Super calls of a trait in a quote, alone and beside a trait of the unit, reach the class the
+/// expansion mixes it into (#1352).
+#[test]
+fn super_calls_of_quoted_traits_reach_the_mixed_in_class() {
+    let mac = r#"package lib
+import scala.quoted.*
+class Base { def f(x: Int): String = "Base" }
+trait Outside extends Base { override def f(x: Int): String = "O" + super.f(x) }
+object Lib:
+  inline def stacked: String = ${ stackedImpl }
+  def stackedImpl(using Quotes): Expr[String] =
+    '{
+      trait St extends Base { abstract override def f(x: Int): String = "S" + super.f(x) }
+      new Base with St {}.f(1)
+    }
+  inline def spliced(inline s: String): String = ${ splicedImpl('s) }
+  def splicedImpl(s: Expr[String])(using Quotes): Expr[String] =
+    val inner = '{ trait T extends Base { override def f(x: Int): String = $s + super.f(x) }; (new Base with T).f(3) }
+    '{ val o = new Base with Outside; o.f(1) + $inner }
+"#;
+    let code = r#"object Use:
+  def main(args: Array[String]): Unit = println(lib.Lib.stacked + " " + lib.Lib.spliced("x"))
+"#;
+    prints_both_ways("samerunmacro-super", mac, code, "SBase OBasexBase\n");
+}
+
+/// A class nested in a local class of a quote or of an inline method calls a member of the outer
+/// class's parent (`C.super.f`); dotty's expansions fail with a `LinkageError`
+/// (`docs/upstream-bugs.md`, 169).
+#[test]
+fn nested_classes_of_expansions_call_the_outer_class_parent() {
+    let body = r#"
+      class C extends Base {
+        class In { def g: String = C.super.f(2) }
+        override def f(x: Int): String = "C"
+      }
+      val c = new C
+      new c.In().g
+"#;
+    let mac = format!(
+        "package lib
+import scala.quoted.*
+class Base {{ def f(x: Int): String = \"Base\" }}
+object Lib {{
+  inline def quoted: String = ${{ quotedImpl }}
+  def quotedImpl(using Quotes): Expr[String] = '{{{body}}}
+  inline def inlined: String = {{{body}}}
+}}
+"
+    );
+    let code = r#"object Use:
+  def main(args: Array[String]): Unit = println(lib.Lib.quoted + " " + lib.Lib.inlined)
+"#;
+    prints_both_ways("samerunmacro-outer-super", &mac, code, "Base Base\n");
+}
+
+/// The type member of a local value with a refined type is its alias in a quote, also as the
+/// argument of an inline method from the class path (#1342).
+#[test]
+fn quotes_see_the_alias_of_a_type_member_of_a_local_value() {
+    let lib = r#"package lib
+import scala.quoted.*
+trait Box {
+  type A
+  given tA: Type[A]
+}
+object Lib { inline def listOf[T](using Quotes): String = Type.show[List[T]] }
+"#;
+    let mac = r#"package mac
+import lib.*
+import scala.quoted.*
+object Macros {
+  def pathImpl(using Quotes): Expr[String] = {
+    val b = new Box { type A = Char; given tA: Type[A] = Type.of[Char] }
+    import b.given
+    Expr(Type.show[List[b.A]] + Lib.listOf[b.A])
+  }
+  inline def path: String = ${ pathImpl }
+}
+"#;
+    let main = r#"package app
+object Main { def main(args: Array[String]): Unit = println(mac.Macros.path) }
+"#;
+    let expected = "scala.collection.immutable.List[scala.Char]scala.collection.immutable.List[scala.Char]\n";
+    let code = "object Use { def main(args: Array[String]): Unit = println(mac.Macros.path) }\n";
+    let sources = [("Lib.scala", lib), ("Mac.scala", mac), ("Use.scala", code)];
+    compiles_and_prints("samerunmacro-refined-box", &sources, expected);
+    let dir = root().join("tmp/jvm-test/samerunmacro-refined-box-cp");
+    let Some(out) = run_against_lib(&dir, lib, &[("Mac.scala", mac), ("Main.scala", main)]) else { return };
+    assert_eq!(out, expected);
+}
+
+/// The tags of abstract types of a path (`b.A`, `box.A` of a field) are implicit values the path
+/// has, which an import brings into scope: by name, renamed, by `given` and by a wildcard, in a
+/// method, a class body and an inline method (#1342).
+#[test]
+fn quotes_find_the_tags_an_import_of_a_path_brings_into_scope() {
+    let mac = r#"package lib
+import scala.quoted.*
+abstract class Tagged {
+  type A
+  given tA: Type[A] = make
+  def make: Type[A]
+  val a: Expr[A]
+}
+trait Two extends Tagged {
+  type B
+  implicit val tB: Type[B]
+}
+class Holder(val box: Tagged) {
+  import box.given
+  def term(using Quotes): Expr[String] = '{ val x: box.A = ${ box.a }; List[box.A](x).toString }
+}
+object Macros {
+  def make(using Quotes): Two =
+    new Two { type A = Char; type B = Int; def make = Type.of[Char]; implicit val tB: Type[B] = Type.of[Int]; val a: Expr[A] = Expr('c') }
+  def termImpl(using Quotes): Expr[String] = new Holder(make).term
+  inline def term: String = ${ termImpl }
+  def bothImpl(using Quotes): Expr[String] = {
+    val b = make
+    import b.{tB as other, given}
+    Expr(Type.show[Map[b.A, b.B]])
+  }
+  inline def both: String = ${ bothImpl }
+  def wildImpl(using Quotes): Expr[String] = {
+    val b = make
+    import b.*
+    import b.tA
+    Expr(Type.show[Map[b.A, b.B]])
+  }
+  inline def wild: String = ${ wildImpl }
+  inline def shown(b: Two)(using Quotes): String = {
+    import b.given
+    Type.show[Map[b.A, b.B]]
+  }
+  def inlinedImpl(using Quotes): Expr[String] = { val two = make; Expr(shown(two)) }
+  inline def inlined: String = ${ inlinedImpl }
+}
+"#;
+    let code = "object Use {
+  def main(args: Array[String]): Unit =
+    println(List(lib.Macros.both, lib.Macros.wild, lib.Macros.inlined, lib.Macros.term).mkString(\"\\n\"))
+}
+";
+    let map = "scala.collection.immutable.Map[scala.Char, scala.Int]\n";
+    prints_both_ways("samerunmacro-imported-tags", mac, code, &format!("{map}{map}{map}List(c)\n"));
+}
+
+/// A tag that is an abstract `given`, a method of the path, is no immutable path: dotty's E083
+/// where the call's implicit argument is made (#1342).
+#[test]
+fn an_abstract_given_of_a_path_is_no_tag() {
+    let mac = r#"import scala.quoted.*
+trait Box {
+  type A
+  given tA: Type[A]
+}
+object Macros {
+  def path(b: Box)(using Quotes): String = {
+    import b.given
+    Type.show[List[b.A]]
+  }
+}
+"#;
+    let (_, run) = compile_sources("samerunmacro-unstable-tag", &[("Mac.scala", mac)]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    let expected = "Mac.scala:9:24: (b.tA : => scala.quoted.Type[b.A]) is not a valid type witness, \
+                    since it is not an immutable path";
+    assert!(stderr.contains(expected), "{stderr}");
+}
+
+/// A type quote of an inline method takes the given `Type[T]` its class defines from a using
+/// parameter, with the class in the run of its caller and on the class path (#1335).
+#[test]
+fn quotes_of_inline_methods_find_the_given_type_of_their_class() {
+    let helper = r#"import scala.quoted.*
+class Helper[T](using val tt: Type[T], val q: Quotes) {
+  given Type[T] = tt
+  inline def show: String = Type.show[List[T]]
+}
+"#;
+    let mac = r#"import scala.quoted.*
+object Macros {
+  def helperImpl[T: Type](using Quotes): Expr[String] = Expr(new Helper[T].show)
+  inline def helper[T]: String = ${ helperImpl[T] }
+}
+"#;
+    let code = "object Use { def main(args: Array[String]): Unit = println(Macros.helper[String]) }\n";
+    let sources = [("Lib.scala", helper), ("Mac.scala", mac), ("Use.scala", code)];
+    let expected = "scala.collection.immutable.List[scala.Predef.String]\n";
+    compiles_and_prints("samerunmacro-given-type", &sources, expected);
+}
+
+/// Methods of a quote's local class whose type parameters are bounded by the spliced type, or by
+/// one that is, are called by the signature they were pickled with (#1332).
+#[test]
+fn methods_of_quoted_classes_bound_their_type_parameters_by_the_spliced_type() {
+    let mac = r#"package lib
+import scala.quoted.*
+object Lib:
+  inline def bounds[V](v: V): String = ${ boundsImpl[V]('v) }
+  def boundsImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box {
+        def up[T <: V](a: T): String = "up"
+        def low[T >: V](a: T): String = "low"
+        def chain[T <: V, U <: T](a: U, b: T): String = "chain"
+        def many[T <: V](as: Array[T], n: Int): String = "many"
+        def both[T <: V, W](a: T)(w: W): String = "both" + w
+      }
+      val b = new Box()
+      List(b.up($v), b.low($v), b.chain[V, V]($v, $v), b.many[V](null, 1), b.both($v)(2)).mkString(" ")
+    }
+"#;
+    let code = "object Use:
+  def main(args: Array[String]): Unit =
+    println(lib.Lib.bounds(\"s\"))
+    println(lib.Lib.bounds(5))
+    println(lib.Lib.bounds((1, \"x\")))
+    println(lib.Lib.bounds(Array(1)))
+";
+    prints_both_ways("samerunmacro-bounded", mac, code, &"up low chain many both2\n".repeat(4));
+}

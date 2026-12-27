@@ -3469,3 +3469,33 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+169. **An inlined local class lacks the super accessor its nested class calls**: `C.super.f` in a
+     class nested in `C` calls `C.super$f`, which `SuperAccessors` declares in `C` before the
+     inlining; in the copy of `C` an expansion makes, the accessor gets no body. The same with `C`
+     in a macro's quote, an `AbstractMethodError`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 OuterSuper.scala`.
+
+       ```scala
+       // OuterSuper.scala
+       class Base { def f(x: Int): String = "Base" }
+
+       object Lib:
+         inline def nested: String =
+           class C extends Base {
+             class In { def g: String = C.super.f(2) }
+             override def f(x: Int): String = "C"
+           }
+           val c = new C
+           new c.In().g
+
+       object OuterSuper:
+         def main(args: Array[String]): Unit = println(Lib.nested)
+       ```
+
+     - **Expected**: `Base`, as without `inline`.
+     - **Observed**: `java.lang.NoSuchMethodError: 'java.lang.String OuterSuper$C$1.super$f(int)'`.
+     - **Evidence**: a program dotty accepts that fails at runtime; no upstream report found
+       (GitHub search, 2026-12-27).
+     - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no — prints `Base` on the JVM (case 3, #1352).

@@ -20,7 +20,7 @@ impl Unpickler<'_> {
         let T::DefDef { rhs: Some(_), .. } = self.tpd.tree(def) else {
             return Err("inline method without a body");
         };
-        super::heal::member_quote_tags((self.u, self.tpd, self.names), def, self.meth);
+        super::heal::member_quote_tags(self.u, self.tpd, self.names, def, self.meth);
         Ok(def)
     }
 

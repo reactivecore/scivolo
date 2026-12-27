@@ -23,7 +23,7 @@ use tasty::{SymbolId, TypeId, Universe};
 /// of an enclosing class or that an import before the quote names, or the given of an enclosing
 /// quote pattern standing for it, its type dealiased.
 /// A type without one gets no tag, which the lowering refuses.
-pub fn quote_tags((u, tpd, names): (&mut Universe, &mut Tpd, &Names), root: TNodeId) {
+pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, names: &Names, root: TNodeId) {
     let Some(quotes) = Quotes::of(u) else { return };
     let mut healer = Healer { u, tpd, names, quotes, evidence: Vec::new(), level: 0 };
     healer.walk(root);
@@ -32,7 +32,7 @@ pub fn quote_tags((u, tpd, names): (&mut Universe, &mut Tpd, &Names), root: TNod
 /// Records the tags of the quotes at level 0 of definition `def` of member `meth` read from TASTy
 /// alone, as `quote_tags` does in its unit: with the implicit and given members of the classes
 /// enclosing `meth`, but not those imported outside `def`.
-pub fn member_quote_tags((u, tpd, names): (&mut Universe, &mut Tpd, &Names), def: TNodeId, meth: SymbolId) {
+pub fn member_quote_tags(u: &mut Universe, tpd: &mut Tpd, names: &Names, def: TNodeId, meth: SymbolId) {
     let Some(quotes) = Quotes::of(u) else { return };
     let mut classes: Vec<SymbolId> = std::iter::successors(u.symbol(meth).owner, |&o| u.symbol(o).owner)
         .filter(|&o| u.is_class(o))

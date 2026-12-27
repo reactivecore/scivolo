@@ -34,7 +34,7 @@ impl Healer<'_> {
 
     /// Adds the evidence statement `stat` imports, if it is an import (`import_evidence`).
     pub fn imported_evidence(&mut self, stat: TNodeId) {
-        let found = import_evidence((self.u, self.tpd, self.names), self.quotes.type_class, stat);
+        let found = import_evidence(self.u, self.tpd, self.names, self.quotes.type_class, stat);
         self.evidence.extend(found);
     }
 
@@ -82,7 +82,9 @@ pub fn class_evidence(u: &mut Universe, type_class: SymbolId, c: SymbolId) -> Ve
 /// given ones too, other than those it renames or hides (dotty's `ImportInfo.importedImplicits`,
 /// without the bound of a `given T`). None for another statement or a path of no class type.
 pub fn import_evidence(
-    (u, tpd, names): (&mut Universe, &Tpd, &Names),
+    u: &mut Universe,
+    tpd: &Tpd,
+    names: &Names,
     type_class: SymbolId,
     imp: TNodeId,
 ) -> Vec<(TypeId, TypeId)> {

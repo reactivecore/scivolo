@@ -103,7 +103,7 @@ pub fn decompose<'a>(l: &Lower, acc: SymbolId, name: &'a str) -> Option<(&'a str
     name_kinds::decompose_super(unexpanded)
 }
 
-/// Whether `acc` is a super accessor by its name.
+/// Tells whether `acc` is a super accessor by its name.
 pub fn is_super_accessor(l: &Lower, acc: SymbolId) -> bool {
     has(l.u, acc, ARTIFACT) && decompose(l, acc, &l.u.symbol(acc).name).is_some()
 }

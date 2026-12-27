@@ -24,7 +24,7 @@ pub fn level_zero_types(
             let mut aliased = Vec::new();
             u.any_part_mut(tpe, &mut |u, x| {
                 let alias = u.referenced_alias(x);
-                if alias.is_none()
+                if alias.is_none_or(|a| u.is_match(a))
                     && let Some(tagged) = tagged_type(u, x)
                     && !used.iter().any(|t: &TaggedType| t.tpe == tagged.tpe)
                 {
