@@ -2911,3 +2911,26 @@ false
     let stderr = String::from_utf8_lossy(&run.stderr);
     assert!(!run.status.success() && stderr.contains("a position outside the sources"), "{stderr}");
 }
+
+/// Code of `typeChecks` calling an inline method that calls a macro of the run suspends the file
+/// with the `typeChecks` call, not that of the inline method, whose objects the code then lacked.
+#[test]
+fn inline_methods_calling_macros_of_the_run_in_checked_code_suspend_the_caller() {
+    let mac = r#"import scala.quoted.*
+import scala.compiletime.testing.*
+object Mac:
+  inline def mac(inline x: Int): Int = ${ impl('x) }
+  inline def via(inline x: Int): Int = mac(x)
+  inline def ok(inline s: String): Boolean = typeChecks(s)
+  def impl(x: Expr[Int])(using Quotes): Expr[Int] = '{ $x + 1 }
+"#;
+    let code = r#"import scala.compiletime.testing.*
+object Use:
+  def main(args: Array[String]): Unit =
+    println(typeChecks("Mac.via(1)"))
+    println(typeCheckErrors("Mac.via(1)"))
+    println(Mac.ok("Mac.via(1)"))
+    println(typeChecks("Mac.via(true)"))
+"#;
+    prints_both_ways("samerunmacro-checked-via", mac, code, "true\nList()\ntrue\nfalse\n");
+}
