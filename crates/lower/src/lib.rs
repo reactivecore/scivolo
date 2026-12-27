@@ -1,6 +1,7 @@
 //! Lowering typed trees to NIR: ports of dotty's post-typer phases and of Scala Native's NIR
 //! generation (ADRs 0010 and 0011).
 
+mod arguments;
 mod attributed;
 pub mod backend;
 mod codegen;
@@ -34,7 +35,7 @@ use definitions::Definitions;
 pub use definitions::Known;
 pub use from_tasty::{Compiled, FromTasty, MacroCalls, SourcedMacros};
 pub use isolated::{FileRefusal, Isolated, compile_isolated, compile_sources_isolated, copied};
-pub use options::{Options, UNSUPPORTED_JAVA_OUTPUT_VERSION, WCONF_ERROR, WERROR};
+pub use options::{Options, WCONF_ERROR, WERROR};
 pub use output::NirFile;
 pub use panics::refusing_panics;
 pub use phases::accessor_names::derivable_name;

@@ -38,7 +38,7 @@ pub fn compile(
     let text = std::str::from_utf8(text).map_err(|_| "a file not in UTF-8")?;
     let mut options: Vec<&str> = given.iter().map(String::as_str).collect();
     options.extend(driver::directives_to_run(text)?.options);
-    let checked = driver::checked_options_to_run(&options)?;
+    let checked = driver::checked_options(&options)?;
     let image = image.ok_or("no library image")?;
 
     let path = Path::new(file);
@@ -54,7 +54,9 @@ pub fn compile(
     macros.settings = Settings { quirks: macros.settings.quirks, ..checked.macros.clone() };
     let lowered = catch_unwind(AssertUnwindSafe(|| {
         let macros = Some(macros as &mut dyn Macros);
-        lower::compile_with(&mut Universe::open_image(image), source, checked.config, macros)
+        let mut u = Universe::open_image(image);
+        u.set_java_release(checked.java_output_version);
+        lower::compile_with(&mut u, source, checked.config, macros)
     }));
     let mut compiled = lowered.map_err(|p| lower::output::panicked(p.as_ref()))?;
     if let Some(s) = &script {

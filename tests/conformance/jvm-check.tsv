@@ -185,6 +185,7 @@ jvm/javastaticplaceholders	same
 jvm/jdkcalls	same		
 jvm/jdkclasses	same		
 jvm/jdkenumstatics	same		
+jvm/jdkfinality	same		
 jvm/jdkgenericarrays	same		
 jvm/jdkinherited	same		
 jvm/jdkjarctors	same		

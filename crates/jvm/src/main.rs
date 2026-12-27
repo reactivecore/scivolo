@@ -61,21 +61,16 @@ fn main() {
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let mut checked = driver::checked_options_of_build(&options, zinc_api).unwrap_or_else(|e| fail(&e));
     let (mut config, java_output_version) = (checked.config, checked.java_output_version);
     let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;
-    let jdk = || match java_output_version {
-        Some(release) => classfile::Jdk::of_release(release)
-            .unwrap_or_else(|e| fail(&format!("the typer does not support `-java-output-version`: {e}"))),
-        None => classfile::Jdk::default(),
-    };
     let mut open = |earlier: &[PathBuf]| {
         let jars = [&library[..], earlier, &cp].concat();
         let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
         let start = timing_outputs.profile_start();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
-        u.set_jdk(jdk());
+        driver::use_jdk(&mut u, java_output_version).unwrap_or_else(|e| fail(&e));
         u.start_profile(start);
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));

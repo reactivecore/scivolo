@@ -17,6 +17,8 @@ pub struct Loaders {
     /// Whether the library's own classes stay as the library has them, whatever the JDK's class
     /// files of their names say.
     pub keeps_library_classes: bool,
+    /// The Java release whose API the sources see, if one is given (`set_java_release`).
+    pub java_release: Option<u16>,
     /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
     pub jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
     /// The packages and names no class file of the JDK or the jars gives a declaration for.
@@ -59,6 +61,8 @@ pub struct Loaders {
     pub jdk_companion_classes: SharedSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.
     pub jdk_checked: SharedSet<SymbolId>,
+    /// The library's declarations checked against the Java release given (`hide_newer_api`).
+    pub newer_checked: SharedSet<SymbolId>,
 }
 
 impl Universe {

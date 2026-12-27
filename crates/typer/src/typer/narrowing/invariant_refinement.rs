@@ -39,8 +39,7 @@ fn refines_invariantly(t: &mut Typer, pat: TypeId, sel: TypeId) -> bool {
         return false;
     }
     let (Some(p), Some(s)) = (t.u.class_symbol(pat), t.u.class_symbol(widened)) else { return false };
-    let flags = t.u.symbol(p).flags;
-    if flags.has(tasty::tags::FINAL) || flags.has(tasty::tags::CASE) {
+    if t.u.is_class_final_as_in_jdk(p) || t.u.symbol(p).is_case() {
         return true;
     }
     let base = if t.u.derives_from(p, s) { s } else { p };

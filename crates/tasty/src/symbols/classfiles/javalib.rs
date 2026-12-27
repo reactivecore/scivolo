@@ -5,7 +5,7 @@ use super::super::{Kind, SymbolId, Universe};
 use super::class::{Owners, member};
 use super::signatures::{Sig, bounded_by_object};
 use super::{annotation, classpath, visibility};
-use crate::tags::{OBJECT, PRIVATE, PRIVATEqualified};
+use crate::tags::OBJECT;
 use crate::types::Type;
 use classfile::{ACC_ANNOTATION, ACC_PRIVATE, ACC_PROTECTED, ACC_PUBLIC, ACC_STATIC, ClassInfo, MemberInfo};
 use names::nme;
@@ -131,16 +131,6 @@ impl Universe {
         found
     }
 
-    /// Determines whether `c` is a public top-level `java.*` or `javax.*` class (or object's class)
-    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; false without a readable JDK.
-    pub fn jdk_lacks_class(&mut self, c: SymbolId) -> bool {
-        let s = self.symbol(c);
-        let public = !s.flags.has(PRIVATE) && !s.flags.has(PRIVATEqualified);
-        let top_level = public && s.owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);
-        let Some(name) = self.jdk_internal_name(c).filter(|_| top_level) else { return false };
-        self.with_jdk(|jdk| jdk.is_readable() && !jdk.has_class(&name)).unwrap_or_default()
-    }
-
     /// Determines for each type parameter of library class `c`'s JDK class file whether only
     /// `Object` bounds it; `None` without that class file or its signature.
     pub fn jdk_object_bounded_params(&mut self, c: SymbolId) -> Option<Vec<bool>> {
@@ -151,7 +141,7 @@ impl Universe {
 
     /// The internal name of the JDK class that class `c` stands for, if the universe has a JDK and
     /// `c` is a `java.*` or `javax.*` class (or object's class) of the library other than `Object`.
-    fn jdk_internal_name(&self, c: SymbolId) -> Option<String> {
+    pub fn jdk_internal_name(&self, c: SymbolId) -> Option<String> {
         let s = self.symbol(c);
         if !self.has_jdk() || self.modes.javalib_sources || s.kind != Kind::Class || s.tree.is_none() {
             return None;
