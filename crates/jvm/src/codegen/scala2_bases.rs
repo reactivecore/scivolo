@@ -8,8 +8,8 @@ use tasty::tags::{MACRO, PRIVATE};
 use tasty::{Kind, SymbolId};
 
 impl Gen<'_, '_> {
-    /// Checks that each method but macros and getter of the Scala 2 base classes of class `c` of a jar
-    /// erases as its class file declares it, so that overriding and bridges in `c` follow the
+    /// Checks that each method and getter, no macro, of the Scala 2 base classes of class `c` of a
+    /// jar erases as its class file declares it, so that overriding and bridges in `c` follow the
     /// erasure Scala 2 gave it; refuses `c` at `span` otherwise.
     pub fn check_scala2_bases(&mut self, c: SymbolId, span: Span) -> Result<()> {
         for base in self.l.u.linearization(c) {
