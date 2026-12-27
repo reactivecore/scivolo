@@ -390,3 +390,43 @@ fn quotes_inlined_from_another_file_of_the_run_keep_their_source() {
         "(scala.collection.immutable.List[scala.Int],scala.List.apply[scala.Int](1),V.scala:0:76)\n";
     assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{}", String::from_utf8_lossy(&run.stderr));
 }
+
+/// The macro VM and an executable run quotes whose local classes call a member of the outer
+/// class's parent (#1352) and have methods bounded by the spliced type (#1332).
+#[test]
+fn local_classes_of_quotes_call_parents_and_members_of_the_spliced_type() {
+    let mac = r#"import scala.quoted.*
+class Base { def f(x: Int): String = "Base" }
+object Mac:
+  inline def outer: String = ${ outerImpl }
+  def outerImpl(using Quotes): Expr[String] =
+    '{
+      class C extends Base {
+        class In { def g: String = C.super.f(2) }
+        override def f(x: Int): String = "C"
+      }
+      val c = new C
+      new c.In().g
+    }
+  inline def bounded[V](v: V): String = ${ boundedImpl[V]('v) }
+  def boundedImpl[V: Type](v: Expr[V])(using Quotes): Expr[String] =
+    '{
+      class Box { def f[T <: V](a: T): String = "T" }
+      class Of[A <: V] { def g(a: A): String = "A" }
+      new Box().f($v) + new Of[V]().g($v)
+    }
+"#;
+    let again = r#"import scala.quoted.*
+object Again:
+  inline def run: String = ${ runImpl }
+  def runImpl(using Quotes): Expr[String] = Expr(Mac.outer + Mac.bounded(1))
+"#;
+    let code = r#"object Main:
+  def main(args: Array[String]): Unit =
+    println(List(Mac.outer, Mac.bounded("s"), Mac.bounded(1), Again.run))
+"#;
+    let files = [("Mac.scala", mac), ("Again.scala", again), ("Main.scala", code)];
+    let dir = sources("quoted-local-classes", &files);
+    assert_success(&aot(&dir, &["-d", "out", "Mac.scala", "Again.scala", "Main.scala"]));
+    assert_eq!(output_of(&dir, &["out"], "Main"), "List(Base, TA, TA, BaseTA)\n");
+}

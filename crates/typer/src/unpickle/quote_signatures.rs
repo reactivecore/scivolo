@@ -7,7 +7,7 @@ use super::Unpickler;
 use crate::defn::type_ref;
 use crate::signatures::{info_params_sig, params_sig};
 use rustc_hash::FxHashSet;
-use tasty::{Kind, Symbol, SymbolId, Type, TypeId};
+use tasty::{Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
 impl Unpickler<'_> {
     /// Records that spliced type symbol `sym`, defined by `def`, stands for an abstract type bounded
@@ -43,7 +43,7 @@ impl Unpickler<'_> {
         }
         let holes = &self.pickled_holes;
         self.u.map_type(t, &mut |u, part| {
-            let r = u.sym_of(part)?;
+            let r = referenced(u, part)?;
             holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t)
         })
     }
@@ -78,13 +78,21 @@ impl Unpickler<'_> {
     /// The type parameters, type members and spliced types of the quote read among the parts of `t`.
     fn type_symbols(&mut self, t: TypeId) -> Vec<SymbolId> {
         let mut found = Vec::new();
-        self.u.any_part(t, &mut |u, part| {
-            found.extend(u.sym_of(part).filter(|&s| {
+        self.u.any_part_mut(t, &mut |u, part| {
+            found.extend(referenced(u, part).filter(|&s| {
                 let s = u.symbol(s);
                 matches!(s.kind, Kind::Type | Kind::TypeParam) && s.tree.is_some_and(|(f, _)| f == self.file)
             }));
             false
         });
         found
+    }
+}
+
+/// Determines the symbol `t` refers to, also as the type parameter or member `C.this.T` of a class.
+fn referenced(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    match *u.ty(t) {
+        Type::TypeRef(prefix, _) if u.this_of(prefix).is_some() => u.resolve_ref(t),
+        _ => u.sym_of(t),
     }
 }

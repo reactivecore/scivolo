@@ -79,8 +79,8 @@ pub fn class_evidence(u: &mut Universe, type_class: SymbolId, c: SymbolId) -> Ve
 /// Lists the implicit and given values `Type[T]` (`type_class`) that import statement `imp` brings
 /// into scope, as `class_evidence` lists those of a class, with their paths from the imported one:
 /// those it names, also renamed, and for a wildcard the implicit ones, for a `given` selector the
-/// given ones too, other than those it renames or hides (dotty's `ImportInfo.importedImplicits`,
-/// without the bound of a `given T`). None for another statement or a path of no class type.
+/// given ones too, for `given T` those of type `T`, other than those it renames or hides (dotty's
+/// `ImportInfo.importedImplicits`). None for another statement or a path of no class type.
 pub fn import_evidence(
     u: &mut Universe,
     tpd: &Tpd,
@@ -93,15 +93,22 @@ pub fn import_evidence(
     let widened = u.widen(path);
     let Some(class) = u.class_symbol(widened) else { return Vec::new() };
     let selectors = import_selectors(tpd, names, selectors);
-    let selects = |wildcard: &str| selectors.iter().any(|(imported, ..)| imported == wildcard);
-    let (wildcard, given) = (selects(nme::WILDCARD), selects(""));
+    let wildcard = selectors.iter().any(|(imported, ..)| imported == nme::WILDCARD);
+    let bounds: Vec<Option<TypeId>> = (selectors.iter())
+        .filter(|(imported, ..)| imported.is_empty())
+        .map(|&(.., bound)| bound.map(|b| tpd.tpe(b)))
+        .collect();
 
     let mut found = members_evidence(u, type_class, (path, class));
-    found.retain(|&(_, member)| {
-        let Some(member) = u.sym_of(member).map(|s| u.symbol(s)) else { return false };
-        match selectors.iter().find(|(imported, ..)| *imported == member.name) {
+    found.retain(|&(_, tag)| {
+        let Some(member) = u.sym_of(tag) else { return false };
+        match selectors.iter().find(|(imported, ..)| *imported == u.symbol(member).name) {
             Some((_, renamed, _)) => renamed != nme::WILDCARD,
-            None => given || wildcard && member.flags.has(IMPLICIT),
+            None if bounds.is_empty() => wildcard && u.symbol(member).flags.has(IMPLICIT),
+            None => {
+                let info = u.member_info(path, member);
+                bounds.iter().any(|bound| bound.is_none_or(|b| u.is_subtype(info, b)))
+            }
         }
     });
     found

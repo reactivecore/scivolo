@@ -76,6 +76,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
+| 169 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3472,8 +3473,9 @@ the release binaries, run from the repository root:
 
 169. **An inlined local class lacks the super accessor its nested class calls**: `C.super.f` in a
      class nested in `C` calls `C.super$f`, which `SuperAccessors` declares in `C` before the
-     inlining; in the copy of `C` an expansion makes, the accessor gets no body. The same with `C`
-     in a macro's quote, an `AbstractMethodError`.
+     inlining; in the copy of `C` an expansion makes, the accessor gets no body. The same with
+     `super.f` in a local trait of an inline method, and with `C` in a macro's quote, an
+     `AbstractMethodError`.
      - **Reproduce**: `scala-cli run --server=false -S 3.9.0 OuterSuper.scala`.
 
        ```scala
