@@ -7207,7 +7207,10 @@ fn bounds_known_in_method_bodies_only() {
                       class B extends A { def x: L = l }\n  1\n}\n";
     let member = "def f[L, M >: L <: String](l: L): Int = l.length\n";
     let local_type = "def f[L, In, M >: L <: In](l: L): Int = { type T >: L <: In; 1 }\n";
+    let call = "class Num; class Sub extends Num\nobject B { def two[A, C <: A](a: A, c: C): Int = 1 }\n\
+                def m[P <: Num, Q >: Sub <: P](p: P, sub: Sub): Int = B.two[P, Sub](p, sub)\n";
     check_codes(&[
+        (call, &[(57, "Sub](p")]),
         (inferred, &[(7, "l; x")]),
         (field, &[(7, "l\n}")]),
         (after, &[(7, "l }")]),
