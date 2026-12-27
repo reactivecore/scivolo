@@ -7233,3 +7233,27 @@ fn bounds_known_in_method_bodies_only() {
         (extension, &[(8, "foo\n")]),
     ]);
 }
+
+/// A concrete class whose type parameter has conflicting bounds is rejected at its name (#1346): its
+/// methods take an `L` for an `In`, and `fromProduct` of a mirror of `C[Int, String, ?]` creates one
+/// without evidence. An abstract class or trait with such a parameter is accepted, and so is a local
+/// class whose bounds the method around it relates; a type member with such bounds is not.
+#[test]
+fn conflicting_bounds_of_class_type_parameters() {
+    let mirror = "import scala.deriving.Mirror\ncase class C[In, L, M >: L <: In](l: L) { def f: In = l }\n\
+                  def g = summon[Mirror.ProductOf[C[Int, String, ?]]].fromProduct(Tuple1(\"a\")).f\n";
+    let inner = "class O[A, B] { class I[M >: A <: B]; trait J[M >: A <: B] }\n";
+    let local = "def f[A, B](a: A): Int = { class K[N >: A <: B]; 1 }\n";
+    let known = "def f[A, B, M >: A <: B](a: A): Int = { class K[N >: A <: B]; 1 }\n";
+    let member = "def f[A, B, M >: A <: B](a: A): Int = { class K { type N >: A <: B }; 1 }\n";
+    check_codes(&[
+        ("class C[T >: String <: Int]\n", &[(0, "C[")]),
+        ("abstract class C[A, B, M >: A <: B]\ntrait D[A, B, M >: A <: B]\n", &[]),
+        ("class C[L <: In, In, M >: L <: In]\nclass D[A <: AnyRef, X >: A <: AnyRef]\n", &[]),
+        (mirror, &[(0, "C[In")]),
+        (inner, &[(0, "I[")]),
+        (local, &[(0, "K[")]),
+        (known, &[]),
+        (member, &[(0, "N >:")]),
+    ]);
+}

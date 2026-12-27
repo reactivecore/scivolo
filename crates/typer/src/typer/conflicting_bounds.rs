@@ -3,30 +3,45 @@
 //! Type members and local types whose lower bound does not conform to their upper one.
 
 use super::Typer;
+use super::realizable_members::MemberBounds;
 use syntax::ast::Span;
 use tasty::tags::{ABSTRACT, TRAIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Reports the concrete class `cls` at its name `at` if it has a type member with conflicting
-    /// bounds declared in it or in a base class of the unit, as
-    /// `object O { type T >: Any <: Nothing }` (dotty's `checkRealizableBounds`).
+    /// Reports the concrete class `cls` at its name `at` if it has conflicting bounds of a type
+    /// parameter, as `class C[In, L, M >: L <: In]`, or of a type member declared in it or in a base
+    /// class of the unit, as `object O { type T >: Any <: Nothing }` (dotty's
+    /// `checkRealizableBounds`).
     pub fn check_realizable_bounds(&mut self, cls: SymbolId, at: Span) {
-        if self.is_instantiable(cls) {
-            self.without_body_relations(|t| t.check_declared_bounds(cls, at));
+        if !self.is_instantiable(cls) {
+            return;
         }
-    }
-
-    /// Reports `cls` as `check_realizable_bounds` does, whether concrete or not.
-    fn check_declared_bounds(&mut self, cls: SymbolId, at: Span) {
         let bases = self.u.linearization(cls).into_iter().filter(|&b| self.syms.is_script(b));
         let decls: Vec<SymbolId> = bases.flat_map(|b| self.u.symbol(b).decls.iter().copied()).collect();
         let outer = self.u.set_comparison_owner(Some(cls));
-        let conflicting =
-            decls.into_iter().any(|d| self.u.symbol(d).kind == Kind::Type && self.has_conflicting_bounds(d));
+        let conflicting = self.conflicting_param(cls).is_some()
+            || decls
+                .into_iter()
+                .any(|d| self.u.symbol(d).kind == Kind::Type && self.has_conflicting_bounds(d));
+        if !conflicting {
+            self.check_good_member_bounds(cls);
+        }
         self.u.set_comparison_owner(outer);
         if conflicting {
             self.report_bounds_problem(cls, at);
+        }
+    }
+
+    /// Reports each type member declared in `cls` whose bounds conflict outside the method body
+    /// around `cls`, as `N` of `def f[A, B, M >: A <: B] = { class K { type N >: A <: B } }`.
+    fn check_good_member_bounds(&mut self, cls: SymbolId) {
+        for d in self.u.symbol(cls).decls.clone() {
+            if self.u.symbol(d).kind == Kind::Type
+                && let Some(&id) = self.syms.def_trees.get(&d)
+            {
+                self.check_good_bounds(d, self.ast.span(id).focus());
+            }
         }
     }
 
@@ -50,12 +65,24 @@ impl Typer<'_> {
     fn report_bounds_problem(&mut self, cls: SymbolId, at: Span) -> bool {
         let this = self.u.this_type(cls);
         let outer = self.u.set_comparison_owner(Some(cls));
-        let problem = self.member_or_base_problem(this);
+        let problem = self.conflicting_param(cls).or_else(|| self.member_or_base_problem(this));
         self.u.set_comparison_owner(outer);
         let Some(why) = problem else { return false };
         let class = self.syms.described(self.u, cls);
         self.error_at(at, format!("{class} cannot be instantiated since it{why}"));
         true
+    }
+
+    /// Determines why the bounds of a type parameter of `cls` conflict, seen from inside `cls`.
+    fn conflicting_param(&mut self, cls: SymbolId) -> Option<String> {
+        self.u.type_params(cls).into_iter().find_map(|p| {
+            let info = self.u.info(p);
+            let bounds = self.u.bounds(info)?;
+            self.conflicting_bounds(&MemberBounds {
+                name: self.u.symbol(p).name.clone(),
+                bounds: vec![bounds],
+            })
+        })
     }
 
     /// Reports opaque type `sym` whose alias `alias` does not lie within its bounds `lo` and `hi`:
@@ -91,7 +118,7 @@ impl Typer<'_> {
         self.error_at(at, text);
     }
 
-    /// Reports the local type `sym` at its name `at` if its bounds conflict (dotty's
+    /// Reports the type `sym` at its name `at` if its bounds conflict (dotty's
     /// `checkGoodBounds`).
     pub fn check_good_bounds(&mut self, sym: SymbolId, at: Span) {
         if self.without_body_relations(|t| t.has_conflicting_bounds(sym)) {
