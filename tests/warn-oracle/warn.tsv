@@ -1,6 +1,6 @@
 12974.scala	all	1	0	0			E184:1	
 14034b.scala	all	8	0	0	-deprecation		-:8	
-15981.scala	none	1	1	0		4		
+15981.scala	all	1	0	0			E092:1	
 17284.scala	none	3	3	0	-explain	4,8,11		
 1828.scala	all	1	0	0			E092:1	
 18493.scala	all	2	0	0			E030:2	
@@ -66,7 +66,7 @@ i15503i.scala	some	37	8	0	-Wunused:all -Wconf:name=InlinedAnonClassWarning:s	23,
 i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		the typer does not support implicit candidate outside the subset: ambiguous implicit arguments at ref/dotty/tests/warn/i15503j.scala:59:21
 i15503k.scala	no-markers	0	0	0	-Wunused:imports			
 i15661.scala	all	1	0	0			E092:1	
-i15662.scala	none	1	1	0		7		
+i15662.scala	all	1	0	0			E092:1	
 i15893.min.scala	all	3	0	0			-:3	
 i15893.scala	all	9	0	0			-:9	
 i15967.scala	no-markers	0	0	0	-Werror			
@@ -176,7 +176,7 @@ i21845.scala	no-markers	0	0	0
 i21860.scala	no-markers	0	0	0				
 i21860.unenum.scala	no-markers	0	0	0				
 i21917.scala	all	1	0	0	-Wunused:imports		E198:1	
-i22051.scala	none	2	2	0		4,17		
+i22051.scala	all	2	0	0			E092:2	
 i22232.scala	all	4	0	0			E194:4	
 i22233.scala	all	1	0	0			E194:1	
 i22267.scala	refused	1	1	0	-explain	13		Found:    ("hello, world" : String)\nRequired: Double
@@ -273,7 +273,7 @@ i3561.scala	none	2	2	0		5,12
 i4008.scala	none	7	7	0		7,11,15,19,23,46,48		
 i4297.scala	all	5	0	0			E092:5	
 i4364.scala	refused	1	1	0		9		the typer does not support method value of a single abstract method type at ref/dotty/tests/warn/i4364.scala:9:35
-i4812.scala	none	7	7	0		8,18,28,38,50,60,96		
+i4812.scala	all	7	0	0			E092:7	
 i4936b.scala	all	1	0	0			-:1	
 i4986b.scala	none	5	5	0		5,8,11,14,20		
 i5013.scala	all	3	0	0			E129:1 E190:2	

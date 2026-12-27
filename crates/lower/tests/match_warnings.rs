@@ -581,3 +581,188 @@ class Foo:
 ";
     check(text, &["11:9 E030", "14:9 E030"]);
 }
+
+/// Each case matching nothing before the reachable one warns, also for a selector of an abstract
+/// type argument that some children do not fit (#1385).
+#[test]
+fn all_cases_matching_nothing_before_a_reachable_one() {
+    let text = "sealed trait Exp[T]
+case class Lit(i: Int) extends Exp[Int]
+case class Lit2(i: Int, j: Int) extends Exp[Int]
+object UnitExp extends Exp[Unit]
+case class Str(s: String) extends Exp[String]
+case class Gen[T](t: T) extends Exp[T]
+object Reach:
+  def f[A <: String](x: Exp[A]): Int = x match
+    case UnitExp => 1
+    case Lit(_) => 2
+    case Str(_) => 3
+    case Gen(_) => 4
+  def g[A <: String](x: Exp[A]): Int = x match
+    case Lit(_) => 2
+    case Lit2(_, 3) => 2
+    case Str(_) => 3
+    case _ => 4
+  def h[A](x: Exp[A]): Int = x match
+    case Lit(_) => 2
+    case UnitExp => 1
+    case _ => 2
+";
+    check(text, &["9:9 E030", "10:9 E030", "14:9 E030", "15:9 E030"]);
+}
+
+/// A match on a union of a refined sealed type and `Null` compiles, its cases checked by the
+/// type refined; dotty calls the last case unreachable, though it matches `null` (#1384).
+#[test]
+fn cases_of_refined_sealed_types() {
+    let text = "sealed trait T1
+case class CB(x: Int) extends T1
+trait M
+object O:
+  def f(x: (T1 { def y: Int }) | Null) = x match
+    case CB(_) => 1
+    case null => 2
+    case _ => 3
+  def g(x: (T1 & M) | Null) = x match
+    case _: CB => 1
+    case _ => 3
+";
+    check(text, &["8:9 E030", "11:9 E121"]);
+}
+
+/// A child of a sealed type applied to a higher-kinded type parameter has values (#1384).
+#[test]
+fn cases_of_sealed_types_of_higher_kinded_parameters() {
+    let text = "sealed abstract class Or[+G, +B]
+final case class Good[+G](g: G) extends Or[G, Nothing]
+final case class Bad[+B](b: B) extends Or[Nothing, B]
+sealed abstract class Every[+T]
+final case class One[+T](x: T) extends Every[T]
+object O:
+  def f[G, E, EVERY[b] <: Every[b]](a: Or[G, EVERY[E]]) = a match
+    case Good(g) => 1
+    case Bad(b) => 2
+";
+    check(text, &[]);
+}
+
+/// An anonymous or local child of a later method keeps the last case reachable (#1384).
+#[test]
+fn cases_of_sealed_types_with_later_unnamed_children() {
+    let text = "sealed trait T
+case class A() extends T
+sealed trait S
+case class B() extends S
+object Later:
+  def f(x: T) = x match
+    case A() => 1
+    case _ => 2
+  def g(x: (T { def y: Int }) | Null) = x match
+    case A() => 1
+    case null => 2
+    case _ => 3
+  def h(x: S) = x match
+    case B() => 1
+    case _ => 2
+  def k(x: S) = x match
+    case B() => 1
+    case B() => 2
+    case _ => 3
+  def t: T = new T { def y = 1 }
+  def s: S =
+    class L extends S
+    L()
+";
+    check(text, &["18:9 E030"]);
+}
+
+/// The arguments of tuple, `Some` and custom extractor patterns are tested on the values matched,
+/// not on the types they are typed against (#1385).
+#[test]
+fn argument_patterns_of_extractors() {
+    let text = "object Ext:
+  def unapply(x: List[Int]): Option[Int] = x.headOption
+object Args:
+  def a(x: Any): Any = (x, 1) match
+    case (l: List[Int], 1) => l
+    case _ => 1
+  def b(x: Any, y: Seq[Int]): Any = (x, y) match
+    case (l: List[Int], m: List[Int]) => l
+    case (_, _: List[Int]) => 2
+    case _ => 1
+  def c(x: Any): Any = x match
+    case Ext(y) => y
+    case _ => 1
+  def d(x: Option[Any]): Any = x match
+    case Some(Ext(y)) => y
+    case _ => 1
+  def e(x: Any): Any = ((x, 1), 2) match
+    case ((l: List[Int], 1), _) => l
+    case _ => 1
+";
+    check(text, &["5:10 E092", "8:10 E092", "12:9 E092", "15:14 E092", "18:11 E092"]);
+}
+
+/// The branches of an `if` are matched by their own types, though the pattern is typed against
+/// their join `List[V[Int] | D[Int]]` (#1382).
+#[test]
+fn argument_patterns_of_joined_branches() {
+    let text = "class V[T]
+class D[T]
+type U = List[V[Int]] | List[D[Int]]
+object Join:
+  def f(b: Boolean) =
+    (if b then (1, List(new V[Int])) else (2, List(new D[Int]))) match
+      case (q, r: (List[V[Int]] | List[D[Int]])) => r
+  def g(b: Boolean) =
+    (if b then Some(List(new V[Int])) else Some(List(new D[Int]))) match
+      case Some(r: U) => r
+      case _ => Nil
+  def h(b: Boolean) =
+    (if b then ((1, List(new V[Int])), 2) else ((2, List(new D[Int])), 3)) match
+      case ((q, r: U), _) => r
+  def i(x: Either[List[V[Int]], Int] | Either[List[D[Int]], Int]) = x match
+    case Left(r: U) => 1
+    case Right(_) => 2
+  def j(x: Any): Any = (x, 1) match
+    case (l: List[Int], _) => l
+    case _ => 1
+";
+    check(text, &["11:11 E121", "16:14 E092", "19:10 E092"]);
+}
+
+/// A test for a class of the method warns unless the value's type is of the same method (#1385).
+#[test]
+fn tests_for_local_classes() {
+    let text = "class Outer:
+  class Inner
+  def m(x: Any): Int = x match
+    case i: Inner => 1
+    case _ => 0
+object Loc:
+  def f(x: Any): Int =
+    case class Marker(value: Int)
+    x match
+      case m: Marker => m.value
+      case Marker(_) => 2
+      case _ => 0
+  def g(x: Any): Boolean =
+    class Marker
+    x.isInstanceOf[Marker]
+  def h(): Int =
+    trait B
+    class C extends B
+    class D extends B
+    val b: B = new C
+    b match
+      case c: C => 1
+      case _ => 2
+  def i(): Int =
+    class Marker
+    def inner(y: Marker | Int): Int = y match
+      case m: Marker => 1
+      case _ => 2
+    inner(3)
+";
+    check(text, &["10:11 E092", "11:11 E030", "15:4 E092", "27:11 E092"]);
+}

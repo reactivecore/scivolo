@@ -165,6 +165,7 @@ mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
+mod local_class_tests;
 mod looping_implicits;
 mod macro_args;
 mod macro_calls;
@@ -415,6 +416,8 @@ pub struct Typer<'a> {
     /// The errors, diagnostics and refusals reported after typing.
     pub late: deferred_errors::LateReports,
     pub pattern: pattern_state::PatternState,
+    /// The parents of the unit's anonymous and local classes, once a match on a sealed type asks.
+    unnamed_children: Option<exhaustivity::unnamed_children::UnnamedChildren>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
@@ -612,6 +615,7 @@ impl<'a> Typer<'a> {
             diags: Diagnostics::default(),
             late: Default::default(),
             pattern: Default::default(),
+            unnamed_children: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
             max_inlines: cfg.max_inlines,

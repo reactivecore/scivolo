@@ -11,7 +11,7 @@ use crate::typer::extractor_members::{extractor_member, product_selectors};
 use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::{ABSTRACT, CASEaccessor, LAZY, TRAIT};
-use tasty::{Kind, NOTHING, SymbolId, TypeId};
+use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Exhaustivity {
     /// Product `p` with the values its `unapply` gives for type `scrutinee` as its arguments, the
@@ -100,8 +100,8 @@ fn field_types(t: &mut Typer<'_>, tpe: TypeId, n: usize) -> Option<Vec<TypeId>> 
     (fields.len() == n || n == usize::MAX).then_some(fields)
 }
 
-/// The types of the case accessors of case class type `tpe`, as `Int` of `Some[Int]`.
-fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
+/// Finds the types of the case accessors of case class type `tpe`, as `Int` of `Some[Int]`.
+pub fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
     let cls = t.u.class_symbol(tpe)?;
     complete_unless_completing(t, cls);
     let mut names: Vec<String> = Vec::new();
@@ -115,7 +115,7 @@ fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
 }
 
 /// Whether a field of class type `tp`, not lazy, has type `Nothing` (dotty's
-/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has. Refuses, while a type is
+/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has; a wildcard type has values. Refuses, while a type is
 /// inferred, a class with a field whose type is inferred and not known yet, as `val n = tag` of a
 /// child whose `tag` matches on it.
 pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
@@ -141,7 +141,7 @@ pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
     }
     Ok(names.into_iter().any(|n| {
         let field = extractor_member(t, tp, &n).ok().flatten();
-        field.is_some_and(|f| t.u.is_subtype(f, NOTHING))
+        field.is_some_and(|f| !matches!(t.u.ty(f), Type::Wildcard(_)) && t.u.is_subtype(f, NOTHING))
     }))
 }
 

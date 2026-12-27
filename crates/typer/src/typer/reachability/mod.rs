@@ -5,7 +5,7 @@
 mod by_types;
 mod fitting;
 mod products;
-mod projection;
+pub(super) mod projection;
 mod spaces;
 
 use super::Typer;

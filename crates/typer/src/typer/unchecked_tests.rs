@@ -2,10 +2,11 @@
 //   compiler/src/dotty/tools/dotc/transform/TypeTestsCasts.scala
 //! The unchecked warning of type patterns (dotty's `TypeTestsCasts.checkTypePattern`).
 
+use super::exhaustivity::project::is_case_class_unapply;
 use super::irrefutable::UNCHECKED;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use std::borrow::Cow;
 use syntax::ast::Span;
 use syntax::diag::{Category, ErrorMessageId, Message, MessageId};
@@ -17,21 +18,23 @@ impl Typer<'_> {
     /// Warns as `warn_unchecked_type_test` about a pattern typed in context `ctx`, unless it is in
     /// a quote, a case of `summonFrom` or an inline match, or an inline method, also a local one,
     /// whose expansions `check_type_tests` checks.
-    pub fn warn_unchecked_pattern(&mut self, pt: Pt, tpe: TypeId, span: Span, ctx: Ctx) {
+    pub fn warn_unchecked_pattern(&mut self, pt: Pt, (tpe, trusted): (TypeId, bool), span: Span, ctx: Ctx) {
         let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
         if ctx.staging <= 0 && !inline {
-            self.warn_unchecked_type_test(pt, tpe, span);
+            self.warn_unchecked_type_test(pt, (tpe, trusted), span);
         }
     }
 
     /// Warns at `span`, as dotty's unchecked warning, about testing a value of type `pt` for
-    /// `tpe` that refers to an abstract type, is a refinement or has type arguments the value's
-    /// type does not determine (`case v: List[T]` on `Any`), unless `pt` conforms or is
-    /// `@unchecked`, also as the selector of the match whose case's pattern this is;
-    /// pattern-bound and `@unchecked` arguments count as determined. The GADT bounds of the
-    /// cases being typed do not count and `null` is of every class type, as erasure sees them. A `span` in another source than the
-    /// unit's gives no position.
-    pub fn warn_unchecked_type_test(&mut self, pt: Pt, tpe: TypeId, span: Span) {
+    /// `tpe` that refers to an abstract type, is a refinement, a class of the method the value's
+    /// type does not see or has type arguments the value's type does not determine
+    /// (`case v: List[T]` on `Any`), unless `pt` conforms or is `@unchecked`, also as the selector
+    /// of the match whose case's pattern this is; pattern-bound and `@unchecked` arguments count
+    /// as determined, all of a class whose type arguments are `trusted`, those inferred for the
+    /// extractor of a case class. The GADT bounds of the cases being typed do not count and `null`
+    /// is of every class type, as erasure sees them. A `span` in another source than the unit's
+    /// gives no position.
+    pub fn warn_unchecked_type_test(&mut self, pt: Pt, (tpe, trusted): (TypeId, bool), span: Span) {
         let Pt::Type(p) = pt else { return };
         if self.is_unchecked(p) || self.pattern.unchecked_selector == Some(p) {
             return;
@@ -41,7 +44,7 @@ impl Typer<'_> {
         let gadt = std::mem::take(self.u.gadt_mut());
         let nulls = self.u.null_mode();
         self.u.set_null_mode(NullMode { safe: false, ..nulls });
-        let why = self.unchecked_reason(x, replaced);
+        let why = self.unchecked_reason(x, replaced, trusted);
         self.u.set_null_mode(nulls);
         *self.u.gadt_mut() = gadt;
         let Some(why) = why else { return };
@@ -65,9 +68,27 @@ impl Typer<'_> {
         }
     }
 
-    /// Why a value of type `x` cannot be tested for `p` at runtime (dotty's `whyUncheckable`,
-    /// its `recur`); none where `p` is `@unchecked`.
-    fn unchecked_reason(&mut self, x: TypeId, p: TypeId) -> Option<Cow<'static, str>> {
+    /// Tells whether the type arguments of extractor pattern `unapply` are trusted: it calls the
+    /// synthetic `unapply` of a case class without written type arguments (dotty's `isTrusted`).
+    pub fn is_trusted_extractor(&mut self, unapply: TNodeId) -> bool {
+        let T::UnApply { fun, .. } = *self.tpd.tree(unapply) else { return false };
+        let written = match *self.tpd.tree(fun) {
+            T::TypeApply { fun, args } => {
+                let of = self.tpd.span(fun);
+                self.tpd.items(args).iter().any(|&a| {
+                    let span = self.tpd.span(a);
+                    span.exists() && span.start() != span.end() && !of.contains(span)
+                })
+            }
+            _ => false,
+        };
+        let method = self.tpd.sym(self.tpd.meth_part(fun));
+        !written && method.is_some_and(|m| is_case_class_unapply(self, m))
+    }
+
+    /// Why a value of type `x` cannot be tested for `p` at runtime, whose type arguments may be
+    /// `trusted` (dotty's `whyUncheckable`, its `recur`); none where `p` is `@unchecked`.
+    fn unchecked_reason(&mut self, x: TypeId, p: TypeId, trusted: bool) -> Option<Cow<'static, str>> {
         if self.u.is_subtype(x, p) || self.is_unchecked(p) || self.u.bounds(p).is_some() {
             return None;
         }
@@ -86,19 +107,20 @@ impl Typer<'_> {
                     Some((c, e)) if self.is_array(c) => e,
                     _ => ANY,
                 };
-                self.unchecked_reason(x_elem, elem)
+                self.unchecked_reason(x_elem, elem, trusted)
             }
-            Type::Applied(..) => self.unchecked_args(x, p),
+            Type::Applied(..) if !trusted => self.unchecked_args(x, p),
             Type::Or(a, b, _) if self.u.bounds(a).is_some() || self.u.bounds(b).is_some() => None,
             Type::And(a, b) | Type::Or(a, b, _) => {
-                self.unchecked_reason(x, a).or_else(|| self.unchecked_reason(x, b))
+                self.unchecked_reason(x, a, trusted).or_else(|| self.unchecked_reason(x, b, trusted))
             }
-            Type::Annotated(t, _) | Type::Rec(_, t) => self.unchecked_reason(x, t),
-            Type::Refined(parent, name, info) => self.unchecked_reason(x, parent).or_else(|| {
+            Type::Annotated(t, _) | Type::Rec(_, t) => self.unchecked_reason(x, t, trusted),
+            Type::Refined(parent, name, info) => self.unchecked_reason(x, parent, trusted).or_else(|| {
                 let refined = self.u.intern_type(Type::Refined(x, name, info));
                 (!self.u.is_subtype(x, refined)).then_some("it's a refinement type".into())
             }),
-            _ => None,
+            _ if self.u.is_singleton(p) => None,
+            _ => self.is_hidden_local_test(x, p).then_some("it's a local class".into()),
         }
     }
 
@@ -108,8 +130,10 @@ impl Typer<'_> {
         let widened = self.u.widen(x);
         let x_dealiased = self.dealiased(widened);
         match *self.u.ty(x_dealiased) {
-            Type::Or(a, b, _) => return self.unchecked_reason(a, p).or_else(|| self.unchecked_reason(b, p)),
-            Type::Flexible(t) => return self.unchecked_reason(t, p),
+            Type::Or(a, b, _) => {
+                return self.unchecked_reason(a, p, false).or_else(|| self.unchecked_reason(b, p, false));
+            }
+            Type::Flexible(t) => return self.unchecked_reason(t, p, false),
             _ => {}
         }
         let wild = self.u.intern_type(Type::Bounds(NOTHING, ANY));

@@ -148,8 +148,8 @@ fn is_raw_class(t: &mut Typer<'_>, tpe: TypeId) -> bool {
     t.u.is_class(cls) && !t.u.type_params(cls).is_empty()
 }
 
-/// Whether `unapply` is the synthetic one of a case class's companion.
-fn is_case_class_unapply(t: &mut Typer<'_>, unapply: tasty::SymbolId) -> bool {
+/// Tells whether `unapply` is the synthetic one of a case class's companion.
+pub fn is_case_class_unapply(t: &mut Typer<'_>, unapply: tasty::SymbolId) -> bool {
     let owner = t.u.symbol(unapply).owner;
     let class = owner.and_then(|o| t.u.companion_class(o));
     t.u.symbol(unapply).is_synthetic() && class.is_some_and(|c| t.u.symbol(c).is_case())

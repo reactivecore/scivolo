@@ -93,21 +93,22 @@ impl TypeTestChecks {
             }
             T::Typed { expr, tpt } => {
                 let tpe = t.tpd.tpe(tpt);
-                let extractor = matches!(t.tpd.tree(expr), T::UnApply { .. });
-                if let Some(sel) = sel
-                    && (!extractor || !t.is_testable_type(tpe))
-                {
+                if let Some(sel) = sel {
                     let mut at = t.tpd.span(bind.unwrap_or(pat));
                     if at.exists() && !at.is_in_other_source() {
                         at = Span::new(at.start(), at.end(), at.start());
                     }
-                    t.warn_unchecked_type_test(Pt::Type(sel), tpe, in_unit(at, self.call()));
+                    let trusted = t.is_trusted_extractor(expr);
+                    t.warn_unchecked_type_test(Pt::Type(sel), (tpe, trusted), in_unit(at, self.call()));
                 }
                 self.visit_pattern(t, expr, Some(tpe), None);
             }
             T::UnApply { fun, patterns, .. } => {
                 let patterns = t.tpd.items(patterns).to_vec();
-                let types = extractor_arg_types(t, fun, patterns.len()).unwrap_or_default();
+                let n = patterns.len();
+                let components = sel.and_then(|value| t.component_types(fun, value, n));
+                let types = components.or_else(|| extractor_arg_types(t, fun, n));
+                let types = types.unwrap_or_default();
                 for (i, p) in patterns.into_iter().enumerate() {
                     self.visit_pattern(t, p, types.get(i).copied(), None);
                 }

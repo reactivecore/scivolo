@@ -4,14 +4,16 @@
 //! The warning that a match may not be exhaustive (dotty's `SpaceEngine.checkExhaustivity`).
 
 mod checkable;
+mod children;
 mod decompose;
 mod display;
 mod erase;
-mod fields;
+pub(super) mod fields;
 mod intersect;
 mod minus;
-mod project;
+pub(super) mod project;
 pub(super) mod space;
+pub(super) mod unnamed_children;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};

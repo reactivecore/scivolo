@@ -3469,3 +3469,51 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+187. **The cases of a refined sealed type are called unreachable, and are taken**: a child of the
+     sealed trait without the refined member does not fit the refinement (`refineUsingParent`), so
+     the type decomposes into no parts, though a subclass of the child has the member.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 RefinedSealed.scala`.
+
+       ```scala
+       // RefinedSealed.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       class D extends CB(1) { def y = 1 }
+       object RefinedSealed:
+         def f(x: T1 { def y: Int }) = x match
+           case CB(_) => "CB"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(f(D()))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `CB`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E121 at 8:9 alone, `CB` (#1384).
+
+188. **`case null` after a case of a child is called unreachable for `(T & M) | Null`, and is
+     taken**: the space of the earlier type pattern covers `null` when the sealed type is an
+     operand of an intersection.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 NullCase.scala`.
+
+       ```scala
+       // NullCase.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       trait M
+       object NullCase:
+         def g(x: (T1 & M) | Null) = x match
+           case _: CB => "CB"
+           case null => "null"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g(null))
+       ```
+
+     - **Expected**: no E030 at 8:9, since the case is taken (the E030 at 9:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 8:9 and 9:9, then the run prints
+       `null`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
