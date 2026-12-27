@@ -9,6 +9,7 @@ use super::reordered_args::Aligned;
 use super::report::MISSING_ARGUMENT;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
+use names::nme;
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::ErrorMessageId::MissingArgument;
 use tasty::{NameId, SymbolId, Type, TypeId};
@@ -32,6 +33,11 @@ impl Typer<'_> {
             None => self.method_info(tpe).unwrap_or(tpe),
         };
         let shown = match sym {
+            Some(s) if self.is_proxy_apply(tree) => {
+                let class =
+                    self.u.symbol(s).owner.map_or_else(String::new, |c| self.u.symbol(c).name.clone());
+                format!("method {} in object {class}", nme::APPLY)
+            }
             Some(s) => {
                 let (name, owner) = (self.u.symbol(s).name.clone(), self.u.symbol(s).owner);
                 let location = owner.and_then(|o| self.location(o)).unwrap_or_default();

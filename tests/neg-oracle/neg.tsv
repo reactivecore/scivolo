@@ -129,7 +129,7 @@ conflicting-inst-basetypes.scala	passed
 constrParams.scala	passed			
 constructor-only.scala	refused	the lowering does not support a `@constructorOnly` parameter retained as a field	lowering	
 constructor-proxy-shadowing.scala	refused	the typer does not support constructor proxy shadowing a term	typer	gap
-constructor-proxy-values.scala	refused	the typer does not support function parameter without a type	typer	gap
+constructor-proxy-values.scala	passed			
 context-bounds-migration-3.5.scala	passed			
 context-bounds-migration-future.scala	passed			
 context-function-syntax.scala	missing errors	context-function-syntax.scala:2 context-function-syntax.scala:2 context-function-syntax.scala:5		
@@ -268,7 +268,7 @@ experimentalTypeRHS.scala	passed
 experimentalTypes2.scala	passed			
 experimentalUnapply.scala	passed			
 export-extension-in-extension.scala	passed			
-export-in-extension.scala	refused	the typer does not support constructor proxy	typer	gap
+export-in-extension.scala	refused	the typer does not support unresolved name missing	typer	gap
 export-leaks.scala	missing errors	export-leaks.scala:14		
 exports.scala	refused	the typer does not support wildcard export from a path whose type is not a class	typer	gap
 exports1.scala	passed			
@@ -518,7 +518,7 @@ i13946	passed
 i13960.scala	refused	the typer does not support extractor result type	typer	gap
 i13991.scala	passed			
 i13997.scala	passed			
-i14013.scala	refused	the typer does not support constructor proxy	typer	gap
+i14013.scala	passed			
 i14025.scala	passed			
 i14039.scala	passed			
 i14062.scala	passed			
@@ -664,7 +664,7 @@ i17002.scala	refused	the lowering does not support reference to a @compileTimeOn
 i1701.scala	passed			
 i17021.ext-java	refused	the typer does not support pickling protected Java members on `this` in concrete trait methods into TASTy	typer	gap
 i1703.scala	passed			
-i1706.scala	refused	the typer does not support constructor proxy	typer	gap
+i1706.scala	passed			
 i1707.scala	missing errors	i1707.scala:22 i1707.scala:24		
 i1708.scala	passed			
 i17089.scala	refused	the typer does not support inaccessible trait constructor	typer	gap

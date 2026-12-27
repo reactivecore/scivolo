@@ -108,6 +108,7 @@ jvm/extbesidenullary	same
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
+jvm/extoverloads	same		
 jvm/fboundedfromproduct	differ	FbNode$.class FbPair$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
@@ -122,6 +123,7 @@ jvm/frames	same
 jvm/gadtalternatives	same		
 jvm/gadtblockcasts	same		
 jvm/gadtmatchtypes	same		
+jvm/gadtmembers	same		
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
@@ -353,6 +355,7 @@ jvm/privateopaques	same
 jvm/privateselfnames	same		
 jvm/privatestatics	same		
 jvm/protectedselfinline	same		
+jvm/proxyfunctions	same		
 jvm/qualifiedprivate	scalac failed		compiles against its lib
 jvm/quotedclasses	differ	Use2$.class Use2$C$Gen$1.class Use2$C$Im$1.class Use2$C$Item$1.class Use2$C$Obj$2$In.class Use2$C.class	line number of the constructor of a quoted class (cosmetic), order of its lambdas (case 1)
 jvm/quotedinlinehelpers	differ	M$.class	line numbers of inline calls in arguments, number of a given in a debug name (cosmetic)
@@ -430,6 +433,7 @@ jvm/singleargviews	same
 jvm/singletonarrays	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
+jvm/singletonselves	same		
 jvm/singletonunionimplicit	same		
 jvm/specializedlambdas	same		
 jvm/splicedquotetypes	differ	Macros$.class	sharing of types in the pickled quotes of a bound type (cosmetic)

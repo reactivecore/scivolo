@@ -6,7 +6,7 @@
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use names::nme;
-use syntax::ast::{Ast, NodeId, Tree};
+use syntax::ast::{Ast, NodeId, TName, Tree};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -66,6 +66,9 @@ impl Typer<'_> {
             let tpe = self.tpd.tpe(typed);
             return Some((self.method_info(tpe).unwrap_or(tpe), None));
         }
+        if let Some(constructor) = self.proxy_callee(fun, ctx) {
+            return Some(constructor);
+        }
         match *self.ast.tree(fun) {
             Tree::Ident { name } if !name.is_type => {
                 let text = self.text(name.name).to_owned();
@@ -98,11 +101,7 @@ impl Typer<'_> {
             }
             Tree::Select { qualifier, name } if !name.is_type && self.is_path_tree(qualifier) => {
                 let text = self.text(name.name).to_owned();
-                let qual = self.typed(qualifier, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
-                let qualifier = self.spliced(qual);
-                self.ast.get_mut(fun).tree = Tree::Select { qualifier, name };
-                let tpe = self.zonk(self.tpd.tpe(qual));
-                let tpe = self.u.widen(tpe);
+                let tpe = self.callee_qualifier(fun, qualifier, name, ctx);
                 let syms: Vec<_> = self
                     .type_members(tpe, &text)
                     .into_iter()
@@ -156,12 +155,28 @@ impl Typer<'_> {
         Some(self.u.member_info(tpe, s))
     }
 
-    /// Whether `t` is a path of identifiers and selections.
-    fn is_path_tree(&self, t: NodeId) -> bool {
+    /// Types `qualifier` of the called selection `fun` of member `name` in `ctx` and splices it:
+    /// its type, widened.
+    pub fn callee_qualifier(&mut self, fun: NodeId, qualifier: NodeId, name: TName, ctx: Ctx) -> TypeId {
+        let qual = match self.splices.get(&qualifier) {
+            Some(&typed) => typed,
+            None => {
+                let typed = self.typed(qualifier, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
+                let qualifier = self.spliced(typed);
+                self.ast.get_mut(fun).tree = Tree::Select { qualifier, name };
+                typed
+            }
+        };
+        let tpe = self.zonk(self.tpd.tpe(qual));
+        self.u.widen(tpe)
+    }
+
+    /// Whether `t` is a path of identifiers and selections, or a typed one.
+    pub fn is_path_tree(&self, t: NodeId) -> bool {
         match *self.ast.tree(t) {
             Tree::Ident { .. } | Tree::This { .. } => true,
             Tree::Select { qualifier, .. } => self.is_path_tree(qualifier),
-            _ => false,
+            _ => self.splices.contains_key(&t),
         }
     }
 }

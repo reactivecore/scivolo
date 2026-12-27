@@ -13,8 +13,6 @@ use crate::tpd::{TNodeId, Tree as T};
 use tasty::approx::{self, Approx};
 use tasty::{Type, TypeId, Universe};
 
-pub const GADT_HEALED_VIEW: &str = "implicit conversion of a GADT-approximated qualifier";
-
 /// Tells whether `t` is stable (dotty's `isStable`), `annot` marking a type `@uncheckedStable`.
 fn is_stable(u: &mut Universe, t: TypeId, annot: TypeId) -> bool {
     match *u.ty(t) {
