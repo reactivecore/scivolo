@@ -433,3 +433,46 @@ object U:
 ";
     check(text, &["16:9 E030", "41:9 E030", "53:9 E030", "58:9 E030", "64:9 E030", "69:9 E030", "71:9 E030"]);
 }
+
+/// Reachable cases whose earlier cases or class arguments the spaces know only as wildcards do not
+/// warn: a trait without children, a contravariant argument, children of an unsolved type (#1338).
+#[test]
+fn reachable_cases_of_wildcard_types() {
+    let text = "trait Exec[T <: Exec[T]]
+sealed trait Next[+T, +H]
+sealed trait Right[T <: Exec[T], H] extends Next[T, H]
+case object Empty extends Next[Nothing, Nothing]
+trait Branch[T <: Exec[T], H] {
+  def next: Next[T, H]
+  def option: Option[Next[T, H]] = next match {
+    case b: Right[?, ?] => Some(b)
+    case Empty => None
+  }
+}
+
+class Type
+class Tree[-T >: Null]
+case class Select[-T >: Null](qual: Tree[T]) extends Tree[T]
+trait Trees {
+  type ThisTree <: Tree[Type]
+  val tree: ThisTree
+  def test = tree match {
+    case Select(q) => 1
+    case s: Select[t] => 2
+  }
+}
+
+sealed trait Exp[T]
+case class IntExp(x: Int) extends Exp[Int]
+case class StrExp(x: String) extends Exp[String]
+trait Txn[T <: Txn[T]]
+case class Obj(o: AnyRef) extends Txn[Obj] with Exp[AnyRef]
+class Foo {
+  def bar[A <: Txn[A]](x: Exp[A]): Unit = x match
+    case IntExp(x) =>
+    case StrExp(x) =>
+    case Obj(o) =>
+}
+";
+    check(text, &[]);
+}

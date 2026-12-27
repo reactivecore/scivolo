@@ -21,11 +21,27 @@ impl Exhaustivity {
         self.step()?;
         let fields = match p.fun.covers {
             Covers::Result(result) => result_parts(t, result, p.args.len()),
-            _ => field_types(t, scrutinee, p.args.len()),
+            _ => {
+                let class_type = self.unapplied_type(t, scrutinee, p)?;
+                field_types(t, class_type, p.args.len())
+            }
         };
         let fields = fields.ok_or(Unsupported)?;
         let args = fields.into_iter().map(|f| Space::Typ(f, false)).collect();
         Ok(Prod { tpe, fun: p.fun, args })
+    }
+
+    /// The case class type product `p`'s `unapply` takes a value of type `scrutinee` as:
+    /// `scrutinee`, but for the reachability check `maximal_class_type` of one that is no applied
+    /// type, as `C[?] & T`.
+    fn unapplied_type(&mut self, t: &mut Typer<'_>, scrutinee: TypeId, p: &Prod) -> Res<TypeId> {
+        let tp = t.dealiased(scrutinee);
+        if !self.reachability || t.u.applied(tp).is_some() {
+            return Ok(scrutinee);
+        }
+        let owner = t.u.symbol(p.fun.sym).owner;
+        let class = owner.and_then(|o| t.u.companion_class(o)).ok_or(Unsupported)?;
+        Ok(if t.u.type_params(class).is_empty() { scrutinee } else { t.maximal_class_type(class, tp) })
     }
 
     /// Whether `tp` is a case class, not abstract, with a field that has no values (dotty's

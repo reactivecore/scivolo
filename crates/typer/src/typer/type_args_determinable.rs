@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/TypeTestsCasts.scala
+//   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! Whether a value's type determines the type arguments of a type it is tested for (dotty's
 //! `typeArgsDeterminable`).
@@ -58,6 +59,43 @@ impl Typer<'_> {
         let maximized = self.zonk(p1);
         before.rollback(self);
         self.u.has_var(maximized) || self.u.is_subtype(maximized, p)
+    }
+
+    /// Generic class `class` with the largest type arguments that values of type `x` may have, each
+    /// as `maximal_arg` or a wildcard of its bounds, as `C[Null]` for `C[?] & T` and
+    /// `C[-A >: Null]` (dotty's `signature` of a synthetic `unapply`).
+    pub fn maximal_class_type(&mut self, class: SymbolId, x: TypeId) -> TypeId {
+        let params = self.u.type_params(class);
+        let tycon = crate::defn::type_ref(self.u, class);
+        let before = ConstraintMark::take(self);
+
+        let (vars, _) = self.bounded_vars(tycon, class, &params);
+        let list = self.u.intern_types(&vars);
+        let applied = self.u.intern_type(Type::Applied(tycon, list));
+        for (a, b) in [(x, applied), (applied, x)] {
+            let mark = self.constraint.mark();
+            if !self.conforms(a, b) {
+                self.constraint.rollback(mark);
+            }
+        }
+        for (&s, &t) in params.iter().zip(&vars) {
+            let v = self.u.var(t).expect("a fresh variable");
+            if self.constraint.instance(v).is_some() {
+                continue;
+            }
+            let arg = match self.maximal_arg(v, self.u.symbol(s).variance()) {
+                Some(arg) => arg,
+                None => {
+                    let bounds = self.zonked_bounds(v);
+                    self.u.intern_type(Type::Wildcard(Some(bounds)))
+                }
+            };
+            self.constraint.instantiate(v, arg);
+        }
+        let maximized = self.zonk(applied);
+
+        before.rollback(self);
+        maximized
     }
 
     /// Creates a type variable for each type parameter `params` of class `class`, bounded as the
