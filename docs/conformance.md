@@ -96,6 +96,18 @@ once more. The `conformance:linux` job runs it.
     given [T]: Co[Array[T]] = ???
     val v = summon[Co[java.io.Serializable]]
   ```
+- **GADT cast of a block.** The second cast of a block as an `if` branch has the annotation
+  `@uncheckedStable` inside its intersection too, dotty only outside (`just typer-compare`); same
+  meaning and class files:
+
+  ```scala
+  enum Eq[A, B]:
+    case Refl[C]() extends Eq[C, C]
+
+  def f[A, B](e: Eq[A, B], a: A, c: Boolean): B = e match
+    case Eq.Refl() =>
+      if c then a else { val z: a.type = a; z }
+  ```
 - **`tests/pos/gadt-TypeSafeLambda` (case 3):** `c.first` lacks dotty's cast (upstream bug 22).
 - **`typeCheckErrors`.** The messages are ours. Open: dotty lists an error of an inline expansion in
   an argument of an overloaded method twice, we once. The program prints 2 with dotty, 1 with ours:
