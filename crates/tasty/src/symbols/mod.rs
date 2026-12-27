@@ -202,11 +202,7 @@ pub struct Universe {
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// The source classes whose parents are being typed (dotty's `TempClassInfo`).
     pub completing_parents: Vec<SymbolId>,
-    /// The children of the sealed classes defined in source that the typer recorded.
-    source_children: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
-    /// `ChildrenQueried`).
-    children_queried: SharedSet<SymbolId>,
+    source_children: children::SourceChildren,
     /// How many units the typer typed into the universe.
     typed_units: u32,
     /// The super accessors pickling made for each source class, outside its declarations.
