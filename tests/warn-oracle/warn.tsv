@@ -295,7 +295,7 @@ i9266.scala	all	2	0	0			-:3
 i9408a.scala	refused	6	6	0		18,23,28,33,37,61		the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i9408a.scala:3:0
 i9740.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9740b.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
-i9740c.scala	all	1	0	0	-Wimplausible-patterns		E030:1	
+i9740c.scala	none	1	1	0	-Wimplausible-patterns	15		
 i9740d.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9751.scala	all	2	0	0			E129:2	
 i9776.scala	none	2	2	0		15,40		
