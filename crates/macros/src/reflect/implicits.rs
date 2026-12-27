@@ -25,6 +25,8 @@ pub struct FromTyper {
     pub checked_code: Option<SourceFile>,
     /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.
     pub in_checked_code: bool,
+    /// The arguments written in `checked_code`.
+    pub checked_args: Vec<TNodeId>,
     pub wanted: Option<Question>,
 }
 

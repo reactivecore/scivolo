@@ -2866,3 +2866,48 @@ fn selections_from_new_instances_in_macro_arguments_are_reduced() {
     let sources = [("Mac.scala", PROJECTED_MACROS), ("Use.scala", PROJECTED_CALLS)];
     compiles_and_prints("samerunmacro-projected", &sources, PROJECTED);
 }
+
+const CHECKED_POSITION_MACROS: &str = r#"import scala.quoted.*
+object Mac:
+  inline def arg(inline x: Any): Int = ${ argImpl('x) }
+  inline def id(inline x: Int): Int = x
+  inline def args(inline xs: Any*): Int = ${ argsImpl('xs) }
+  inline def own(inline x: Int): Int = ${ argImpl('{ x + 1 }) }
+  def shown(using q: Quotes)(x: Expr[Any]): Unit =
+    import q.reflect.*
+    val p = x.asTerm.pos
+    report.error(s"${p.sourceCode} ${p.start} ${p.end} ${p.startLine} ${p.startColumn} ${p.sourceFile.path}", p)
+  def argImpl(x: Expr[Any])(using Quotes): Expr[Int] = { shown(x); '{ 0 } }
+  def argsImpl(xs: Expr[Seq[Any]])(using Quotes): Expr[Int] =
+    xs match { case Varargs(es) => es.foreach(shown); case _ => }
+    '{ 0 }
+"#;
+
+const CHECKED_POSITIONS: &str = r#"import scala.compiletime.testing.*
+object Use:
+  def p(es: List[Error]): Unit = println(es.map(e => (e.message, e.lineContent, e.column)))
+  def main(args: Array[String]): Unit =
+    p(typeCheckErrors("Mac.arg(1 + 2)"))
+    p(typeCheckErrors("val z = 1;\n  Mac.arg(z + 2)"))
+    p(typeCheckErrors("Mac.arg(Mac.id(3))"))
+    p(typeCheckErrors("Mac.args(1 + 2, \"é\", 3)"))
+    println(typeChecks("Mac.arg(1 + 2)"))
+"#;
+
+/// A macro reports at its arguments in code of `typeCheckErrors`, with their positions in that code
+/// (#1381); a tree of the inline method's own quote there is refused.
+#[test]
+fn macro_arguments_in_checked_code_have_its_positions() {
+    let expected = r#"List((Some(1 + 2) 8 13 0 8 tasty-reflect,Mac.arg(1 + 2),8))
+List((Some(z + 2) 21 26 1 10 tasty-reflect,  Mac.arg(z + 2),10))
+List((Some(Mac.id(3)) 8 17 0 8 tasty-reflect,Mac.arg(Mac.id(3)),14))
+List((Some(3) 21 22 0 21 tasty-reflect,Mac.args(1 + 2, "é", 3),21), (Some("é") 16 19 0 16 tasty-reflect,Mac.args(1 + 2, "é", 3),16), (Some(1 + 2) 9 14 0 9 tasty-reflect,Mac.args(1 + 2, "é", 3),9))
+false
+"#;
+    prints_both_ways("samerunmacro-checked-args", CHECKED_POSITION_MACROS, CHECKED_POSITIONS, expected);
+
+    let code = "object Use { def f = scala.compiletime.testing.typeCheckErrors(\"Mac.own(1)\") }\n";
+    let (_, run) = compile_against("macro-checked-own", CHECKED_POSITION_MACROS, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("a position outside the sources"), "{stderr}");
+}

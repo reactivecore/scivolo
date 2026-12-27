@@ -34,13 +34,16 @@ impl At {
 impl Host {
     /// Answers `Position.ofMacroExpansion`, in the code of `typeChecks` for a call in it.
     pub fn expansion_pos(&self) -> Answer {
-        match &self.typer.checked_code {
-            Some(code) if self.expansion.is_in_other_source() => {
-                let span = self.expansion.in_own_source().without_inlined_call();
-                Ok((at_numbers(CHECKED_CODE, (code, 0), span), None))
-            }
-            _ => self.located(self.expansion),
+        match self.typer.checked_code.is_some() && self.expansion.is_in_other_source() {
+            true => self.checked_pos(self.expansion),
+            false => self.located(self.expansion),
         }
+    }
+
+    /// Answers the position of `span` in the code of `typeChecks`.
+    fn checked_pos(&self, span: Span) -> Answer {
+        let code = self.source(CHECKED_CODE)?;
+        Ok((at_numbers(CHECKED_CODE, (code, 0), span.without_inlined_call().in_own_source()), None))
     }
 
     pub fn pos(&self, t: TNodeId) -> Answer {
@@ -50,6 +53,7 @@ impl Host {
     /// Answers the position of `span`, a part of the span of `t`.
     pub fn pos_in(&self, t: TNodeId, span: Span) -> Answer {
         match span.without_inlined_call().is_in_other_source() {
+            true if self.made.checked_trees.contains(&t) => self.checked_pos(span),
             true => self.quote_pos(t, span),
             false => self.located(span),
         }

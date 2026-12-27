@@ -81,6 +81,7 @@ impl Macros for VmMacros<'_> {
         host.typer.completing = call.completing.clone();
         host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));
         host.typer.in_checked_code = call.in_checked_code;
+        host.typer.checked_args = call.checked_args.clone();
         let args = args::numbered(flat, &mut host);
         let (host, result) = self.vm.expand_macro(host, (&module, &sig), &args);
         self.finish(lent, host, result.map(|r| vec![r]))

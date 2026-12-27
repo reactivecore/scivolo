@@ -51,6 +51,9 @@ pub struct MacroCall {
     pub checked_code: Option<std::rc::Rc<str>>,
     /// Whether the call is in code of `typeChecks`, also in nested one.
     pub in_checked_code: bool,
+    /// The quoted arguments of `args` that are arguments of an inline call in code of
+    /// `typeChecks`, not code of an inline method around the splice.
+    pub checked_args: Vec<TNodeId>,
     /// The questions of earlier runs of the expansion, with their answers.
     pub searched: Vec<(Question, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
