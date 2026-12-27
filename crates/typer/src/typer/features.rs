@@ -135,16 +135,21 @@ impl Typer<'_> {
     /// Charges the time from here on to the class defined by `id` in the file entered; the
     /// place left.
     pub fn profile_class(&mut self, id: syntax::ast::NodeId) -> tasty::Place {
-        let class = self.syms.by_tree.get(&id).copied().filter(|_| self.u.profiles());
+        if !self.u.profiles() {
+            return tasty::Place::default();
+        }
         let span = self.ast.span(id);
         let bytes = span.exists().then(|| span.end() - span.start());
-        class.map_or_else(Default::default, |c| self.u.profile_within(self.files.current, c, bytes))
+        self.u.profile_within(self.files.current, self.syms.by_tree[&id], bytes)
     }
 
     /// Counts the completion of `sym`, defined by `tree`, and charges the time from here on to
     /// its class in its file; the place left.
     pub fn profile_completion(&mut self, sym: SymbolId, tree: syntax::ast::NodeId) -> tasty::Place {
         self.u.profile.counters.completions += 1;
+        if !self.u.profiles() {
+            return tasty::Place::default();
+        }
         let span = self.ast.span(tree);
         let file = if span.exists() { self.file_of(span) } else { self.files.current };
         self.u.profile_within(file, sym, None)

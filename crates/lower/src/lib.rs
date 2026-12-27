@@ -302,9 +302,9 @@ fn lower_with_rules<R>(
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
-    l.record_files(root, &starts);
+    l.at("lowering", root).record_files(root, &starts);
     let prep = match backend {
-        Backend::Js => phases::prep_js_interop::check(&mut l, root),
+        Backend::Js => phases::prep_js_interop::check(l.at("prep_js_interop", root), root),
         _ => Ok(()),
     };
     let late =
@@ -312,7 +312,7 @@ fn lower_with_rules<R>(
     phases::inline_traces::transform(l.at("inline_traces", root), root);
     let out = prep
         .and(late)
-        .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
+        .and_then(|()| codegen::annotations::check_annotations(l.at("check_annotations", root), root))
         .and_then(|()| phases::run(&mut l, root))
         .and_then(|()| generate(l.at("codegen", root), root));
     l.at("lowering", root);

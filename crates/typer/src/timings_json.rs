@@ -3,6 +3,8 @@
 use crate::timings::{Stage, Timings};
 use std::collections::BTreeMap;
 use std::time::Duration;
+use syntax::ast::print::quote;
+use syntax::names::to_utf16;
 
 /// A source file of a run: its name and the size of its text.
 pub struct FileSize {
@@ -19,10 +21,11 @@ impl Timings {
     /// Formats the run of `files` that took `total` as one JSON object:
     /// - `total_s`, `stages` (wall time per stage, as `--timings`) and `unattributed_s`, the rest
     ///   of the total;
-    /// - `profiled_s`, the time from opening the class path to code generation, split into self times that add
-    ///   up to it: `phases` sums them per phase, `unit`, `files` and `classes` hold the parts
-    ///   charged to no file, to a file outside its classes, and to a class. A definition
-    ///   completed on demand is charged to its own file and class, in the phase that needed it;
+    /// - `profiled_s`, the time from opening the class path to code generation, split into self
+    ///   times that add up to it: `phases` sums them per phase, `unit`, `files` and `classes` hold
+    ///   the parts charged to no file, to a file outside its classes, and to a class, classes of
+    ///   one name together. A definition completed on demand is charged to its own file and class,
+    ///   in the phase that needed it;
     /// - `counters`.
     pub fn json(&self, total: Duration, files: &[FileSize]) -> String {
         let (mut phases, mut unit) = (Phases::new(), Phases::new());
@@ -98,12 +101,7 @@ fn seconds(d: Duration) -> String {
 }
 
 fn quoted(text: &str) -> String {
-    let escaped = text.chars().flat_map(|c| match c {
-        '"' | '\\' => vec!['\\', c],
-        c if c.is_control() => vec![' '],
-        c => vec![c],
-    });
-    format!("\"{}\"", escaped.collect::<String>())
+    quote(&to_utf16(text))
 }
 
 #[cfg(test)]

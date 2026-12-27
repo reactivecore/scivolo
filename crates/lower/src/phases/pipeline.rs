@@ -125,7 +125,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         erasure::class_parents::transform(l.at("erasure", td), td)?;
     }
     eval_once::renumber(l.at("eval_once", root), root);
-    drop_inlined::unmark_calls(l);
+    drop_inlined::unmark_calls(l.at("drop_inlined", root));
     array_apply::transform(l.at("array_apply", root), &classes)?;
     for &td in &classes {
         tailrec::transform(l.at("tailrec", td), td);

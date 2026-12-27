@@ -36,8 +36,7 @@ fn main() {
         tasty_only,
         leave_out_refused,
         scala2_report,
-        print_timings,
-        timings_json,
+        timings: timing_outputs,
         threads,
         processes,
         file_group,
@@ -74,9 +73,10 @@ fn main() {
     let mut open = |earlier: &[PathBuf]| {
         let jars = [&library[..], earlier, &cp].concat();
         let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
+        let start = timing_outputs.profile_start();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(jdk());
-        u.start_profile(timings_json.is_some());
+        u.start_profile(start);
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
@@ -186,12 +186,7 @@ fn main() {
             timings.add(Stage::Writing, start);
         }
     }
-    if let Some(path) = &timings_json {
-        output::write_timings(path, &timings, begun.elapsed(), &sources).unwrap_or_else(|e| fail(&e));
-    }
-    if print_timings {
-        timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));
-    }
+    output::timings(&timing_outputs, &timings, begun.elapsed(), &sources).unwrap_or_else(|e| fail(&e));
     let run = Refused { refused: &refused, typings, leave_out_refused };
     let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
     processes::print(&shown, group.as_ref());

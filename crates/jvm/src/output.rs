@@ -1,5 +1,6 @@
 //! The class and TASTy files of a run, written into a directory or jar.
 
+use crate::cli::TimingOutputs;
 use jvmgen::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
@@ -56,14 +57,18 @@ pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warn
     }
 }
 
-/// Writes the timings of the run of `sources` that took `total` to `path` as JSON
-/// (`Timings::json`).
-pub fn write_timings(
-    path: &Path,
+/// Prints the timings of the run of `sources` that took `total` and writes them as JSON
+/// (`Timings::json`), each if `asked`.
+pub fn timings(
+    asked: &TimingOutputs,
     timings: &Timings,
     total: Duration,
     sources: &[SourceFile],
 ) -> Result<(), String> {
+    if asked.print {
+        timings.lines(total).iter().for_each(|line| eprintln!("{line}"));
+    }
+    let Some(path) = &asked.json else { return Ok(()) };
     let size = |s: &SourceFile| FileSize {
         name: s.name.clone(),
         lines: s.text.lines().count(),
