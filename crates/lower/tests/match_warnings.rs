@@ -835,3 +835,39 @@ object Holder:
 ";
     check(text, &["26:9 E121"]);
 }
+
+/// The value cases of an enum with written parents are checked as its other cases (#1384).
+#[test]
+fn cases_of_enums_with_written_parents() {
+    let text = "enum Planet(val m: Double):
+  case Earth extends Planet(1.0)
+  case Mars extends Planet(2.0)
+enum Op[+A]:
+  case Plus extends Op[Int]
+  case Str(s: String) extends Op[String]
+enum Simple:
+  case A, B
+object En:
+  def a(x: Planet) = x match
+    case Planet.Earth => 1
+    case Planet.Mars => 2
+    case _ => 3
+  def b[T](x: Op[T]) = x match
+    case Op.Plus => 1
+    case Op.Str(_) => 2
+    case _ => 3
+  def c[T <: String](x: Op[T]) = x match
+    case Op.Plus => 1
+    case Op.Str(_) => 2
+    case _ => 3
+  def d(x: Simple) = x match
+    case Simple.A => 1
+    case Simple.B => 2
+    case _ => 3
+  def e(x: Op[String]) = x match
+    case Op.Plus => 1
+    case Op.Str(_) => 2
+    case _ => 3
+";
+    check(text, &["13:9 E121", "19:9 E030", "25:9 E121", "27:9 E030", "29:9 E121"]);
+}

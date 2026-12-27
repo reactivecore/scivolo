@@ -5,6 +5,7 @@ use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{Ast, List, NodeId, Tree};
 use tasty::SymbolId;
+use tasty::tags::ENUM;
 
 /// The simple names of the parents of the anonymous classes and the classes in blocks, also
 /// those nested in them, of the unit's sources, each with its file; of a parent named by a type
@@ -77,8 +78,11 @@ impl Scan {
 
 /// Whether the source of sealed class `cls` has an anonymous class or a class in a block with a
 /// parent of its name, which is no symbol before the code around it is typed, as `new T {}` in a
-/// later method.
+/// later method; never of an enum, whose value cases with parents are anonymous classes too.
 pub fn has_unnamed_child(t: &mut Typer<'_>, cls: SymbolId) -> bool {
+    if t.u.symbol(cls).flags.has(ENUM) {
+        return false;
+    }
     let Some(&def) = t.syms.def_trees.get(&cls) else { return false };
     let file = t.file_of(t.ast.span(def));
     let name = t.u.symbol(cls).name.clone();
