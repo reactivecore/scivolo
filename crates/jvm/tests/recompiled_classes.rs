@@ -133,6 +133,45 @@ object Tx {
     assert_eq!(project.prints("stm.Tx"), "List(1, 1)\n");
 }
 
+/// A class compiled again hides the object of its name in a package object on the class path:
+/// `Tx(1)` is its constructor proxy, as with dotty.
+#[test]
+fn a_recompiled_class_hides_the_object_of_a_package_object() {
+    let project = Project::new("package-object-proxy");
+    let types = "package object stm { object Tx { def apply(i: Int): String = \"object\" } }\n";
+    project.compiles(&[], &[("package.scala", types)]);
+    let class = "package stm\nclass Tx(val i: Int) { override def toString = \"class\" }\n";
+    let main = "object Use { def main(args: Array[String]): Unit = println(stm.Tx(1)) }\n";
+    project.compiles(&[], &[("Tx.scala", class), ("Use.scala", main)]);
+    assert_eq!(project.prints("Use"), "class\n");
+}
+
+/// A class in a quote whose method names a recompiled object has that method in the program, never
+/// one that throws (`UNSUPPORTED_PREFIX`), as a macro that derives a type class instance does.
+#[test]
+fn a_quoted_class_that_uses_a_recompiled_object_keeps_its_methods() {
+    let project = Project::new("quoted-class");
+    let mac = "import scala.quoted.*
+trait Show { def s: String }
+object Show {
+  inline def derived: Show = ${ impl }
+  def impl(using Quotes): Expr[Show] = '{ new Show { def s: String = Data.name } }
+}
+";
+    let named = |name: &str| {
+        format!(
+            "object Data {{
+  def name = \"{name}\"
+  def main(args: Array[String]): Unit = println(Show.derived.s)
+}}
+"
+        )
+    };
+    project.compiles(&[], &[("Show.scala", mac), ("Data.scala", &named("a"))]);
+    project.compiles(&["Data"], &[("Data.scala", &named("b"))]);
+    assert_eq!(project.prints("Data"), "b\n");
+}
+
 /// A quote that no longer fits the class is refused, as dotty rejects it ("wrong number of
 /// arguments at inlining"), and a macro that runs a class of its only caller, which dotty cannot
 /// suspend either.

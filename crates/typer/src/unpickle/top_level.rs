@@ -138,7 +138,7 @@ impl Unpickler<'_> {
     /// `member` refuses it where leaving it out changes what the code does (`is_separable`).
     pub fn member_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
         match self.member(id) {
-            Err(reason) if self.stubs.is_some() => {
+            Err(reason) if self.stubs_members() => {
                 let Some(member) = self.u.defined_at(self.file, id) else { return Err(reason) };
                 let info = self.u.info(member);
                 if self.check(info).is_ok() || !self.is_separable(id, member) {

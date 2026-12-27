@@ -170,7 +170,7 @@ impl Typer<'_> {
         self.check_reserved_name(tree, &text, kind, flags, ctx.owner);
         let in_package = self.u.symbol(ctx.owner).kind == Kind::Package;
         if in_package {
-            self.unenter_classpath_members(ctx.owner, &text, kind);
+            self.unenter_classpath_members(ctx.owner, &text, kind, flags);
         }
         let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
         if in_package && self.replaced.is_waiting() {

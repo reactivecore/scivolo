@@ -12,7 +12,7 @@ use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Kind, SymbolId};
 
 /// dotty's `NoConstructorProxyNeededFlags`.
-const NO_CONSTRUCTOR_PROXY: f::FlagSet =
+pub const NO_CONSTRUCTOR_PROXY: f::FlagSet =
     f::ABSTRACT.or(f::TRAIT).or(f::CASE).or(f::SYNTHETIC).or(f::INVISIBLE);
 
 impl Typer<'_> {
