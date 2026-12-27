@@ -10,16 +10,19 @@ use syntax::diag::Level;
 use typer::tpd::TNodeId;
 
 impl Host {
-    /// Reports `message` at `at`, at the expansion for none.
+    /// Reports `message` at `at`, at the expansion for none; without a position as `error_at`.
     pub fn error(&mut self, at: Option<TNodeId>, message: String) {
-        let span = self.report_span(at);
+        let unlisted = self.typer.in_checked_code && at.is_some_and(|t| self.is_of_library(t));
+        let span = if unlisted { Span::NONE } else { self.report_span(at) };
         self.reported.push((Level::Error, span, message));
     }
 
     /// Reports `message` at `at`, which the typer moves to the inline call if it is in a library's
-    /// source.
+    /// source; without a position, which `typeCheckErrors` refuses, for a library's in checked code.
     pub fn error_at(&mut self, at: At, message: String) -> Fallible<()> {
+        let unlisted = self.typer.in_checked_code && self.source(at.file).is_err();
         let span = self.span_of(at)?;
+        let span = if unlisted { Span::NONE } else { span };
         self.reported.push((Level::Error, span, message));
         Ok(())
     }

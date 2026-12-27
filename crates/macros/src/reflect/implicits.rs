@@ -23,6 +23,8 @@ pub struct FromTyper {
     pub completing: Vec<SymbolId>,
     /// The code of `typeChecks` that a `Host::expansion` in another source is in.
     pub checked_code: Option<SourceFile>,
+    /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.
+    pub in_checked_code: bool,
     pub wanted: Option<Question>,
 }
 

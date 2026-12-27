@@ -25,6 +25,7 @@ impl Host {
 
         if self.u.symbol(s).flags.has(OPAQUE) {
             let rhs = self.u.opaque_rhs(s).ok_or("TypeRef.translucentSuperType of an unread opaque type")?;
+            let rhs = self.as_dotty_info(s, rhs);
             return Ok(match (prefix, self.u.symbol(s).owner) {
                 (Some(p), Some(owner)) => self.u.as_seen_from(rhs, p, owner),
                 _ => rhs,
@@ -32,6 +33,7 @@ impl Host {
         }
 
         let info = self.u.named_info(prefix, s);
+        let info = self.as_dotty_info(s, info);
         Ok(match *self.u.ty(info) {
             Type::Alias(a) | Type::Bounds(_, a) => a,
             Type::Lambda { binder, params, result } => match *self.u.ty(result) {
