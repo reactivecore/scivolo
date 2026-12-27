@@ -1111,6 +1111,11 @@ pub const PROGRAMS: &[Program] = &[
     program("rebuiltinlined", "rebuiltinlined", "macros that build inlined calls again"),
     program("polyliteralquotes", "polyliteralquotes", "quotes that apply polymorphic function literals"),
     program(
+        "dependentusing",
+        "dependentusing",
+        "results that refer to `using` parameters under an open expected type",
+    ),
+    program(
         "javaobjectargs",
         "javaobjectargs",
         "macros that pass values to `Object` parameters of JDK methods",

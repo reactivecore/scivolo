@@ -87,6 +87,7 @@ jvm/deadbranchclasses	same
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
+jvm/dependentusing	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib

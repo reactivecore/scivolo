@@ -125,6 +125,12 @@ fn quotes_apply_polymorphic_function_literals() {
     prints_the_check("polyliteralquotes");
 }
 
+/// A list mapped through a method with a `Quotes` parameter was of a union type (#1412).
+#[test]
+fn results_that_refer_to_using_parameters_take_the_arguments_type() {
+    prints_the_check("dependentusing");
+}
+
 /// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
 #[test]
 fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {
