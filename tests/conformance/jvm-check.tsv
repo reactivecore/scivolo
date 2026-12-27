@@ -332,6 +332,7 @@ jvm/patterntypecases	same
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
 jvm/polyinlineaccessors	same		
+jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/prefixvalueclass	same		

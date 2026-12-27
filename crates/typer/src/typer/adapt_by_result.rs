@@ -156,7 +156,7 @@ impl Typer<'_> {
             Type::Poly { binder, params, result } => {
                 let names: Vec<NameId> = self.u.params_of(params).iter().map(|&(n, _)| n).collect();
                 let vars: Vec<TypeId> = names.iter().map(|_| self.constraint.fresh(self.u)).collect();
-                let result = self.instantiate_poly(result, binder, &names, &vars, None);
+                let result = self.instantiate_poly(result, binder, &names, &vars, meth);
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { implicit: true, .. } => {
