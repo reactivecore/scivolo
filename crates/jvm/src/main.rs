@@ -61,7 +61,7 @@ fn main() {
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let mut checked = driver::checked_options_of_build(&options, zinc_api).unwrap_or_else(|e| fail(&e));
     let (mut config, java_output_version) = (checked.config, checked.java_output_version);
     let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;

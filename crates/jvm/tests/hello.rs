@@ -2959,7 +2959,7 @@ fn classes_final_in_the_jdk_are_not_extended() {
         ("Character", "java.lang.Character('a')"),
         ("WrongThreadException", "java.lang.WrongThreadException(\"a\")"),
         ("MathContext", "java.math.MathContext(1)"),
-        ("Optional", "java.util.Optional[Int]"),
+        ("String", "java.lang.String(\"a\")"),
     ] {
         let code = format!("class Sub extends {parent}\n");
         let message = format!("class Sub cannot extend final class {class}");

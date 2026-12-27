@@ -39,7 +39,7 @@ pub struct Request<'a> {
 pub fn run(unit: &Unit, image: &'static libimage::Image, request: &Request) -> R<bool> {
     let begun = Started::now();
     let options: Vec<&str> = unit.options.iter().map(String::as_str).collect();
-    let checked = driver::checked_options(&options)?;
+    let checked = driver::checked_options_of_build(&options, request.zinc_api)?;
     if checked.semanticdb.is_some() {
         check_semanticdb_root(unit)?;
     }

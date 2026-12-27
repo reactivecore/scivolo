@@ -56,7 +56,7 @@ fn main() {
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
     let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
     js.name_sources(&files);
-    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let mut checked = driver::checked_options_of_build(&options, zinc_api).unwrap_or_else(|e| fail(&e));
     let java_output_version = checked.java_output_version;
     let mut open = |earlier: &[PathBuf]| {
         let with_earlier = library::class_path(&[earlier, &cp].concat(), dependency_classpath);
