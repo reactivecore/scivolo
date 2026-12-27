@@ -58,6 +58,11 @@ pub const PROGRAMS: &[Program] = &[
         "a given whose mirror has other elements gives way to the next",
     ),
     program(
+        "methodbodybounds",
+        "methodbodybounds",
+        "types a method body relates by the bounds of the type parameters around it",
+    ),
+    program(
         "enumsinclassbodies",
         "enumsinclassbodies",
         "enums defined in arguments and blocks of class bodies",

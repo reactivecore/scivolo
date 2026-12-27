@@ -147,7 +147,7 @@ impl Typer<'_> {
             (None, None) => expected_result,
         };
         let body_pt = expected_result.map_or(Pt::Any, Pt::Type);
-        let body = self.typed(body, body_pt, bctx);
+        let body = self.in_method_body(bctx, expected_result.is_none(), |t| t.typed(body, body_pt, bctx));
         let lambda_result = poly.is_some() || dependent_pt.is_some();
         let result = match expected_result {
             Some(r) if !lambda_result || self.is_fully_defined(r) => r,

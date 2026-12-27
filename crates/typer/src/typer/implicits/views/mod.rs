@@ -24,6 +24,7 @@ mod retyped_args;
 pub(super) mod root_classes;
 mod root_members;
 mod shaped_args;
+mod unseen;
 mod view_kinds;
 mod view_scope;
 mod widened;

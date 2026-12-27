@@ -259,6 +259,7 @@ jvm/matchresults	same
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
+jvm/methodbodybounds	same		
 jvm/mirrormisfits	same		
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)

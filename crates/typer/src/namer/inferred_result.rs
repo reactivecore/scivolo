@@ -45,7 +45,10 @@ impl Typer<'_> {
             a.filter(|&a| lambda || !self.applies_wildcard(a))
         });
         let pt = inherited.or(default).or(approx).map_or(Pt::Any, Pt::Type);
-        let typed = self.typed(rhs, pt, ctx);
+        let typed = match self.u.symbol(sym).kind {
+            Kind::Def => self.in_method_body(ctx, true, |t| t.typed(rhs, pt, ctx)),
+            _ => self.typed(rhs, pt, ctx),
+        };
         self.typed_ahead(rhs, typed, ctx);
         let mut tpe = self.unit_dealiased(self.tpd.tpe(typed));
         let inline_param = self.syms.flags.get(&sym).is_some_and(|fl| fl.is(syntax::ast::flags::INLINE));

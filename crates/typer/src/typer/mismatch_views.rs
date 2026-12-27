@@ -13,7 +13,7 @@ impl Typer<'_> {
     /// Tells whether no case of a match is being typed, where GADT bounds the typer may lack
     /// could make more types conform.
     pub fn outside_cases(&self) -> bool {
-        self.gadt.cases == 0 && !self.gadt.narrowing(self.u)
+        self.gadt.cases == 0 && !self.gadt.adds_conformance(self.u)
     }
 
     /// Determines the classes found type `t` is made of: its class, those of the operands of an

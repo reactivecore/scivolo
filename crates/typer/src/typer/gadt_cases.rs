@@ -17,8 +17,11 @@ use tasty::{GadtChanges, GadtConstraint, Mark, SymbolId, Type, TypeId, Universe}
 /// leaving the case (ADR 0114, 0119).
 #[derive(Default)]
 pub struct Gadt {
-    /// The scope level of each case being typed, with the GADT constraint's mark at its start.
-    open: Vec<(LevelId, Mark)>,
+    /// The cases and method bodies being typed that add to the GADT constraint, from the outermost.
+    pub open: Vec<OpenScope>,
+    /// The GADT constraints checks replaced for their time by one that knows less, the constraint in
+    /// force before them first.
+    pub hidden: Vec<GadtConstraint>,
     /// How many definitions typed ahead have GADT bounds undone.
     suspended: usize,
     /// The pattern-bound types of the cases being typed.
@@ -26,8 +29,10 @@ pub struct Gadt {
     /// How many cases are being typed.
     pub cases: u32,
     /// The owners given to the functions of polymorphic function values, whose type parameters
-    /// a case inside them may narrow.
-    pub poly_owners: FxHashSet<SymbolId>,
+    /// a case inside them may narrow, by the symbol each value is typed in.
+    pub poly_owners: FxHashMap<SymbolId, Vec<SymbolId>>,
+    /// The methods and closures whose body gives them their result type.
+    pub inferred: FxHashSet<SymbolId>,
     /// The GADT constraint each typed case's body ends under, by the case's pattern; none if it
     /// narrows nothing (dotty's `InferredGadtConstraints`).
     pub typed_cases: FxHashMap<TNodeId, Option<GadtChanges>>,
@@ -36,27 +41,42 @@ pub struct Gadt {
     pub force_invariant_refinement: bool,
 }
 
-/// The state of `Gadt` before a case, restored after it.
-pub struct CaseMark {
+/// The state of `Gadt` before a case or a method body, restored after it.
+pub struct ScopeMark {
     store: Mark,
     bound: usize,
     open: usize,
     cases: u32,
 }
 
+/// A case or method body being typed that adds to the GADT constraint.
+pub struct OpenScope {
+    pub level: LevelId,
+    /// The constraint's mark at its start.
+    pub mark: Mark,
+    /// The method whose body it is.
+    pub body: Option<SymbolId>,
+}
+
 /// The GADT constraint before the bounds of cases were undone for a definition typed ahead, which
 /// is restored after it with its log, so that the marks taken before stay valid.
 pub struct Suspended {
     whole: Option<GadtConstraint>,
+    /// Whether bounds in force were undone.
+    undone: bool,
+    hidden: Vec<GadtConstraint>,
+    /// The scopes that do not enclose the definition.
+    open: Vec<OpenScope>,
     cases: u32,
 }
 
 impl Typer<'_> {
     /// Runs `f` as the typing of a case and restores the bounds its pattern narrows after it.
     pub fn in_gadt_case<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
-        let mark = self.gadt.enter_case(self.u);
+        let mark = self.gadt.enter(self.u);
+        self.gadt.cases += 1;
         let result = f(self);
-        self.gadt.leave_case(self.u, mark);
+        self.gadt.leave(self.u, mark);
         result
     }
 
@@ -72,50 +92,54 @@ impl Typer<'_> {
 }
 
 impl Gadt {
-    /// Enters the typing of a case.
-    pub fn enter_case(&mut self, u: &Universe) -> CaseMark {
-        let mark = CaseMark {
-            store: u.gadt().mark(),
-            bound: self.bound.len(),
-            open: self.open.len(),
-            cases: self.cases,
-        };
-        self.cases = mark.cases + 1;
-        mark
+    /// Marks the state before the typing of a case or a method body.
+    pub fn enter(&self, u: &Universe) -> ScopeMark {
+        let (store, bound, open) = (u.gadt().mark(), self.bound.len(), self.open.len());
+        ScopeMark { store, bound, open, cases: self.cases }
     }
 
-    /// Leaves the case entered at `mark`, giving the types its pattern narrowed their bounds
-    /// before.
-    pub fn leave_case(&mut self, u: &mut Universe, mark: CaseMark) {
+    /// Leaves the case or method body entered at `mark`, giving the types it registered or
+    /// narrowed their bounds before.
+    pub fn leave(&mut self, u: &mut Universe, mark: ScopeMark) {
         self.cases = mark.cases;
         self.bound.truncate(mark.bound);
         self.open.truncate(mark.open);
         u.gadt_mut().rollback(mark.store);
     }
 
-    /// Undoes, for a definition typed ahead at `level`, the bounds of the cases that do not
-    /// enclose it.
+    /// Undoes, for a definition typed ahead at `level`, the bounds of the cases and method bodies
+    /// that do not enclose it.
     pub fn suspend(&mut self, u: &mut Universe, levels: &Levels, level: LevelId) -> Suspended {
-        let first = self.open.iter().find(|&&(case, _)| !encloses(levels, case, level));
-        let mark = first.map_or(u.gadt().mark(), |&(_, mark)| mark);
-        let whole = (u.gadt().mark().0 > mark.0).then(|| u.gadt().clone());
+        let hidden = std::mem::take(&mut self.hidden);
+        let first = self.open.iter().position(|o| !encloses(levels, o.level, level));
+        let open = first.map(|i| self.open.split_off(i)).unwrap_or_default();
+        let known = hidden.first().unwrap_or(u.gadt());
+        let mark = open.first().map_or(known.mark(), |o| o.mark);
+        let undone = known.mark().0 > mark.0;
+        let whole = (undone || !hidden.is_empty()).then(|| match hidden.first().cloned() {
+            Some(known) => std::mem::replace(u.gadt_mut(), known),
+            None => u.gadt().clone(),
+        });
         u.gadt_mut().rollback(mark);
-        self.suspended += usize::from(whole.is_some());
-        Suspended { whole, cases: std::mem::replace(&mut self.cases, 0) }
+        self.suspended += usize::from(undone);
+        Suspended { whole, undone, hidden, open, cases: std::mem::replace(&mut self.cases, 0) }
     }
 
     /// Restores the bounds `suspend` undid.
     pub fn resume(&mut self, u: &mut Universe, suspended: Suspended) {
         self.cases = suspended.cases;
+        self.hidden = suspended.hidden;
+        self.open.extend(suspended.open);
+        self.suspended -= usize::from(suspended.undone);
         if let Some(whole) = suspended.whole {
-            self.suspended -= 1;
             *u.gadt_mut() = whole;
         }
     }
 
-    /// Records `level` as the scope of the case being typed, before its pattern.
-    pub fn case_level(&mut self, u: &Universe, level: LevelId) {
-        self.open.push((level, u.gadt().mark()));
+    /// Records `level` as the scope of the case or of the body of method `body` being typed,
+    /// before it adds to the constraint.
+    pub fn open_at(&mut self, u: &Universe, level: LevelId, body: Option<SymbolId>) {
+        self.open.push(OpenScope { level, mark: u.gadt().mark(), body });
     }
 
     /// Adds the types a pattern binds, `syms`, to those a case may narrow.
@@ -171,6 +195,12 @@ impl Gadt {
     /// Tells whether GADT bounds are in force, also those undone for a definition typed ahead.
     pub fn narrowing(&self, u: &Universe) -> bool {
         u.has_gadt_bounds() || self.suspended > 0
+    }
+
+    /// Tells whether types may conform by the GADT constraint that do not without it: a bound is
+    /// narrowed or the declared bounds relate two types.
+    pub fn adds_conformance(&self, u: &Universe) -> bool {
+        self.narrowing(u) || u.gadt().relates_types()
     }
 }
 

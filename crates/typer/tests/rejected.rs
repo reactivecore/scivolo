@@ -7187,3 +7187,49 @@ fn missing_summons_local_target_names_and_mirrors_of_open_elements() {
            def f() = { @targetName(\"bam\") def x1 = 40; x1 }\n"],
     );
 }
+
+/// `L <: In` known in a method body from `M >: L <: In` (#1346) is not known where a result type
+/// is inferred, of the types of the class (E007), nor beside the body; it lets no type argument
+/// (E057) nor override (E164) pass, gives no member of an upper bound (E008), and no given, view or
+/// extension of another scope fits by it (E172, E007, E008).
+#[test]
+fn bounds_known_in_method_bodies_only() {
+    let inferred = "class C[In, L] {\n  def f[I <: In, M >: L <: I](l: L) = { val x: In = l; x }\n}\n";
+    let field = "trait C[In, L, M >: L <: In](l: L) {\n  def f: In = l\n  val x: In = l\n}\n";
+    let after = "class C[In, L](l: L) {\n  def f[M >: L <: In]: In = l\n  def g: In = { def h[M >: L <: In]: In = l; h; l }\n}\n";
+    let case = "enum B[T] { case I extends B[Int] }\nclass C[T](t: T) {\n  \
+                def f(b: B[T]) = b match { case B.I => val x: Int = t; x }\n}\n";
+    let argument = "class S[In, L] {\n  def g[A <: In](a: A): Int = 1\n  \
+                    def f[I <: In, M >: L <: I](l: L): Int = g[L](l)\n  \
+                    def h[I <: In, M >: L <: I](l: L, o: Option[Int]): Int = o match {\n    \
+                    case Some(x) => g[L](l: L)\n    case None => 0\n  }\n}\n";
+    let overriding = "def f[L, In, M >: L <: In](l: L): Int = {\n  trait A { def x: In }\n  \
+                      class B extends A { def x: L = l }\n  1\n}\n";
+    let member = "def f[L, M >: L <: String](l: L): Int = l.length\n";
+    let local_type = "def f[L, In, M >: L <: In](l: L): Int = { type T >: L <: In; 1 }\n";
+    check_codes(&[
+        (inferred, &[(7, "l; x")]),
+        (field, &[(7, "l\n}")]),
+        (after, &[(7, "l }")]),
+        (case, &[(7, "t; x")]),
+        (argument, &[(57, "L](l)\n"), (57, "L](l: L)")]),
+        (overriding, &[(164, "x: L =")]),
+        (member, &[(8, "length")]),
+        (local_type, &[(0, "T >:")]),
+    ]);
+
+    let given =
+        "class Box[+A]\ndef f[L, In, M >: L <: In](using c: Box[L]): Box[In] = summon[Box[In]]\ndef z = 1\n";
+    let companion = "class Box[+A]\nobject Box { given Box[Int] = new Box[Int] }\n\
+                     def f[I, M >: Int <: I]: Box[I] = summon[Box[I]]\ndef z = 1\n";
+    let view = "import language.implicitConversions\ngiven Conversion[String, Int] = _.length\n\
+                def f[I, M >: Int <: I](text: String): I = text\n";
+    let extension = "trait T[A] { extension (a: A) def foo: Int }\n\
+                     def f[L, In, M >: L <: In](l: L)(using t: T[In]): Int = l.foo\n";
+    check_codes(&[
+        (given, &[(172, "\ndef z")]),
+        (companion, &[(172, "\ndef z")]),
+        (view, &[(7, "text\n")]),
+        (extension, &[(8, "foo\n")]),
+    ]);
+}

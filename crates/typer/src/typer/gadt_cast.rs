@@ -52,7 +52,8 @@ fn is_concrete(u: &mut Universe, t: TypeId) -> bool {
 
 impl Typer<'_> {
     /// Casts `tree` to `pt` with `$asInstanceOf$`; a singleton to itself, its widened type
-    /// approximated without the GADT bounds, and `pt` unless that approximation conforms to it.
+    /// approximated without the GADT bounds, and `pt` unless that approximation conforms to it
+    /// with no use of them.
     pub fn gadt_cast(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
         let tpe = self.tpd.tpe(tree);
         if !self.is_singleton_tree(tree) {
@@ -62,7 +63,7 @@ impl Typer<'_> {
         let widened = self.u.widen(underlying);
         let approx = self.gadt.approximate(self.u, widened, 1);
         let conj = self.u.intern_type(Type::And(tpe, approx));
-        let conj = match self.conforms_without_gadt(approx, pt) {
+        let conj = match self.u.is_subtype_gadt_unused_in(approx, pt, &mut self.constraint) {
             true => conj,
             false => self.u.intern_type(Type::And(conj, pt)),
         };
@@ -87,17 +88,29 @@ impl Typer<'_> {
         self.gadt.conforms_without(ops, a, b)
     }
 
-    /// Casts `tree` to `pt` if it conforms to it only by the bounds of the cases being typed, as
-    /// a case body `i: Int` returned for a `T` known to be `Int` (dotty's `gadtAdaptBranch`);
-    /// type variables constrained by the comparison without them first. Bounds a match type
-    /// reduction needs do not count, as for `e: Elem[T]` reducing to `Int` by them.
+    /// Casts `tree` to `pt` if it conforms to it only by the bounds of the cases and method bodies
+    /// being typed, as a case body `i: Int` returned for a `T` known to be `Int`, or `l: L` for
+    /// an `In` under `M >: L <: In` (dotty's `adapt`); type variables constrained by the
+    /// comparison without them first. Bounds a match type reduction needs do not count, as for
+    /// `e: Elem[T]` reducing to `Int` by them.
     pub fn gadt_adapted(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
         let tpe = self.tpd.tpe(tree);
         let by_gadt = |t: &mut Self| {
             !t.conforms_without_gadt(tpe, pt) && !t.u.is_subtype_gadt_unused_in(tpe, pt, &mut t.constraint)
         };
-        match self.gadt.narrowing(self.u) && by_gadt(self) && self.conforms(tpe, pt) {
+        match self.gadt.adds_conformance(self.u) && by_gadt(self) && self.conforms(tpe, pt) {
             true => self.gadt_cast(tree, pt),
+            false => tree,
+        }
+    }
+
+    /// Casts branch `tree` of an `if` of type `tpe` to that type if the comparison of the two uses
+    /// the bounds `gadt_adapted` casts by (dotty's `gadtAdaptBranch`).
+    pub fn gadt_adapted_branch(&mut self, tree: TNodeId, tpe: TypeId) -> TNodeId {
+        let branch = self.tpd.tpe(tree);
+        let by_gadt = |t: &mut Self| !t.u.is_subtype_gadt_unused_in(branch, tpe, &mut t.constraint);
+        match self.gadt.adds_conformance(self.u) && by_gadt(self) && self.conforms(branch, tpe) {
+            true => self.gadt_cast(tree, tpe),
             false => tree,
         }
     }

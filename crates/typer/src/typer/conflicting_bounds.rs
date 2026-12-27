@@ -12,9 +12,13 @@ impl Typer<'_> {
     /// bounds declared in it or in a base class of the unit, as
     /// `object O { type T >: Any <: Nothing }` (dotty's `checkRealizableBounds`).
     pub fn check_realizable_bounds(&mut self, cls: SymbolId, at: Span) {
-        if !self.is_instantiable(cls) {
-            return;
+        if self.is_instantiable(cls) {
+            self.without_body_relations(|t| t.check_declared_bounds(cls, at));
         }
+    }
+
+    /// Reports `cls` as `check_realizable_bounds` does, whether concrete or not.
+    fn check_declared_bounds(&mut self, cls: SymbolId, at: Span) {
         let bases = self.u.linearization(cls).into_iter().filter(|&b| self.syms.is_script(b));
         let decls: Vec<SymbolId> = bases.flat_map(|b| self.u.symbol(b).decls.iter().copied()).collect();
         let outer = self.u.set_comparison_owner(Some(cls));
@@ -90,7 +94,7 @@ impl Typer<'_> {
     /// Reports the local type `sym` at its name `at` if its bounds conflict (dotty's
     /// `checkGoodBounds`).
     pub fn check_good_bounds(&mut self, sym: SymbolId, at: Span) {
-        if self.has_conflicting_bounds(sym) {
+        if self.without_body_relations(|t| t.has_conflicting_bounds(sym)) {
             let info = self.u.info(sym);
             let (name, bounds) = (self.u.symbol(sym).name.clone(), self.u.show_user(info));
             self.post_typer_error(at, format!("type {name} has possibly conflicting bounds {bounds}").into());
