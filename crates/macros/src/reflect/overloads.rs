@@ -4,15 +4,37 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! `Select.overloaded` (dotty's `applyOverloaded`): the only member of the name, else the
 //! alternative applicable to the arguments and more specific than the other applicable ones,
-//! without implicit conversions.
+//! without implicit conversions; `Select.unique`.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::TNodeId;
 
 impl Host {
+    /// `Select.unique(qual, name)`; none if `qual` has several members named `name`, for which
+    /// dotty's assertion fails; refused for no such member, which dotty reports as an error, and
+    /// for members alike only in the type of `qual`, as `def m(x: T)` and `def m(x: Int)` of a
+    /// `G[Int]`.
+    pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<Vec<TNodeId>> {
+        let tpe = self.tpd.tpe(qual);
+        let terms = match self.package_of_type(tpe) {
+            Some(p) => self.package_members(p, &name, false)?,
+            None => self.denoted_terms(tpe, &name, true)?,
+        };
+        for (i, &m) in terms.iter().enumerate() {
+            if terms[..i].iter().any(|&n| self.same_member(tpe, n, m)) {
+                return unsupported("Select.unique of overloads alike in the qualifier's type");
+            }
+        }
+        match terms[..] {
+            [] => unsupported("Select.unique of a member its qualifier lacks"),
+            [m] => Ok(vec![self.reflect().select(qual, m)?]),
+            _ => Ok(Vec::new()),
+        }
+    }
+
     /// `Select.overloaded(qual, name, targs, args)`, `rest` the `n` type arguments and the
     /// arguments.
     pub fn select_overloaded(

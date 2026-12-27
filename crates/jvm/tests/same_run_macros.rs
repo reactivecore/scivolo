@@ -2727,3 +2727,38 @@ fn unapplied_methods_as_values_and_unsupported_copies_are_refused() {
         assert!(stderr.contains(reason), "{call}: {stderr}");
     }
 }
+
+/// `Select.unique` of an overloaded member fails with dotty's assertion, which the macro may
+/// catch; of a member several parents declare it selects the one dotty's `member` keeps (#1417).
+#[test]
+fn unique_selections_of_overloaded_members_fail_the_assertion() {
+    let mac = "import scala.quoted.*
+object Mac:
+  inline def sel(inline x: Any, inline name: String): String = ${ impl('x, 'name) }
+  def impl(x: Expr[Any], name: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = x.asTerm.underlyingArgument
+    try Expr(Select.unique(q, name.valueOrAbort).symbol.owner.name)
+    catch case e: AssertionError => Expr(e.getMessage)
+";
+    let code = "class C { def f: Int = 1; def f(x: Int): Int = x }
+trait A { def g: Int; def h(x: Int): Int = x }
+trait B { def g: Int; def h(x: String): Int = 1 }
+class D extends A, B { def g: Int = 1 }
+object Use:
+  val ab: A & B = new D
+  def main(args: Array[String]): Unit =
+    println(Mac.sel(new C, \"f\"))
+    println(Mac.sel(new D, \"g\"))
+    println(Mac.sel(ab, \"g\"))
+    println(Mac.sel(ab, \"h\"))
+";
+    let overloaded = |name: &str| {
+        format!(
+            "assertion failed: The symbol `{name}` is overloaded. The method Select.unique can only be \
+             used for non-overloaded symbols.\n"
+        )
+    };
+    let expected = format!("{}D\nB\n{}", overloaded("f"), overloaded("h"));
+    compiles_and_prints("samerunmacro-unique", &[("Mac.scala", mac), ("Use.scala", code)], &expected);
+}

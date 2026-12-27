@@ -179,7 +179,7 @@ ops! {
     "ref" => seen_ref(s: Seen) -> Fallible<TNodeId>;
     "closureOf" => closure_of(meth: Tree) -> Fallible<TNodeId>;
     "identRef" => ident_ref(t: Ty) -> Fallible<TNodeId>;
-    "selectUnique" => select_unique(qual: Tree, name: Name) -> Fallible<TNodeId>;
+    "selectUnique" => select_unique(qual: Tree, name: Name) -> Fallible<Vec<TNodeId>>;
     "selectOverloaded" => select_overloaded(qual: Tree, n: Num, rest: Rest<Num>, name: Name)
         -> Fallible<TNodeId>;
     "selectOverloadedReturning" =>
