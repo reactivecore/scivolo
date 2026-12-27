@@ -30,6 +30,7 @@ jvm/anykindbound	same
 jvm/anykindclassargs	same		
 jvm/anykindprefix	same		
 jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
+jvm/approximatedgivens	same		
 jvm/arith	same		
 jvm/arityviews	same		
 jvm/attributes	differ	IntOrd$.class	#1030

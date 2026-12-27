@@ -31,8 +31,9 @@ impl Typer<'_> {
 impl TypeOps<'_> {
     /// `t` with its uninstantiated type variables replaced by wildcards of their bounds, those
     /// approximated in turn; a variable within its own bounds by an unbounded wildcard. A type `F[A]`
-    /// of a variable `F` becomes a wildcard of the bounds of `F` applied to `A`, and `A & B` with a
-    /// wildcard side one of the intersected bounds.
+    /// of a variable `F` becomes a wildcard of the bounds of `F` applied to `A`, `A & B` or `A | B` with
+    /// a wildcard side one of the intersected or united bounds, and a type variable of a pattern one of
+    /// its bounds.
     pub fn wild_approx(&mut self, t: TypeId) -> TypeId {
         let t = self.zonk(t);
         approx(self.u, self.constraint, t, &mut Vec::new())
@@ -62,15 +63,21 @@ fn assume(u: &mut Universe, t: TypeId) -> TypeId {
 
 fn approx(u: &mut Universe, constraint: &Constraint, t: TypeId, seen: &mut Vec<VarId>) -> TypeId {
     u.map_type(t, &mut |u, part| {
-        if let Some((tycon, args)) = u.applied(part)
-            && u.var(tycon).is_some()
+        if let Some((tycon, args)) = u.applied(part).map(|(c, args)| (c, args.to_vec()))
+            && (u.var(tycon).is_some() || pattern_bounds(u, tycon).is_some())
         {
-            let args = args.to_vec();
             return Some(approx_applied(u, constraint, (tycon, &args), seen));
         }
         if let Type::And(a, b) = *u.ty(part) {
             let (a, b) = (approx(u, constraint, a, seen), approx(u, constraint, b, seen));
             return Some(approx_and(u, a, b));
+        }
+        if let Type::Or(a, b, soft) = *u.ty(part) {
+            let (a, b) = (approx(u, constraint, a, seen), approx(u, constraint, b, seen));
+            return Some(approx_or(u, a, b, soft));
+        }
+        if let Some(bounds) = pattern_bounds(u, part) {
+            return Some(u.intern_type(Type::Wildcard(Some(bounds))));
         }
         let v = u.var(part)?;
         if let Some(inst) = constraint.instance(v) {
@@ -115,32 +122,69 @@ fn approx_applied(
         false => t,
     };
     let (lo, hi) = (bound(lo), bound(hi));
-    let bounds = u.intern_type(Type::Bounds(lo, hi));
-    u.intern_type(Type::Wildcard(Some(bounds)))
+    wildcard_within(u, lo, hi)
+}
+
+/// Determines the bounds of the type variable `t` of a pattern, as of `t` in `case x: List[t]`.
+fn pattern_bounds(u: &mut Universe, t: TypeId) -> Option<TypeId> {
+    let (None, s) = u.sym_ref(t)? else { return None };
+    if !u.is_pattern_bound(s) {
+        return None;
+    }
+    let info = u.info(s);
+    u.bounds(info).map(|_| info)
 }
 
 /// Intersects the approximated types `a` and `b` (dotty's `approxAnd`): with a wildcard among them
 /// by a wildcard, a side that is none taken as an upper bound.
 fn approx_and(u: &mut Universe, a: TypeId, b: TypeId) -> TypeId {
-    let bounds = |u: &Universe, t: TypeId| match *u.ty(t) {
-        Type::Wildcard(bounds) => (true, bounds.and_then(|b| u.bounds(b)).unwrap_or((NOTHING, ANY))),
-        _ => (false, (NOTHING, t)),
-    };
-    let ((wild_a, (lo_a, hi_a)), (wild_b, (lo_b, hi_b))) = (bounds(u, a), bounds(u, b));
-    if a == b {
-        return a;
+    let (wild_a, wild_b) = (wild_bounds(u, a), wild_bounds(u, b));
+    if wild_a.is_none() && wild_b.is_none() {
+        return if a == b { a } else { u.intern_type(Type::And(a, b)) };
     }
-    if !wild_a && !wild_b {
-        return u.intern_type(Type::And(a, b));
-    }
+    let (lo_a, hi_a) = wild_a.unwrap_or((NOTHING, a));
+    let (lo_b, hi_b) = wild_b.unwrap_or((NOTHING, b));
+    let (lo, hi) = (both(u, lo_a, lo_b), both(u, hi_a, hi_b));
+    wildcard_within(u, lo, hi)
+}
 
-    let mut both = |x: TypeId, y: TypeId| match () {
-        () if x == NOTHING || y == NOTHING => NOTHING,
-        () if x == y || y == ANY => x,
-        () if x == ANY => y,
-        () => u.intern_type(Type::And(x, y)),
+/// Unites the approximated types `a` and `b`, softly if `soft` (dotty's `approxOr`): with a wildcard
+/// among them by a wildcard within the union of their bounds, so above what both have as a lower
+/// bound.
+fn approx_or(u: &mut Universe, a: TypeId, b: TypeId, soft: bool) -> TypeId {
+    let (wild_a, wild_b) = (wild_bounds(u, a), wild_bounds(u, b));
+    if wild_a.is_none() && wild_b.is_none() {
+        return u.intern_type(Type::Or(a, b, soft));
+    }
+    let (lo_a, hi_a) = wild_a.unwrap_or((a, a));
+    let (lo_b, hi_b) = wild_b.unwrap_or((b, b));
+    let lo = both(u, lo_a, lo_b);
+    let hi = match () {
+        () if hi_a == ANY || hi_b == ANY => ANY,
+        () if hi_a == hi_b || hi_b == NOTHING => hi_a,
+        () if hi_a == NOTHING => hi_b,
+        () => u.intern_type(Type::Or(hi_a, hi_b, soft)),
     };
-    let (lo, hi) = (both(lo_a, lo_b), both(hi_a, hi_b));
+    wildcard_within(u, lo, hi)
+}
+
+/// Reads the bounds of `t` if it is a wildcard.
+fn wild_bounds(u: &Universe, t: TypeId) -> Option<(TypeId, TypeId)> {
+    let Type::Wildcard(bounds) = *u.ty(t) else { return None };
+    Some(bounds.and_then(|b| u.bounds(b)).unwrap_or((NOTHING, ANY)))
+}
+
+fn wildcard_within(u: &mut Universe, lo: TypeId, hi: TypeId) -> TypeId {
     let bounds = u.intern_type(Type::Bounds(lo, hi));
     u.intern_type(Type::Wildcard(Some(bounds)))
+}
+
+/// Intersects bounds `a` and `b`.
+fn both(u: &mut Universe, a: TypeId, b: TypeId) -> TypeId {
+    match () {
+        () if a == NOTHING || b == NOTHING => NOTHING,
+        () if a == b || b == ANY => a,
+        () if a == ANY => b,
+        () => u.intern_type(Type::And(a, b)),
+    }
 }
