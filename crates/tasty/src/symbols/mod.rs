@@ -139,9 +139,7 @@ pub struct Universe {
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: SharedMap<SymbolId, Vec<TypeId>>,
-    linearizations: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The classes the typer has nothing left to complete for the base classes of.
-    bases_completed: SharedSet<SymbolId>,
+    linearizations: completed_bases::Linearizations,
     /// The type of `this` of each class `this_type` was asked for.
     this_types: SharedMap<SymbolId, TypeId>,
     /// The base types found, by type and base class.

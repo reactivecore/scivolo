@@ -48,7 +48,6 @@ impl Universe {
             gadt: Default::default(),
             parents: Default::default(),
             linearizations: Default::default(),
-            bases_completed: Default::default(),
             this_types: Default::default(),
             declared_type_params: Default::default(),
             base_types: Default::default(),
