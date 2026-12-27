@@ -9,7 +9,7 @@ use super::Unsupported;
 use super::expand::Expansion;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
-use tasty::tags::{OPAQUE, SYNTHETIC};
+use tasty::tags::{INLINE, OPAQUE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 
 impl Expansion<'_, '_> {
@@ -47,6 +47,33 @@ impl Expansion<'_, '_> {
                 self.opaque_args.push((arg, both));
             }
         }
+    }
+
+    /// Casts argument `arg` of parameter `p`, at `span`, to the type `bind_arg_opaques` recorded for
+    /// it, if any. That of an inline parameter gets the type dotty simplifies the intersection to:
+    /// `M.o` for `M.o & $proxy1.O`, `List[$proxy1.O]` for `List[M.O] & List[$proxy1.O]`. The
+    /// arguments of a repeated parameter `xs: O*` are cast as a `Seq`.
+    pub fn opaque_cast(&mut self, p: SymbolId, arg: TNodeId, span: Span) -> Result<TNodeId, Unsupported> {
+        let Some(&(_, mut both)) = self.opaque_args.iter().find(|&&(a, _)| a == arg) else { return Ok(arg) };
+        let (arg, tpe) = self.unrepeated(arg)?;
+        if let Type::And(_, exposed) = *self.i.u.ty(both)
+            && let Some(seq) = self.i.seq_of_repeated(exposed)
+        {
+            both = self.i.u.intern_type(Type::And(tpe, seq));
+        }
+        let cast = self.i.cast(arg, both)?;
+        if let T::TypeApply { args, .. } = *self.i.tpd.tree(cast) {
+            let tpt = self.i.tpd.items(args)[0];
+            self.i.tpd.get_mut(tpt).span = span.end_pos();
+        }
+        self.arg_span.insert(p, self.i.tpd.span(cast));
+        if self.i.u.symbol(p).flags.has(INLINE)
+            && let Type::And(own, exposed) = *self.i.u.ty(both)
+        {
+            let simplified = if self.i.u.is_singleton(own) { own } else { exposed };
+            self.i.tpd.get_mut(cast).tpe = Some(simplified);
+        }
+        Ok(cast)
     }
 
     /// The proxy of the `this` of static object class `cls` with opaque types, whose member

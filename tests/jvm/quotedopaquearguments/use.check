@@ -1,0 +1,6 @@
+List(other, ints, list of M.O, list of java.lang.String)
+List(int, ints, ints, int)
+List(M.O no int, M.O no int, scala.collection.immutable.List[M.O] no int, scala.Int int)
+List(other, list of M.O, list of M.O, ints)
+List(other, list of M.O, list of M.O, int)
+List(M.O no int, M.O no int, scala.collection.immutable.List[M.O] no int, scala.Int int)

@@ -80,6 +80,8 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 171 | dotty | not reported | no |
 | 173 | dotty | not reported | no |
 | 174 | dotty | not reported | no |
+| 181 | dotty | not reported | no |
+| 182 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3579,3 +3581,61 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — prints `a`; test `scala2_class_files_are_read`,
        `tests/jvm/scala2/intersections` (#1314).
+
+181. **Overloads on classes of a quote are undefined at the macro's call**: a pickled call names
+     the method by its signature, in which a class of the quote has the name of the place of the
+     quote (`M$._$Item`); at the macro's call the class is `Use$._$Item`, so no signature
+     matches. dotty then selects by name alone, which fails for an overloaded method.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` in a directory of both files.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+
+       object M:
+         inline def p: String = ${ pI }
+         def pI(using Quotes): Expr[String] = '{
+           class Item
+           class Other
+           class Box { def add(i: Item): String = "item"; def add(i: Other): String = "other" }
+           new Box().add(new Item) + new Box().add(new Other)
+         }
+       ```
+
+       ```scala
+       // Use.scala
+       object Use { def main(args: Array[String]): Unit = println(M.p) }
+       ```
+
+     - **Expected**: `itemother`, as without the macro.
+     - **Observed**: `undefined: new Box().add # -1: TermRef(TypeRef(NoPrefix,class Box),add) at
+       inlining` for both calls.
+     - **Evidence**: a program refused for valid code of a quote; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no — prints `itemother` (case 3, #1365).
+
+182. **An array spread into an inline method in the scope of an opaque type fails at run time**:
+     `mapOpaquesInValueArg` casts the argument `arr*` to an intersection with the proxy of the
+     object, so `paramBindingDef`, which looks for a `Typed` tree of a repeated type, does not wrap
+     the array.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` in a directory of both files.
+
+       ```scala
+       // Mac.scala
+       object M:
+         opaque type O = Int
+         def arr: Array[O] = Array(1, 2)
+         inline def sum(xs: O*): Int = xs.sum
+       ```
+
+       ```scala
+       // Use.scala
+       object Use { def main(args: Array[String]): Unit = println(M.sum(M.arr*)) }
+       ```
+
+     - **Expected**: `3`, as without `inline`.
+     - **Observed**: `java.lang.ClassCastException: class [I cannot be cast to class
+       scala.collection.immutable.Seq` in `Use$.main`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no — prints `3` on the VM and the JVM (case 3, #1367).

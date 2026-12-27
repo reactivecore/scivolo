@@ -71,7 +71,7 @@ impl TreePickler<'_> {
                     None => Some(0),
                 },
             };
-            let in_library = own.is_some_and(|i| i > 0) || (other && self.file.is_some() && own.is_some());
+            let in_library = library.is_some();
             let key = self.tpd.copy_of(t).unwrap_or(t).index() as u32;
             let at = self.buf.addr_of_tree(key).map(|a| a.0);
             while let Some(&(_, addr, span)) = synthetic.last().filter(|&&(next, _, _)| Some(next) == at) {

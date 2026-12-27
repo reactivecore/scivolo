@@ -1,0 +1,1 @@
+list scala.Int | scala.collection.immutable.List[java.lang.String] | scala.Option[scala.Int] | int scala.Int | scala.Int scala.collection.immutable.List[scala.Int] scala.collection.immutable.List[scala.Int] | M.In.Deep | scala.collection.immutable.List[scala.Int]scala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Int]] | same

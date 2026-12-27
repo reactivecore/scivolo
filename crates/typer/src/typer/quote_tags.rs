@@ -34,7 +34,7 @@ impl Typer<'_> {
                     continue;
                 }
                 self.u.map_type(tpe, &mut |u, x| {
-                    let alias = u.referenced_alias(x).filter(|&a| !u.is_match(a));
+                    let alias = u.quoted_alias(x).filter(|&a| !u.is_match(a));
                     if alias.is_none()
                         && let Some(tagged) = tagged_type(u, x)
                         && !used.iter().any(|(t, _): &(TaggedType, _)| t.tpe == tagged.tpe)

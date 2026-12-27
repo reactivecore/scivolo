@@ -146,6 +146,25 @@ impl Universe {
         inside.then_some(alias)
     }
 
+    /// Determines the alias that type reference `t` stands for in a quote (dotty's
+    /// `HealType.NonSpliceAlias`): that of `referenced_alias`, and for an opaque type read from
+    /// TASTy, referred to through the `this` of its owner, its right-hand side, as `O` in
+    /// `object M { opaque type O = Int; def tag(using Quotes) = Type.of[O] }`. `None` through
+    /// another prefix: outside its scope, `M.O` stays opaque.
+    pub fn quoted_alias(&mut self, t: TypeId) -> Option<TypeId> {
+        if let Some(alias) = self.referenced_alias(t) {
+            return Some(alias);
+        }
+        let (prefix, s) = match *self.ty(t) {
+            Type::Sym(Some(p), s) => (p, s),
+            Type::TypeRef(p, _) => (p, self.resolve_ref(t)?),
+            _ => return None,
+        };
+        let class = self.this_of(prefix)?;
+        let own = self.is_hidden_opaque(s) && self.class_symbol(class) == self.symbol(s).owner;
+        own.then(|| self.opaque_rhs(s)).flatten()
+    }
+
     /// Whether the owner of `s` declares opaque types, or is an object whose owner does so,
     /// transitively (dotty's `seesOpaques`).
     pub fn sees_opaques(&self, s: SymbolId) -> bool {
