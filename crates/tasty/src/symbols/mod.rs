@@ -339,7 +339,7 @@ impl Universe {
 
     /// Whether `erase` erases as Scala 2 does.
     pub fn scala2_erasure(&self) -> bool {
-        self.modes.erasure == SourceLanguage::Scala2
+        matches!(self.modes.erasure, SourceLanguage::Scala2 | SourceLanguage::Scala2Pickle)
     }
 
     /// Makes `erase` follow the rules of `language`, returning the previous one.

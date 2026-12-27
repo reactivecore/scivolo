@@ -68,6 +68,8 @@ annotation arguments.
   of the typer's other repeated parameters (case 2).
 - A class mixing in a trait with a macro gets no forwarder to it; dotty's calls a method the
   trait's class file lacks, which only reflection reaches (case 2).
+- A method's type parameter in an intersection erases as Scala 2 erases it; dotty takes its bound
+  and calls a method the class file lacks (case 3, upstream entry 174).
 - Annotation arguments are left out, and parameters are not annotated: the arguments give
   dotty's warnings and messages (`@deprecated`, `@implicitNotFound`), which the typer emits for no
   class, and `@deprecatedName`, whose old names are not found, a refusal (case 1). The children

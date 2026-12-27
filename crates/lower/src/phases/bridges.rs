@@ -105,8 +105,8 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
     let other_result = l.u.erased_method_value(other).1;
     let language = l.u.erasure_language(other);
     let previous = l.erasure.owner.replace(m);
+    let outer = l.u.set_erasure_language(language);
     let made = l.method_like(class, other, flags, info, span, |l, args, _| {
-        let outer = l.u.set_erasure_language(language);
         let args: Vec<TNodeId> = args
             .iter()
             .zip(params.iter().zip(&other_params).zip(&value_params))
@@ -121,6 +121,7 @@ fn bridge(l: &mut Lower, class: SymbolId, m: SymbolId, other: SymbolId, span: Sp
         };
         adapt(l, call, &other_result)
     });
+    l.u.set_erasure_language(outer);
     l.erasure.owner = previous;
     let (sym, def) = made?;
     if language != tasty::SourceLanguage::Scala3 {

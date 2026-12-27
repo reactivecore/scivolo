@@ -109,7 +109,8 @@ impl Universe {
     }
 
     /// Part `p` of an intersection under Scala 2 erasure: a type parameter by its upper bound, an
-    /// intersection bound kept as the parameter's bounds, which `flatten` does not split.
+    /// intersection bound, and each bound of a method of a Scala 2 pickle, kept as the parameter's
+    /// bounds, which `flatten` does not split.
     fn scala2_intersection_part(
         &mut self,
         p: TypeId,
@@ -128,6 +129,9 @@ impl Universe {
         let dealiased = self.dealias(hi);
         match (lo_hi, self.ty(dealiased)) {
             (Some((lo, _)), Type::And(..)) => self.intern_type(Type::Bounds(lo, hi)),
+            (Some((lo, _)), _) if self.modes.erasure == crate::SourceLanguage::Scala2Pickle => {
+                self.intern_type(Type::Bounds(lo, hi))
+            }
             _ => hi,
         }
     }

@@ -120,7 +120,7 @@ fn javax_classes_of_a_jar_are_used() {
 /// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`),
 /// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`,
 /// supers.scala mixing in traits calling `super` (also `abstract override`).
-const SCALA2_PROGRAMS: [(&str, &str, &str); 22] = [
+const SCALA2_PROGRAMS: [(&str, &str, &str); 23] = [
     ("tests/jvm/scala2/supers/supers.scala", "tests/jvm/scala2/supers/supers.jar", "Supers"),
     ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
     ("tests/jvm/scala2/mixins/secret.scala", "tests/jvm/scala2/mixins/mixins.jar", "SecretMain"),
@@ -163,10 +163,16 @@ const SCALA2_PROGRAMS: [(&str, &str, &str); 22] = [
         "Ignored",
     ),
     ("tests/jvm/scala2/paths/paths.scala", "tests/jvm/scala2/paths/paths.jar", "PathTypes"),
+    (
+        "tests/jvm/scala2/intersections/intersections.scala",
+        "tests/jvm/scala2/intersections/intersections.jar",
+        "Intersections",
+    ),
 ];
 
 /// scivolo-jvm compiles the `SCALA2_PROGRAMS` against their jars, read from the classes' Scala 2
-/// pickles, and each prints on `java -Xverify:all` what its `.check` file holds, dotty's output;
+/// pickles, and each prints on `java -Xverify:all` what its `.check` file holds, dotty's output
+/// (intersections.scala, on which dotty's class fails, Scala 2's, upstream entry 174);
 /// skipped without java.
 #[test]
 fn scala2_class_files_are_read() {
