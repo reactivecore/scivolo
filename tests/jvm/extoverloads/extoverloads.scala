@@ -36,6 +36,17 @@ object fun {
   def k(a: Int)[B](x: String): String = "k string"
   def m[A](a: A)[B](using P[B]): String = "m using"
   def m[A](a: A)[B](x: Int): String = "m int"
+  def r(x: Int)[A]: First = new First
+  def r(x: Int)[A](using P[A]): Second = new Second
+  def u(x: Int)[A](using P[A]): First = new First
+  def u(x: Int)[A](using Show[A, Int]): Second = new Second
+}
+class First { def first = "first" }
+class Second { def member = "member of Second" }
+extension (f: First) def member: String = "extension of First"
+extension [F](s: F) {
+  def sel[A]: First = new First
+  def sel[A](using P[A]): Second = new Second
 }
 
 import dsl.*
@@ -70,5 +81,7 @@ object extoverloads {
     println(into("abc")[Int](true))
     val f: Boolean => List[Int] = "abc".into[Int]
     println(f(true))
+    println(fun.r(1)[Int].member + ", " + 1.sel[Int].member)
+    println(fun.u(1)[String].member + ", " + fun.u(1)[String].first)
   }
 }

@@ -7451,8 +7451,23 @@ fn extension_overloads_with_type_arguments_stay_ambiguous() {
                    def f[A](x: Any, y: Int): String = \"2\"\n}\n";
     let ambiguous = format!("{crossed}def r = 1.f[Int](1, 2)\n");
     let told = format!("{crossed}def r = 1.f[Int](1, \"a\") + 1.f[Int](\"a\", 1)\n");
-    let overloaded = "unsupported overloaded reference";
-    check(&[(&one, overloaded), (&two, overloaded), (&ambiguous, "Ambiguous overload")], &[&single, &told]);
+    let methods = "class R1 { def a = 1; def both = 1 }\nclass R2 { def b = 1; def both = 1 }\nobject F {\n\
+                   def e(x: Int)[A]: R1 = new R1\ndef e(x: Int)[A](using DummyImplicit): R2 = new R2\n\
+                   def f(x: Int)[A]: R1 = new R1\ndef f(x: Int)[A]()(using DummyImplicit): R2 = new R2\n}\n";
+    let unlike = format!("{methods}def r = F.e(1)[Int].b\n");
+    let both = format!("{methods}def r = F.f(1)[Int].both\n");
+    let alike = format!("{methods}def r = F.e(1)[Int].both + F.f(1)[Int].a\n");
+    let several = "Ambiguous overload";
+    check(
+        &[
+            (&one, several),
+            (&two, several),
+            (&ambiguous, several),
+            (&unlike, "value b is not a member of R1"),
+            (&both, several),
+        ],
+        &[&single, &told, &alike],
+    );
 }
 
 /// A constructor proxy is no value (E195), its `apply` no function value for a generic or

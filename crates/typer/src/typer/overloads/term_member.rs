@@ -6,6 +6,7 @@
 use super::applicability::ArgMatch;
 use super::named::applicable_to_proto;
 use super::normalized::normalized;
+use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::typer::{Pt, Refusal, Typer};
 use tasty::tags::PROTECTED;
@@ -32,12 +33,15 @@ pub fn has_member(
     if has_term_member(t, (alt, tp), text, applied, views, ctx)? {
         return Ok(true);
     }
-    match t.u.method(tp) {
-        Some(m) if m.params.is_empty() && !m.implicit => {
-            has_term_member(t, (alt, m.result), text, applied, views, ctx)
+    t.unconstrained(|t| {
+        let instance = poly_instance(t, tp, alt, false);
+        match t.u.method(instance) {
+            Some(m) if m.params.is_empty() && !m.implicit => {
+                has_term_member(t, (alt, m.result), text, applied, views, ctx)
+            }
+            _ => Ok(false),
         }
-        _ => Ok(false),
-    }
+    })
 }
 
 /// Checks whether type `tp` of `alt`, normalized, has a term member named `text`, applicable
