@@ -249,8 +249,8 @@ jvm/localtargetnames	same
 jvm/longforcomprehensions	same		
 jvm/loops	same		
 jvm/macrobasetypes	same		
-jvm/macroclasssymbols	same
-jvm/macrooverloads	same
+jvm/macroclasssymbols	same		
+jvm/macrooverloads	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032
 jvm/mappedviews	same		
 jvm/matchavoid	same		
@@ -305,7 +305,7 @@ jvm/opaqueinlinematch	same
 jvm/opaquepathinlines	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
-jvm/opaqueunions	same
+jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
@@ -469,8 +469,8 @@ jvm/tastysamsuper	scalac failed		compiles against its lib
 jvm/tastysuper	scalac failed		compiles against its lib
 jvm/tastywildcards	scalac failed		compiles against its lib
 jvm/thiscallsearch	same		
-jvm/thisintersectionvalues	same
-jvm/thissingletontests	same
+jvm/thisintersectionvalues	same		
+jvm/thissingletontests	same		
 jvm/thistrees	same		
 jvm/threadinfos	same		
 jvm/topunionpatterns	same		
