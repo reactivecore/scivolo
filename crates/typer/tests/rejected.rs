@@ -7248,12 +7248,15 @@ fn conflicting_bounds_of_class_type_parameters() {
     let member = "def f[A, B, M >: A <: B](a: A): Int = { class K { type N >: A <: B }; 1 }\n";
     check_codes(&[
         ("class C[T >: String <: Int]\n", &[(0, "C[")]),
-        ("abstract class C[A, B, M >: A <: B]\ntrait D[A, B, M >: A <: B]\n", &[]),
-        ("class C[L <: In, In, M >: L <: In]\nclass D[A <: AnyRef, X >: A <: AnyRef]\n", &[]),
         (mirror, &[(0, "C[In")]),
         (inner, &[(0, "I[")]),
         (local, &[(0, "K[")]),
-        (known, &[]),
         (member, &[(0, "N >:")]),
     ]);
+    let accepted = [
+        "abstract class C[A, B, M >: A <: B]\ntrait D[A, B, M >: A <: B]\n",
+        "class C[L <: In, In, M >: L <: In]\nclass D[A <: AnyRef, X >: A <: AnyRef]\n",
+        known,
+    ];
+    check(&[], &accepted);
 }

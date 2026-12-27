@@ -10,15 +10,16 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Reports the concrete class `cls` at its name `at` if it has conflicting bounds of a type
-    /// parameter, as `class C[In, L, M >: L <: In]`, or of a type member declared in it or in a base
-    /// class of the unit, as `object O { type T >: Any <: Nothing }` (dotty's
-    /// `checkRealizableBounds`).
+    /// parameter, as `class C[In, L, M >: L <: In]`, or of a type member, own or inherited, as
+    /// `object O { type T >: Any <: Nothing }` (dotty's `checkRealizableBounds`).
     pub fn check_realizable_bounds(&mut self, cls: SymbolId, at: Span) {
         if !self.is_instantiable(cls) {
             return;
         }
-        let bases = self.u.linearization(cls).into_iter().filter(|&b| self.syms.is_script(b));
-        let decls: Vec<SymbolId> = bases.flat_map(|b| self.u.symbol(b).decls.iter().copied()).collect();
+        let mut decls = Vec::new();
+        for base in self.u.linearization(cls) {
+            decls.extend(self.u.decls(base).unwrap_or_default());
+        }
         let outer = self.u.set_comparison_owner(Some(cls));
         let conflicting = self.conflicting_param(cls).is_some()
             || decls
