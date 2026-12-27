@@ -17,6 +17,7 @@ jvm/andrefinements	same
 jvm/annotatedequality	same		
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
+jvm/annotatedprefix	same		
 jvm/annotatedsams	same		
 jvm/annotatedselectors	same		
 jvm/annotationconstants	same		

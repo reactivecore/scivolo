@@ -63,11 +63,14 @@ pub enum OuterTest {
 pub fn outer_test(l: &mut Lower, target: TypeId) -> Option<OuterTest> {
     let target = l.u.dealias(target);
     let target = l.u.applied(target).map_or(target, |(tycon, _)| tycon);
-    let (pre, c) = match (l.u.sym_ref(target), l.u.type_ref(target)) {
+    let (mut pre, c) = match (l.u.sym_ref(target), l.u.type_ref(target)) {
         (Some((Some(pre), c)), _) => (pre, c),
         (None, Some((pre, name))) => (pre, l.u.resolve(pre, name, true)?),
         _ => return None,
     };
+    while let Some((path, _)) = l.u.annotated(pre) {
+        pre = path;
+    }
     if !l.u.is_class(c) || outer_class(l, c).is_none() {
         return None;
     }

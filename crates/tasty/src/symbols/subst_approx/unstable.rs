@@ -67,9 +67,12 @@ impl Universe {
         Some(self.intern_type(Type::Lambda { binder, params, result: hi }))
     }
 
-    /// Whether prefix `t` is no path: neither a term reference, `this`, a skolem nor a package
-    /// (dotty's `isLegalPrefix` failing), as the class type `Cons[A, B]`.
+    /// Whether prefix `t`, its annotations dropped, is no path: neither a term reference, `this`,
+    /// a skolem nor a package (dotty's `isLegalPrefix` failing), as the class type `Cons[A, B]`.
     pub fn is_unstable_prefix(&mut self, t: TypeId) -> bool {
+        if let Type::Annotated(inner, _) = *self.ty(t) {
+            return self.is_unstable_prefix(inner);
+        }
         let package =
             matches!(self.ty(t), Type::Package(_) | Type::PackageName(_) | Type::NoPrefix | Type::RecThis(_));
         !package && self.widen_once(t).is_none()

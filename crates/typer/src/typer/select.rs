@@ -217,6 +217,7 @@ impl Typer<'_> {
         if let Some(error) = self.unstable_type_prefix(id, (qual, qual_tpe), name, syms.is_empty(), ctx) {
             return error;
         }
+        let qual_tpe = self.type_selection_prefix(qual_tpe, name);
         if let Some(projection) = self.refined_projection(id, qual, qual_tpe, name) {
             return projection;
         }

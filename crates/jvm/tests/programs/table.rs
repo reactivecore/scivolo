@@ -1524,4 +1524,5 @@ pub const PROGRAMS: &[Program] = &[
         "unionvarargs",
         "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
     ),
+    program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
 ];

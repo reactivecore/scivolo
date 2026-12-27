@@ -115,8 +115,8 @@ pub fn is_stable_member(u: &mut Universe, s: SymbolId) -> bool {
 }
 
 /// Whether `t` is a stable path: a `this`, a constant, a package, a reference to a stable
-/// member through a stable prefix, or `r.single` of a refinement member `def single: Units.type`
-/// (dotty's `isStable`).
+/// member through a stable prefix, `r.single` of a refinement member `def single: Units.type`,
+/// or one of these annotated, as `x.type @unchecked` (dotty's `isStable`).
 pub fn is_stable_path(u: &mut Universe, t: TypeId) -> bool {
     match *u.ty(t) {
         Type::This(_)
@@ -136,6 +136,7 @@ pub fn is_stable_path(u: &mut Universe, t: TypeId) -> bool {
                 result != t && is_stable_path(u, result)
             }),
         },
+        Type::Annotated(t, _) => is_stable_path(u, t),
         Type::And(a, b) => {
             is_stable_path(u, a) && is_realizable_class(u, b)
                 || is_stable_path(u, b) && is_realizable_class(u, a)
