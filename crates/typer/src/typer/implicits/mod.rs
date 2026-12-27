@@ -34,6 +34,7 @@ mod search;
 mod search_limit;
 pub(crate) mod synthesis;
 mod too_late;
+mod unseen;
 mod unsettled;
 mod using_args;
 mod views;

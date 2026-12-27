@@ -7,4 +7,5 @@ box of int
 text by int
 direct by int
 contained by int
+List(bounded, any, pair, any, any method, bounded value, bounded extension)
 any

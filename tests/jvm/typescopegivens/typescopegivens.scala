@@ -52,6 +52,31 @@ def nested[X](t: Ty[X], b: Box[X])(using Ord[Int]): List[String] = t match {
     List(summon[Box[X]].s, converted, b.direct, b.contained)
 }
 
+/** A type parameter of a given fits whatever its bounds, that of a conversion method within them. */
+class Item[A](val s: String)
+object Item extends LowItem {
+  given bounded: [T <: Int] => Item[T] = Item("bounded")
+  given pair: [T] => Item[(T, Int)] = Item("pair")
+  given applied: [F[_] <: List[?]] => Item[F[Int]] = Item("applied")
+  implicit def method[T <: Int](i: Item[T]): Result = Result("bounded method")
+  given value: [T <: Int] => Conversion[Item[T], Size] = _ => Size("bounded value")
+  extension [T <: Int](i: Item[T]) def ext: String = "bounded extension"
+}
+trait LowItem {
+  given any: [T] => Item[T] = Item("any")
+  implicit def anyMethod[T](i: Item[T]): Result = Result("any method")
+  given anyValue: [T] => Conversion[Item[T], Size] = _ => Size("any value")
+}
+class Result(val s: String)
+class Size(val s: String)
+def bounds[X](t: Ty[X], i: Item[X]): List[String] = t match {
+  case TInt =>
+    val result: Result = i
+    val size: Size = i
+    val givens = List(summon[Item[X]], summon[Item[(X, X)]], summon[Item[(X, Int)]], summon[Item[List[X]]])
+    givens.map(_.s) ++ List(result.s, size.s, i.ext)
+}
+
 /** Givens of a companion inside the method do not know the bounds around the body. */
 def inBody[In, L, M >: L <: In](l: L): String = {
   class Local[+A](val s: String)
@@ -68,6 +93,7 @@ object typescopegivens {
     println(ofImport(TInt))
     println(ofBlock(TInt))
     nested(TInt, Box[Int]("b"))(using Ord("int")).foreach(println)
+    println(bounds(TInt, Item[Int]("i")))
     println(inBody[Any, Int, Int](1))
   }
 }
