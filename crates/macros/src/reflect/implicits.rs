@@ -6,6 +6,7 @@
 use super::decode::symbol;
 use super::{Fallible, Refusal};
 use crate::host::Host;
+use syntax::source::SourceFile;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::inlining::{Annotations, Answer, Question, Search};
@@ -20,6 +21,8 @@ pub struct FromTyper {
     pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
+    /// The code of `typeChecks` that a `Host::expansion` in another source is in.
+    pub checked_code: Option<SourceFile>,
     pub wanted: Option<Question>,
 }
 

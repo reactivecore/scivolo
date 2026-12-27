@@ -1,6 +1,6 @@
 // JDK classes javalib does not define that library sources import. Every frontend's library has
 // their TASTy without NIR (ADR 0072), so a use of one fails to link, as in Scala Native, but for
-// those the overlay defines (`Method`, `SecureRandom`, ADR 0008).
+// those the overlay defines (`Field`, `Method`, `SecureRandom`, ADR 0008).
 import scala.annotation.static
 
 package java.io {
@@ -25,6 +25,14 @@ package java.lang.reflect {
   final class Field extends AccessibleObject {
     def get(obj: Object): Object = null
     override def setAccessible(flag: scala.Boolean): Unit = ()
+    def getName(): String = null
+    def getType(): Class[?] = null
+    def getDeclaringClass(): Class[?] = null
+    def getModifiers(): Int = 0
+    def isSynthetic(): scala.Boolean = false
+    def isEnumConstant(): scala.Boolean = false
+    def set(obj: Object, value: Object): Unit = ()
+    def toGenericString(): String = null
   }
   final class Method extends Executable {
     override def setAccessible(flag: scala.Boolean): Unit = ()

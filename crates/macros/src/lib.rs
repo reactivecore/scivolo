@@ -22,7 +22,8 @@ use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::RefusalKind;
 use typer::inlining::{
-    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun, SUSPENDED,
+    AnnotationCall, Annotations, CHECKED_SOURCE, Expanded, Lent, MacroCall, MacroError, MacroRefusal,
+    ParkedRun, SUSPENDED,
 };
 use vm::{Vm, VmError};
 
@@ -78,6 +79,7 @@ impl Macros for VmMacros<'_> {
         let mut host = self.host(&mut lent, (call.owner, call.expansion), annotations);
         (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
         host.typer.completing = call.completing.clone();
+        host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));
         let args = args::numbered(flat, &mut host);
         let (host, result) = self.vm.expand_macro(host, (&module, &sig), &args);
         self.finish(lent, host, result.map(|r| vec![r]))

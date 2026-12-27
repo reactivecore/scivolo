@@ -72,7 +72,7 @@ abstract class ReflectImpl
     def error(msg: String, expr: Expr[Any]): Unit = ReflectOps.run("error", Array(QuoteHost.exprId(expr)), msg)
     def error(msg: String, pos: Position): Unit = {
       val p = pos.asInstanceOf[PositionImpl]
-      ReflectOps.run("errorAt", Array(p.file, p.start, p.end), msg)
+      ReflectOps.run("errorAt", Array(p.file, p.start, p.end, p.point), msg)
     }
     def errorAndAbort(msg: String): Nothing = { error(msg); throw new StopMacroExpansion }
     def errorAndAbort(msg: String, expr: Expr[Any]): Nothing = { error(msg, expr); throw new StopMacroExpansion }
@@ -84,7 +84,7 @@ abstract class ReflectImpl
     def warning(msg: String, expr: Expr[Any]): Unit = ReflectOps.run("warning", Array(QuoteHost.exprId(expr)), msg)
     def warning(msg: String, pos: Position): Unit = {
       val p = pos.asInstanceOf[PositionImpl]
-      ReflectOps.run("warningAt", Array(p.file, p.start, p.end), msg)
+      ReflectOps.run("warningAt", Array(p.file, p.start, p.end, p.point), msg)
     }
     def info(msg: String): Unit = throw new Unsupported("report.info")
     def info(msg: String, expr: Expr[Any]): Unit = throw new Unsupported("report.info")

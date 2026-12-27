@@ -90,7 +90,7 @@ mod unsupported;
 mod unused;
 
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
-pub use code_errors::{CodeError, ErrorKind, code_errors};
+pub use code_errors::{CHECKED_SOURCE, CheckedCall, CodeError, ErrorKind, code_errors};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;

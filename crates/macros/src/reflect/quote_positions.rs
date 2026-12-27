@@ -30,7 +30,7 @@ impl Host {
         self.u.only_source(file).ok_or(OUTSIDE)?;
         let span = span.without_inlined_call().in_own_source();
         let number = self.sources.len() as u32 + file.0;
-        Ok((vec![number as i32, span.start() as i32, span.end() as i32], None))
+        Ok((vec![number as i32, span.start() as i32, span.end() as i32, span.point() as i32], None))
     }
 
     /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the

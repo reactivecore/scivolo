@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
 //! `scala.compiletime.testing.typeChecks` and `typeCheckErrors` (dotty's `Inlines.Intrinsics`).
 
-use super::{CheckedErrors, ErrorKind, Inlining, Unsupported};
+use super::{CHECKED_SOURCE, CheckedCall, CheckedErrors, ErrorKind, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Refusal, RefusalKind};
 use syntax::ast::Span;
@@ -51,9 +51,12 @@ impl Inlining<'_> {
         let enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
         let at = if span.is_in_other_source() { self.outermost_span } else { span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let outer_call = self.host.set_checked_call(enclosing_call.filter(|&c| c != span));
+        let nested = self.host.checked_call().code.is_some();
+        let outer_call = self.host.set_checked_call(CheckedCall {
+            within: enclosing_call.filter(|&c| c != span),
+            code: (!nested).then(|| code.as_str().into()),
+        });
         let typed = self.host.typed_code(lent, &code, (ctx, at));
-        self.host.set_checked_call(outer_call);
         let errors = match typed {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
@@ -66,11 +69,15 @@ impl Inlining<'_> {
                     RefusalKind::Suspended if u.at.is_in_other_source() => Unsupported { at, ..u },
                     _ => Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u },
                 };
-                inlining.transform(typed, owner).map_err(unreported)?;
-                self.error_sources = std::mem::take(&mut inlining.error_sources);
+                let expanded = inlining.transform(typed, owner).map_err(unreported);
+                let error_sources = std::mem::take(&mut inlining.error_sources);
+                self.host.set_checked_call(outer_call);
+                expanded?;
+                self.error_sources = error_sources;
                 self.host.errors_since(mark)
             }
             Err(errors) => {
+                self.host.set_checked_call(outer_call);
                 self.error_sources.clear();
                 errors
             }
@@ -111,7 +118,7 @@ impl Inlining<'_> {
         errors: &[super::CodeError],
         span: Span,
     ) -> Result<TNodeId, Unsupported> {
-        let text = SourceFile::new("tasty-reflect", code);
+        let text = SourceFile::new(CHECKED_SOURCE, code);
         let testing = "_root_.scala.compiletime.testing";
         let mut values = Vec::new();
         for e in errors.iter().rev() {

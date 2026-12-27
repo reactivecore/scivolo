@@ -47,6 +47,8 @@ pub struct MacroCall {
     pub span: Span,
     /// The span of the outermost inline call expanded (dotty's `Position.ofMacroExpansion`).
     pub expansion: Span,
+    /// The code of `typeChecks` an `expansion` in another source is in, none if not known.
+    pub checked_code: Option<std::rc::Rc<str>>,
     /// The questions of earlier runs of the expansion, with their answers.
     pub searched: Vec<(Question, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
