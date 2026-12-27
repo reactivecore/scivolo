@@ -130,11 +130,18 @@ impl Typer<'_> {
     pub fn static_class_prefix(&mut self, prefix: Option<TypeId>, class: SymbolId) -> Option<TypeId> {
         let owner = self.u.symbol(class).owner?;
         let path = prefix.and_then(|p| self.u.sym_of(p)).is_some_and(|m| self.u.symbol(m).kind.is_term());
-        if !path || !self.u.is_static_module(owner) || !self.u.is_static_symbol(class) {
+        if !path || !self.u.is_static_module(owner) || !self.is_same_from_every_path(class) {
             return prefix;
         }
         let cls = self.u.intern_type(Type::Sym(None, owner));
         Some(self.u.intern_type(Type::This(cls)))
+    }
+
+    /// Tells whether class `class` is the same seen from every path to its owner: a package or a
+    /// static object without opaque types (the opposite of dotty's `membersNeedAsSeenFrom`).
+    pub fn is_same_from_every_path(&self, class: SymbolId) -> bool {
+        let owner = self.u.symbol(class).owner;
+        owner.is_some_and(|o| self.u.is_static_owner(o)) && !self.u.sees_opaques(class)
     }
 
     /// Whether module value `s` is reachable from the root through objects.

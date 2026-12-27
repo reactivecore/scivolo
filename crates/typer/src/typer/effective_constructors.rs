@@ -7,13 +7,16 @@ use names::nme;
 use tasty::tags::TRACKED;
 use tasty::{Binder, Kind, ParamList, SymbolId, Type, TypeId, Universe};
 
+/// The number of aliases followed from the type a constructor is selected from to its class.
+const MAX_ALIASES: usize = 64;
+
 /// The parameter clauses of a method type, by binder.
 type Clauses = Vec<(Binder, ParamList)>;
 
 /// Determines the type of `s` selected from `prefix`, `info` unless `s` is a constructor: then
-/// `info` with its `Unit` result replaced by its class, as `prefix` refers to it unless the class
-/// is static or `prefix` a package path, applied to its type parameters (dotty's
-/// `effectiveResultType`).
+/// `info` with its `Unit` result replaced by its class, as `prefix` refers to it, also through an
+/// alias as in `new p.A` for `type A = C`, unless the class is static or `prefix` a package path,
+/// applied to its type parameters (dotty's `effectiveResultType`).
 pub fn effective_constructor_info(
     u: &mut Universe,
     s: SymbolId,
@@ -24,13 +27,13 @@ pub fn effective_constructor_info(
     let Some(owner) = sym.owner.filter(|_| sym.name == nme::CONSTRUCTOR && sym.kind == Kind::Def) else {
         return info;
     };
-    let tycon = prefix.map(|p| u.applied(p).map_or(p, |(tc, _)| tc));
     let package = |u: &Universe, p: Option<TypeId>| {
         p.is_some_and(|p| matches!(u.ty(p), Type::PackageName(_)) || u.package_of(p).is_some())
     };
     let fixed = u.is_static_symbol(owner) && !u.sees_opaques(owner);
-    let class = match tycon {
-        Some(tc) if !fixed && u.sym_ref(tc).is_some_and(|(p, c)| c == owner && !package(u, p)) => tc,
+    let named = prefix.filter(|_| !fixed).and_then(|p| class_named(u, p, owner));
+    let class = match named {
+        Some(tc) if !u.sym_ref(tc).is_some_and(|(p, _)| package(u, p)) => tc,
         _ => crate::defn::type_ref(u, owner),
     };
     match *u.ty(info) {
@@ -43,6 +46,29 @@ pub fn effective_constructor_info(
         }
         _ => with_final_result(u, owner, (info, class), &mut Vec::new()),
     }
+}
+
+/// Determines the reference to `class` that type `t` names, `Ids.Holder` for `Exp.H` of
+/// `object Exp { type H = Ids.Holder }`, without type arguments; `None` for a type of another class.
+fn class_named(u: &mut Universe, mut t: TypeId, class: SymbolId) -> Option<TypeId> {
+    for _ in 0..MAX_ALIASES {
+        let tycon = u.applied(t).map_or(t, |(tc, _)| tc);
+        if u.sym_of(tycon) == Some(class) {
+            return Some(tycon);
+        }
+        if let Some((p, _)) = u.type_ref(tycon)
+            && u.resolve_ref(tycon) == Some(class)
+        {
+            return Some(u.intern_type(Type::Sym(Some(p), class)));
+        }
+        let alias = u.dealias(tycon);
+        let named = u.lambda(alias).map_or(alias, |l| l.result);
+        if named == t {
+            return None;
+        }
+        t = named;
+    }
+    None
 }
 
 /// Determines method type `t` of a constructor of `owner` with its final result, if `Unit`,

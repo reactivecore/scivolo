@@ -995,6 +995,11 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasshashes",
         "hash codes and equality of case classes with value class and primitive fields",
     ),
+    program(
+        "opaqueholders",
+        "opaqueholders",
+        "members of opaque types of classes named by constructor proxies and aliases (#1424)",
+    ),
     program("thisintersectionvalues", "Main", "members of values of a type `K & this.type` in `K` (#1405)"),
     program(
         "thisaliasvalues",

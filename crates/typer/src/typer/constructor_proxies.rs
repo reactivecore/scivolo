@@ -121,7 +121,7 @@ impl Typer<'_> {
             return Some(self.unsupported(id, what));
         }
         let span = self.ast.span(id);
-        let tpe = if self.u.is_static_owner(owner) {
+        let tpe = if self.is_same_from_every_path(class) {
             crate::defn::type_ref(self.u, class)
         } else {
             self.ref_type(Some(qual_tpe), class)
@@ -160,7 +160,6 @@ impl Typer<'_> {
         let tpe = self.tpd.tpe(f);
         let widened = self.u.widen(tpe);
         let module_class = self.u.class_symbol(widened).filter(|&m| self.u.symbol(m).flags.has(OBJECT))?;
-        let owner = self.u.symbol(module_class).owner?;
         let class = self.u.companion_class(module_class)?;
         if !self.needs_constructor_proxies(class)
             || !self.companion_proxies_accessible(class, module_class, ctx)
@@ -170,7 +169,7 @@ impl Typer<'_> {
         let module = self.tpd.sym(f)?;
         let is_module = self.u.module_class(module) == Some(module_class);
         let tpe = match *self.u.ty(tpe) {
-            _ if self.u.is_static_owner(owner) => crate::defn::type_ref(self.u, class),
+            _ if self.is_same_from_every_path(class) => crate::defn::type_ref(self.u, class),
             Type::Sym(prefix, _) if is_module => self.ref_type(prefix, class),
             Type::This(_) => crate::defn::type_ref(self.u, class),
             _ if self.u.is_static_owner(module_class) => crate::defn::type_ref(self.u, class),

@@ -157,16 +157,17 @@ impl Universe {
         }
     }
 
-    /// The right-hand side of opaque type `s`, defined outside TASTy, if a reference through
-    /// `prefix` sees it: through the `this` of its owner or a path to it (`self.T` for
-    /// `val self: this.type` or `K & this.type`), through any prefix once elided.
+    /// The right-hand side of opaque type `s` if a reference through `prefix` sees it: through the
+    /// `this` of its owner or a path to it (`self.T` for `val self: this.type` or
+    /// `K & this.type`), through any prefix once elided; that of one read from TASTy only in an
+    /// expansion (`OpaqueView`).
     pub fn visible_opaque_alias(&mut self, s: SymbolId, prefix: Option<TypeId>) -> Option<TypeId> {
         if !self.symbol(s).flags.has(OPAQUE) {
             return None;
         }
-        let alias = *self.outside.opaque_aliases.get(&s)?;
-        if self.modes.opaques_elided {
-            return Some(alias);
+        let written = self.opaque_alias(s);
+        if self.modes.opaques_elided || written.is_none() && !self.modes.opaques_seen_through_this {
+            return written;
         }
         let owner = self.symbol(s).owner?;
         if !self.is_this_behind(prefix?, owner) {
@@ -174,7 +175,7 @@ impl Universe {
         }
         let inside = self.modes.opaques_seen_through_this
             || self.read_comparison_owner().is_none_or(|o| self.encloses(Some(owner), o));
-        inside.then_some(alias)
+        inside.then(|| written.or_else(|| self.opaque_rhs(s))).flatten()
     }
 
     /// Determines the alias that type reference `t` stands for in a quote (dotty's

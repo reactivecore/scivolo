@@ -44,10 +44,10 @@ impl Typer<'_> {
     }
 
     /// The object that `p`, a reference to a value whose type is a reference to an object (such
-    /// as `scala.package.List`), stands for; `p` otherwise.
+    /// as `scala.package.List`), stands for, seen from the prefix of `p`; `p` otherwise.
     fn aliased_object(&mut self, mut p: TypeId) -> TypeId {
         for _ in 0..8 {
-            let Some(s) = self.u.sym_of(p) else { break };
+            let Some((prefix, s)) = self.u.sym_ref(p) else { break };
             let sym = self.u.symbol(s);
             if sym.kind != Kind::Val
                 || sym.flags.has(tasty::tags::OBJECT)
@@ -56,7 +56,7 @@ impl Typer<'_> {
                 break;
             }
             self.complete(s);
-            let info = self.u.info(s);
+            let info = self.u.named_info(prefix, s);
             match *self.u.ty(info) {
                 Type::Sym(_, o) if self.u.symbol(o).flags.has(tasty::tags::OBJECT) => p = info,
                 Type::TermRef(..) => p = info,
