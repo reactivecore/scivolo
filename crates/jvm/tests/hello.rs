@@ -75,6 +75,14 @@ fn type_check_errors_list_mismatched_functions_of_open_types() {
     runs_on_the_jvm("listedpipes", "test");
 }
 
+/// `typeCheckErrors` lists a mismatch inside an argument once or twice as dotty does, and that a
+/// call with an erroneous argument lacks an argument for a parameter with a default (#1334);
+/// `typeChecks` is false for an inferred type argument outside its bounds (#1347).
+#[test]
+fn type_check_errors_list_errors_inside_arguments_as_often_as_dotty() {
+    runs_on_the_jvm("typecheckerrorsretyped", "Test");
+}
+
 /// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
 /// scope; `typeCheckErrors` lists the search that failed, as dotty words it.
 #[test]

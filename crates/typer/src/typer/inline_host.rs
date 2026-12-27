@@ -292,8 +292,13 @@ impl Host for Typer<'_> {
     }
 
     fn errors_since(&mut self, (diags, expansions): (usize, usize)) -> CheckedErrors {
-        let errors = self.diags.items.drain(diags..).filter(|d| d.level == syntax::diag::Level::Error);
-        let errors = errors.count();
+        let errors = |t: &Self| {
+            let since = t.diags.items.get(diags..).unwrap_or_default();
+            since.iter().filter(|d| d.level == syntax::diag::Level::Error).count()
+        };
+        let all = errors(self);
+        self.retract_checked_code_diags(diags);
+        let errors = all - errors(self);
         let reported = self.late.expansions.split_off(expansions).into_iter();
         let reported = reported.map(|e| CodeError { at: e.at, message: e.text, kind: ErrorKind::Typer });
         (reported.len() == errors).then(|| reported.collect())

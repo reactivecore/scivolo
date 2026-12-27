@@ -102,7 +102,8 @@ impl Typer<'_> {
             return self.error_tree(span);
         }
         if !outside.is_empty() {
-            return self.unsupported(id, super::implicits::OUTSIDE_BOUNDS);
+            let refusal = self.outside_bounds(info, &types);
+            return self.unsupported(id, refusal);
         }
         let named_list = self.tpd.list(&named_trees);
         if gaps.is_empty() {

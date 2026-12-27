@@ -116,11 +116,21 @@ impl TypeOps<'_> {
         self.u.derives_from(q, p) || numeric
     }
 
-    /// Whether result type `result` of a view of parameter type `param` may have member `name`.
+    /// Tells whether result type `result` of a view of parameter type `param` may have member
+    /// `name`: a refinement, as `AnyRef { def name: String }`, one it declares or its parent may
+    /// have; an intersection one a side may have.
     pub fn may_have(&mut self, result: TypeId, param: TypeId, name: &str) -> bool {
         let result = self.u.dealias(result);
         if result == param && self.u.param_ref(result).is_some() {
             return false;
+        }
+        match *self.u.ty(result) {
+            Type::Refined(parent, declared, _) => {
+                return self.u.name(declared) == name || self.may_have(parent, param, name);
+            }
+            Type::Rec(_, parent) | Type::Annotated(parent, _) => return self.may_have(parent, param, name),
+            Type::And(a, b) => return self.may_have(a, param, name) || self.may_have(b, param, name),
+            _ => {}
         }
         let Some(c) = self.direct_class(result) else { return true };
         self.view_result_names(c).is_none_or(|names| names.iter().any(|n| n == name))
