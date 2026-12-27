@@ -80,8 +80,10 @@ impl Inlining<'_> {
                 defs.iter().position(|&d| self.tpd.sym(d) == Some(sym)).expect("the annotated definition");
             let call = AnnotationCall { annotation, definition: defs[at], companion, owner, span };
             let fresh = self.u.next_symbol();
+            let outer = self.u.set_comparison_owner(Some(owner));
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             let expanded = self.host.expand_annotation(lent, &call);
+            self.u.set_comparison_owner(outer);
             let Some(expanded) = self.expanded_or_reported(expanded, span)? else {
                 return Ok((defs, companion));
             };

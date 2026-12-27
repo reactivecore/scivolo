@@ -1,7 +1,8 @@
 //! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
 //! is a program of `Mac.scala` if it has macros, other files they need, and `Use.scala` that calls
 //! them; its `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for
-//! `quotedoverloads` and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 182).
+//! `quotedoverloads`, `opaquearrayspread` and `opaquepathselections` (`docs/upstream-bugs.md` 181,
+//! 182 and 193).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -75,6 +76,31 @@ fn quotes_see_the_alias_of_an_opaque_type_in_its_scope() {
         "quotedopaquepatterns",
     ];
     programs.into_iter().for_each(prints_the_check);
+}
+
+/// Inside its scope an opaque type named by a path (`Ids.Id`, `p.Top`, `self.T`) is its alias for
+/// macros too, and outside not: in patterns, `=:=`, `<:<`, the implicit searches of the macro and
+/// the arguments, in nested objects, classes and lambdas, at the top level, in a companion, a
+/// trait and a local object, and in an inline method of the scope expanded in it and outside
+/// (#1393).
+#[test]
+fn macros_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
+    ["quotedopaquepaths", "quotedopaquepathsplaces", "quotedopaquepathsvalues"]
+        .into_iter()
+        .for_each(prints_the_check);
+}
+
+/// A macro selects a member of the alias from an argument of such a type, where dotty reports the
+/// member undefined (`docs/upstream-bugs.md` 193).
+#[test]
+fn macros_select_members_of_the_alias_of_an_opaque_type_named_by_path() {
+    prints_the_check("opaquepathselections");
+}
+
+/// Inline matches and `summonFrom` see that alias as macros do (#1393).
+#[test]
+fn inline_matches_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
+    prints_the_check("opaquepathinlines");
 }
 
 /// Outside its scope an opaque type stays opaque: no pattern of its alias matches it, and no

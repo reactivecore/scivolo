@@ -8,6 +8,9 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::OPAQUE;
 use crate::types::{Type, TypeId};
 
+/// How many values of singleton types `Universe::this_behind` follows to a `this`.
+const MAX_THIS_VALUES: usize = 16;
+
 impl Universe {
     /// Makes `owner` the symbol whose definition comparisons are made in; the previous one.
     pub fn set_comparison_owner(&mut self, owner: Option<SymbolId>) -> Option<SymbolId> {
@@ -128,7 +131,8 @@ impl Universe {
     }
 
     /// The right-hand side of opaque type `s`, defined outside TASTy, if a reference through
-    /// `prefix` sees it: through the `this` of its owner, through any prefix once elided.
+    /// `prefix` sees it: through the `this` of its owner or a value of that type (`self.T` for
+    /// `val self: this.type`), through any prefix once elided.
     pub fn visible_opaque_alias(&mut self, s: SymbolId, prefix: Option<TypeId>) -> Option<TypeId> {
         if !self.symbol(s).flags.has(OPAQUE) {
             return None;
@@ -137,13 +141,30 @@ impl Universe {
         if self.modes.opaques_elided {
             return Some(alias);
         }
-        let c = self.this_of(prefix?)?;
+        let c = self.this_behind(prefix?)?;
         let owner = self.symbol(s).owner;
         if self.class_symbol(c) != owner {
             return None;
         }
         let inside = self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
         inside.then_some(alias)
+    }
+
+    /// Determines the class `C` whose `C.this` path `t` is or has as its type, also through other
+    /// values.
+    fn this_behind(&mut self, mut t: TypeId) -> Option<TypeId> {
+        for _ in 0..MAX_THIS_VALUES {
+            if let Some(class) = self.this_of(t) {
+                return Some(class);
+            }
+            let term = match *self.ty(t) {
+                Type::TermRef(..) => true,
+                Type::Sym(_, s) => self.symbol(s).kind.is_term(),
+                _ => false,
+            };
+            t = term.then(|| self.widen_once(t)).flatten()?;
+        }
+        None
     }
 
     /// Determines the alias that type reference `t` stands for in a quote (dotty's

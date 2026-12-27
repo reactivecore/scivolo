@@ -11,8 +11,22 @@ use tasty::{Kind, SymbolId, Type};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
-    /// outside the subset in another source reported at the call.
+    /// outside the subset in another source reported at the call. Types are compared in `owner`,
+    /// which sees the opaque types of the objects around it through their paths.
     pub fn inline_call(
+        &mut self,
+        call: TNodeId,
+        def: TNodeId,
+        owner: SymbolId,
+    ) -> Result<TNodeId, Unsupported> {
+        let outer = self.u.set_comparison_owner(Some(owner));
+        let expanded = self.expand_lifted(call, def, owner);
+        self.u.set_comparison_owner(outer);
+        expanded
+    }
+
+    /// Expands `call` as `inline_call` does, in the comparison owner set.
+    fn expand_lifted(
         &mut self,
         call: TNodeId,
         def: TNodeId,

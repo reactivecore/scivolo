@@ -2558,6 +2558,49 @@ object L:
 }
 
 #[test]
+fn opaque_types_named_by_paths_are_their_aliases_only_in_their_scope() {
+    let applied = "class Inv[A]
+object Ids:
+  opaque type Id = Int
+  opaque type L[A] = List[A]
+  val a: Ids.L[Int] = List(1)
+  val b: List[Int] = a
+  val c: Inv[Ids.L[Ids.Id]] = new Inv[List[Int]]
+  object N:
+    val d: Ids.L[Ids.Id] = Nil
+";
+    let of_class = "class K:
+  opaque type T = Int
+  val self: this.type = this
+  val v: self.T = 1
+";
+    let given = "class TC[A]
+object TC:
+  given TC[String] = new TC[String]
+given TC[Int] = new TC[Int]
+object Ids:
+  opaque type Id = Int
+  opaque type S = String
+";
+    check(
+        &[
+            (&format!("{applied}val e: Ids.L[Int] = List(1)\n"), "Found:    List[Int]\nRequired: Ids.L[Int]"),
+            (&format!("{applied}val e: List[Int] = Ids.a\n"), "Required: List[Int]"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: k.self.T = 1\n"), "Required: Q.this.k.self.T"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: Int = k.v\n"), "Required: Int"),
+            (&format!("{given}  val a = summon[TC[Ids.Id]]\n"), "No given instance of type TC[Ids.Id]"),
+            (&format!("{given}  val a = summon[TC[Ids.S]]\n"), "No given instance of type TC[Ids.S]"),
+        ],
+        &[
+            applied,
+            of_class,
+            &format!("{given}  val a = summon[TC[Id]]\n  val b = summon[Ids.Id =:= Int]\n"),
+            &format!("{given}  given TC[Int] = new TC[Int]\n  val a = summon[TC[Ids.Id]]\n"),
+        ],
+    );
+}
+
+#[test]
 fn opaque_aliases_and_type_members_after_the_same_reference_was_compared() {
     let opaque = "object M:
   opaque type T = Int

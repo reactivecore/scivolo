@@ -1,0 +1,38 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Implicits.scala
+//! Implicits that fit only by the alias of an opaque type, from outside its scope.
+
+use super::super::Typer;
+use super::candidates::Candidate;
+use super::contextual::Eligible;
+use tasty::SymbolId;
+
+impl<'a> Typer<'a> {
+    /// Tells whether `owner` is in a class or object with opaque types of the unit.
+    pub fn within_opaques(&self, owner: SymbolId) -> bool {
+        std::iter::successors(Some(owner), |&o| self.u.symbol(o).owner).any(|o| self.u.has_opaques(o))
+    }
+
+    /// Keeps candidate `c`, which the context of owner `scope` makes visible or, without one, the
+    /// implicit scope of the type searched, unless `eligible` accepts it only where the search is
+    /// and not in that context (dotty's `irefCtx`): a `given TC[Int]` outside `object o { opaque
+    /// type T = Int }` does not fit `TC[o.T]` inside.
+    pub fn eligible_in_scope(
+        &mut self,
+        c: Candidate,
+        scope: Option<SymbolId>,
+        eligible: &mut Eligible<'_, 'a>,
+    ) -> bool {
+        if !eligible(self, c) {
+            return true;
+        }
+        let site = self.u.set_comparison_owner(None);
+        let mut fits = eligible(self, c);
+        if !fits && scope.is_some() {
+            self.u.set_comparison_owner(scope);
+            fits = eligible(self, c);
+        }
+        self.u.set_comparison_owner(site);
+        fits
+    }
+}
