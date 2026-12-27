@@ -4,6 +4,7 @@
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
 use super::did_you_mean::{JDK_ROOTS, close};
+use super::implicits::OUTSIDE_BOUNDS;
 use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
@@ -27,7 +28,9 @@ impl Typer<'_> {
     /// Statements `code` as a block typed in `ctx`, owned by a synthetic value of the context's
     /// owner, its spans in another source at the offsets of `code`; the errors if parsing or
     /// typing them reports one, whose diagnostics and the constructs outside the subset it holds
-    /// are dropped (dotty's `compileForErrors` up to the typer).
+    /// are dropped (dotty's `compileForErrors` up to the typer). A call whose inferred type
+    /// arguments cannot be within their bounds, as `new Sink[Int, String](1).zip(that)` for
+    /// `def zip[A <: Int, B >: String <: A]`, is an error that is not listed (`PostTyper`'s E057).
     pub fn typed_code_in(&mut self, code: &str, ctx: Ctx) -> Result<TNodeId, CheckedErrors> {
         let source = SourceFile::new("tasty-reflect", code);
         let mut p = Parser::new(&source, self.names, Config::default());
@@ -80,7 +83,9 @@ impl Typer<'_> {
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let completed = self.checked_completion_refusal(completion_mark);
-        let refused = refused.or(completed);
+        let outside_bounds = |r: &Recorded| completed.is_none() && r.is(OUTSIDE_BOUNDS);
+        let rejected = refused.as_ref().is_some_and(outside_bounds);
+        let refused = refused.or(completed).filter(|_| !rejected);
         let summons = std::mem::replace(&mut self.checked_summons, outer_summons);
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();
@@ -90,7 +95,7 @@ impl Typer<'_> {
         };
         self.late.expansions.truncate(expansion_mark);
         let undone = refused.is_none() && self.diags.items[end..].iter().any(|d| d.level == Level::Error);
-        if errors == 0 && self.unsupported.is_none() {
+        if errors == 0 && !rejected && self.unsupported.is_none() {
             let span = self.ast.span(block);
             self.unsupported =
                 refused.or_else(|| undone.then(|| Recorded::new(span, UNDONE_REFUSAL.to_owned())));
@@ -100,7 +105,7 @@ impl Typer<'_> {
         }
         self.retract_checked_code_diags(mark);
         self.late.erasure.items.truncate(erasure_mark);
-        if errors > 0 {
+        if errors > 0 || rejected {
             return Err(listed);
         }
 
