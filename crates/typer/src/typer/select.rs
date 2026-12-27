@@ -2,7 +2,6 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Selections `qual.name` (dotty's `typedSelect`).
 
-use super::gadt_cast::GADT_HEALED_VIEW;
 use super::implicits::{Goal, QualifierView, Viewed};
 use super::late_views::Chosen;
 use super::overloads::{NO_APPLICABLE, NO_SIZE};
@@ -48,6 +47,9 @@ impl Typer<'_> {
         if self.selects_from_error(qual) {
             let error = self.u.intern_type(tasty::Type::Error);
             return self.tpd.node(T::Select { qualifier: qual, name }, self.ast.span(id), Some(error), None);
+        }
+        if apply && self.is_proxy_apply(qual) {
+            return qual;
         }
         if redundant && self.is_unapplied_method(qual) {
             self.tpd.get_mut(qual).span = self.ast.span(id);
@@ -158,9 +160,7 @@ impl Typer<'_> {
             if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
                 return structural;
             }
-            if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_))
-                && let Some(proxy) = self.proxy_select(id, (qual, qual_tpe), name, pt, ctx)
-            {
+            if let Some(proxy) = self.selected_proxy(id, (qual, qual_tpe), name, pt, ctx) {
                 return proxy;
             }
             if let Some(element) = self.named_tuple_select(id, qual, name, pt, ctx) {
@@ -192,7 +192,6 @@ impl Typer<'_> {
                     (qual, healed) = (self.gadt_healed(qual).unwrap_or(qual), true);
                     continue;
                 }
-                Ok(Some(Viewed::Converted(_))) if healed => return self.unsupported(id, GADT_HEALED_VIEW),
                 Ok(Some(Viewed::Converted(q))) => qual = q,
                 Ok(Some(Viewed::Extension(c))) => {
                     return self.implicit_extension_select(id, qual, c, name, pt, ctx);

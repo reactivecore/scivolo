@@ -237,7 +237,9 @@ mod poly_function_values;
 mod poly_functions;
 mod protected_paths;
 mod protos;
+mod proxied_class;
 mod proxy_access;
+mod proxy_applies;
 mod pure_applies;
 mod purity;
 mod purity_warnings;
@@ -456,6 +458,9 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The constructors that `C.apply` of constructor proxies refers to, with whether it may be a
+    /// function value (`marked_proxy_apply`).
+    pub proxy_applies: FxHashMap<TNodeId, bool>,
     /// Whether a lookup only asks if an extension method of a name is visible, and so completes
     /// no member to compare it with another.
     pub probing_extensions: bool,
@@ -632,6 +637,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            proxy_applies: FxHashMap::default(),
             probing_extensions: false,
             late_views: Default::default(),
             selection_protos: Vec::new(),

@@ -141,20 +141,6 @@ A refused program is an error that names the construct.
     def f[T](x: G[T], y: T): Any = x match
       case GI() | GS() => y
     ```
-  - an implicit conversion found only for the qualifier's GADT approximation (`implicit conversion
-    of a GADT-approximated qualifier`):
-
-    ```scala
-    import scala.language.implicitConversions
-    sealed trait G[T]
-    class R { def ext: Int = 1 }
-    class K
-    object K:
-      given Conversion[K, R] = _ => R()
-    case class GK() extends G[K]
-    def f[T](x: G[T], y: T): Int = x match
-      case GK() => y.ext
-    ```
   - a GADT parameter inside a union or intersection bound that is made equal to a type;
   - an extractor pattern outside a case that would need GADT mode.
 - **`typeChecks`, `typeCheckErrors`:** code in which the typer refuses a construct before it reports
