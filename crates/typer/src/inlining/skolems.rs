@@ -27,6 +27,13 @@ impl Inlining<'_> {
         Ok(self.tpd.node(T::TypeApply { fun, args }, span, Some(to), None))
     }
 
+    /// Finds `expr` if `t` is the cast `expr.$asInstanceOf$[to]`.
+    pub fn cast_operand(&self, t: TNodeId) -> Option<TNodeId> {
+        let T::TypeApply { fun, .. } = *self.tpd.tree(t) else { return None };
+        let T::Select { qualifier, name } = *self.tpd.tree(fun) else { return None };
+        (self.names.text(name.name) == nme::AS_INSTANCE_OF_PM).then_some(qualifier)
+    }
+
     /// The skolem of argument `arg` of a clause, of which `retyped` tells whether a type changes
     /// when the type variables of its inferred type arguments are instantiated: none if it defines
     /// a class, or if the call is expanded while typing (a transparent one) and not inside another

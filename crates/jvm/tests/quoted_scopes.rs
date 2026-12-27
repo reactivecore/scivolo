@@ -186,6 +186,33 @@ fn repeated_arguments_of_opaque_types_are_cast_as_sequences() {
     prints_the_check("opaquevarargs");
 }
 
+/// Closures given to an inline method in the scope of an opaque type are inlined through the cast of
+/// the argument: context, plain and polymorphic functions, with by-name parameters, ascribed, in a
+/// block of pure bindings and from other inline methods (#1367).
+#[test]
+fn closures_with_opaque_types_are_inlined() {
+    prints_the_check("opaqueclosures");
+    for dir in ["one-run", "out"] {
+        let class = root().join("tmp/jvm-test/quotedscopes/opaqueclosures").join(dir).join("Use$.class");
+        let Ok(bytes) = std::fs::read(class) else { return };
+        let text = String::from_utf8_lossy(&bytes);
+        for method in [
+            "context",
+            "plain",
+            "sum",
+            "add",
+            "poly",
+            "byNameFunction",
+            "typed",
+            "inlined",
+            "viaInline",
+            "block",
+        ] {
+            assert!(!text.contains(&format!("{method}$$anonfun")), "a closure of {method} in {dir}");
+        }
+    }
+}
+
 /// An array spread into such a parameter is wrapped, where dotty's code fails with a
 /// `ClassCastException` (`docs/upstream-bugs.md` 182).
 #[test]

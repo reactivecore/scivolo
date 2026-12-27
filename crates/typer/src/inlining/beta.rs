@@ -36,7 +36,10 @@ impl Inlining<'_> {
             targs.into_iter().chain([args]).map(|l| self.tpd.items(l).to_vec()).collect();
         let mut bindings = Vec::new();
         let Some(reduced) = self.reduce(qualifier, &argss, &mut bindings, owner)? else { return Ok(t) };
-        let span = self.tpd.span(t);
+        let (span, expected) = (self.tpd.span(t), self.tpd.tpe(t));
+        let found = self.tpd.tpe(reduced);
+        let reduced =
+            if self.u.is_subtype(found, expected) { reduced } else { self.cast(reduced, expected)? };
         if bindings.is_empty() {
             self.tpd.get_mut(reduced).span = span;
             return Ok(reduced);
@@ -64,7 +67,7 @@ impl Inlining<'_> {
     }
 
     /// The body of closure `f` applied to argument lists `argss`, through pure blocks, inlined
-    /// trees and type ascriptions; its argument bindings added to `bindings`.
+    /// trees, type ascriptions and casts; its argument bindings added to `bindings`.
     fn reduce(
         &mut self,
         f: TNodeId,
@@ -99,7 +102,10 @@ impl Inlining<'_> {
                 Ok(Some(self.tpd.node(T::Inlined { call, bindings: defs, expansion: e }, span, tpe, None)))
             }
             T::Typed { expr, .. } => self.reduce(expr, args, bindings, owner),
-            _ => Ok(None),
+            _ => match self.cast_operand(f) {
+                Some(expr) => self.reduce(expr, args, bindings, owner),
+                None => Ok(None),
+            },
         }
     }
 
