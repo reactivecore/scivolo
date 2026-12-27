@@ -12,7 +12,7 @@ use crate::phases::function_classes::erased_function_class;
 use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
-use tasty::{Erased, SymbolId, defn};
+use tasty::{Erased, Kind, SymbolId, defn};
 use typer::tpd::{List, TNodeId, Tree};
 
 /// Call `t` of `fun` to `args`, its argument lists flattened and its type arguments dropped; at
@@ -136,4 +136,20 @@ pub fn is_unapplied_hash_code(l: &Lower, t: TNodeId) -> bool {
     let any_hash_code =
         |m| l.u.symbol(m).name == nme::HASH_CODE && l.u.symbol(m).owner == Some(l.u.defn().any);
     matches!(l.tpd.tree(t), Tree::Select { .. }) && l.tpd.sym(t).is_some_and(any_hash_code)
+}
+
+/// Determines whether `t` is a method with an empty parameter list in the place of a value, as a
+/// macro makes with `Apply(record, List(f))` for the `f` of `f()`; `Erasure` calls it (dotty's
+/// `TypeErasure.Boxing.adaptToType` by `appliedToNone`).
+pub fn is_unapplied_nullary(l: &mut Lower, t: TNodeId) -> bool {
+    let reference = match *l.tpd.tree(t) {
+        Tree::Select { .. } | Tree::Ident { .. } => t,
+        Tree::TypeApply { fun, .. } if !is_cast(l, t) => fun,
+        _ => return false,
+    };
+    if !l.tpd.sym(reference).is_some_and(|m| l.u.symbol(m).kind == Kind::Def && !l.u.is_constructor(m)) {
+        return false;
+    }
+    let widened = l.u.widen(l.tpd.tpe(t));
+    l.u.method(widened).is_some_and(|m| m.params.is_empty())
 }

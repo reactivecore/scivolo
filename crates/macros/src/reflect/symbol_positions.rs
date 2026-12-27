@@ -7,7 +7,7 @@ use super::{Answer, Refusal};
 use crate::host::Host;
 use syntax::ast::Span;
 use syntax::source::Sources;
-use tasty::{FileId, NodeId, SymbolId};
+use tasty::{ClassOrigin, FileId, Kind, NodeId, SymbolId};
 
 /// The refusal of the position of a symbol whose source is not known.
 const UNKNOWN: Refusal = Refusal::gap("Symbol.pos of a symbol without a known source");
@@ -17,8 +17,8 @@ impl Host {
     /// sources, in those of a macro's earlier run or in a quote, at the start of a pattern
     /// `s @ p`; for the symbol of the splice, that of its owner, for a constructor proxy, that of
     /// its class or constructor; at the start of its source for a library's symbol, of its
-    /// owner's for one the macro made without a definition. Refused for a symbol of a class file
-    /// or Java source.
+    /// owner's for one the macro made without a definition; none for a symbol that
+    /// `has_no_source`. Refused for a symbol of a Java source.
     pub fn symbol_pos(&mut self, s: SymbolId) -> Answer {
         let s = if self.made.macro_owner == Some(s) { self.owner } else { s };
         if let Some(point) = self.u.definition_point(s) {
@@ -26,6 +26,9 @@ impl Host {
         }
         if let Some(proxied) = self.proxied(s) {
             return self.symbol_pos(proxied);
+        }
+        if self.has_no_source(s) {
+            return Ok((Vec::new(), None));
         }
         let read = self.u.symbol(s).tree;
         if let Some((file, tree)) = read.filter(|(f, _)| !self.made.quote_files.values().any(|q| q == f)) {
@@ -39,6 +42,23 @@ impl Host {
         let point = owners.find_map(|o| self.u.definition_point(o)).ok_or(UNKNOWN)?;
         let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
         self.located(Span::at(sources.files()[sources.index(point)].0))
+    }
+
+    /// Determines whether `s` is a package, defined in a class file without TASTy or one of the
+    /// compiler's own definitions in package `scala`, as `Any` and `Function30`.
+    fn has_no_source(&self, s: SymbolId) -> bool {
+        let top = self.top_level(s);
+        match self.u.class_origin(top) {
+            _ if self.u.symbol(top).kind == Kind::Package => true,
+            Some(ClassOrigin::Jdk) => true,
+            Some(ClassOrigin::Entry { .. }) => self.u.is_from_classfile(top),
+            Some(ClassOrigin::JavaSource | ClassOrigin::EarlierRun) => false,
+            None if self.u.symbol(top).tree.is_some() => false,
+            None => {
+                let owner = self.u.symbol(top).owner;
+                self.u.is_scala2(top) || owner == self.u.package(names::nme::SCALA)
+            }
+        }
     }
 
     /// Answers the position of `s`, defined by `tree` of TASTy file `file` of the class path: the

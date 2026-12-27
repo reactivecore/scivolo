@@ -1738,3 +1738,82 @@ v@Use.scala:0:0-0 quoted@U.scala:36:24-24\n";
         assert_eq!(out, expected);
     }
 }
+
+/// Symbols of class files and packages have no `Symbol.pos`, as in dotty (#1336).
+#[test]
+fn symbols_of_class_files_have_no_position() {
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit =
+    println(N.refs((\"a\".length, java.lang.Math.max(1, 2), List(1).size)))
+}
+";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_)];
+    let expected = "apply@Tuple3.scala:0:0-0 Tuple3@Tuple3.scala:0:0-0 length@none max@none Math@none \
+lang@none java@none size@Seq.scala:0:0-0 apply@Factory.scala:0:0-0 List@package.scala:0:0-0\n";
+    compiles_and_prints("samerunmacro-class-file-pos", &sources, expected);
+}
+
+const COPY_MACROS: &str = "import scala.quoted.*
+object Rec {
+  def record[T](value: T, anchor: Int): T = { println(s\"$anchor: $value\"); value }
+  def id(i: Int): Int = i + 1
+  def two(a: Int, b: Int): Int = a * 10 + b
+  def fun(using q: Quotes)(x: Expr[Any]): q.reflect.Term =
+    import q.reflect.*
+    x.asTerm match
+      case Inlined(_, _, Apply(f, _)) => f
+      case Apply(f, _) => f
+  def copiesImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    val arg = x.asTerm.underlyingArgument
+    val a = Apply.copy(arg)(fun('{ Rec.id(0) }), List(arg))
+    val b = Typed.copy(a)(a, TypeTree.of[Int])
+    val c = Block.copy(b)(Nil, b)
+    val d = If.copy(c)(Literal(BooleanConstant(true)), c, arg)
+    val e = Block.copy(c)(List(arg, arg), d)
+    report.warning(List(a, b, c, d, e).map(t => s\"${t.pos.startLine}:${t.pos.startColumn}-${t.pos.endColumn}\").mkString(\" \"))
+    e.asExprOf[Int]
+  inline def copies(inline x: Int): Int = ${ copiesImpl('x) }
+  def growImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    x.asTerm.underlyingArgument match
+      case a @ Apply(_, List(arg)) => Apply.copy(a)(fun('{ Rec.two(1, 2) }), List(arg, arg)).asExprOf[Int]
+  inline def grow(inline x: Int): Int = ${ growImpl('x) }
+  def recImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val rec = fun('{ Rec.record[Int](1, 2) }) match { case TypeApply(f, _) => f }
+    x.asTerm.underlyingArgument match
+      case t @ Apply(f, Nil) =>
+        val recorded = Apply.copy(f)(rec.appliedToType(f.tpe), List(f, Literal(IntConstant(7))))
+        Apply.copy(t)(recorded, Nil).asExpr
+  inline def rec(inline x: Any): Any = ${ recImpl('x) }
+}
+class S { def m(): String = { println(\"m\"); \"s\" }; def i(): Int = 5 }
+";
+
+/// `X.copy(original)` of a tree of another kind or with another number of arguments makes an `X`
+/// in its place; a method `f` of `f()` passed as an argument is called, as verify's `assert`
+/// records it: dotty's output (#1307).
+#[test]
+fn copies_of_other_trees_and_recorded_methods_run_as_in_dotty() {
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit = {
+    val n = 4
+    println(Rec.copies(n + 1))
+    println(Rec.grow(Rec.id(3)))
+    val s = new S
+    println(Rec.rec(new java.util.Date(0L).getTime()))
+    println(Rec.rec(s.m()))
+    println(Rec.rec(s.i()))
+  }
+}
+";
+    let sources = [("U.scala", COPY_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-copies", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:4:22: 3:23-28 3:23-28 3:23-28 3:23-28 3:23-28"), "{stderr}");
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "6\n33\n7: 0\n0\nm\n7: s\ns\n7: 5\n5\n");
+    }
+}

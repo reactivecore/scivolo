@@ -76,6 +76,10 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
     if generic_arrays::rewrite_select(l, t)? {
         return typed(l, t, pt);
     }
+    if calls::is_unapplied_nullary(l, t) {
+        let call = applied_to_none(l, t);
+        return typed(l, call, pt);
+    }
     let new = match *l.tpd.tree(t) {
         Tree::Apply { fun, args } => Some(calls::typed_apply(l, t, fun, args)?),
         Tree::Select { qualifier, name } => {

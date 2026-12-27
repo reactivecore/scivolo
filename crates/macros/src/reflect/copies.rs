@@ -44,6 +44,39 @@ impl Host {
         Ok(self.add_tree(t) as i32)
     }
 
+    /// The expression number of `X.copy(e)(new)` for the `X` with kind number `asked`: as `copy` if
+    /// `e` is an `X`, also with another number of arguments, elements or statements, else a new
+    /// `X` in the place of `e` (dotty's `cpy.Apply(tree)(fun, args)` of an identifier `tree`).
+    /// Refused for an `X` that takes more than its parts from `e`, as `NamedArg` and `Match`.
+    pub fn copy_as(&mut self, e: Expr, asked: i32, new: Vec<Option<TNodeId>>, text: String) -> Fallible<i32> {
+        const FROM_PARTS: [Kind; 10] = [
+            Kind::Typed,
+            Kind::Apply,
+            Kind::TypeApply,
+            Kind::Block,
+            Kind::Repeated,
+            Kind::New,
+            Kind::Assign,
+            Kind::If,
+            Kind::While,
+            Kind::Try,
+        ];
+        let kind = match self.kind(e.tree) {
+            Kind::TypedOrTest => Kind::Typed,
+            kind => kind,
+        };
+        let same = kind as i32 == asked;
+        if same && self.parts(e.tree, kind)?.0.len() == new.len() {
+            return self.copy(e, new, text);
+        }
+
+        let of_parts = FROM_PARTS.into_iter().find(|&k| k as i32 == asked);
+        let kind = if same { Some(kind) } else { of_parts };
+        let kind = kind.ok_or("X.copy of a tree of another kind than X")?;
+        let t = self.copied(e.tree, kind, &new, None)?;
+        Ok(self.add_tree(t) as i32)
+    }
+
     /// A tree of kind `kind` like `original` with parts `new` and name `renamed` if given.
     fn copied(
         &mut self,
@@ -91,7 +124,8 @@ impl Host {
             (Kind::Assign, _) => node(&mut r, T::Assign { lhs: part(0)?, rhs: part(1)? }, Some(unit)),
             (Kind::While, _) => node(&mut r, T::WhileDo { cond: part(0)?, body: part(1)? }, Some(unit)),
             (Kind::New, _) => node(&mut r, T::New { tpt: part(0)? }, None),
-            (Kind::If, T::If { inline, .. }) => {
+            (Kind::If, original) => {
+                let inline = matches!(original, T::If { inline: true, .. });
                 let (thenp, elsep) = (part(1)?, part(2)?);
                 let tpe = typer::tpd::lub_of(r.tpd, r.u, &[thenp, elsep]);
                 node(&mut r, T::If { cond: part(0)?, thenp, elsep, inline }, Some(tpe))
