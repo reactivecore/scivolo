@@ -185,7 +185,7 @@ impl Typer<'_> {
     /// neither (dotty's `compare` with `preferGeneral`); `None` if undecided.
     fn compare_witnesses(&mut self, a: TNodeId, b: TNodeId, ctx: Ctx) -> Option<i32> {
         let candidate = |t: &Self, w: TNodeId| match *t.u.ty(t.tpd.tpe(w)) {
-            Type::Sym(prefix, sym) => Some(Candidate { sym, prefix }),
+            Type::Sym(prefix, sym) => Some(Candidate::new(sym, prefix)),
             _ => None,
         };
         let (a, b) = (candidate(self, a)?, candidate(self, b)?);

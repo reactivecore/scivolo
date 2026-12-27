@@ -7,6 +7,7 @@
 
 use super::Typer;
 use super::gadt_cases::Gadt;
+use super::implicits::candidates::Candidate;
 use crate::ctx::Ctx;
 use tasty::{ANY, Kind, Mark, NOTHING, SymbolId, Universe};
 
@@ -42,17 +43,27 @@ impl Typer<'_> {
         }
     }
 
-    /// Tells whether `fits` holds for implicit `s` only by what a method body around the search
-    /// knows and the scope of `s` does not, as `Box[L] <: Box[In]` for the parameter `b` of
-    /// `def f[In, L, M >: L <: In](using b: Box[L]): Box[In] = summon`: such an implicit is not
-    /// eligible, unless a case narrowed a bound (dotty's `ContextualImplicits.eligible`, which
-    /// compares in the context of the implicits).
-    pub fn fits_by_unseen_relations(&mut self, s: SymbolId, fits: impl Fn(&mut Self) -> bool) -> bool {
-        if self.u.gadt().is_empty() || self.u.gadt().is_narrowing() {
+    /// Tells whether `fits` holds for implicit `c` only by what the search knows and the scope of
+    /// `c` does not: such an implicit is not eligible.
+    ///
+    /// - One of the implicit scope of a type is compared without any method body or case, as
+    ///   `Sh[Int] <: Sh[X]` of a given in `object Sh` after `case WI` made `X` equal to `Int`
+    ///   (dotty's `OfTypeImplicits.eligible`, which compares in the context of the run).
+    /// - One of the context is compared without the method bodies it is not defined in, as
+    ///   `Box[L] <: Box[In]` of the parameter `b` of
+    ///   `def f[In, L, M >: L <: In](using b: Box[L]): Box[In] = summon`, but with everything the
+    ///   search knows once a case narrowed a bound (dotty's `ContextualImplicits.eligible`, which
+    ///   compares in the context of the implicits, and `uncachedEligible`).
+    pub fn fits_by_unseen_relations(&mut self, c: Candidate, fits: impl Fn(&mut Self) -> bool) -> bool {
+        if self.u.gadt().is_empty() {
             return false;
         }
-        let unseen = |b: SymbolId| !is_inside_body(self.u, s, b);
-        let first = self.gadt.open.iter().find(|o| o.body.is_some_and(unseen)).map(|o| o.mark);
+        let unseen = |b: SymbolId| !is_inside_body(self.u, c.sym, b);
+        let first = match c.of_type {
+            true => Some(Mark(0)),
+            false if self.u.gadt().is_narrowing() => None,
+            false => self.gadt.open.iter().find(|o| o.body.is_some_and(unseen)).map(|o| o.mark),
+        };
         first.is_some_and(|mark| fits(self) && !self.hiding_gadt_after(mark, fits))
     }
 

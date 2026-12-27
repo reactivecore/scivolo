@@ -130,24 +130,17 @@ impl Typer<'_> {
         }
     }
 
-    /// Applies `gadt_adapted` to a block's expression, as dotty adapts it while typing the
-    /// block; to a closure as a whole.
-    pub fn gadt_adapted_in(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
-        let T::Block { stats, expr } = *self.tpd.tree(tree) else { return self.gadt_adapted(tree, pt) };
-        if matches!(self.tpd.tree(expr), T::Closure { .. }) {
-            return self.gadt_adapted(tree, pt);
+    /// Applies `gadt_adapted` to `tree`, a block as a whole after its expression: one that ends in
+    /// `x.$asInstanceOf$[x.type & B]` for `a.type = x` has type `a.type`, which does not conform
+    /// to `B` without the bounds, as `{ val x: a.type = a; x }` for a `B` known to be `A` (dotty's
+    /// `simplify`, then `adapt`).
+    pub fn gadt_adapted_simplified(&mut self, tree: TNodeId, pt: TypeId) -> TNodeId {
+        if self.gadt.adds_conformance(self.u) && matches!(self.tpd.tree(tree), T::Block { .. }) {
+            let tpe = self.tpd.tpe(tree);
+            let simplified = self.simplified(tpe);
+            self.tpd.get_mut(tree).tpe = Some(simplified);
         }
-        match self.gadt_adapted_in(expr, pt) {
-            adapted if adapted == expr => self.gadt_adapted(tree, pt),
-            _ if self.is_singleton_tree(expr) => {
-                let span = self.tpd.span(tree);
-                self.unsupported_tree(span, "GADT cast of a singleton as a block's expression")
-            }
-            adapted => {
-                let span = self.tpd.span(tree);
-                self.build().block(stats, adapted, span)
-            }
-        }
+        self.gadt_adapted(tree, pt)
     }
 
     /// Casts qualifier `qual` to its widened type approximated by the GADT bounds if that differs,

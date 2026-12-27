@@ -48,10 +48,13 @@ impl ViewSearch<'_> {
     }
 
     /// Narrows `found` to the conversions whose result's member `name`, or its result if the goal
-    /// calls it, conforms to `pt`; keeps `found` if none does.
+    /// calls it, conforms to `pt`, also without what the scope of the conversion does not know, as
+    /// that `X` is `Int` in a case for `def foo: Int`; keeps `found` if none does.
     fn conforming(&self, t: &mut Typer<'_>, found: Vec<Candidate>, name: &str, pt: TypeId) -> Vec<Candidate> {
-        let conforms = |t: &mut Typer<'_>, m, tpe| {
-            normalized_compatible(t, (m, tpe), Pt::Type(pt), false, self.ctx).ok()
+        let conforms = |t: &mut Typer<'_>, c, m, tpe| {
+            let compatible =
+                |t: &mut Typer<'_>| normalized_compatible(t, (m, tpe), Pt::Type(pt), false, self.ctx).ok();
+            Some(compatible(t)? && !t.fits_by_unseen_relations(c, |t| compatible(t) == Some(true)))
         };
         self.offering(t, &found, name, conforms).filter(|f| !f.is_empty()).unwrap_or(found)
     }
@@ -67,7 +70,8 @@ impl ViewSearch<'_> {
         (selected, expected): (Name, Pt),
     ) -> Vec<Candidate> {
         let selected = t.text(selected).to_owned();
-        let has = |t: &mut Typer<'_>, m, tpe| has_member(t, (m, tpe), &selected, None, false, self.ctx).ok();
+        let has =
+            |t: &mut Typer<'_>, _, m, tpe| has_member(t, (m, tpe), &selected, None, false, self.ctx).ok();
         let Some(named) = self.offering(t, &found, name, has) else { return found };
 
         let Pt::Fun(proto) = expected else { return named };
@@ -75,21 +79,21 @@ impl ViewSearch<'_> {
             return named;
         }
         let Some(args) = t.explored_arg_types(proto) else { return named };
-        let applies = |t: &mut Typer<'_>, m, tpe| {
+        let applies = |t: &mut Typer<'_>, _, m, tpe| {
             has_member(t, (m, tpe), &selected, Some((proto, &args)), false, self.ctx).ok()
         };
         self.offering(t, &named, name, applies).unwrap_or(named)
     }
 
     /// Finds the conversions of `found` whose result has a member `name` that `fits` accepts by
-    /// its symbol and type, if the goal calls it one that applies to the arguments, by the type of
-    /// its result; `None` if that is unknown for one of them, as for a called value.
+    /// the conversion, its symbol and type, if the goal calls it one that applies to the arguments,
+    /// by the type of its result; `None` if that is unknown for one of them, as for a called value.
     fn offering(
         &self,
         t: &mut Typer<'_>,
         found: &[Candidate],
         name: &str,
-        fits: impl Fn(&mut Typer<'_>, SymbolId, TypeId) -> Option<bool>,
+        fits: impl Fn(&mut Typer<'_>, Candidate, SymbolId, TypeId) -> Option<bool>,
     ) -> Option<Vec<Candidate>> {
         let args = match self.goal {
             Goal::Call(_, proto) => Some(t.explored_arg_types(proto)?),
@@ -103,13 +107,13 @@ impl ViewSearch<'_> {
                 t.type_members(prefix, name).into_iter().try_fold(false, |any, m| {
                     let tpe = t.ref_type(Some(prefix), m);
                     let info = t.method_info(tpe).unwrap_or(tpe);
-                    let Some(args) = &args else { return Some(any | fits(t, m, info)?) };
+                    let Some(args) = &args else { return Some(any | fits(t, c, m, info)?) };
                     if !t.applicable(m, Some(prefix), args, false, ArgMatch::Compatible, self.ctx)? {
                         return Some(any);
                     }
                     let instance = t.poly_instance(info, m, false);
                     let result = t.u.method(instance).map(|m| m.result)?;
-                    Some(any | fits(t, m, result)?)
+                    Some(any | fits(t, c, m, result)?)
                 })
             });
             if tried.result.filter(|_| tried.clean)? {

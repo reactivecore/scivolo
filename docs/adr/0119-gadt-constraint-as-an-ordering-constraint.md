@@ -44,6 +44,9 @@ inside the comparer (`narrowGADTBounds`), after ordinary type variables.
 - What a method body knows without a narrowed bound is hidden (`without_body_relations`,
   `fits_by_unseen_relations`) from the checks dotty runs in another context: type argument
   bounds, overrides, conflicting bounds of type members, and implicits defined outside the body.
+- An implicit of the implicit scope of a type is compared with the expected type without the
+  constraint, narrowed bounds included, and then typed with it, as dotty finds the eligible ones
+  in the context of the run (`OfTypeImplicits`) and types them in that of the search.
 - The mode is a flag of the store (dotty's `Mode.GadtConstraintInference`), so the checks the
   ordinary constraint runs while it is narrowed also narrow, as dotty's `addOneBound` in that
   mode does; `Universe::is_subtype`, used for `lub`/`glb`-like simplifications, never narrows.

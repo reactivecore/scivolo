@@ -36,21 +36,6 @@ impl ImplicitSearch {
                 .is_some_and(|v| relaxed_conforms(&mut t.types(), v, self.pt))
         })
     }
-
-    /// Tells whether candidate `c`, its type parameters and the type variables taken as wildcards,
-    /// fits `pt` only by what a method body around the search knows and the scope of `c` does not
-    /// (`fits_by_unseen_relations`).
-    pub fn is_unseen_fit(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
-        t.fits_by_unseen_relations(c.sym, |t| {
-            t.unconstrained(|t| {
-                let tpe = alt_type(t, c);
-                let tpe = t.poly_instance(tpe, c.sym, false);
-                let Some(value) = implicit_value_type(t, tpe, c.sym, self.pt) else { return false };
-                let (value, pt) = (t.types().wild_approx(value), t.types().wild_approx(self.pt));
-                relaxed_conforms(&mut t.types(), value, pt)
-            })
-        })
-    }
 }
 
 /// Whether the value of implicit `sym` cannot conform to `pt`: it takes explicit parameters

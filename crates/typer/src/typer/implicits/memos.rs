@@ -20,7 +20,7 @@ pub struct ImplicitMemos {
     pub members: FxHashMap<(SymbolId, bool), Vec<SymbolId>>,
     /// The implicits each import makes visible, by import index, once seen from classes whose
     /// completion has ended (dotty's `ImportInfo.importedImplicits`).
-    pub imported: FxHashMap<usize, Vec<(Candidate, String)>>,
+    pub imported: FxHashMap<usize, Vec<Candidate>>,
     /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
     /// asked for (dotty's `eligibleCache` of a view).
     pub view_params: FxHashMap<(SymbolId, TypeId), bool>,

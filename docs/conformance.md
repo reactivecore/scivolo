@@ -96,16 +96,17 @@ once more. The `conformance:linux` job runs it.
     given [T]: Co[Array[T]] = ???
     val v = summon[Co[java.io.Serializable]]
   ```
-- **GADT cast of a block.** A block with a singleton expression as an `if` branch has one cast,
-  where dotty has two to the same type (`just typer-compare`):
+- **GADT cast of a block.** The second cast of a block as an `if` branch has the annotation
+  `@uncheckedStable` inside its intersection too, dotty only outside (`just typer-compare`); same
+  meaning and class files:
 
   ```scala
-  enum EQ[A, B]:
-    case Refl[A]() extends EQ[A, A]
+  enum Eq[A, B]:
+    case Refl[C]() extends Eq[C, C]
 
-  def f[T](x: EQ[T, Int], a: Int): T = x match
-    case EQ.Refl() =>
-      if a > 0 then { println("y"); a } else { println("z"); a }
+  def f[A, B](e: Eq[A, B], a: A, c: Boolean): B = e match
+    case Eq.Refl() =>
+      if c then a else { val z: a.type = a; z }
   ```
 - **`tests/pos/gadt-TypeSafeLambda` (case 3):** `c.first` lacks dotty's cast (upstream bug 22).
 - **`typeCheckErrors`.** The messages are ours. Open: dotty lists an error of an inline expansion in
@@ -153,20 +154,6 @@ A refused program is an error that names the construct.
     case class GK() extends G[K]
     def f[T](x: G[T], y: T): Int = x match
       case GK() => y.ext
-    ```
-  - a block as an argument of an overloaded method whose expression is a singleton that needs a
-    GADT cast (`GADT cast of a singleton as a block's expression`):
-
-    ```scala
-    enum EQ[A, B]:
-      case Refl[A]() extends EQ[A, A]
-
-    object O:
-      def h[T](t: T, u: Int): T = t
-      def h[T](t: T, u: String): T = t
-
-    def f[T](x: EQ[T, Int], a: Int): T = x match
-      case EQ.Refl() => O.h[T]({ println("x"); a }, 1)
     ```
   - a GADT parameter inside a union or intersection bound that is made equal to a type;
   - an extractor pattern outside a case that would need GADT mode.

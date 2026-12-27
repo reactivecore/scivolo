@@ -89,7 +89,7 @@ impl ViewSearch<'_> {
             };
             let kept: Vec<SymbolId> = members.iter().copied().filter(|&m| !overridden(t, m)).collect();
             let [m] = kept[..] else { return None };
-            methods.push(Candidate { sym: m, prefix: Some(value) });
+            methods.push(Candidate::new(m, Some(value)));
         }
         let best = most_specific(t, &methods, self.ctx)?;
         found.iter().zip(&methods).find(|&(_, &m)| m == best).map(|(&c, _)| c)

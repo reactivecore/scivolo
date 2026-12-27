@@ -7342,3 +7342,97 @@ fn conflicting_bounds_of_class_type_parameters() {
     ];
     check(&[], &accepted);
 }
+
+/// The definitions the programs about the implicit scope of a type share.
+const CASES: &str = "import scala.language.implicitConversions\nenum W[T] { case WI extends W[Int] }\n\
+                     class Sh[A](val s: String)\n";
+
+/// A given, conversion or extension method in the implicit scope of a type that fits only by what a
+/// case tells about a type parameter is not found: it is compared outside the case (#1372, #944).
+#[test]
+fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
+    let with = |rest: &str| format!("{CASES}{rest}");
+    let given = with(
+        "object Sh { given i: Sh[Int] = Sh(\"int\") }\n\
+         def h[X](w: W[X]): String = w match { case W.WI => summon[Sh[X]].s }\n",
+    );
+    let contravariant = "enum W[T] { case WI extends W[Int] }\nclass Sh[-A](val s: String)\n\
+                         object Sh { given i: Sh[Int] = Sh(\"int\") }\n\
+                         def h[X](w: W[X]): String = w match { case W.WI => summon[Sh[X]].s }\n";
+    let inside = with(
+        "object Sh { given i: Sh[List[Int]] = Sh(\"ints\") }\n\
+         def h[X](w: W[X]): String = w match { case W.WI => summon[Sh[List[X]]].s }\n",
+    );
+    let nested = with(
+        "object Sh { given i: Sh[Int] = Sh(\"int\") }\nclass Foo[A]\n\
+         object Foo { given f: [A] => (s: Sh[A]) => Foo[A] = Foo() }\n\
+         def h[X](w: W[X]): Foo[X] = w match { case W.WI => summon[Foo[X]] }\ndef z = 1\n",
+    );
+    let view = with(
+        "object Sh { implicit def toS(s: Sh[Int]): String = \"view\" }\n\
+         def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s }\ndef z = 1\n",
+    );
+    let member = with(
+        "object Sh { given c: Conversion[Sh[Int], String] = _ => \"view\" }\n\
+         def h[X](w: W[X], s: Sh[X]): Int = w match { case W.WI => s.length }\n",
+    );
+    let extension = with(
+        "object Sh { extension (s: Sh[Int]) def foo: String = \"ext\" }\n\
+         def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
+    );
+    let container = with(
+        "class Ops { extension (s: Sh[Int]) def foo: String = \"ops\" }\n\
+         object Sh { given ops: Ops = Ops() }\n\
+         def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
+    );
+    let deepened = with(
+        "class R1 { def bar(x: Int): Int = 1 }\nclass R2 { def bar(x: Int): String = \"\" }\n\
+         object Sh {\n  implicit def c1[T](s: Sh[T]): R1 = R1()\n  implicit def c2[T](s: Sh[T]): R2 = R2()\n}\n\
+         def h[X](w: W[X], s: Sh[X]): X = w match { case W.WI => { val r: X = s.bar(1); r } }\n",
+    );
+    check_codes(&[
+        (&deepened, &[(8, "bar(1)")]),
+        (
+            "sealed trait Ty[A]\ncase object TI extends Ty[Int]\n\
+             def h[A](a: Ty[A], l: List[A]): Int = a match\n  case TI => l.sum\ndef z = 1\n",
+            &[(172, "\ndef z")],
+        ),
+        (&given, &[(172, ".s }")]),
+        (contravariant, &[(172, ".s }")]),
+        (&inside, &[(172, ".s }")]),
+        (&nested, &[(172, " }\ndef z")]),
+        (&view, &[(7, "s }\ndef z")]),
+        (&member, &[(8, "length")]),
+        (&extension, &[(8, "foo }")]),
+        (&container, &[(8, "foo }")]),
+    ]);
+}
+
+/// Imported givens hide each other by the names they are defined with, not by those the imports
+/// give them (#1370).
+#[test]
+fn renamed_givens_of_other_names_are_ambiguous_and_of_one_name_hidden() {
+    let with = |body: &str| {
+        format!(
+            "class Absent\ncase class K(s: String)\nobject P1 {{ given x: K = K(\"p1\") }}\n\
+             object P2 {{ given x: K = K(\"p2\") }}\nobject P3 {{ given y: K = K(\"p3\") }}\n\
+             object Q {{ given x(using Absent): K = K(\"q\") }}\ndef t: K = {{\n{body}\n}}\n"
+        )
+    };
+    let ambiguous = [
+        "import P1.x as a; import P3.y as a; summon[K]",
+        "import P1.x as y; import P3.y as b; summon[K]",
+        "given a: K = K(\"local\"); import P2.x as b; summon[K]",
+        "given b: K = K(\"local\"); import P2.x as b; summon[K]",
+    ];
+    let hidden = [
+        "import P1.x as a; import Q.x as b; summon[K]",
+        "import P1.x as a; def f = { import Q.x as b; summon[K] }; f",
+        "import P1.x as a; def f = { given x(using Absent): K = K(\"local\"); summon[K] }; f",
+    ];
+    for body in ambiguous.iter().chain(&hidden) {
+        let text = with(body);
+        let at = &body[body.find("summon[K]").expect("a search") + "summon[K]".len()..];
+        check_codes(&[(&text, &[(172, &format!("{at}\n}}"))])]);
+    }
+}
