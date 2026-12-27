@@ -1545,4 +1545,5 @@ pub const PROGRAMS: &[Program] = &[
         "members of the types that match cases give to type parameters (#1386)",
     ),
     program("proxyfunctions", "proxyfunctions", "constructor calls without new as function values (#1388)"),
+    program("singletonselves", "singletonselves", "objects of traits with the self type Singleton"),
 ];

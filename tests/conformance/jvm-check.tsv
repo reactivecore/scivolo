@@ -405,6 +405,7 @@ jvm/singleargviews	same
 jvm/singletonarrays	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
+jvm/singletonselves	same		
 jvm/singletonunionimplicit	same		
 jvm/specializedlambdas	same		
 jvm/splicedquotetypes	differ	Macros$.class	sharing of types in the pickled quotes of a bound type (cosmetic)

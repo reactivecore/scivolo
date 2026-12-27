@@ -7523,3 +7523,12 @@ fn members_of_types_known_by_other_cases_are_not_found() {
         &[&known],
     );
 }
+
+/// A class, unlike an object, does not conform to the self type `Singleton` of its parent (E058).
+#[test]
+fn classes_of_parents_with_the_self_type_singleton() {
+    let parent = "trait Named { this: Singleton => def name: String }\n";
+    let class = format!("{parent}class C extends Named {{ def name = \"C\" }}\n");
+    let object = format!("{parent}object O extends Named {{ def name = \"O\" }}\n");
+    check(&[(&class, "illegal inheritance: self type C of class C")], &[&object]);
+}
