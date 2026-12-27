@@ -106,3 +106,9 @@ fn macros_see_the_types_spliced_into_quotes() {
 fn inline_methods_that_match_quote_patterns_expand_in_macros() {
     prints_the_check("inlinequotepatterns");
 }
+
+/// `String.valueOf(x)` for an `x: T` or `Int` was an error in the VM.
+#[test]
+fn macros_pass_any_value_to_object_parameters_of_jdk_methods() {
+    prints_the_check("javaobjectargs");
+}

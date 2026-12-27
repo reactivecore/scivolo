@@ -1104,6 +1104,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
     program(
+        "javaobjectargs",
+        "javaobjectargs",
+        "macros that pass values to `Object` parameters of JDK methods",
+    ),
+    program(
         "inlinedidentifiers",
         "inlinedidentifiers",
         "back-quoted patterns in quotes and inline methods, where dotty matches every value",

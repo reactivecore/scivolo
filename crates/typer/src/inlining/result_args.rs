@@ -1,8 +1,9 @@
 //! Checks and adaptations of the arguments, right-hand sides and conditions in a macro's result.
 
 use super::{Inlining, Unsupported};
+use crate::protected_access::is_jdk;
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Kind, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Inlining<'_> {
     /// Retypes the arguments of application `t`, the right-hand side of definition or assignment `t`
@@ -22,9 +23,9 @@ impl Inlining<'_> {
     /// - an argument whose type does not conform to its parameter's (or element type) is dotty's
     ///   E007, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for `def foo(x: Int)`.
     ///
-    /// By-name parameters, ones whose types depend on others and arguments that conform with
-    /// opaque types seen as their right-hand sides are not checked. Refused where a polymorphic
-    /// argument stays a method.
+    /// By-name parameters, ones whose types depend on others, `Object` ones of JDK methods and
+    /// arguments that conform with opaque types seen as their right-hand sides are not checked.
+    /// Refused where a polymorphic argument stays a method.
     fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
         let info = self.u.widen(self.tpd.tpe(fun));
@@ -54,6 +55,7 @@ impl Inlining<'_> {
             if self.u.by_name(formal).is_some()
                 || self.u.repeated_elem(formal).is_some()
                 || self.is_dependent(formal)
+                || self.takes_any_java_value(self.tpd.sym(fun), formal)
                 || self.conforms_transparently(self.tpd.tpe(*arg), formal)
             {
                 continue;
@@ -135,6 +137,13 @@ impl Inlining<'_> {
         let found = self.u.widen(found);
         let (found, required) = (without_opaques(self.u, found), without_opaques(self.u, required));
         self.u.is_subtype(found, required)
+    }
+
+    /// Whether parameter type `formal` of `method` is the `Object` of a JDK class, which takes any
+    /// value (dotty's `FromJavaObject`), as that of `String.valueOf`.
+    fn takes_any_java_value(&mut self, method: Option<SymbolId>, formal: TypeId) -> bool {
+        let owner = method.and_then(|m| self.u.symbol(m).owner);
+        owner.is_some_and(|o| is_jdk(self.u, o)) && self.u.class_symbol(formal) == Some(self.u.defn().object)
     }
 
     /// Whether type `t` refers to a parameter of a method or type lambda.
