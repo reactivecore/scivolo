@@ -160,7 +160,7 @@ impl Typer<'_> {
 
     /// Makes the refusal of a method of type `info` applied to `args` outside its bounds: another
     /// one if they mention a type parameter in scope, as `k(p)` of `def k[A >: Sub, B >: A <: P](b: B)`
-    /// for `P` and `Q >: Sub <: P` in scope, where dotty knows `Sub <: P` and we do not.
+    /// for a class's `P` and `Q >: Sub <: P`, which relate `Sub` and `P` only in a method body.
     pub fn outside_bounds(&mut self, info: TypeId, args: &[TypeId]) -> Refusal {
         match args.iter().chain([&info]).any(|&t| self.mentions_type_symbol(t)) {
             true => super::implicits::OUTSIDE_GENERIC_BOUNDS,

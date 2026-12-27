@@ -1309,8 +1309,9 @@ fn type_check_errors_of_arguments_dotty_types_twice() {
 
 /// Code with a mismatch in an argument, or a type argument out of its bounds, that dotty's result
 /// depends on more than the types we keep: the way a parameter's type is written (`T1.X` or `X`,
-/// `String` or `java.lang.String`), where a class's type argument comes from, the bounds of
-/// `Q >: Sub <: P` in its scope (`Sub <: P`), or a function value typed once. It is refused.
+/// `String` or `java.lang.String`), where a class's type argument comes from, the bounds of a
+/// class's `Q >: Sub <: P` (a method body knows `Sub <: P`, tests/jvm/methodbodybounds), or a
+/// function value typed once. It is refused.
 const REFUSED_CODE: &[(&str, &str, &str)] = &[
     ("typeCheckErrors", "w.x(T1.x(1))", UNLISTED),
     ("typeCheckErrors", "T1.x(w.x(1))", UNLISTED),
@@ -1338,10 +1339,9 @@ fn code_dotty_decides_by_more_than_our_types_is_refused() {
              class W {{ def i(a: Int): Int = 1; def x(a: T1.X): Int = 1\n\
              def s(a: String): Int = 1; def js(a: java.lang.String): String = a\n\
              def f(a: Int => Int): Int = 1; def g(a: Int => Int, b: Int): Int = 1; def f1(a: Function1[Int, Int]): Int = 1 }}\n\
-             object O {{ val w = new W; val bx = new Box(1)\n\
-             def a[P <: Num, Q >: Sub <: P](p: P, q: Q) = {{\n\
+             abstract class O[P <: Num, Q >: Sub <: P](p: P, q: Q) {{ val w = new W; val bx = new Box(1)\n\
              def k[A >: Sub, B >: A <: P](b: B): Int = 1\n\
-             scala.compiletime.testing.{intrinsic}(\"{code}\") }} }}\n"
+             val a = scala.compiletime.testing.{intrinsic}(\"{code}\") }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
         if !actual.contains(refusal) {
