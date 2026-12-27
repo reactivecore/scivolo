@@ -5011,9 +5011,9 @@ fn cases_of_other_objects_and_enum_cases_are_unreachable() {
     }
 }
 
-/// A repeated stable identifier pattern and alternatives of enum cases the selector is not are
-/// E030 warnings, the alternatives as a case before a reachable one; alternatives covering the
-/// selector are not.
+/// A repeated stable identifier pattern, one whose constant an earlier alternative is, and
+/// alternatives of enum cases the selector is not are E030 warnings, the alternatives as a case
+/// before a reachable one; alternatives covering the selector are not.
 #[test]
 fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
@@ -5023,7 +5023,10 @@ fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     let covering = "enum E { case A, B, C }\ndef q = E.A match\n  case E.B | E.A => 0\n  case E.C => 1\n";
     let distinct = "object K:\n  val x = \"a\"\n  val y = \"b\"\ndef d(s: String) = s match\n  case K.x => 1\n  \
                     case K.y => 2\n  case _ => 3\n";
+    let constants = "object K:\n  final val X = 2\n  val y: 3 = 3\ndef n(i: Int) = i match\n  case 1 | 2 => 1\n  \
+                     case K.X => 2\n  case 3 | 4 => 3\n  case K.y => 4\n  case 4 | 5 => 5\n  case _ => 6\n";
     let cases = [
+        (constants, [unreachable(6), unreachable(8)].concat()),
         (repeated, unreachable(5)),
         (alternatives, unreachable(3)),
         (covering, unreachable(4)),
