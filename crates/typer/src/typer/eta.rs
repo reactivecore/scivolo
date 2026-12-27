@@ -100,7 +100,7 @@ impl Typer<'_> {
             _ => params,
         };
         let java = self.tpd.sym(tree).is_some_and(|s| self.is_java_member(s));
-        let span = self.tpd.span(tree);
+        let span = self.proxy_applies.get(&tree).map_or_else(|| self.tpd.span(tree), |p| p.span);
         let whole = Span::synthetic(span.start(), span.end());
         let start = Span::synthetic(span.start(), span.start());
         let mut param_nodes = Vec::new();

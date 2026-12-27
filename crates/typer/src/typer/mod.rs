@@ -458,9 +458,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
-    /// The constructors that `C.apply` of constructor proxies refers to, with whether it may be a
-    /// function value (`marked_proxy_apply`).
-    pub proxy_applies: FxHashMap<TNodeId, bool>,
+    /// The constructors that `C.apply` of constructor proxies refers to (`marked_proxy_apply`).
+    pub proxy_applies: FxHashMap<TNodeId, proxy_applies::ProxyApply>,
     /// Whether a lookup only asks if an extension method of a name is visible, and so completes
     /// no member to compare it with another.
     pub probing_extensions: bool,

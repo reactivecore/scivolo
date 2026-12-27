@@ -48,7 +48,8 @@ impl Typer<'_> {
             let error = self.u.intern_type(tasty::Type::Error);
             return self.tpd.node(T::Select { qualifier: qual, name }, self.ast.span(id), Some(error), None);
         }
-        if apply && self.is_proxy_apply(qual) {
+        if apply && let Some(proxy) = self.proxy_applies.get_mut(&qual) {
+            proxy.span = self.ast.span(id);
             return qual;
         }
         if redundant && self.is_unapplied_method(qual) {

@@ -9,7 +9,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, TName, Tree};
+use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::diag::ErrorMessageId::PhantomSymbolNotValue;
 use syntax::diag::Message;
 use tasty::tags::OBJECT;
@@ -19,6 +19,14 @@ use tasty::{SymbolId, Type, TypeId};
 fn phantom_symbol_not_value(symbol: &str) -> Message {
     let text = format!("constructor proxy {symbol} cannot be used as a value");
     message(PhantomSymbolNotValue, "Type", true, text)
+}
+
+/// Describes a constructor that `C.apply` of a constructor proxy refers to.
+pub struct ProxyApply {
+    /// Whether it may be a function value.
+    function: bool,
+    /// The span of `C.apply`, which the function value gets.
+    pub span: Span,
 }
 
 impl Typer<'_> {
@@ -78,7 +86,8 @@ impl Typer<'_> {
                 self.u.type_params(c).is_empty() && self.u.decls_named(c, nme::CONSTRUCTOR).len() == 1
             })
         });
-        self.proxy_applies.insert(new, single);
+        let span = self.tpd.span(new);
+        self.proxy_applies.insert(new, ProxyApply { function: single, span });
         new
     }
 
@@ -89,7 +98,7 @@ impl Typer<'_> {
 
     /// Tells whether `tree` is `C.apply` of a constructor proxy that may be a function value.
     pub fn is_proxy_method(&self, tree: TNodeId) -> bool {
-        self.proxy_applies.get(&tree) == Some(&true)
+        self.proxy_applies.get(&tree).is_some_and(|p| p.function)
     }
 
     /// Reports constructor proxy `id` named `text` used as a value, as `val f = C` (dotty's
