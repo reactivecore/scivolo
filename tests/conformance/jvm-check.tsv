@@ -466,6 +466,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typeonlymethods	differ	typeonlymethods$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)

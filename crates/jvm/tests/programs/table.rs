@@ -1508,4 +1508,9 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasslambdaowner",
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
+    program(
+        "typeonlymethods",
+        "typeonlymethods",
+        "results of methods with only type parameters are operands and converted (#1411)",
+    ),
 ];
