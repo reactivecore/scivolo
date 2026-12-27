@@ -34,12 +34,14 @@ impl Typer<'_> {
                     continue;
                 }
                 self.u.map_type(tpe, &mut |u, x| {
-                    if let Some(tagged) = tagged_type(u, x)
+                    let alias = u.referenced_alias(x).filter(|&a| !u.is_match(a));
+                    if alias.is_none()
+                        && let Some(tagged) = tagged_type(u, x)
                         && !used.iter().any(|(t, _): &(TaggedType, _)| t.tpe == tagged.tpe)
                     {
                         used.push((tagged, x));
                     }
-                    types.extend(u.referenced_alias(x).filter(|&a| !u.is_match(a)));
+                    types.extend(alias);
                     None
                 });
             }

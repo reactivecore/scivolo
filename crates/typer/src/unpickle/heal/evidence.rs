@@ -1,10 +1,13 @@
 //! The `Type` values in scope that stand for types of level 0: parameters, implicit and given
-//! members of an enclosing class, and the givens of quote pattern type variables.
+//! members of an enclosing class or an import, and the givens of quote pattern type variables.
 
 use super::Healer;
 use crate::defn::ref_type;
-use crate::tpd::{TNodeId, Tree as T, tagged_type};
+use crate::inlining::import_selectors;
+use crate::tpd::{TNodeId, Tpd, Tree as T, tagged_type};
+use names::nme;
 use rustc_hash::FxHashSet;
+use syntax::names::Names;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
@@ -27,6 +30,12 @@ impl Healer<'_> {
             return;
         }
         self.parameter_evidence(stat);
+    }
+
+    /// Adds the evidence statement `stat` imports, if it is an import (`import_evidence`).
+    pub fn imported_evidence(&mut self, stat: TNodeId) {
+        let found = import_evidence((self.u, self.tpd, self.names), self.quotes.type_class, stat);
+        self.evidence.extend(found);
     }
 
     /// Adds the evidence of class `c` (`class_evidence`).
@@ -64,6 +73,45 @@ impl Healer<'_> {
 pub fn class_evidence(u: &mut Universe, type_class: SymbolId, c: SymbolId) -> Vec<(TypeId, TypeId)> {
     let this = ref_type(u, None, c);
     let this = u.intern_type(Type::This(this));
+    members_evidence(u, type_class, (this, c))
+}
+
+/// Lists the implicit and given values `Type[T]` (`type_class`) that import statement `imp` brings
+/// into scope, as `class_evidence` lists those of a class, with their paths from the imported one:
+/// those it names, also renamed, and for a wildcard the implicit ones, for a `given` selector the
+/// given ones too, other than those it renames or hides (dotty's `ImportInfo.importedImplicits`,
+/// without the bound of a `given T`). None for another statement or a path of no class type.
+pub fn import_evidence(
+    (u, tpd, names): (&mut Universe, &Tpd, &Names),
+    type_class: SymbolId,
+    imp: TNodeId,
+) -> Vec<(TypeId, TypeId)> {
+    let T::Import { expr, selectors, export: false } = *tpd.tree(imp) else { return Vec::new() };
+    let Some(path) = tpd.get(expr).tpe else { return Vec::new() };
+    let widened = u.widen(path);
+    let Some(class) = u.class_symbol(widened) else { return Vec::new() };
+    let selectors = import_selectors(tpd, names, selectors);
+    let selects = |wildcard: &str| selectors.iter().any(|(imported, ..)| imported == wildcard);
+    let (wildcard, given) = (selects(nme::WILDCARD), selects(""));
+
+    let mut found = members_evidence(u, type_class, (path, class));
+    found.retain(|&(_, member)| {
+        let Some(member) = u.sym_of(member).map(|s| u.symbol(s)) else { return false };
+        match selectors.iter().find(|(imported, ..)| *imported == member.name) {
+            Some((_, renamed, _)) => renamed != nme::WILDCARD,
+            None => given || wildcard && member.flags.has(IMPLICIT),
+        }
+    });
+    found
+}
+
+/// Lists the evidence `class_evidence` lists of the members of `prefix`, of class `c`, their paths
+/// from `prefix`.
+fn members_evidence(
+    u: &mut Universe,
+    type_class: SymbolId,
+    (prefix, c): (TypeId, SymbolId),
+) -> Vec<(TypeId, TypeId)> {
     let (mut seen, mut found) = (FxHashSet::default(), Vec::new());
     for base in u.linearization(c) {
         for d in u.symbol(base).decls.clone() {
@@ -75,9 +123,9 @@ pub fn class_evidence(u: &mut Universe, type_class: SymbolId, c: SymbolId) -> Ve
                 continue;
             }
             let info = u.info(d);
-            let info = u.as_seen_from(info, this, base);
+            let info = u.as_seen_from(info, prefix, base);
             if let Some(t) = evidence_type(u, type_class, info) {
-                let path = ref_type(u, Some(this), d);
+                let path = ref_type(u, Some(prefix), d);
                 found.push((t, path));
             }
         }

@@ -7,7 +7,7 @@
 use super::Inlining;
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
-use crate::unpickle::{Quotes, called, class_evidence, evidence_type, level_zero_types};
+use crate::unpickle::{Quotes, called, class_evidence, evidence_type, import_evidence, level_zero_types};
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message};
 use tasty::tags::{GIVEN, IMPLICIT};
@@ -22,9 +22,8 @@ impl Inlining<'_> {
     /// the typer, as dotty's `Staging` does after the inlining (`HealType.tryHeal`): each abstract
     /// type of level 0 a quote's body refers to (`level_zero_types`) gets as its tag the innermost
     /// implicit or given `Type` of it the expansion has in scope of the quote (parameters of a
-    /// method, values of a block, members of a class, the given of a quote pattern), else the
-    /// reference to a term an
-    /// implicit search of its `Type` at the call finds; reports dotty's `QuotedTypeMissing`
+    /// method, values and imports of a block, members of a class, the given of a quote pattern),
+    /// else the reference to a term an implicit search of its `Type` at the call finds; reports dotty's `QuotedTypeMissing`
     /// (E202) where that search finds none or another tree. The bindings of the call's parameters
     /// (an explicitly passed `Type`) are not in scope. Leaves the tags as they are in a
     /// transparent expansion of the typer and without the call's context, and leaves a type
@@ -44,6 +43,7 @@ impl Inlining<'_> {
             T::DefDef { .. } | T::Block { .. } => {
                 for c in self.tpd.children(t) {
                     self.given_evidence(c, evidence, quotes);
+                    evidence.extend(import_evidence((self.u, self.tpd, self.names), quotes.type_class, c));
                 }
             }
             T::TypeDef { .. } => {

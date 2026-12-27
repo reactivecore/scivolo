@@ -6,6 +6,7 @@
 //! `TASTY` attribute, the UUID of the class's TASTy (dotty's `genTastyAndSetAttributes`,
 //! `pickleMarkerForeign`, `initJClass`).
 
+use super::Gen;
 use super::discovery::NonLocal;
 use super::inline_info::{SCALA3_INLINE_INFO, empty_inline_info};
 use classfile::{ClassFile, Lub};
@@ -13,20 +14,27 @@ use lower::{Lower, Unsupported};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::defn::SCALA_NATIVE_DIR;
-use typer::pickle::Pickled;
 
-/// Refuses unit `l` unless `pickles`, the TASTy of its top-level classes, declare the super
-/// accessors its lowering made, each by its class and name.
-pub fn check_super_accessors(l: &Lower, pickles: &[Pickled]) -> lower::Result<()> {
-    let pickled: Vec<(SymbolId, String)> = pickles.iter().flat_map(|p| p.super_accessors.clone()).collect();
-    let made: Vec<(SymbolId, String)> = l
-        .super_accessors()
-        .filter_map(|a| Some((l.u.symbol(a).owner?, l.u.symbol(a).name.clone())))
-        .collect();
-    if made.len() != pickled.len() || made.iter().any(|a| !pickled.contains(a)) {
-        return Err(Unsupported::new(Span::NONE, "super accessors the TASTy lacks"));
+impl Gen<'_, '_> {
+    /// Refuses the unit whose classes are collected if its lowering made other super accessors than
+    /// its TASTy declares, `pickled`, each its class and name. Those of a class the lowered unit no
+    /// longer defines, as a trait in a quote, are not compared.
+    pub fn check_super_accessors(&self, pickled: &[(SymbolId, String)]) -> lower::Result<()> {
+        let u = &self.l.u;
+        let made: Vec<(SymbolId, String)> = self
+            .l
+            .super_accessors()
+            .filter_map(|a| Some((u.symbol(a).owner?, u.symbol(a).name.clone())))
+            .collect();
+        let defined = |c: SymbolId| self.classes.values().any(|&d| d == Some(c));
+        if made.iter().any(|a| !pickled.contains(a)) {
+            return Err(Unsupported::new(Span::NONE, "super accessors the TASTy lacks"));
+        }
+        if pickled.iter().any(|a| !made.contains(a) && defined(a.0)) {
+            return Err(Unsupported::new(Span::NONE, "super accessors only the TASTy has"));
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 /// Refuses class `cf`, defined at `at`, if it refers to a class of Scala Native's library that no

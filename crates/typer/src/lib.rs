@@ -52,6 +52,7 @@ pub use source_units::SourceUnit;
 pub use typer::effective_constructors::effective_constructor_info;
 pub use typer::source_files::SourceFiles;
 pub use typer::type_apply::instantiate_poly;
+pub use typer::type_prefix::unstable_type_witness;
 pub use typer::widening::widens_to;
 pub use typer::{
     RETAINED_BODY, Recorded, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,

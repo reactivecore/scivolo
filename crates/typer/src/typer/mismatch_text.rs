@@ -5,7 +5,7 @@ use super::Typer;
 use super::shown_types::is_concrete_part;
 use rustc_hash::FxHashMap;
 use tasty::tags::OBJECT;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Whether no two of the classes and type definitions `types` mention share a name, which
@@ -102,13 +102,7 @@ impl Typer<'_> {
 
     /// The non-module term singleton `t` refers to.
     pub fn term_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
-        let s = match *self.u.ty(t) {
-            Type::Sym(_, s) => s,
-            Type::TermRef(p, n) => self.u.resolve(p, n, false)?,
-            _ => return None,
-        };
-        let sym = self.u.symbol(s);
-        (sym.kind.is_term() && !sym.flags.has(OBJECT)).then_some(s)
+        term_symbol(self.u, t)
     }
 
     /// Shows found type `t` of widened type `widened` as `show_user` does, a reference to a value
@@ -127,4 +121,15 @@ impl Typer<'_> {
             _ => shown,
         }
     }
+}
+
+/// The non-module term singleton `t` refers to.
+pub fn term_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    let s = match *u.ty(t) {
+        Type::Sym(_, s) => s,
+        Type::TermRef(p, n) => u.resolve(p, n, false)?,
+        _ => return None,
+    };
+    let sym = u.symbol(s);
+    (sym.kind.is_term() && !sym.flags.has(OBJECT)).then_some(s)
 }

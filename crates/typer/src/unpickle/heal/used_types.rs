@@ -23,12 +23,14 @@ pub fn level_zero_types(
         while let Some(tpe) = types.pop() {
             let mut aliased = Vec::new();
             u.any_part_mut(tpe, &mut |u, x| {
-                if let Some(tagged) = tagged_type(u, x)
+                let alias = u.referenced_alias(x);
+                if alias.is_none()
+                    && let Some(tagged) = tagged_type(u, x)
                     && !used.iter().any(|t: &TaggedType| t.tpe == tagged.tpe)
                 {
                     used.push(tagged);
                 }
-                aliased.extend(u.referenced_alias(x));
+                aliased.extend(alias);
                 false
             });
             types.extend(aliased.into_iter().filter(|&a| seen.insert(a)));

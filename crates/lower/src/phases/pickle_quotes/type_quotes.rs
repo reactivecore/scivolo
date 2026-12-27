@@ -6,9 +6,9 @@
 
 use super::heal::{UNDERLYING, heal};
 use super::reflect::{Reflect, call};
-use super::tags::{TAG_PATH, encode, tag_ref};
+use super::tags::{encode, tag_ref};
 use super::{Place, pickled, types, unpickled};
-use crate::{Lower, Result, unsupported};
+use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
 use tasty::defn::TYPE_OF;
@@ -47,7 +47,7 @@ pub fn pickle(l: &mut Lower, t: TNodeId, q: TypeQuote, owner: SymbolId, at: &Pla
         && !l.tpd.has_mark(q.of, Mark::SplicedTypeQuote)
         && l.tpd.tpe(q.body) == l.u.intern_type(Type::TypeRef(tag, underlying))
     {
-        let tag = tag_ref(l, tag, l.tpd.span(t)).or_else(|()| unsupported(span, TAG_PATH))?;
+        let tag = tag_ref(l, tag, l.tpd.span(t), span)?;
         l.copy_node(t, tag);
         return Ok(());
     }
