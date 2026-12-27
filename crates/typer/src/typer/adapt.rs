@@ -195,7 +195,7 @@ impl Typer<'_> {
     }
 
     /// `{ tree; () }` (dotty's `Block(tree :: Nil, unitLiteral)`).
-    fn discarded(&mut self, tree: TNodeId, span: Span) -> TNodeId {
+    pub fn discarded(&mut self, tree: TNodeId, span: Span) -> TNodeId {
         let literal = self.build().literal(Constant::Unit, span.end_pos());
         self.tpd.mark(literal, Mark::SyntheticUnit);
         let stats = self.tpd.list(&[tree]);

@@ -100,8 +100,9 @@ pub trait Host {
     ) -> Result<(), Refusal>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
-    /// Converts argument `arg` of a macro's result to `required` if it is a constant that
-    /// converts (`1` to `1L`), else reports dotty's `TypeMismatch` (E007) at it.
+    /// Converts argument, right-hand side or condition `arg` of a macro's result to `required`: a
+    /// constant that converts (`1` to `1L`), any value for `Unit` to `{ arg; () }`; else reports
+    /// dotty's `TypeMismatch` (E007) at it.
     fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId>;
     /// Applies each polymorphic argument of application `apply` in a macro's result to type
     /// arguments inferred from its formal type in `formals` (dotty's `adaptNoArgs` of a

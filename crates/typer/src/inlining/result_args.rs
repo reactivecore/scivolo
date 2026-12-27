@@ -1,12 +1,12 @@
-//! Checks and adaptations of the arguments and right-hand sides in a macro's result.
+//! Checks and adaptations of the arguments, right-hand sides and conditions in a macro's result.
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Type, TypeId, Universe};
+use tasty::{Kind, Type, TypeId, Universe};
 
 impl Inlining<'_> {
-    /// Retypes the arguments of application `t` or the right-hand side of definition or assignment
-    /// `t`, a node of a macro's result.
+    /// Retypes the arguments of application `t`, the right-hand side of definition or assignment `t`
+    /// or the condition of `if` or case `t`, a node of a macro's result.
     pub fn check_macro_node(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         self.check_macro_rhs(t);
         self.check_macro_args(t)
@@ -77,22 +77,27 @@ impl Inlining<'_> {
         Ok(())
     }
 
-    /// Retypes the right-hand side of definition or assignment `t` in a macro's result as dotty's
-    /// `InlineTyper` does: a constant converts, `val x: Long = 1`; another type than the declared
-    /// one is dotty's E007, as `ValDef(x, Some('{ 1 }.asTerm))` for `x: String`. Right-hand sides
-    /// for `Unit` are not checked.
+    /// Retypes the right-hand side of definition or assignment `t`, or the condition of `if` or
+    /// guarded case `t`, in a macro's result as dotty's `InlineTyper` does: a constant converts,
+    /// `val x: Long = 1`, a value for `Unit` is discarded; another type than the declared one is
+    /// dotty's E007, as `ValDef(x, Some('{ 1 }.asTerm))` for `x: String` or `If('{ 1 }.asTerm, a, b)`.
+    /// Types that name a type member of a local class are not checked.
     fn check_macro_rhs(&mut self, t: TNodeId) {
         let (required, rhs) = match *self.tpd.tree(t) {
-            T::ValDef { tpt, rhs: Some(rhs), .. } | T::DefDef { tpt, rhs: Some(rhs), .. } => (tpt, rhs),
-            T::Assign { lhs, rhs } => (lhs, rhs),
+            T::ValDef { tpt, rhs: Some(rhs), .. } | T::DefDef { tpt, rhs: Some(rhs), .. } => {
+                (self.tpd.get(tpt).tpe, rhs)
+            }
+            T::Assign { lhs, rhs } => (self.tpd.get(lhs).tpe.map(|l| self.u.widen(l)), rhs),
+            T::If { cond, .. } | T::WhileDo { cond, .. } | T::CaseDef { guard: Some(cond), .. } => {
+                (Some(self.u.class_ref(crate::defn::BOOLEAN)), cond)
+            }
             _ => return,
         };
-        let (Some(required), Some(found)) = (self.tpd.get(required).tpe, self.tpd.get(rhs).tpe) else {
-            return;
-        };
-        let assigned = matches!(self.tpd.tree(t), T::Assign { .. });
-        let required = if assigned { self.u.widen(required) } else { required };
-        if self.u.is_class_named(required, crate::defn::UNIT) || self.conforms_transparently(found, required)
+        let (Some(required), Some(found)) = (required, self.tpd.get(rhs).tpe) else { return };
+        let widened = self.u.widen(found);
+        if self.conforms_transparently(found, required)
+            || names_local_class_member(self.u, widened)
+            || names_local_class_member(self.u, required)
         {
             return;
         }
@@ -143,5 +148,15 @@ fn without_opaques(u: &mut Universe, t: TypeId) -> TypeId {
     u.map_type(t, &mut |u, x| {
         let expanded = u.dealias_opaque(x);
         (expanded != x).then(|| without_opaques(u, expanded))
+    })
+}
+
+/// Whether `t` names a class or type that is a member of a class in a term, as `O.A` for a local
+/// `object O { class A }`, whose copies do not always have equal prefixes.
+fn names_local_class_member(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| {
+        let member = u.sym_of(part).filter(|&s| matches!(u.symbol(s).kind, Kind::Class | Kind::Type));
+        let class = member.and_then(|s| u.symbol(s).owner).filter(|&o| u.is_class(o));
+        std::iter::successors(class, |&o| u.symbol(o).owner).any(|o| u.symbol(o).kind.is_term())
     })
 }

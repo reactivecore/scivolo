@@ -115,6 +115,7 @@ impl Universe {
                 return left.or_else(|| self.value_class_seen(b, dealias));
             }
             Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+                let parent = self.widen(parent);
                 return self.value_class_seen(parent, dealias);
             }
             Type::Or(a, b, _) => {
@@ -130,6 +131,7 @@ impl Universe {
             Some(c) => self.underlying(c).is_some().then_some(c),
             None => {
                 let upper = self.upper_step(dealiased).filter(|&u| u != dealiased)?;
+                let upper = self.widen(upper);
                 self.value_class_seen(upper, dealias)
             }
         }

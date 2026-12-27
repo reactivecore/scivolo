@@ -1326,3 +1326,69 @@ object M {
         assert_eq!(out, "made made\nFound:    Int\nRequired: String\n");
     }
 }
+
+/// A value a macro gives for `Unit`, as `val x: Unit = 1`, `x = 1` or an argument, is discarded, as in
+/// dotty's retyping of the expansion; it threw a `ClassCastException`. A condition that is no
+/// `Boolean` is an error.
+#[test]
+fn values_a_macro_gives_for_unit_are_discarded() {
+    let lib = r#"package ud
+import scala.quoted.*
+
+object M {
+  def take(u: Unit): String = "took " + u
+  inline def made(inline k: Int): String = ${ impl('k) }
+  def impl(k: Expr[Int])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val n = '{ List(1).size }.asTerm
+    val unit = TypeRepr.of[Unit]
+    val x = Symbol.newVal(Symbol.spliceOwner, "x", unit, Flags.Mutable, Symbol.noSymbol)
+    def shown(t: Term) = '{ String.valueOf(${ t.asExpr }) }.asTerm
+    val made = k.valueOrAbort match {
+      case 1 => Block(List(ValDef(x, Some(n))), shown(Ref(x)))
+      case 2 => Block(List(ValDef(x, Some('{ () }.asTerm)), Assign(Ref(x), n)), shown(Ref(x)))
+      case 3 => Select.overloaded('{ M }.asTerm, "take", Nil, List(n))
+      case 4 => shown(If(n, n, n))
+      case 5 => '{ while (${ n.asExpr.asInstanceOf[Expr[Boolean]] }) (); "b" }.asTerm
+      case 6 => shown(Match(n, List(CaseDef(Wildcard(), Some(n), n), CaseDef(Wildcard(), None, n))))
+    }
+    made.asExprOf[String]
+  }
+}
+"#;
+    let call = r#"List(ud.M.made(1), ud.M.made(2), ud.M.made(3)).mkString(" ") + "\n"
+      + List(scala.compiletime.testing.typeCheckErrors("ud.M.made(4)"),
+          scala.compiletime.testing.typeCheckErrors("ud.M.made(5)"),
+          scala.compiletime.testing.typeCheckErrors("ud.M.made(6)")).map(_.map(_.message)).mkString("\n")"#;
+    if let Some(out) = printed_beside("discarded-for-unit", &[("M.scala", lib)], "", call) {
+        let error = "List(Found:    Int\nRequired: Boolean)\n";
+        assert_eq!(out, format!("() () took ()\n{}", error.repeat(3)));
+    }
+}
+
+/// Definitions in a class nested in an object of a macro's argument are not mistaken for ones of
+/// another type: `E.A` as the `MirroredMonoType` of `E.A`, an opaque type's value for the type.
+#[test]
+fn nested_classes_in_macro_arguments_keep_their_types() {
+    let lib = r#"package nc
+import scala.quoted.*
+
+object M {
+  inline def id[T](inline x: T): T = ${ impl[T]('x) }
+  def impl[T: Type](x: Expr[T])(using Quotes): Expr[T] = x
+}
+"#;
+    let call = r#"nc.M.id({
+      enum E[+T] { case A(i: Int) extends E[Int]; case N }
+      object O {
+        opaque type T = Int
+        object T { def apply(i: Int): T = i; def un(t: T): Int = t }
+        class C { type X = String; val x: X = "s" }
+        val c = new C; val y: c.X = c.x; val z: C#X = y
+      }
+      E.A(3).toString + O.T.un(O.T(4)) + O.z
+    })"#;
+    if let Some(out) = printed_beside("nested-classes-in-arguments", &[("M.scala", lib)], "", call) {
+        assert_eq!(out, "A(3)4s\n");
+    }
+}

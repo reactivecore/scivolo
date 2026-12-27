@@ -213,6 +213,9 @@ impl Host for Typer<'_> {
             if let Some(converted) = self.converted_constant(arg, required) {
                 return Ok(converted);
             }
+            if self.u.is_class_named(required, crate::defn::UNIT) {
+                return Ok(self.discarded(arg, at));
+            }
             let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);
             let text = self.mismatch_text(found, widened, required, false, &[]);

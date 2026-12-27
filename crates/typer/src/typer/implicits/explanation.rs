@@ -6,10 +6,10 @@ use super::super::Typer;
 use tasty::{SymbolId, TypeId};
 
 /// Explains the failure of the last implicit search, of type `pt`, as a macro reads it with
-/// `ImplicitSearchFailure.explanation` (dotty's `SearchFailureType.explanation`): names the two
-/// candidates if it was `ambiguous`, only the type for candidates dotty shows alike or an
-/// ambiguous argument of a candidate, two local ones latest first as dotty finds them; else that nothing was found, for `pt` also where dotty names
-/// the type of a candidate's argument.
+/// `ImplicitSearchFailure.explanation` (dotty's `SearchFailureType.explanation`):
+/// - of an `ambiguous` one, names both candidates, two local ones latest first;
+/// - of an ambiguity in a candidate's argument or of candidates shown alike, names only `pt`;
+/// - else says that nothing was found for `pt`, where dotty may name a candidate's argument.
 pub fn search_explanation(t: &mut Typer<'_>, pt: TypeId, ambiguous: bool) -> String {
     let shown = t.message_text(pt).unwrap_or_else(|| t.u.show_user(pt));
     if !ambiguous {

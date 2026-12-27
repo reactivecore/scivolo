@@ -24,6 +24,8 @@ object Test {
   def cast[T <: R](k: K): T = k.asInstanceOf[T]
   def annotated(k: K): R @ann = k.asInstanceOf[(K { type V = Int }) @ann]
   def list[A](l: L[A]): L[A] { type V = A } = l.asInstanceOf[L[A] { type V = A }]
+  def single(k: K): k.type { type V = Int } = k.asInstanceOf[k.type { type V = Int }]
+  def boundedSingle(k: K): String = { def in[T <: k.type](t: T): String = t.name + t.twice; in(k) }
   def rec(k: K): K { type V; def x: V } = k.asInstanceOf[K { type V; def x: V }]
 
   def main(args: Array[String]): Unit = {
@@ -35,6 +37,7 @@ object Test {
     println(bounded(r).twice + bounded[R](r).name + cast[R](new K("c")).name + annotated(new K("d")).name)
     println(list(new L(3)).a + 1)
     println(rec(new K("e")).name)
+    println(single(r).name + List(single(r)).head.twice + boundedSingle(r))
     println((r == new K("a"), r.hashCode == "a".hashCode))
     println(Array[R](plain(new K("w"))).head.name)
   }
