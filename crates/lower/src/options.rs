@@ -189,6 +189,7 @@ fn last_valued<'a, T: std::str::FromStr>(
 
 /// Whether option `o` cannot change the code of a program dotty compiles. `-Xignore-scala2-macros`
 /// changes a call of a Scala 2 macro from an error to one that throws; the typer refuses the call.
+/// `-Yimplicit-to-given` only adds to what `-rewrite` changes in the sources.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,
@@ -206,6 +207,7 @@ fn no_code_effect(o: &str) -> bool {
             | "--explain-types"
             | "-explaintypes"
             | "-Ydebug"
+            | "-Yimplicit-to-given"
             | "-Xignore-scala2-macros"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
 }
@@ -250,6 +252,7 @@ mod tests {
             "--explain-types",
             "-explaintypes",
             "-Ydebug",
+            "-Yimplicit-to-given",
             "-Xignore-scala2-macros",
             "-language:adhocExtensions,implicitConversions",
         ];
