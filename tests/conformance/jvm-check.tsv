@@ -149,6 +149,7 @@ jvm/inapplicableextensions	same
 jvm/infixuntupling	same		
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
+jvm/inheritedtypemembers	scalac failed		compiles against its lib
 jvm/inlineaccessortypes	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913

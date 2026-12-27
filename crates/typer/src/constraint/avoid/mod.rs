@@ -33,12 +33,16 @@ impl Constraint {
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`).
     /// An application of an alias, match alias, abstract type or type parameter as
     /// `avoided_applied` gives it, an applied variable with its variable arguments (`?CC[?A]`) at
-    /// variance 0. `None` if another such symbol remains.
+    /// variance 0; a type member referred to by name, as an inherited one in TASTy, as that member.
+    /// `None` if another such symbol remains.
     pub fn avoided(&mut self, u: &mut Universe, t: TypeId, at: At, v: i32) -> Option<TypeId> {
         if !self.refers_to_local(u, t, at, LOCAL_REF_DEPTH) {
             return Some(t);
         }
-        let ty = *u.ty(t);
+        let ty = match *u.ty(t) {
+            Type::TypeRef(pre, _) => Type::Sym(Some(pre), u.resolve_ref(t)?),
+            ty => ty,
+        };
         match ty {
             Type::Var(x) => match self.vars[x.0 as usize].instance {
                 Some(i) => self.avoided(u, i, at, v),

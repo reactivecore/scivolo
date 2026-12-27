@@ -5917,7 +5917,11 @@ fn views_ambiguous_by_the_expected_type_of_their_member_are_refused() {
                       val l: Long = (new Src).plus(1)\n";
     let refusal = "ambiguous implicit conversions";
     check(
-        &[(&text(""), refusal), (&text(": Long"), refusal), (overloaded, refusal)],
+        &[
+            (&text(""), refusal),
+            (&text(": Long"), refusal),
+            (overloaded, "value plus is not a member of Src"),
+        ],
         &[&text(": Int"), &text(": String | Int")],
     );
 }
