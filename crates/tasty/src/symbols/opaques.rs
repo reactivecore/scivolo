@@ -11,7 +11,37 @@ use crate::types::{Type, TypeId};
 /// How many values of singleton types `Universe::this_behind` follows to a `this`.
 const MAX_THIS_VALUES: usize = 16;
 
+/// What comparisons see opaque types from.
+#[derive(Clone, Copy)]
+pub struct OpaqueView {
+    /// The symbol whose definition the comparisons are made in.
+    pub owner: Option<SymbolId>,
+    /// Whether the right-hand sides are seen through the `this` of their owner also from outside it.
+    pub through_this: bool,
+}
+
+impl OpaqueView {
+    /// Makes the view of source code in the definition of `owner`: right-hand sides are seen only in
+    /// their scope, as a declared type may keep the `this` of its owner outside it.
+    pub fn of_source(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: false }
+    }
+
+    /// Makes the view of an expansion in the definition of `owner`.
+    pub fn of_expansion(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: true }
+    }
+}
+
 impl Universe {
+    /// Makes comparisons see opaque types as `view` says; the previous view.
+    pub fn set_opaque_view(&mut self, view: OpaqueView) -> OpaqueView {
+        OpaqueView {
+            owner: self.set_comparison_owner(view.owner),
+            through_this: std::mem::replace(&mut self.modes.opaques_seen_through_this, view.through_this),
+        }
+    }
+
     /// Makes `owner` the symbol whose definition comparisons are made in; the previous one.
     pub fn set_comparison_owner(&mut self, owner: Option<SymbolId>) -> Option<SymbolId> {
         std::mem::replace(&mut self.dependencies.comparison_owner, owner)
@@ -27,12 +57,6 @@ impl Universe {
     pub fn read_comparison_owner(&mut self) -> Option<SymbolId> {
         self.dependencies.owner_reads += 1;
         self.dependencies.comparison_owner
-    }
-
-    /// Sets whether comparisons see the right-hand sides of opaque types through the `this` of
-    /// their owner also from outside it; the previous setting.
-    pub fn set_opaques_seen_through_this(&mut self, on: bool) -> bool {
-        std::mem::replace(&mut self.modes.opaques_seen_through_this, on)
     }
 
     /// Sets how comparisons treat `Null`; the previous mode.

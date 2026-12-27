@@ -126,6 +126,7 @@ jvm/handlershapes	same
 jvm/hardunionvars	same		
 jvm/hello	same		
 jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
+jvm/higherkindedviews	same		
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
 jvm/hkmemberarrays	same		
@@ -365,6 +366,7 @@ jvm/quotedopaquepathsplaces	differ	p/T$.class	line numbers of an inferred `Type`
 jvm/quotedopaquepathsvalues	differ	Other$.class T$.class	line numbers of inline calls in arguments and of an inferred `Type` (cosmetic)
 jvm/quotedopaquepatterns	same		
 jvm/quotedopaquereflect	differ	Use$.class	no load of a module without effects at an inline call (case 2)
+jvm/quotedopaquethisrefs	same		
 jvm/quotedopaquetoplevel	differ	Use$.class	no load of a module without effects at an inline call, so its string is part of a constant concatenation (case 2)
 jvm/quotedoverloads	scalac failed		dotty rejects it, upstream bug 181 (case 3)
 jvm/quotedsingletons	differ	Use$Item$1.class Use$Item$2.class Use$Item$3.class	line number of the constructor of a quoted class (cosmetic)

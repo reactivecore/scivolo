@@ -1,2 +1,2 @@
-sequence
-sequence, sequence
+sequence(sequence(text foo))
+sequence(sequence(text foo)), sequence(sequence(text Some(bar)))

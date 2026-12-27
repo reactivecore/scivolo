@@ -7,21 +7,22 @@ use super::{Inlining, Unsupported, expand};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, OpaqueView, SymbolId, Type};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
     /// outside the subset in another source reported at the call. Types are compared in `owner`,
-    /// which sees the opaque types of the objects around it through their paths.
+    /// which sees the opaque types of the objects around it through their paths, and all others through
+    /// the `this` of their owner.
     pub fn inline_call(
         &mut self,
         call: TNodeId,
         def: TNodeId,
         owner: SymbolId,
     ) -> Result<TNodeId, Unsupported> {
-        let outer = self.u.set_comparison_owner(Some(owner));
+        let outer = self.u.set_opaque_view(OpaqueView::of_expansion(owner));
         let expanded = self.expand_lifted(call, def, owner);
-        self.u.set_comparison_owner(outer);
+        self.u.set_opaque_view(outer);
         expanded
     }
 
