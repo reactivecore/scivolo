@@ -54,11 +54,8 @@ impl Host {
                 }))
             }
             Kind::TypeParam => {
-                let source = access.is_some_and(|a| a.in_source);
-                Some(
-                    scala & !(bit(JAVA_DEFINED) | bit(DEFERRED))
-                        | if source { bit(JAVA_DEFINED) } else { bit(DEFERRED) },
-                )
+                let own = if access.is_some_and(|a| a.in_source) { JAVA_DEFINED } else { DEFERRED };
+                Some(scala & !(bit(JAVA_DEFINED) | bit(DEFERRED)) | bit(own))
             }
             Kind::Def | Kind::Val | Kind::Param => Some(self.java_member_flags(s, class, access, scala)),
             _ => Some(scala | bit(JAVA_DEFINED)),

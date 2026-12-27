@@ -1112,12 +1112,9 @@ public class J<T> {
   jf.M.of[Any](""),
   jf.M.of[Here[Int]]("X")
 ).mkString("\n")"#;
-    if let Some(out) = printed_with(
-        "java-symbol-flags",
-        (&[("M.scala", lib)], &[("js/J.java", java)]),
-        "class Here[X]\n",
-        call,
-    ) {
+    if let Some(out) =
+        printed_with("java-symbol-flags", (&[("M.scala", lib)], &[("J.java", java)]), "class Here[X]\n", call)
+    {
         assert_eq!(
             out,
             r"ArrayList[JavaDefined] ArrayList[Final JavaDefined Lazy Module] ArrayList$[Final JavaDefined Module] E[Deferred Param Private] size[JavaDefined Method] add[JavaDefined Method] [Param Synthetic]
@@ -1251,6 +1248,52 @@ ambiguous: both parameter d and parameter c match type wy.Codec[Byte]
 ambiguous: both given instance s1 in object Shape and given instance s2 in object Shape match type wy.Codec[wy.Shape]
 no implicit values were found that match type wy.Codec[String]
 "
+        );
+    }
+}
+
+/// `Ref.term(TermRef(prefix, name))` of an inherited object keeps the prefix: `Nested.User`, `In.this.User`
+/// (#1376).
+#[test]
+fn references_to_inherited_objects_keep_their_prefix() {
+    let lib = r#"package pr
+import scala.quoted.*
+
+object M {
+  inline def default[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[T]
+    val m = tpe.typeSymbol.companionModule
+    val ref = (tpe match { case AppliedType(t, _) => t; case t => t }) match {
+      case TypeRef(pre, _) => Ref.term(TermRef(pre, m.name))
+    }
+    val method = m.moduleClass.declaredMethod("$lessinit$greater$default$2").head
+    val sel = Select(ref, method)
+    val made = (method.paramSymss match {
+      case Nil => sel
+      case _ => TypeApply(sel, tpe.typeArgs.map(Inferred(_)))
+    }).asExprOf[Int]
+    '{ ${ Expr(ref.show(using Printer.TreeStructure)) } + " " + $made }
+  }
+}
+"#;
+    let defs = r#"trait Nested {
+  case class User(name: String, age: Int = 42)
+  case class Box[A](a: A, n: Int = 43)
+}
+object Nested extends Nested { val d = pr.M.default[User]; val b = pr.M.default[Box[String]] }
+class In extends Nested { val d = pr.M.default[User] }
+"#;
+    let call = r#"List(Nested.d, Nested.b, new In().d, pr.M.default[Nested.User]).mkString("\n")"#;
+    if let Some(out) = printed_beside("inherited-object-ref", &[("M.scala", lib)], defs, call) {
+        assert_eq!(
+            out,
+            r#"Ident("User") 42
+Ident("Box") 43
+Select(This(Some("In")), "User") 42
+Ident("User") 42
+"#
         );
     }
 }
