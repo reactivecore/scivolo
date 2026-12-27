@@ -7344,7 +7344,8 @@ fn conflicting_bounds_of_class_type_parameters() {
 }
 
 /// The definitions the programs about the implicit scope of a type share.
-const CASES: &str = "enum W[T] { case WI extends W[Int] }\nclass Sh[A](val s: String)\n";
+const CASES: &str = "import scala.language.implicitConversions\nenum W[T] { case WI extends W[Int] }\n\
+                     class Sh[A](val s: String)\n";
 
 /// A given, conversion or extension method in the implicit scope of a type that fits only by what a
 /// case tells about a type parameter is not found: it is compared outside the case (#1372, #944).
@@ -7390,7 +7391,7 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
          def h[X](w: W[X], s: Sh[X]): X = w match { case W.WI => { val r: X = s.bar(1); r } }\n",
     );
     check_codes(&[
-        (&deepened, &[(8, "s.bar")]),
+        (&deepened, &[(8, "bar(1)")]),
         (
             "sealed trait Ty[A]\ncase object TI extends Ty[Int]\n\
              def h[A](a: Ty[A], l: List[A]): Int = a match\n  case TI => l.sum\ndef z = 1\n",
