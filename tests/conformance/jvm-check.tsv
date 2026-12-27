@@ -239,6 +239,7 @@ jvm/localclassbounds	same
 jvm/localclassnames	same		
 jvm/localctors	same		
 jvm/localdefaults	same		
+jvm/localderivations	same		
 jvm/localmatchtypes	differ	Test$.class	#1032
 jvm/localobjectlambda	same		
 jvm/localobjectlambdas	same		
@@ -385,6 +386,7 @@ jvm/selftypeparams	same
 jvm/selftypeproxies	same		
 jvm/selftypeviews	same		
 jvm/sequenceargviews	same		
+jvm/severalinlineerrors	same		
 jvm/shadowedcaseclass	same		
 jvm/shapelessgeneric	same		
 jvm/showingdefaults	same		

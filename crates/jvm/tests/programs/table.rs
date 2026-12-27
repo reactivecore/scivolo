@@ -36,6 +36,7 @@ pub const ALONE: &[&str] = &[
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
+    "severalinlineerrors",
     "newtypegivens",
     "wrappedcandidates",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.

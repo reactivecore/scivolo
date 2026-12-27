@@ -3,18 +3,16 @@ import scala.deriving.Mirror
 
 trait Names[A] { def show(a: A): String }
 object Names {
-  inline def derived[A](using m: Mirror.Of[A]): Names[A] = {
-    val label = constValue[m.MirroredLabel]
-    val elems = constValueTuple[m.MirroredElemLabels].toList.mkString(",")
-    inline m match {
-      case s: Mirror.SumOf[A] => new Names[A] {
-        def show(a: A): String = s"$label($elems)#${s.ordinal(a)}"
-      }
-      case p: Mirror.ProductOf[A] => new Names[A] {
-        def show(a: A): String = s"$label($elems)=${p.fromProduct(a.asInstanceOf[Product])}"
-      }
+  inline def derived[A](using m: Mirror.Of[A]): Names[A] = inline m match {
+    case s: Mirror.SumOf[A] => new Names[A] {
+      def show(a: A): String = names(constValue[m.MirroredLabel], constValueTuple[m.MirroredElemLabels], s.ordinal(a))
+    }
+    case p: Mirror.ProductOf[A] => new Names[A] {
+      def show(a: A): String =
+        names(constValue[m.MirroredLabel], constValueTuple[m.MirroredElemLabels], p.fromProduct(a.asInstanceOf[Product]))
     }
   }
+  def names(label: String, elems: Tuple, value: Any): String = s"$label${elems.toList.mkString("(", ",", ")")}#$value"
 }
 
 /** Blocks of a class body that define classes of one name, with and without a companion. */
