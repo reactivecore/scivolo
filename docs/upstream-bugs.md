@@ -3498,4 +3498,4 @@ the release binaries, run from the repository root:
      - **Evidence**: a program dotty accepts that fails at runtime; no upstream report found
        (GitHub search, 2026-12-27).
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
-     - **scivolo**: no — prints `Base` on the JVM (case 3, #1352).
+     - **scivolo**: no — prints `Base` on the VM and the JVM (case 3, #1352).
