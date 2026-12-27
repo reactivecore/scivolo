@@ -53,6 +53,15 @@ def ofClass(x: Any): String = x match
   case _: (G[Int] @unchecked)#I => "I"
   case _ => "none"
 
+type Path = A.b.type
+type MarkedPath = A.b.type @marked
+
+def ofAlias(x: Any): String = x match
+  case c: Path#C => c.owner
+  case k: MarkedPath#K => k.owner
+  case b: (Path @marked)#B[?] => b.owner
+  case _ => "none"
+
 @main def annotatedprefix(): Unit =
   println((A.r.owner, A.s.owner))
   println((A.c.owner, A.twice.owner, A.alias.owner, A.inner.owner))
@@ -67,3 +76,5 @@ def ofClass(x: Any): String = x match
   val twice: TwiceC = A.c
   println((ints.head + 1, twice.owner, ofClass(A.c), ofClass(A.other.C(1)), ofClass({ val g = new G[Int] {}; new g.I(1) }), ofClass(1)))
   println((summon[AnyC =:= T#C] != null, Array[(T @unchecked)#C](A.c, A.other.C(2)).map(_.owner).toList))
+  println((ofAlias(A.c), ofAlias(A.k), ofAlias(A.s)))
+  println((ofAlias(A.other.C(1)), ofAlias(A.other.K(1)), ofAlias(A.r)))

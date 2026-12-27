@@ -73,6 +73,7 @@ impl Universe {
             | Type::Super(_, c)
             | Type::Refined(c, ..)
             | Type::Skolem(_, c)
+            | Type::Annotated(c, _)
             | Type::Rec(_, c) => self.prefix_owner(c, wanted),
             Type::Sym(Some(p), s) => {
                 self.param_arg_owner(p, s, wanted).or_else(|| self.symbol_owner(s, wanted))

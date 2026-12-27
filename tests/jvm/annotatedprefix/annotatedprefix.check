@@ -8,3 +8,5 @@
 true
 (6,b1,b1,other1,I,none)
 (true,List(b1, other2))
+(b1,b1?,b)
+(none,none,none)
