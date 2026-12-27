@@ -187,7 +187,7 @@ impl Typer<'_> {
                 }
                 return self.extension_or_view_select(id, qual, name, pt, ctx);
             }
-            match self.viewed(qual, Goal::of_select(&text, pt), ctx) {
+            match self.viewed(qual, self.selection_goal(id, &text, pt), ctx) {
                 Ok(None) if !healed && self.gadt.narrowing(self.u) => {
                     (qual, healed) = (self.gadt_healed(qual).unwrap_or(qual), true);
                     continue;

@@ -63,9 +63,10 @@ impl Typer<'_> {
     }
 
     /// Constrains the result type `result` of an application of `meth` to conform to `pt`
-    /// (dotty's `constrainResult`), only necessary constraints kept: normalized against a fully
-    /// defined `pt`, not at all against `Unit`, else a value result after the implicit clauses,
-    /// approximated by wildcards where it refers to their parameters.
+    /// (dotty's `constrainResult`), only necessary constraints kept: normalized, a method as the
+    /// function it is eta-expanded to, not at all against `Unit`; under a `pt` with type
+    /// variables after the implicit clauses, approximated by wildcards where it refers to their
+    /// parameters.
     pub fn constrain_applied_result(
         &mut self,
         meth: Option<SymbolId>,
@@ -92,9 +93,7 @@ impl Typer<'_> {
                     }
                     false => stripped,
                 };
-                Some(value)
-                    .filter(|&r| !matches!(self.u.ty(r), Type::Method { .. } | Type::Poly { .. }))
-                    .map(|r| if follow { self.context_result(r) } else { r })
+                self.proto_normalized((value, meth), p, follow, 8)
             }
         };
         if let Some(value) = value {

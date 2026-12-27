@@ -85,7 +85,7 @@ impl Typer<'_> {
         if text == nme::CONSTRUCTOR {
             return Ok(None);
         }
-        Ok(match self.viewed(qual, Goal::of_select(&text, pt), ctx)? {
+        Ok(match self.viewed(qual, self.selection_goal(id, &text, pt), ctx)? {
             Some(Viewed::Extension(c)) => Some(self.implicit_extension_select(id, qual, c, name, pt, ctx)),
             Some(Viewed::Converted(q)) => {
                 let qualifier = self.spliced(q);

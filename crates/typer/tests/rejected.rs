@@ -5868,6 +5868,60 @@ val x = map(Both.apply)\n",
     );
 }
 
+/// The implicit of a partial application is searched with the type argument the expected function
+/// result gives; without one the arguments leave `Int | Byte`, which no implicit serves (#1350).
+#[test]
+fn implicits_of_partial_applications_know_the_expected_result() {
+    let defs = "final class Sample[-R, +A](val value: A)\n\
+                def shrink[A](smallest: A)(a: A)(using I: Integral[A]): Sample[Any, A] = Sample(I.plus(a, smallest))\n\
+                val bytes = List(1, 2).map(r => r.toByte)\n";
+    let expected = format!("{defs}val xs: List[Sample[Any, Byte]] = bytes.map(shrink(0))\n");
+    let open = format!("{defs}val xs = bytes.map(shrink(0))\n");
+    check(&[(&open, "No given instance of type Integral[")], &[&expected]);
+}
+
+/// `NotGiven[Contra[L]]` holds beside a `given [A >: L <: U]: Contra[A]` of a contravariant
+/// `Contra`, whose `A` becomes `U` in the type of `NotGiven.amb1`, but not beside one without
+/// bounds; a `summon` finds the bounded one and reports its bounds (#1323).
+#[test]
+fn not_given_instantiates_the_type_arguments_of_what_it_finds() {
+    let defs = "import scala.util.NotGiven\ntrait Contra[-A] { def name: String }\n";
+    let bounded = "trait T[L, U] {\n  \
+                   given hi: [A >: L <: U] => Contra[A] = new Contra[A] { def name = \"hi\" }\n";
+    let summoned = format!("{defs}{bounded}  def q: String = summon[Contra[L]].name\n}}\n");
+    let negated = format!("{defs}{bounded}  def q = summon[NotGiven[Contra[L]]]\n}}\n");
+    let free = format!(
+        "{defs}given hi: [A] => Contra[A] = new Contra[A] {{ def name = \"hi\" }}\n\
+         def q = summon[NotGiven[Contra[Int]]]\n"
+    );
+    check(&[(&free, "No given instance of type scala.util.NotGiven[Contra[Int]]")], &[&negated]);
+    check_codes(&[(&summoned, &[(57, ".name")])]);
+}
+
+/// Conversions that remain ambiguous after what is expected of their member are refused, as two
+/// whose `get` has no expected type or widens to it, or of which the only `plus` with a `Long`
+/// result takes other arguments (#1348).
+#[test]
+fn views_ambiguous_by_the_expected_type_of_their_member_are_refused() {
+    let text = |expected: &str| {
+        format!(
+            "import scala.language.implicitConversions\nclass Src\nclass Ints {{ def get: Int = 1 }}\n\
+             class Longs {{ def get: Long = 2L }}\nimplicit def ints(s: Src): Ints = new Ints\n\
+             implicit def longs(s: Src): Longs = new Longs\nval l{expected} = (new Src).get\n"
+        )
+    };
+    let overloaded = "import scala.language.implicitConversions\nclass Src\n\
+                      class A { def plus(x: Int): String = \"\"; def plus(x: String): Long = 2L }\n\
+                      class B { def plus(x: Int): String = \"\" }\n\
+                      implicit def a(s: Src): A = new A\nimplicit def b(s: Src): B = new B\n\
+                      val l: Long = (new Src).plus(1)\n";
+    let refusal = "ambiguous implicit conversions";
+    check(
+        &[(&text(""), refusal), (&text(": Long"), refusal), (overloaded, refusal)],
+        &[&text(": Int"), &text(": String | Int")],
+    );
+}
+
 /// An intersection conforms to a type of several refinements when its operands give them
 /// together (`i12306.scala` of dotty's `tests/pos`).
 #[test]

@@ -4,7 +4,7 @@
 //! `T` finds nothing.
 
 use super::super::type_ops::TypeOps;
-use super::super::{Refusal, Typer};
+use super::super::{Pt, Refusal, Typer};
 use super::misfits::NOT_FOUND;
 use super::search::{AMBIGUOUS, ImplicitSearch};
 use super::synthesis::special_classes;
@@ -75,6 +75,9 @@ fn synthesizes(t: &mut Typer<'_>, negated: TypeId) -> bool {
 
 /// Whether an implicit argument of type `negated`, the `T` of a `NotGiven[T]`, exists at `at` in
 /// `ctx`, searched `depth` deep as dotty's `NotGiven.amb1` searches it; the constraint unchanged.
+/// An argument with type variables of its own must still conform once they are instantiated, as
+/// they are in the type `NotGiven[U]` of `amb1[U](using U)`: `given [A >: L <: U]: Contra[A]` is
+/// no `Contra[L]` of a contravariant `Contra` for unrelated `L` and `U`, as `A` becomes `U`.
 pub fn negation_exists(
     t: &mut Typer<'_>,
     negated: TypeId,
@@ -84,7 +87,17 @@ pub fn negation_exists(
 ) -> Result<bool, Refusal> {
     let mut search = ImplicitSearch::new(negated, at, ctx, depth, Vec::new());
     search.synthesizes = synthesizes(t, negated);
-    t.search_succeeds(search)
+    t.trial_succeeds(|t| {
+        let from = t.constraint.count();
+        let found = search.run(t)?;
+        if t.constraint.pending_from(from).next().is_none() {
+            return Ok(found);
+        }
+
+        t.interpolate(found, Pt::Type(negated), from)?;
+        let tpe = t.zonk(t.tpd.tpe(found));
+        if t.conforms(tpe, negated) { Ok(found) } else { Err(NOT_FOUND) }
+    })
 }
 
 impl ImplicitSearch {
