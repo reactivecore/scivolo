@@ -78,7 +78,7 @@ impl ImplicitSearch {
     pub fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let (formal, at, ctx) = (self.pt, self.at, self.ctx);
         let outermost = t.history.open.is_empty();
-        t.u.counters.implicit_searches += 1;
+        t.u.profile.counters.implicit_searches += 1;
         if outermost {
             t.history.ambiguity = None;
         }

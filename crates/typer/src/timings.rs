@@ -104,7 +104,7 @@ impl Timings {
     /// Ends the profile of `u`, if it has one, and adds its self times and the counters of `u`.
     pub fn add_profile(&mut self, u: &mut tasty::Universe) {
         self.rows.extend(u.take_profile());
-        self.counters.include(u.counters);
+        self.counters.include(u.profile.counters);
     }
 
     /// The time spent in `stage`.

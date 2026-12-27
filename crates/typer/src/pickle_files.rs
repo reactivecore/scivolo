@@ -16,7 +16,9 @@ impl<S> Units<S> {
             return;
         }
         let sources = std::mem::take(&mut typer.files.sources);
+        let outer = typer.u.profile_at(tasty::Place::of("pickling"));
         self.pickle_sources(typer, &sources, files, out);
+        typer.u.profile_at(outer);
         typer.files.sources = sources;
     }
 

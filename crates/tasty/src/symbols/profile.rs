@@ -45,9 +45,16 @@ impl Counters {
     }
 }
 
+/// The counters of a run and, once `start_profile` was called, the self time of its places.
+#[derive(Default)]
+pub struct Profile {
+    pub counters: Counters,
+    spans: Option<Box<Spans>>,
+}
+
 /// The self time of each place: the time from entering it until another place is entered, so
 /// that the times of all places add up to the time profiled.
-pub struct Profile {
+struct Spans {
     at: Place,
     since: Instant,
     spent: FxHashMap<Place, Duration>,
@@ -66,21 +73,22 @@ pub struct ProfileRow {
 }
 
 impl Universe {
-    /// Starts charging the time of the run to places, from `Place::default()` on.
-    pub fn start_profile(&mut self) {
+    /// Starts charging the time of the run to places if `on`, from `Place::default()` on.
+    pub fn start_profile(&mut self, on: bool) {
         let (spent, sizes) = Default::default();
-        self.profile = Some(Box::new(Profile { at: Place::default(), since: Instant::now(), spent, sizes }));
+        let spans = || Box::new(Spans { at: Place::default(), since: Instant::now(), spent, sizes });
+        self.profile.spans = on.then(spans);
     }
 
     /// Whether `start_profile` was called and `take_profile` not yet.
     pub fn profiles(&self) -> bool {
-        self.profile.is_some()
+        self.profile.spans.is_some()
     }
 
     /// Charges the time since the last entry to the place entered then and enters `place`; gives
     /// the place left, to enter again afterwards. Does nothing without a profile.
     pub fn profile_at(&mut self, place: Place) -> Place {
-        let Some(p) = &mut self.profile else { return place };
+        let Some(p) = &mut self.profile.spans else { return place };
         let now = Instant::now();
         *p.spent.entry(p.at).or_default() += now - p.since;
         p.since = now;
@@ -90,12 +98,12 @@ impl Universe {
     /// Enters, as `profile_at`, the phase in progress working in `file` on the class that `sym`
     /// is or lies in, `bytes` the length of that class's source if `sym` is the class.
     pub fn profile_within(&mut self, file: usize, sym: SymbolId, bytes: Option<u32>) -> Place {
-        let Some(phase) = self.profile.as_ref().map(|p| p.at.phase) else { return Place::default() };
+        let Some(phase) = self.profile.spans.as_ref().map(|p| p.at.phase) else { return Place::default() };
         let mut class = Some(sym);
         while let Some(c) = class.filter(|&c| !self.is_class(c)) {
             class = self.symbol(c).owner;
         }
-        if let Some((p, bytes)) = self.profile.as_mut().zip(bytes) {
+        if let Some((p, bytes)) = self.profile.spans.as_mut().zip(bytes) {
             p.sizes.insert(sym, bytes);
         }
         self.profile_at(Place { phase, file: Some(file as u32), class })
@@ -104,7 +112,7 @@ impl Universe {
     /// Ends the profile and gives its rows, ordered by phase, file and class.
     pub fn take_profile(&mut self) -> Vec<ProfileRow> {
         self.profile_at(Place::default());
-        let Some(p) = self.profile.take() else { return Vec::new() };
+        let Some(p) = self.profile.spans.take() else { return Vec::new() };
         let row = |(at, spent): (&Place, &Duration)| ProfileRow {
             phase: at.phase,
             file: at.file,

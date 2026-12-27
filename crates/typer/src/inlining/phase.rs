@@ -27,7 +27,9 @@ impl Inlining<'_> {
     /// its package clauses whose calls do not expand, the first refusal first, a refused macro
     /// expansion's with the macro's reason.
     pub fn run_all(&mut self, root: TNodeId) -> Vec<Recorded> {
+        let outer = self.u.profile_at(tasty::Place::of("inlining"));
         let first = self.run(root).err();
+        self.u.profile_at(outer);
         let mut all = std::mem::take(&mut self.refusals);
         if let Some(e) = first.filter(|e| !all.contains(e)) {
             all.insert(0, e);

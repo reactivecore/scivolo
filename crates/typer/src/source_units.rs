@@ -60,6 +60,7 @@ impl<S: SyntheticMembers> Units<S> {
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
         let start = Started::now();
+        u.profile_at(Place::of("index"));
         let file_roots: Vec<Vec<NodeId>> = units
             .iter()
             .map(|unit| match *ast.tree(unit.root) {

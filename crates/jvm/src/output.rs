@@ -3,8 +3,11 @@
 use jvmgen::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
+use typer::timings::Timings;
+use typer::timings_json::FileSize;
 
 /// Writes `entries` into the jar or directory `out`, the jar's manifest naming `main_class`, the
 /// files of a directory on `threads` threads (`jvmgen::files::write`).
@@ -51,6 +54,23 @@ pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warn
             nicify(c2)
         ));
     }
+}
+
+/// Writes the timings of the run of `sources` that took `total` to `path` as JSON
+/// (`Timings::json`).
+pub fn write_timings(
+    path: &Path,
+    timings: &Timings,
+    total: Duration,
+    sources: &[SourceFile],
+) -> Result<(), String> {
+    let size = |s: &SourceFile| FileSize {
+        name: s.name.clone(),
+        lines: s.text.lines().count(),
+        bytes: s.text.len(),
+    };
+    let sizes: Vec<FileSize> = sources.iter().map(size).collect();
+    std::fs::write(path, timings.json(total, &sizes)).map_err(|e| format!("writing {path:?}: {e}"))
 }
 
 #[cfg(test)]

@@ -19,7 +19,7 @@ impl Inlining<'_> {
         owner: SymbolId,
     ) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
-        self.u.counters.inline_expansions += 1;
+        self.u.profile.counters.inline_expansions += 1;
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
         let made_from = self.tpd.len();
