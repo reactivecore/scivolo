@@ -54,7 +54,7 @@ impl Host {
     /// The base classes both sides of union `t` share, in the order of its left side's.
     fn or_base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         let t = self.reflect().without_proxies(t);
-        let Type::Or(a, b, _) = *self.u.ty(t) else { return Ok(self.reflect().base_classes(t)?) };
+        let Type::Or(a, b, _) = *self.u.ty(t) else { return self.reflect().base_classes(t) };
         let right = self.or_base_classes(b)?;
         Ok(self.or_base_classes(a)?.into_iter().filter(|c| right.contains(c)).collect())
     }
