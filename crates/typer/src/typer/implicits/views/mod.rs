@@ -7,6 +7,7 @@ mod call_arg_views;
 mod call_views;
 mod closed_targets;
 mod conversions;
+mod deepened;
 mod extension_containers;
 mod extension_or_view;
 mod extension_views;
@@ -134,11 +135,9 @@ impl<'a> ViewSearch<'a> {
                 })?;
                 widened.retain(|c| !found.contains(c));
             }
-            let ambiguous =
-                |t: &mut Typer, f: &[Candidate]| f.len() > 1 && most_specific(t, f, ctx).is_none();
             found = match goal {
-                Goal::Call(name, proto) if ambiguous(t, &found) => self.applying(t, found, name, proto),
                 Goal::Applied(name, proto) if !found.is_empty() => self.applying_to(t, found, name, proto),
+                _ if self.is_ambiguous(t, &found) => self.deepened(t, found),
                 _ => found,
             };
             if goal.member().is_some() {
