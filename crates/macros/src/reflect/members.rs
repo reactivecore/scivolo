@@ -159,11 +159,9 @@ impl Host {
     }
 
     /// The span of the name in the definition of `s` in the unit's trees (dotty's `nameSpan`).
-    fn def_name_span(&self, s: SymbolId) -> Option<syntax::ast::Span> {
-        let def = (0..self.tpd.len()).map(typer::tpd::TNodeId::new).find(|&t| {
-            self.tpd.sym(t) == Some(s)
-                && matches!(self.tpd.tree(t), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. })
-        })?;
+    fn def_name_span(&mut self, s: SymbolId) -> Option<syntax::ast::Span> {
+        let definitions = self.tpd.definitions(s);
+        let def = definitions.into_iter().find(|&t| !matches!(self.tpd.tree(t), T::Bind { .. }))?;
         let span = self.tpd.span(def);
         let name = self.u.symbol(s).name.trim_end_matches('$').len() as u32;
         span.exists().then(|| syntax::ast::Span::new(span.point(), span.point() + name, span.point()))

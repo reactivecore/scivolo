@@ -6,6 +6,7 @@ mod attachments;
 mod build;
 mod children;
 mod context_params;
+mod definitions;
 mod envelope;
 mod format_views;
 mod held_annotations;
@@ -91,6 +92,7 @@ pub struct Tpd {
     source_annotations: FxHashMap<(Offset, Offset, TypeId), tasty::AnnotationTree>,
     /// How many trees of `spanless_type_tree` wait for a span.
     spanless: usize,
+    definitions: definitions::Definitions,
 }
 
 /// What an anonymous class the typer made for a mirror becomes (dotty's
@@ -124,6 +126,7 @@ impl Tpd {
     }
 
     pub fn get_mut(&mut self, id: TNodeId) -> &mut Node {
+        self.definitions.note_change(id);
         &mut self.nodes[id.index()]
     }
 

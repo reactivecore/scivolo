@@ -113,9 +113,5 @@ impl Host {
 
 /// The UTF-16 units of `f` before byte offset `offset`.
 fn utf16(f: &SourceFile, offset: Offset) -> i32 {
-    let (text, past) = match f.text.get(..offset as usize) {
-        Some(text) => (text, 0),
-        None => (f.text.as_str(), offset.saturating_sub(f.len())),
-    };
-    (text.encode_utf16().count() as u32 + past) as i32
+    f.utf16_units(offset) as i32
 }
