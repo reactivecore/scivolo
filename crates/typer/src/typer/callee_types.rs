@@ -15,9 +15,9 @@ impl Typer<'_> {
     /// parameter an argument once and none in `f`, and the body to type (dotty's `calleeType`):
     /// those `f`, a path to a single method, declares if they are fully defined or `f` is typed
     /// already (dotty's `TypedSplice`), else those of `f` typed ahead (`typed_callee_params`), as
-    /// of the generic `g` of `g(_)`; `None` if neither has any. A qualifier of `f` is typed in
-    /// `ctx` and spliced. For the contextual `(using x1, …, xN) => f`, see
-    /// `contextual_callee_types`.
+    /// of the generic `g` of `g(_)`; `None` if neither has any, and for an infix `a op x`. A
+    /// qualifier of `f` is typed in `ctx` and spliced. The contextual `(using x1, …, xN) => f`
+    /// takes them from `contextual_callee_types`.
     pub fn callee_params(&mut self, params: &[NodeId], body: NodeId, ctx: Ctx) -> Option<CalleeParams> {
         if let Some((types, body)) = self.contextual_callee_types(params, body, ctx) {
             return Some(CalleeParams { types, body });
@@ -27,6 +27,9 @@ impl Typer<'_> {
             app = t;
         }
         let Tree::Apply { fun, .. } = *self.ast.tree(app) else { return None };
+        if self.ast.attrs(app).contains(Attrs::WAS_TYPED_INFIX) {
+            return None;
+        }
         let positions = self.param_positions(params, app)?;
 
         if let Some(types) = self.declared_param_types(app, &positions, ctx) {

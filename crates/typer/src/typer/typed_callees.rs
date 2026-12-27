@@ -33,7 +33,7 @@ impl Typer<'_> {
         positions: &[usize],
         ctx: Ctx,
     ) -> Option<CalleeParams> {
-        let Tree::Apply { fun, args } = *self.ast.tree(app) else { return None };
+        let Tree::Apply { args, .. } = *self.ast.tree(app) else { return None };
         let (types, callee) = self.tried(|t| {
             let callee = t.callee_of_unknown(app, ctx)?;
             let info = t.method_info(t.tpd.tpe(callee)).unwrap_or(t.tpd.tpe(callee));
@@ -42,7 +42,6 @@ impl Typer<'_> {
         })?;
 
         let spliced = self.spliced(callee);
-        self.ast.with_span(spliced, self.ast.span(fun));
         self.splice_owners.insert(spliced, ctx.owner);
         let body = self.ast.copy_node(app);
         self.ast.get_mut(body).tree = Tree::Apply { fun: spliced, args };

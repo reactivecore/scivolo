@@ -105,6 +105,8 @@ fn function_parameters_without_a_type() {
         ("def f: (Int => Int) | (Int => String) = x => ???\n", &[(81, "x =>")]),
         ("trait F { def apply(a: Int)(using Int): Int }\nval f: F = a => 1\n", &[(81, "a =>")]),
         ("val f = { case 1 => 2 }\n", &[(81, "case")]),
+        ("val f = x => \"\" + x\n", &[(81, "x =>")]),
+        ("val f: (Int => String) | (String => Int) | Null = x => \"\" + x\n", &[(81, "x =>")]),
         ("val f: Int => Int = (x, y) => x\n", &[(86, "=> x\n")]),
         ("val f = List((1, 2)).map((x, y, z) => x)\n", &[(86, "=> x)")]),
         ("val f: (a: Int, b: Int) => Int = x => 1\n", &[(86, "=> 1")]),
