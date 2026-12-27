@@ -6,6 +6,21 @@ class S(val i: Int):
 trait Self { self: B => def in() = println("self " + T.m[this.type]) }
 class P[A](val x: A) { type In = A; val y = 1; def head: A = x }
 
+trait Keyed { type K; type E <: Int }
+trait Keys extends Keyed { type K = Int; type Z }
+type Refined = Keyed { def zz: Int }
+type RefinedMember = Keyed { type K = Int }
+type RefinedBoth = (Keys & Product) { type K = Int }
+trait Api:
+  def a[U](u: U): U
+  def b[U <: A](u: U, us: List[U]): Option[U]
+  def c[U <: A, V <: U](v: V): V
+  def d[F[_]](f: F[Int]): F[String]
+  def e[F[X] <: Seq[X], V](f: F[V], v: V): V
+  def f(x: String): x.type
+  def g[U <: Comparable[U]](u: U): U & A
+  def h[U <: A](u: U | Null): U | A
+
 object Ids:
   opaque type Id = Int
   opaque type U = Id | String
@@ -65,6 +80,10 @@ object Use:
     println("lambda " + T.m[[X] =>> List[X]])
     println("lambda Map " + T.m[[X] =>> Map[Int, X]])
     println("lambda param " + T.m[[X <: A] =>> X])
+    println("lambda params " + T.m[[X <: A, Y <: X] =>> X | Y])
+    println("lambda param | Null " + T.m[[X] =>> X | Null])
+    println("lambda applied param " + T.m[[F[_]] =>> F[Int]])
+    println("lambda bounded applied param " + T.m[[F[X] <: Seq[X]] =>> F[Int]])
     println("M " + T.m[M[Int]])
     println("poly " + T.m[[X] => X => X])
     println("dependent " + T.m[(x: Int) => x.type])
@@ -74,3 +93,7 @@ object Use:
     println("out N " + T.members[Ids.N])
     println("out AN " + T.members[Ids.AN])
     println("out w " + T.members[Ids.w.type])
+    println(T.signatures[Api])
+    println("Refined " + T.typeMembers[Refined])
+    println("RefinedMember " + T.typeMembers[RefinedMember])
+    println("RefinedBoth " + T.typeMembers[RefinedBoth])

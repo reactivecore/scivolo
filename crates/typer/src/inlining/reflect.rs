@@ -3,6 +3,7 @@
 //! The members of `quotes.reflect` macros may use, over the typer's trees, types and symbols
 //! (dotty's `QuotesImpl.reflect`).
 
+use super::reflect_type_shapes::Lambdas;
 use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd};
 use crate::typer::Refusal;
@@ -55,9 +56,8 @@ impl Reflect<'_> {
     /// alias's or opaque type's own, a package's class for the reference to a package; of other
     /// proxies that of the type they stand for: a singleton's type (`Int` for `1`, a class's self
     /// type for its `this`), a refinement's parent, a type lambda's result and its parameter's
-    /// bound, a match type's bound; none for other types.
-    pub fn type_symbol(&mut self, mut t: TypeId) -> Option<SymbolId> {
-        let mut lambdas = Vec::new();
+    /// bound, a match type's bound; none for other types. `lambdas` are the lambda types around `t`.
+    pub fn type_symbol(&mut self, mut t: TypeId, mut lambdas: Lambdas) -> Option<SymbolId> {
         for _ in 0..tasty::MAX_STEPS {
             if let Some(bounds) = self.lambda_param_bounds(t, &lambdas) {
                 t = bounds;

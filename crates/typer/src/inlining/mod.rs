@@ -105,6 +105,7 @@ pub use purity::Purity;
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
+pub use reflect_type_shapes::Lambdas;
 pub use spliced_types::SplicedQuote;
 pub use unsupported::Unsupported;
 

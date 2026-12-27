@@ -74,7 +74,13 @@ impl Reflect<'_> {
             | Type::NoPrefix
             | NO_TYPE
             | Type::Wildcard(None) => Shape::None,
-            Type::Applied(tycon, _) => self.reference_shape(t, tycon)?,
+            Type::Applied(tycon, _) => match self.lambda_param_bounds(tycon, lambdas) {
+                Some(bounds) => {
+                    let upper = self.u.bounds(bounds).map_or(bounds, |(_, hi)| hi);
+                    Shape::Under(self.applied_as(t, upper))
+                }
+                None => self.reference_shape(t, tycon)?,
+            },
             Type::Sym(..) | Type::TypeRef(..) => self.reference_shape(t, t)?,
             _ => Shape::Under(self.u.widen_once(t).ok_or(UNRESOLVED)?),
         })
@@ -120,11 +126,17 @@ impl Reflect<'_> {
         } else {
             self.u.opaque_underlying(s, prefix)?
         };
+        Some(self.applied_as(t, unapplied))
+    }
+
+    /// Applies `tycon` to the type arguments of `t`; `tycon` itself if `t` has none or `tycon`
+    /// takes none, as `Any` above `F[_]` (dotty's `applyIfParameterized`).
+    fn applied_as(&mut self, t: TypeId, tycon: TypeId) -> TypeId {
         let args = self.type_args(t);
-        if args.is_empty() {
-            return Some(unapplied);
+        if args.is_empty() || matches!(self.u.sym_of(tycon), Some(s) if s == self.u.defn().any) {
+            return tycon;
         }
-        let applied = self.u.intern_applied(unapplied, &args);
-        Some(self.u.beta_reduced(applied))
+        let applied = self.u.intern_applied(tycon, &args);
+        self.u.beta_reduced(applied)
     }
 }

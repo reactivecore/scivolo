@@ -18,17 +18,18 @@ impl Reflect<'_> {
     /// inside its scope or through the `this` of its owner as its right-hand side (`Int` for `Id`
     /// in `object O { opaque type Id = Int }`), elsewhere as its upper bound; of an intersection
     /// the class deriving from the other's, `None` for unrelated ones; of a union that of its join
-    /// (`Matchable` for `Int | String`). `None` for method types. Refuses unresolved types and
-    /// unions whose join is not known.
-    pub fn class_symbol(&mut self, t: TypeId) -> Result<Option<SymbolId>, Refusal> {
-        self.class_within(t, &mut Vec::new(), tasty::MAX_STEPS)
+    /// (`Matchable` for `Int | String`). `None` for method types. A reference to a parameter of one
+    /// of `lambdas`, the lambda types around `t`, is of the class of its bound or type. Refuses
+    /// unresolved types and unions whose join is not known.
+    pub fn class_symbol(&mut self, t: TypeId, mut lambdas: Lambdas) -> Result<Option<SymbolId>, Refusal> {
+        self.class_within(t, &mut lambdas, tasty::MAX_STEPS)
     }
 
     /// `TypeRepr.baseClasses` (dotty's `Type.baseClasses`): the linearization of the class `t`
     /// stands for as `class_symbol` finds it; of an intersection its right side's classes not in
     /// its left side's first, of a union those of both sides. Refuses unresolved types.
-    pub fn base_classes(&mut self, t: TypeId) -> Result<Vec<SymbolId>, Refusal> {
-        self.bases_within(t, &mut Vec::new(), tasty::MAX_STEPS)
+    pub fn base_classes(&mut self, t: TypeId, mut lambdas: Lambdas) -> Result<Vec<SymbolId>, Refusal> {
+        self.bases_within(t, &mut lambdas, tasty::MAX_STEPS)
     }
 
     /// Finds the class whose members are all those of `t`: that of `class_symbol`, `None` where a
@@ -81,11 +82,28 @@ impl Reflect<'_> {
                 if self.class_within(r, lambdas, steps)? == nothing {
                     return Ok(left);
                 }
-                let join = self.u.join(t).filter(|&j| j != t);
+                let bounded = self.without_params(t, lambdas);
+                let join = self.u.join(bounded).filter(|&j| j != bounded);
                 let join =
                     join.ok_or(Refusal::gap("TypeRepr.classSymbol of a union without a known join"))?;
                 self.class_within(join, lambdas, steps)
             }
+        }
+    }
+
+    /// Forms union `t` with the parameters of `lambdas` in it replaced by their upper bounds, as
+    /// `Any | Null` for `X | Null` in `[X] =>> X | Null`.
+    fn without_params(&mut self, t: TypeId, lambdas: &Lambdas) -> TypeId {
+        if let Type::Or(l, r, soft) = *self.u.ty(t) {
+            let (l, r) = (self.without_params(l, lambdas), self.without_params(r, lambdas));
+            return self.u.intern_type(Type::Or(l, r, soft));
+        }
+        match self.lambda_param_bounds(t, lambdas) {
+            Some(bounds) => {
+                let upper = self.u.bounds(bounds).map_or(bounds, |(_, hi)| hi);
+                self.without_params(upper, lambdas)
+            }
+            None => t,
         }
     }
 
