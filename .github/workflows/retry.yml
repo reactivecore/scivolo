@@ -1,0 +1,32 @@
+name: Retry
+
+# Waits for the end of a run and, if it failed, restarts its failed jobs and the jobs that need
+# them; a cancelled run stays cancelled. Started by Distribution.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Id of the run
+        required: true
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ inputs.run }}
+    steps:
+      - name: Wait for the end of the run
+        run: |
+          until [ "$(gh run view "$RUN" --json status --jq .status)" = completed ]; do sleep 10; done
+
+      - name: Restart its failed jobs
+        run: |
+          conclusion=$(gh run view "$RUN" --json conclusion --jq .conclusion)
+          echo "conclusion: $conclusion"
+          if [ "$conclusion" = failure ]; then gh run rerun "$RUN" --failed; fi
