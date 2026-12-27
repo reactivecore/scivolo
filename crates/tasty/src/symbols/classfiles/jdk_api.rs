@@ -110,8 +110,9 @@ impl Universe {
 
     /// Determines the declarations of class `c` as looking each up by name gives them: those of
     /// its JDK class file in place of the library's the JDK lacks (`Annotation.annotationType`,
-    /// javalib's of another type), without those newer than the Java release given; all of the JDK's entered if `c` takes the class file's parents
-    /// (`Enum.describeConstable` of the JDK's `Constable`).
+    /// javalib's of another type), without those newer than the Java release given; all of the JDK's
+    /// entered if `c` takes the class file's parents (`Enum.describeConstable` of the JDK's
+    /// `Constable`).
     pub fn jdk_viewed_decls(&mut self, c: SymbolId) -> Vec<SymbolId> {
         if self.is_jdk_parented(c) {
             self.enter_jdk_members(c);

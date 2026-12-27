@@ -1,5 +1,6 @@
 //! What the compile drivers share: reading sources and options, and printing a run's outcome.
 
+use crate::arguments::without_strays;
 use crate::directives::Directives;
 use crate::{FileRefusal, Isolated, Options, Refusal};
 use classfile::Jdk;
@@ -60,14 +61,9 @@ pub fn checked_options(options: &[&str]) -> Result<Options, String> {
 /// (`zinc`), leaves out the arguments that are neither an option nor the value of one
 /// (`Yimplicit-to-given`): dotty takes them for source files, and its bridge to Zinc ignores those.
 pub fn checked_options_of_build(options: &[&str], zinc: bool) -> Result<Options, String> {
-    let mut options = options.to_vec();
-    loop {
-        let refused = match Options::checked(&options) {
-            Ok(checked) => return Ok(checked),
-            Err(refused) => refused,
-        };
-        let stray = options.iter().rposition(|o| zinc && *o == refused && !o.starts_with('-'));
-        options.remove(stray.ok_or_else(|| refused_option(&refused))?);
+    match zinc {
+        true => checked_options(&without_strays(options)),
+        false => checked_options(options),
     }
 }
 

@@ -11,7 +11,6 @@ use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::config::Features;
-use tasty::tags::FINAL;
 use tasty::{NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -179,7 +178,7 @@ impl Typer<'_> {
         let class = self.u.class_symbol(base)?;
         let b = self.u.defn();
         let top = class == b.any || Some(class) == b.any_val;
-        (self.u.symbol(class).kind == tasty::Kind::Class && !self.u.symbol(class).flags.has(FINAL) && !top)
+        (self.u.symbol(class).kind == tasty::Kind::Class && !self.u.is_class_final_as_in_jdk(class) && !top)
             .then_some(pt)
     }
 }

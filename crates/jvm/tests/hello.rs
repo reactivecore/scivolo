@@ -2949,6 +2949,15 @@ fn classes_final_in_javalib_only_are_extended() {
     runs_on_the_jvm("jdkfinality", "jdkfinality");
 }
 
+/// The type a pattern binds below `AccessControlException`, final in javalib only, is not that class.
+#[test]
+fn types_bound_below_a_class_final_in_javalib_only_stay_abstract() {
+    let code = "import java.security.AccessControlException as E\n\
+                class Cell[T](var value: T)\ncase class Box[T <: E](cell: Cell[T])\n\
+                def put(b: Any): Unit = b match\n  case Box(cell) => cell.value = new E(\"base\")\n  case _ =>\n";
+    refuses("finalinjavalibbound", code, "5:33: Found");
+}
+
 /// Classes final in the JDK only (`Character`) or in both are not extended.
 #[test]
 fn classes_final_in_the_jdk_are_not_extended() {

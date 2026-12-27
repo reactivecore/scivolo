@@ -142,5 +142,5 @@ fn refinement_is_invariant(t: &mut Typer, pat: TypeId) -> bool {
     if matches!(t.u.ty(pat), Type::And(..) | Type::Or(..)) {
         return false;
     }
-    class_of(t, pat).is_some_and(|c| t.u.symbol(c).is_final() || t.u.symbol(c).is_case())
+    class_of(t, pat).is_some_and(|c| t.u.is_class_final_as_in_jdk(c) || t.u.symbol(c).is_case())
 }

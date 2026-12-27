@@ -12,7 +12,7 @@ use super::override_kinds::{
 use super::{OverrideChecks, overridable};
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
-use tasty::tags::{EXTENSION, FINAL, INLINE};
+use tasty::tags::{EXTENSION, INLINE};
 use tasty::{Kind, SymbolId};
 
 impl OverrideChecks {
@@ -167,7 +167,8 @@ fn check_inline_params(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
 /// Whether abstract member `d` overrides concrete member `m` in a way the subset leaves out: `m` is
 /// of a final class or a value, or one of them is an extension method.
 fn overrides_only_concretely(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> bool {
+    let owner = t.u.symbol(m).owner;
+    let final_owner = owner.is_some_and(|o| t.u.is_class_final_as_in_jdk(o) || t.u.is_module_class(o));
     let (sd, sm) = (t.u.symbol(d), t.u.symbol(m));
-    let final_owner = sm.owner.is_some_and(|o| t.u.symbol(o).flags.has(FINAL) || t.u.is_module_class(o));
     final_owner || sm.kind != Kind::Def || sd.flags.has(EXTENSION) != sm.flags.has(EXTENSION)
 }

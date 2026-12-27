@@ -1,6 +1,7 @@
 //! Lowering typed trees to NIR: ports of dotty's post-typer phases and of Scala Native's NIR
 //! generation (ADRs 0010 and 0011).
 
+mod arguments;
 mod attributed;
 pub mod backend;
 mod codegen;

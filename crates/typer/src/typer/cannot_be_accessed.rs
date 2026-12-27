@@ -9,7 +9,7 @@ use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::{NodeId, TName};
 use syntax::diag::Message;
-use tasty::tags::{FINAL, PRIVATE, PROTECTED};
+use tasty::tags::{PRIVATE, PROTECTED};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// How dotty shows the class of the top-level definitions of the empty package.
@@ -125,7 +125,7 @@ impl Typer<'_> {
         let Some(owner) = self.enclosing_sub_class(sym, ctx).or(self.u.symbol(sym).owner) else {
             return String::new();
         };
-        let is_final = self.u.is_module_class(owner) || self.u.symbol(owner).flags.has(FINAL);
+        let is_final = self.u.is_module_class(owner) || self.u.is_class_final_as_in_jdk(owner);
         let location = match (protected, within) {
             (true, Some(w)) if w != owner && is_final => self.shown_located(w),
             (true, Some(w)) if w != owner => {

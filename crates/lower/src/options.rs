@@ -1,3 +1,4 @@
+use crate::arguments::{last_valued, with_joined_values};
 use crate::dotty_options::is_unknown;
 use crate::reporting::Reporting;
 use crate::wconf::WConf;
@@ -55,6 +56,9 @@ const JAVA_OUTPUT_VERSION: &[&str] = &["-java-output-version", "-release", "--re
 /// The Java releases dotty's `-java-output-version` accepts, at most the JDK's own.
 const JAVA_OUTPUT_VERSIONS: std::ops::RangeInclusive<u16> = 17..=26;
 
+/// Dotty's option that adds to what `-rewrite` changes in the sources, without it no effect.
+const IMPLICIT_TO_GIVEN: &str = "-Yimplicit-to-given";
+
 /// The language features whose checks the frontend lacks: safe mode's references to definitions
 /// tagged `@rejectSafe` (dotty's `SafeRefs`).
 const UNCHECKED_FEATURES: [&str; 1] = ["experimental.safe"];
@@ -73,7 +77,8 @@ impl Options {
     /// not know; else the first option the frontend does not implement.
     pub fn checked(options: &[&str]) -> Result<Options, String> {
         let option_warnings = option_warnings(options);
-        let options: Vec<&str> = options.iter().copied().filter(|o| !is_unknown(o)).collect();
+        let joined = with_joined_values(options);
+        let options: Vec<&str> = joined.iter().map(|o| &**o).filter(|o| !is_unknown(o)).collect();
         let threads = |n: &usize| (1..=MAX_BACKEND_PARALLELISM).contains(n);
         let (backend_parallelism, options) = last_valued(&options, BACKEND_PARALLELISM, threads)?;
         let release = |n: &u16| JAVA_OUTPUT_VERSIONS.contains(n);
@@ -87,7 +92,7 @@ impl Options {
             Ok(wconf) => (wconf, None),
             Err(warning) => (WConf::default(), Some(warning)),
         };
-        let werror = options.iter().any(|o| FATAL_WARNINGS.contains(o));
+        let werror = options.iter().any(|o| FATAL_WARNINGS.contains(&o.strip_suffix(":true").unwrap_or(o)));
         let macros = macros::Settings::from_options(options);
         let rest: Vec<&str> = options
             .iter()
@@ -95,6 +100,9 @@ impl Options {
             .filter(|o| !macros::Settings::reads(o) && (!no_code_effect(o) || Config::checked(&[o]).is_ok()))
             .collect();
         let config = Config::checked(&rest)?;
+        if config.rewrite && options.contains(&IMPLICIT_TO_GIVEN) {
+            return Err(format!("{IMPLICIT_TO_GIVEN} -rewrite"));
+        }
         Ok(Options {
             config,
             werror,
@@ -161,39 +169,13 @@ fn option_warnings(options: &[&str]) -> Vec<String> {
     options.iter().filter_map(warning).collect()
 }
 
-/// The number of the last option among `options` named one of `names`, and the others; refuses
-/// one without a number that `valid` accepts, which dotty rejects.
-fn last_valued<'a, T: std::str::FromStr>(
-    options: &[&'a str],
-    names: &[&str],
-    valid: impl Fn(&T) -> bool,
-) -> Result<(Option<T>, Vec<&'a str>), String> {
-    let (mut last, mut rest) = (None, Vec::new());
-    let mut args = options.iter().copied();
-    while let Some(arg) = args.next() {
-        let (name, colon_value) = arg.split_once(':').map_or((arg, None), |(n, v)| (n, Some(v)));
-        if !names.contains(&name) {
-            rest.push(arg);
-            continue;
-        }
-        let value = colon_value.or_else(|| args.next());
-        let n = value.and_then(|v| v.parse::<T>().ok()).filter(&valid);
-        let refused = || match colon_value {
-            None => format!("{arg} {}", value.unwrap_or_default()),
-            Some(_) => arg.to_owned(),
-        };
-        last = Some(n.ok_or_else(refused)?);
-    }
-    Ok((last, rest))
-}
-
 /// Whether option `o` cannot change the code of a program dotty compiles. `-Xignore-scala2-macros`
 /// changes a call of a Scala 2 macro from an error to one that throws; the typer refuses the call.
-/// `-Yimplicit-to-given` only adds to what `-rewrite` changes in the sources.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,
-        "-Werror"
+        IMPLICIT_TO_GIVEN
+            | "-Werror"
             | "-Xfatal-warnings"
             | "-deprecation"
             | "-feature"
@@ -207,7 +189,6 @@ fn no_code_effect(o: &str) -> bool {
             | "--explain-types"
             | "-explaintypes"
             | "-Ydebug"
-            | "-Yimplicit-to-given"
             | "-Xignore-scala2-macros"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
 }
@@ -219,7 +200,7 @@ mod tests {
 
     #[test]
     fn fatal_warnings() {
-        for o in ["-Werror", "-Xfatal-warnings"] {
+        for o in ["-Werror", "-Werror:true", "-Xfatal-warnings"] {
             assert!(Options::checked(&[o]).unwrap().werror, "{o}");
         }
         assert!(!Options::checked(&["-deprecation", "-Wconf:any:e"]).unwrap().werror);
@@ -243,7 +224,6 @@ mod tests {
             "-Xcheck-macros",
             "-opt",
             "-Ycheck:all",
-            "-rewrite",
             "-J-Xss8m",
             "-explain",
             "-explain-cyclic",
@@ -259,6 +239,13 @@ mod tests {
         assert!(!Options::checked(&options).unwrap().config.check_trees);
         let lints = Options::checked(&["-Wunused:all", "-Wnonunit-statement"]).unwrap().config.warnings.lints;
         assert!(lints.contains(syntax::config::Lints::NONUNIT_STATEMENT));
+    }
+
+    #[test]
+    fn refuses_to_rewrite_implicits() {
+        assert!(Options::checked(&["-rewrite"]).is_ok());
+        let refused = Options::checked(&["-rewrite", "-Yimplicit-to-given"]);
+        assert_eq!(refused.err().as_deref(), Some("-Yimplicit-to-given -rewrite"));
     }
 
     #[test]
@@ -354,6 +341,7 @@ mod tests {
         assert_eq!(refusal(&["-Werror", "-nowarn"], &warnings), None);
         assert_eq!(refusal(&["-Werror"], &warnings), Some(super::WERROR));
         assert_eq!(refusal(&["-Wconf:any:e"], &warnings), Some(super::WCONF_ERROR));
+        assert_eq!(refusal(&["-Wconf", "any:e"], &warnings), Some(super::WCONF_ERROR));
         assert_eq!(refusal(&["-Wconf:any:e", "-nowarn"], &warnings), Some(super::WCONF_ERROR));
         assert_eq!(refusal(&["-Werror", "-Wconf:any:s"], &warnings), None);
         assert_eq!(refusal(&["-Werror", "-Wconf:any:i"], &warnings), None);

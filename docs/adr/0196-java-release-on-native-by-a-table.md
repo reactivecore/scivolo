@@ -23,4 +23,4 @@ and Scala.js backends read a JDK (ADR 0106, 0107) and can take `lib/ct.sym` of r
 
 ## Consequences
 - Releases up to 26 are accepted whatever JDK is installed; dotty refuses one its JDK does not have.
-- API of a release after that of the newest JDK the table was made with (25) is not known as newer.
+- API of a release after that of the newest JDK the table was made with (27; releases up to 26) is not known as newer.
