@@ -32,6 +32,39 @@ object Only {
   implicit def materialize[T]: Only[T] = macro Impl.only[T]
 }
 
+case class Unclear[T](text: String)
+
+object Unclear {
+  implicit def one[T]: Unclear[T] = Unclear("one")
+  implicit def two[T]: Unclear[T] = Unclear("two")
+}
+
+case class Needy[T](text: String)
+
+trait LowNeedy {
+  implicit def fallback[T]: Needy[T] = Needy("fallback")
+}
+
+object Needy extends LowNeedy {
+  implicit def materialize[T](implicit u: Unclear[T]): Needy[T] = macro Impl.needy[T]
+}
+
+class Source
+
+class Target(val text: String)
+
+object NeedyViews {
+  implicit def toTarget(s: Source)(implicit u: Unclear[Int]): Target = macro Impl.target
+}
+
+object LowViews {
+  implicit def plainTarget(s: Source): Target = new Target("fallback")
+}
+
+object Extract {
+  def unapply(i: Int): Option[Int] = macro Impl.extract
+}
+
 class Meters(val n: Int)
 
 object Views {
@@ -64,6 +97,12 @@ object Impl {
   def nat(c: Context)(i: c.Tree): c.Tree = { import c.universe._; q"new _root_.implicitmacros.Nat($i)" }
   def show[T](c: Context): c.Tree = { import c.universe._; q"""_root_.implicitmacros.Show("macro")""" }
   def only[T](c: Context): c.Tree = { import c.universe._; q"""_root_.implicitmacros.Only("macro")""" }
+  def needy[T](c: Context)(u: c.Tree): c.Tree = { import c.universe._; q"""_root_.implicitmacros.Needy("macro")""" }
+  def target(c: Context)(s: c.Tree)(u: c.Tree): c.Tree = {
+    import c.universe._
+    q"""new _root_.implicitmacros.Target("macro")"""
+  }
+  def extract(c: Context)(i: c.Tree): c.Tree = { import c.universe._; q"_root_.scala.Some($i)" }
   def meters(c: Context)(i: c.Tree): c.Tree = { import c.universe._; q"new _root_.implicitmacros.Meters($i)" }
   def function(c: Context): c.Tree = {
     import c.universe._

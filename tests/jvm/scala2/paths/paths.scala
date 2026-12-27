@@ -15,5 +15,8 @@ object PathTypes {
     println(pair.showFirst(pair.first))
     println(pair.right.show(pair.second))
     println(Lib.two(pair)(pair.first))
+
+    val hub = new Hub
+    println(hub.node.count + hub.node.counts(0) + hub.node.add(_ + 1))
   }
 }

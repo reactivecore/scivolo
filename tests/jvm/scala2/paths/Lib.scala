@@ -47,6 +47,22 @@ package paths {
     def take(x: cell.T): String = cell.show(x)
   }
 
+  trait Linked[X]
+
+  class Node(val hub: Hub) extends Linked[Hub] {
+    def count: hub.Count = 3
+    def counts: hub.Counts = Array(4)
+    def add(g: hub.Step): Int = g(5)
+  }
+
+  /** Read before `Node`, which its parent refers to, has read `Hub`'s aliases. */
+  class Hub extends Linked[Node] {
+    type Count = Int
+    type Counts = Array[Int]
+    type Step = Int => Int
+    def node: Node = new Node(this)
+  }
+
   object Lib {
     implicit def intCase(i: Int): cases.Case[Int] = new cases.Case(i)
     def viaAlias(c: cases.IntCase): Int = c.value

@@ -8,7 +8,7 @@ use super::super::defn::{IMMUTABLE_SEQ, PSEUDO_UNION, REPEATED_ANNOT};
 use super::super::{Kind, SymbolId, Universe};
 use super::classes::is_inner;
 use super::format::*;
-use super::paths::path_is_read;
+use super::paths::{is_read, path_is_read};
 use super::{Sym, Unpickler};
 use crate::tags::{MUTABLE, OBJECT};
 use crate::types::{Type, TypeId};
@@ -120,9 +120,10 @@ impl Unpickler {
     }
 
     /// Builds the reference to class, type member or type parameter `s` selected from prefix
-    /// `this`, applied to `args`; an alias is followed, but one selected from a value whose type is
-    /// not read yet. Refuses a class that is no inner one selected from a value parameter, a
-    /// class applied to a wrong number of arguments and a wildcard argument of an alias not followed.
+    /// `this`, applied to `args`; an alias is followed, but not before it and the values it is
+    /// selected from have their types. Refuses a class that is no inner one selected from a value
+    /// parameter, a class applied to a wrong number of arguments and a wildcard argument of an
+    /// alias not followed.
     fn applied_ref(
         &mut self,
         u: &mut Universe,
@@ -138,7 +139,7 @@ impl Unpickler {
         let tycon = u.types.intern(Type::Sym(prefix, s));
         let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, args) };
         if u.symbol(s).kind == Kind::Type {
-            let read = this.is_none_or(|p| path_is_read(u, p));
+            let read = is_read(u, s) && this.is_none_or(|p| path_is_read(u, p));
             return match args.iter().any(|&a| u.bounds(a).is_some()) {
                 true if !read => Err("a path-dependent type".into()),
                 true => self.wildcard_alias(u, tycon, args),

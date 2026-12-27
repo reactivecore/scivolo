@@ -27,6 +27,9 @@ class Methods[C, D <: Base] {
     v.asInstanceOf[Universal[V] with V]
   def boundedByParameter[V, W <: V](w: W): V with W = w
   def two[V, W](v: V): V with W = v.asInstanceOf[V with W]
+  def twoOfOneBound[V <: Base, W <: Base, X <: Plain with W](v: V): V with X = v.asInstanceOf[V with X]
+  def higherKinded[F[_], V](v: F[V]): F[V] with Plain = v.asInstanceOf[F[V] with Plain]
+  def higherKindedBounded[F[_] <: Base, V](v: F[V]): Plain with F[V] = v.asInstanceOf[Plain with F[V]]
   def ofClass(c: C): C with Plain = c.asInstanceOf[C with Plain]
   def ofClassBounded(d: D): Plain with D = d.asInstanceOf[Plain with D]
   def argument[V](v: V with Plain): String = v.getClass.getSimpleName

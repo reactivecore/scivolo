@@ -220,7 +220,8 @@ fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
 /// macros.scala and implicitmacros/calls.scala call Scala 2 macros, implicitmacros/missing.scala
 /// and view.scala have only a macro as implicit, overriding.scala overrides one and
 /// paths/mixed.scala mixes the type members of two values, which dotty rejects too;
-/// implicitmacros/ignoredimplicit.scala finds an implicit macro under `-Xignore-scala2-macros`; and
+/// implicitmacros/needyview.scala needs a macro view whose implicit argument is ambiguous, which
+/// dotty rejects too; implicitmacros/ignoredimplicit.scala finds an implicit macro under `-Xignore-scala2-macros`; and
 /// guard.scala and value.scala call a method and a value class's extension method whose erasure
 /// its class file lacks (`just scala2-fixture` swaps the objects' class files).
 #[test]
@@ -246,6 +247,8 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         ("implicitmacros/calls", "calls.scala:6:12: Scala 2 macro cannot be used in Dotty."),
         ("implicitmacros/calls", "calls.scala:7:12: Scala 2 macro cannot be used in Dotty."),
         ("implicitmacros/calls", "calls.scala:8:24: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/calls", "calls.scala:10:19: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/needyview", "the candidates are ambiguous"),
         (
             "implicitmacros/missing",
             "missing.scala:4:65: No given instance of type implicitmacros.Only[Int] was found",
@@ -277,6 +280,37 @@ fn scala2_constructs_not_read_are_refused_by_name() {
         let refused = output(Command::new(scivolo).arg("--cp").arg(&jar).arg("-d").arg(&out).arg(&source));
         let stderr = String::from_utf8_lossy(&refused.stderr);
         assert!(!refused.status.success() && stderr.contains(message), "{name}: {stderr}");
+    }
+}
+
+/// The errors of the Scala 2 macros of tests/jvm/scala2/implicitmacros have dotty's positions and
+/// codes, those of direct calls none.
+#[test]
+fn scala2_macro_errors_have_dottys_codes() {
+    let errors: [(&str, &[(&str, &str)]); 4] = [
+        ("missing", &[("4\t65", "E172")]),
+        ("view", &[("6\t20", "E007")]),
+        ("overriding", &[("4\t15", "E164")]),
+        ("calls", &[("5\t12", ""), ("6\t12", ""), ("7\t12", ""), ("8\t24", ""), ("10\t19", "")]),
+    ];
+    let dir = root().join("tests/jvm/scala2/implicitmacros");
+    let out = root().join("tmp/jvm-test/scala2-codes");
+    std::fs::create_dir_all(&out).expect("a test directory");
+    for (name, expected) in errors {
+        let report = out.join(format!("{name}.tsv"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+        command.arg("--cp").arg(dir.join("implicitmacros.jar")).arg("--report").arg(&report);
+        output(command.arg("-d").arg(out.join(name)).arg(dir.join(format!("{name}.scala"))));
+
+        let text = std::fs::read_to_string(&report).expect("the report");
+        let problems: Vec<(String, &str)> = text
+            .lines()
+            .filter(|l| l.starts_with("problem\terror\t"))
+            .map(|l| l.split('\t').collect::<Vec<_>>())
+            .map(|f| (f[3..5].join("\t"), f[7]))
+            .collect();
+        let found: Vec<(&str, &str)> = problems.iter().map(|(at, code)| (at.as_str(), *code)).collect();
+        assert_eq!(found, expected, "{name}: {text}");
     }
 }
 

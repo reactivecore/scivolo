@@ -199,8 +199,8 @@ fn last_valued<'a, T: std::str::FromStr>(
     Ok((last, rest))
 }
 
-/// Whether option `o` cannot change the code of a program dotty compiles. `-Xignore-scala2-macros`
-/// changes a call of a Scala 2 macro from an error to one that throws; the typer refuses the call.
+/// Tells whether option `o` cannot change the code of a program dotty compiles without it.
+/// `-Xignore-scala2-macros` makes a call of a Scala 2 macro, an error otherwise, throw when run.
 fn no_code_effect(o: &str) -> bool {
     matches!(
         o,

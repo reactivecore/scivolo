@@ -161,9 +161,20 @@ fn refined_class(t: &mut Typer<'_>, mut tpe: TypeId) -> Option<SymbolId> {
 
 /// A reference to candidate `c` at `span` from `ctx` (dotty's `tpd.ref`): an identifier, or a
 /// selection from `this`; a misfit if `c` is inaccessible and not javalib's, or javalib's
-/// inaccessible and would need an inline accessor.
+/// inaccessible and would need an inline accessor, or if `c` is a Scala 2 macro.
 pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
     t.check_scala2_macro_candidate(c.sym, super::misfits::SCALA2_MACRO)?;
+    macro_candidate_ref(t, c, span, ctx)
+}
+
+/// Builds the reference `candidate_ref` does, also to a Scala 2 macro, which the caller fails by
+/// `check_scala2_macro_candidate` once its implicit arguments are found.
+pub fn macro_candidate_ref(
+    t: &mut Typer<'_>,
+    c: Candidate,
+    span: Span,
+    ctx: Ctx,
+) -> Result<TNodeId, Refusal> {
     let javalib = !t.syms.is_script(c.sym) && in_jdk(t.u, c.sym);
     let accessible = t.is_accessible_from(c.sym, c.prefix, ctx);
     if !accessible && (!javalib || t.needs_inline_accessor(c.sym, ctx)) {

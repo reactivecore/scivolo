@@ -61,6 +61,9 @@ object ImplicitMacros {
     println(typeChecks("Calls.one"))
     println(typeChecks("Calls.function(1)"))
     println(typeChecks("summon[Only[Int]]"))
+    println(typeChecks("summon[Needy[Int]]"))
+    println(summon[NotGiven[Needy[Int]]] != null)
+    println(typeChecks("1 match { case Extract(i) => i }"))
     println(typeCheckErrors("Calls.one").map(_.message))
   }
 }

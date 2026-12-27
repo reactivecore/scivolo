@@ -7,5 +7,6 @@ object MacroCalls {
     println(Calls.function(1))
     val f: Int => Nat = Nat.apply
     println(f(1))
+    1 match { case Extract(i) => println(i) }
   }
 }

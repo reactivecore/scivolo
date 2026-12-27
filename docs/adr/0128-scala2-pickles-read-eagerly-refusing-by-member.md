@@ -49,12 +49,13 @@ annotation arguments.
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
 - **Macros** are entered as members with dotty's `Macro` flag. Overload resolution sees them; a
   call is dotty's error, under `-Xignore-scala2-macros` a warning and a `throw`. An implicit
-  macro is a candidate that fails, as its call is an error, so the next candidate is tried
-  (dotty's `typedImplicit`): it neither wins nor makes a search ambiguous. Under
-  `-Xignore-scala2-macros`, where dotty accepts it, the search is refused.
+  macro is a candidate that fails once its own implicit arguments are found, as its call is an
+  error, so the next candidate is tried (dotty's `typedImplicit`): it never wins, but an
+  ambiguity among its arguments is one of the search. Under `-Xignore-scala2-macros`, where dotty
+  accepts it, a search that reaches it is refused.
 - **Paths**: a type is selected from a method's value parameter or a stable value (`poly.Case`).
-  A value of a pickle being entered may have no type yet; an alias selected from it is kept
-  instead of followed.
+  A value or alias of a pickle being entered may have no type yet; the alias is then kept
+  instead of followed, and a member that applies it to a wildcard is refused.
 - **Refused by name**, until ported: super types, a structural method with parameters, a
   refinement referring to its `this`, an existential dotty cannot eliminate
   (`FailureToEliminateExistential`), expanded names and super accessors of classes; extending a

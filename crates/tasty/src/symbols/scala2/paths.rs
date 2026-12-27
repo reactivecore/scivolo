@@ -66,13 +66,18 @@ impl Unpickler {
     }
 }
 
+/// Tells whether member `s` has its type, set or decoded on demand; one of a pickle being entered
+/// may lack it, and `Universe::info` would fix it as unknown.
+pub fn is_read(u: &Universe, s: SymbolId) -> bool {
+    u.infos.contains_key(&s) || u.symbol(s).tree.is_some()
+}
+
 /// Tells whether the values path `path` goes through have their types, those of a pickle being
 /// entered may lack them.
 pub fn path_is_read(u: &Universe, path: TypeId) -> bool {
     match *u.types.get(path) {
         Type::Sym(prefix, s) if u.symbol(s).kind == Kind::Val && !u.symbol(s).flags.has(OBJECT) => {
-            let read = u.infos.contains_key(&s) || u.symbol(s).tree.is_some();
-            read && prefix.is_none_or(|p| path_is_read(u, p))
+            is_read(u, s) && prefix.is_none_or(|p| path_is_read(u, p))
         }
         _ => true,
     }
