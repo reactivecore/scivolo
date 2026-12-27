@@ -104,7 +104,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> TNodeId {
         if !self.is_scala2_macro(sym) {
-            return self.typed(rhs, Pt::Type(result), ctx);
+            return self.in_method_body(ctx, false, |t| t.typed(rhs, Pt::Type(result), ctx));
         }
         let intrinsic = matches!(*self.ast.tree(rhs), Tree::Ident { name } if self.text(name.name) == "???");
         if !intrinsic {

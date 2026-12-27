@@ -64,6 +64,17 @@ impl Cmp<'_> {
         conforms
     }
 
+    /// Whether `a <: b` holds by what the GADT constraint the comparison set aside knows of `b`,
+    /// marking the comparison as needing it if so; false if none is set aside. Dotty asks that
+    /// before the declared bounds of `a`, so `M <: In` for `M >: L <: In` needs it.
+    pub fn above_by_hidden_gadt(&mut self, a: TypeId, b: TypeId) -> bool {
+        let Some(outside) = self.show_gadt() else { return false };
+        let conforms = self.gadt_above(a, b);
+        self.hide_gadt(Some(outside));
+        self.gadt_needed |= conforms;
+        conforms
+    }
+
     /// Marks the comparison as needing the GADT constraint it set aside if the scrutinee of
     /// match type `m` refers to a type that constraint bounds (dotty's
     /// `recordGadtUsageIf(MatchType.thatReducesUsingGadt(_))`); true.

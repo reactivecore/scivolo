@@ -54,7 +54,9 @@ impl Typer<'_> {
             return error;
         }
         let mut outside = Vec::new();
-        let mut tpe = match self.instantiation(f, &arg_types, false, Some(&mut outside)) {
+        let instantiated =
+            self.without_body_relations(|t| t.instantiation(f, &arg_types, false, Some(&mut outside)));
+        let mut tpe = match instantiated {
             Ok(tpe) => tpe,
             Err(what) => return self.unsupported(id, what),
         };

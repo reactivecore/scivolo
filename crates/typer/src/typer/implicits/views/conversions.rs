@@ -67,6 +67,9 @@ impl ViewSearch<'_> {
         };
         let [(name, param)] = params[..] else { return Err(NOT_CONVERSION) };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
+        if self.is_unseen_view(t, c.sym, (param, result)) {
+            return Err(OF_OTHER);
+        }
         if let Goal::Conform(pt) = goal
             && t.u.method(result).is_none()
             && t.speculatively(|t| t.conforms(result, pt)).0

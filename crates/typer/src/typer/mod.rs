@@ -126,6 +126,8 @@ mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;
+mod gadt_ahead;
+mod gadt_bodies;
 mod gadt_cases;
 mod gadt_cast;
 mod gadt_full_bounds;

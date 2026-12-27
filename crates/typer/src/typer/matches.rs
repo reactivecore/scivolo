@@ -128,7 +128,7 @@ impl Typer<'_> {
             return self.unsupported(id, "case");
         };
         let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
-        self.gadt.case_level(self.u, level);
+        self.gadt.open_at(self.u, level, None);
         let cctx = Ctx { level, mode: ctx.mode.without(Mode::INLINE_CASE), ..ctx };
         let first = self.gadt.bound.len();
         let gadt_mark = self.u.gadt().mark();

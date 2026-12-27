@@ -29,16 +29,21 @@ inside the comparer (`narrowGADTBounds`), after ordinary type variables.
   (`B <: String | Int` once `A = String`). The store keeps the symbol; a case that makes such a
   symbol equal to a type or unifies it is refused (`GadtConstraint::is_inexact`).
 - The store lives on `Universe`, as the GADT bounds did, so every comparison sees it. It holds
-  only what the cases being typed added and is empty between cases, so no file sees another's
-  entries and the order of files cannot change a result. Typing files in parallel needs a store
-  per thread: it then moves to the per-file comparison context (the `TypeVars` handle the
+  only what the method bodies and cases being typed added and is empty outside them, so no file
+  sees another's entries and the order of files cannot change a result. Typing files in parallel
+  needs a store per thread: it then moves to the per-file comparison context (the `TypeVars` handle the
   comparer already receives); only `Cmp` and the typer's `Gadt` reach it.
 - Registration follows dotty's order: per enclosing method from the outermost, the parameters
   of the classes between it and the next enclosing method, then those of a polymorphic function
   value it is the body of, then its own, at its nesting depth (`typedDefDef`); a pattern-bound
-  type at `typedBind`; the binders of `maximizeType` all at once. It happens when a case first
-  constrains a pattern, not at the definition: before that no comparison narrows and an
-  unnarrowed entry gives no bound the declared one does not. Difference case 2.
+  type at `typedBind`; the binders of `maximizeType` all at once. It happens at a method body
+  only if a parameter is bounded on both sides, as `M >: L <: In`, which relates `L` and `In`
+  (`Typer::in_method_body`), else when a case first constrains a pattern: before that no
+  comparison narrows and the entries give no relation the declared bounds do not. Difference
+  case 2.
+- What a method body knows without a narrowed bound is hidden (`without_body_relations`,
+  `fits_by_unseen_relations`) from the checks dotty runs in another context: type argument
+  bounds, overrides, conflicting bounds of type members, and implicits defined outside the body.
 - The mode is a flag of the store (dotty's `Mode.GadtConstraintInference`), so the checks the
   ordinary constraint runs while it is narrowed also narrow, as dotty's `addOneBound` in that
   mode does; `Universe::is_subtype`, used for `lub`/`glb`-like simplifications, never narrows.

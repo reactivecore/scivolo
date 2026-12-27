@@ -29,7 +29,10 @@ impl Typer<'_> {
             }
         };
         let mut outside = Vec::new();
-        let tpe = self.instantiation(f, &args, fresh, (!fresh).then_some(&mut outside))?;
+        let tpe = match fresh {
+            true => self.instantiation(f, &args, true, None)?,
+            false => self.without_body_relations(|t| t.instantiation(f, &args, false, Some(&mut outside)))?,
+        };
         let spans: Vec<_> = trees.iter().map(|&a| self.tpd.span(a)).collect();
         let trees = self.tpd.list(&trees);
         let applied =

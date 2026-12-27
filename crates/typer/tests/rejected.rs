@@ -7187,3 +7187,79 @@ fn missing_summons_local_target_names_and_mirrors_of_open_elements() {
            def f() = { @targetName(\"bam\") def x1 = 40; x1 }\n"],
     );
 }
+
+/// `L <: In` known in a method body from `M >: L <: In` (#1346) is not known where a result type
+/// is inferred, of the types of the class (E007), nor beside the body; it lets no type argument
+/// (E057) nor override (E164) pass, gives no member of an upper bound (E008), and no given, view or
+/// extension of another scope fits by it (E172, E007, E008).
+#[test]
+fn bounds_known_in_method_bodies_only() {
+    let inferred = "class C[In, L] {\n  def f[I <: In, M >: L <: I](l: L) = { val x: In = l; x }\n}\n";
+    let field = "trait C[In, L, M >: L <: In](l: L) {\n  def f: In = l\n  val x: In = l\n}\n";
+    let after = "class C[In, L](l: L) {\n  def f[M >: L <: In]: In = l\n  def g: In = { def h[M >: L <: In]: In = l; h; l }\n}\n";
+    let case = "enum B[T] { case I extends B[Int] }\nclass C[T](t: T) {\n  \
+                def f(b: B[T]) = b match { case B.I => val x: Int = t; x }\n}\n";
+    let argument = "class S[In, L] {\n  def g[A <: In](a: A): Int = 1\n  \
+                    def f[I <: In, M >: L <: I](l: L): Int = g[L](l)\n  \
+                    def h[I <: In, M >: L <: I](l: L, o: Option[Int]): Int = o match {\n    \
+                    case Some(x) => g[L](l: L)\n    case None => 0\n  }\n}\n";
+    let overriding = "def f[L, In, M >: L <: In](l: L): Int = {\n  trait A { def x: In }\n  \
+                      class B extends A { def x: L = l }\n  1\n}\n";
+    let member = "def f[L, M >: L <: String](l: L): Int = l.length\n";
+    let local_type = "def f[L, In, M >: L <: In](l: L): Int = { type T >: L <: In; 1 }\n";
+    let call = "class Num; class Sub extends Num\nobject B { def two[A, C <: A](a: A, c: C): Int = 1 }\n\
+                def m[P <: Num, Q >: Sub <: P](p: P, sub: Sub): Int = B.two[P, Sub](p, sub)\n";
+    check_codes(&[
+        (call, &[(57, "Sub](p")]),
+        (inferred, &[(7, "l; x")]),
+        (field, &[(7, "l\n}")]),
+        (after, &[(7, "l }")]),
+        (case, &[(7, "t; x")]),
+        (argument, &[(57, "L](l)\n"), (57, "L](l: L)")]),
+        (overriding, &[(164, "x: L =")]),
+        (member, &[(8, "length")]),
+        (local_type, &[(0, "T >:")]),
+    ]);
+
+    let given =
+        "class Box[+A]\ndef f[L, In, M >: L <: In](using c: Box[L]): Box[In] = summon[Box[In]]\ndef z = 1\n";
+    let companion = "class Box[+A]\nobject Box { given Box[Int] = new Box[Int] }\n\
+                     def f[I, M >: Int <: I]: Box[I] = summon[Box[I]]\ndef z = 1\n";
+    let view = "import language.implicitConversions\ngiven Conversion[String, Int] = _.length\n\
+                def f[I, M >: Int <: I](text: String): I = text\n";
+    let extension = "trait T[A] { extension (a: A) def foo: Int }\n\
+                     def f[L, In, M >: L <: In](l: L)(using t: T[In]): Int = l.foo\n";
+    check_codes(&[
+        (given, &[(172, "\ndef z")]),
+        (companion, &[(172, "\ndef z")]),
+        (view, &[(7, "text\n")]),
+        (extension, &[(8, "foo\n")]),
+    ]);
+}
+
+/// A concrete class whose type parameter has conflicting bounds is rejected at its name (#1346): its
+/// methods take an `L` for an `In`, and `fromProduct` of a mirror of `C[Int, String, ?]` creates one
+/// without evidence. An abstract class or trait with such a parameter is accepted, and so is a local
+/// class whose bounds the method around it relates; a type member with such bounds is not.
+#[test]
+fn conflicting_bounds_of_class_type_parameters() {
+    let mirror = "import scala.deriving.Mirror\ncase class C[In, L, M >: L <: In](l: L) { def f: In = l }\n\
+                  def g = summon[Mirror.ProductOf[C[Int, String, ?]]].fromProduct(Tuple1(\"a\")).f\n";
+    let inner = "class O[A, B] { class I[M >: A <: B]; trait J[M >: A <: B] }\n";
+    let local = "def f[A, B](a: A): Int = { class K[N >: A <: B]; 1 }\n";
+    let known = "def f[A, B, M >: A <: B](a: A): Int = { class K[N >: A <: B]; 1 }\n";
+    let member = "def f[A, B, M >: A <: B](a: A): Int = { class K { type N >: A <: B }; 1 }\n";
+    check_codes(&[
+        ("class C[T >: String <: Int]\n", &[(0, "C[")]),
+        (mirror, &[(0, "C[In")]),
+        (inner, &[(0, "I[")]),
+        (local, &[(0, "K[")]),
+        (member, &[(0, "N >:")]),
+    ]);
+    let accepted = [
+        "abstract class C[A, B, M >: A <: B]\ntrait D[A, B, M >: A <: B]\n",
+        "class C[L <: In, In, M >: L <: In]\nclass D[A <: AnyRef, X >: A <: AnyRef]\n",
+        known,
+    ];
+    check(&[], &accepted);
+}
