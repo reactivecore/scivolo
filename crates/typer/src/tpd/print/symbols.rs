@@ -7,6 +7,9 @@ use names::nme;
 use syntax::ast::print::quote;
 use tasty::{Kind, SymbolId, Universe};
 
+/// What stands for a term owner in the full name of a definition in it.
+pub const TERM_OWNER: &str = "_$";
+
 /// dotty's `fullName`: owners joined by `.`, each term owner between `s` and its enclosing class
 /// as a `_$` before the name, the root and the empty package left out; the module class of `<:<`
 /// as dotty gives it, `$:$$`; a context function parameter `contextual$N` as an empty name; the
@@ -33,25 +36,40 @@ fn push_full_name(u: &Universe, s: SymbolId, out: &mut String) {
         out.push_str(nme::EMPTY_PACKAGE);
         return;
     }
-    let mut fillers = 0;
-    let mut encl = u.symbol(s).owner;
-    while let Some(e) = encl.filter(|&e| !matches!(u.symbol(e).kind, Kind::Class | Kind::Package)) {
-        encl = u.symbol(e).owner;
-        fillers += 1;
-    }
 
     let start = out.len();
-    if let Some(e) = encl.filter(|&e| e != u.root()) {
-        push_full_name(u, e, out);
-        out.push('.');
-    }
+    let fillers = push_enclosing_name(u, u.symbol(s).owner, out);
     let derived = ["evidence$", "_$"].iter().any(|k| name.strip_prefix(k).is_some_and(digits));
     if derived && out[start..].contains(['<', '>']) {
         let prefix = out.split_off(start).replace(['<', '>'], "$");
         out.push_str(&prefix);
     }
-    (0..fillers).for_each(|_| out.push_str("_$"));
+    (0..fillers).for_each(|_| out.push_str(TERM_OWNER));
     out.push_str(name);
+}
+
+/// Appends the full name of the class or package around the definitions of `owner` and a `.` to
+/// `out`; returns the number of terms between them.
+fn push_enclosing_name(u: &Universe, owner: Option<SymbolId>, out: &mut String) -> usize {
+    let mut fillers = 0;
+    let mut encl = owner;
+    while let Some(e) = encl.filter(|&e| !matches!(u.symbol(e).kind, Kind::Class | Kind::Package)) {
+        encl = u.symbol(e).owner;
+        fillers += 1;
+    }
+    if let Some(e) = encl.filter(|&e| e != u.root()) {
+        push_full_name(u, e, out);
+        out.push('.');
+    }
+    fillers
+}
+
+/// Gives what the full names (`full_name`) of the definitions of `owner` start with:
+/// `Use$._$` for those in a method of object `Use`.
+pub fn full_name_prefix(u: &Universe, owner: SymbolId) -> String {
+    let mut out = String::new();
+    let fillers = push_enclosing_name(u, Some(owner), &mut out);
+    out + &TERM_OWNER.repeat(fillers)
 }
 
 /// `s` quoted, a method with its signature, as in `"scala.Predef$.println#(java.lang.Object)"`.

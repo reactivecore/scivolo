@@ -6,6 +6,7 @@
 use super::Unpickler;
 use crate::defn::type_ref;
 use crate::signatures::{info_params_sig, params_sig};
+use crate::tpd::print::symbols::{TERM_OWNER, full_name_prefix};
 use rustc_hash::FxHashSet;
 use tasty::{Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
@@ -20,11 +21,27 @@ impl Unpickler<'_> {
         self.pickled_holes.push((sym, abstracted));
     }
 
+    /// Determines whether method `s` was pickled with the parameter signature `sig`. A class the
+    /// quote read defines has the name `M$._$Item` in `sig` where the quote is in a method of
+    /// object `M`, and `Use$._$Item` where `Use` calls the macro: the parts of both names before
+    /// the quote's own definitions may differ.
+    pub fn is_pickled_with(&mut self, s: SymbolId, sig: &[String]) -> bool {
+        let params = self.pickled_params_sig(s);
+        if params == sig || self.holes.is_none() || params.len() != sig.len() {
+            return params == sig;
+        }
+        let here = full_name_prefix(self.u, self.meth);
+        params.iter().zip(sig).all(|(param, pickled)| {
+            let class = param.strip_prefix(&here).and_then(|class| pickled.strip_suffix(class));
+            param == pickled || class.is_some_and(|quote| quote.ends_with(TERM_OWNER))
+        })
+    }
+
     /// Determines the parameter part of the signature method `s` was pickled with: the spliced
     /// type symbols of the quote read stand for abstract types bounded by the types of their holes,
     /// as in dotty's unpickling before `spliceTypes`, also in the bounds of the type parameters and
     /// type members of the quote (`T <: V`).
-    pub fn pickled_params_sig(&mut self, s: SymbolId) -> Vec<String> {
+    fn pickled_params_sig(&mut self, s: SymbolId) -> Vec<String> {
         let info = self.u.info(s);
         let pickled = self.before_splicing(info);
         match pickled == info {
@@ -38,6 +55,7 @@ impl Unpickler<'_> {
         if self.pickled_holes.is_empty() {
             return t;
         }
+        let t = self.without_singletons(t);
         for s in self.type_symbols(t) {
             self.record_bounded_by_hole(s);
         }
@@ -45,6 +63,15 @@ impl Unpickler<'_> {
         self.u.map_type(t, &mut |u, part| {
             let r = referenced(u, part)?;
             holes.iter().find(|&&(x, _)| x == r).map(|&(_, t)| t)
+        })
+    }
+
+    /// `t` with each singleton type `x.type` outside a path made the type of `x`, whose bounds the
+    /// types before splicing change.
+    fn without_singletons(&mut self, t: TypeId) -> TypeId {
+        self.u.map_type(t, &mut |u, part| match u.ty(part) {
+            Type::Sym(..) | Type::TermRef(..) | Type::TypeRef(..) => Some(u.widen(part)),
+            _ => None,
         })
     }
 

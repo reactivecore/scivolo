@@ -1,0 +1,9 @@
+opaque S.O | seq S.O S.B[S.O] | opaque S.O | opaque S.N.D | opaque S.O | false | false | {
+  val x: S.O = S.o
+  val l: scala.collection.immutable.List[S.O] = scala.List.apply[S.O](x)
+  l.toString()
+}opaque S.O | seq S.O S.B[S.O] | opaque S.O | opaque S.N.D | seq S.O S.B[S.O] | false | false | {
+  val x: S.O = S.o
+  val l: scala.collection.immutable.List[S.O] = scala.List.apply[S.O](x)
+  l.toString()
+}

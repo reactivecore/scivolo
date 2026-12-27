@@ -150,8 +150,7 @@ impl<'t> Healer<'t> {
                     Some(u.intern_type(Type::TypeRef(tag, underlying)))
                 }
                 Type::Sym(..) | Type::TypeRef(..) => {
-                    let aliased =
-                        u.referenced_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
+                    let aliased = u.quoted_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
                     if aliased.is_none()
                         && self.missing.is_none()
                         && let Some(defined) = self.defined

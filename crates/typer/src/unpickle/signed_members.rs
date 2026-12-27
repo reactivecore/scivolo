@@ -65,8 +65,7 @@ impl Unpickler<'_> {
                 }
             }
         }
-        let declared =
-            |&s: &SymbolId| self.u.symbol(s).kind == Kind::Def && self.pickled_params_sig(s) == sig;
+        let declared = |&s: &SymbolId| self.u.symbol(s).kind == Kind::Def && self.is_pickled_with(s, sig);
         found.into_iter().filter(declared).collect()
     }
 

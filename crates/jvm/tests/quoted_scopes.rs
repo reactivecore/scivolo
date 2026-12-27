@@ -1,0 +1,118 @@
+//! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
+//! is a program of `Mac.scala`, other files its macros need, and `Use.scala` that calls them; its
+//! `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for `quotedoverloads`
+//! (`docs/upstream-bugs.md` 181).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// Compiles `files` into `out` with `classpath` as the class path.
+fn compile(out: &Path, classpath: Option<&Path>, files: &[PathBuf]) {
+    let mut scivolo = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    scivolo.arg("--no-javac").arg("-d").arg(out);
+    if let Some(dir) = classpath {
+        scivolo.arg("--cp").arg(dir);
+    }
+    let run = scivolo.args(files).output().expect("running scivolo-jvm");
+    assert!(run.status.success(), "{files:?}: {}", String::from_utf8_lossy(&run.stderr));
+}
+
+/// Checks that `Use` of tests/jvm/`program` prints the check, with its macros
+/// compiled in the same run and before it.
+fn prints_the_check(program: &str) {
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("no java on the PATH: not run");
+        return;
+    }
+    let sources = root().join("tests/jvm").join(program);
+    let entries = std::fs::read_dir(&sources).expect("the program").map(|e| e.expect("an entry").path());
+    let mut files: Vec<PathBuf> = entries.filter(|p| p.extension().is_some_and(|e| e == "scala")).collect();
+    files.sort();
+    let (callers, macros): (Vec<PathBuf>, Vec<PathBuf>) =
+        files.iter().cloned().partition(|f| f.ends_with("Use.scala"));
+    let dir = root().join("tmp/jvm-test/quotedscopes").join(program);
+    let _ = std::fs::remove_dir_all(&dir);
+    let (one_run, lib, out) = (dir.join("one-run"), dir.join("lib"), dir.join("out"));
+
+    compile(&one_run, None, &files);
+    compile(&lib, None, &macros);
+    compile(&out, Some(&lib), &callers);
+
+    let check = std::fs::read_to_string(sources.join("use.check")).expect("the check");
+    let library = root().join("ref/libs/scala-library-3.9.0.jar");
+    for dirs in [&[one_run][..], &[out, lib]] {
+        let parts = dirs.iter().chain([&library]);
+        let classpath = std::env::join_paths(parts).expect("a class path");
+        let run = Command::new("java").args(["-Xverify:all", "-cp"]).arg(classpath).arg("Use").output();
+        let run = run.expect("java");
+        let (printed, errors) = (String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
+        assert_eq!(printed, check, "{dirs:?}: {errors}");
+    }
+}
+
+/// Inside its scope an opaque type is its alias for `Type.of`, `Type.show`, quote patterns,
+/// `TypeRepr` and quoted definitions: also applied, under type parameters, in a companion, in an
+/// object of the object, at the top level of a package, in a class, in a trait, and in an inline
+/// method of the scope called from outside it (#1367).
+#[test]
+fn quotes_see_the_alias_of_an_opaque_type_in_its_scope() {
+    let programs = [
+        "quotedopaque",
+        "quotedopaqueparams",
+        "quotedopaquetoplevel",
+        "quotedopaqueclass",
+        "quotedopaqueinline",
+        "quotedopaquereflect",
+        "quotedopaquenested",
+        "quotedopaquemembers",
+        "quotedopaquepatterns",
+    ];
+    programs.into_iter().for_each(prints_the_check);
+}
+
+/// Outside its scope an opaque type stays opaque: no pattern of its alias matches it, and no
+/// `TypeRepr` comparison equates them (#1367).
+#[test]
+fn quotes_outside_the_scope_of_an_opaque_type_do_not_see_its_alias() {
+    prints_the_check("quotedopaqueoutside");
+}
+
+/// An argument of an inline method in the scope of an opaque type has the alias in its type, by
+/// value and as an inline parameter; one of an inline method outside the scope has not (#1367).
+#[test]
+fn macro_arguments_show_the_alias_only_to_macros_in_the_scope() {
+    prints_the_check("quotedopaquearguments");
+}
+
+/// A macro implementation calls inline methods with type quotes, expression quotes and quote
+/// patterns of another object of its file and of another file (#1366).
+#[test]
+fn inline_methods_with_quotes_inline_into_macros_of_their_file_and_of_others() {
+    ["quotedinlinehelpers", "quotedinlinehelpersfile"].into_iter().for_each(prints_the_check);
+}
+
+/// Methods of a quoted class take and return other classes of the quote, in arrays, functions,
+/// type parameters and constructors, with the quote nested in local definitions and the macro
+/// called from another package's class (#1365).
+#[test]
+fn methods_of_quoted_classes_take_other_classes_of_the_quote() {
+    prints_the_check("quotedclasses");
+}
+
+/// Overloads that differ in the class of the quote they take are told apart, where dotty reports
+/// the method undefined (#1365).
+#[test]
+fn overloads_on_classes_of_the_quote_are_told_apart() {
+    prints_the_check("quotedoverloads");
+}
+
+/// Parameters of the singleton type of another parameter whose type a spliced type bounds or is
+/// (#1368).
+#[test]
+fn methods_of_quoted_classes_take_singleton_types_of_their_parameters() {
+    prints_the_check("quotedsingletons");
+}

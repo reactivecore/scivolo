@@ -1,0 +1,4 @@
+scala.Intscala.Function1[scala.Int, scala.Int] | scala.Tuple2[scala.Int, scala.Function1[scala.Int, scala.Int]] | scala.Array[scala.Int] | int | scala.Intscala.collection.immutable.List[scala.Int] | scala.Function1[scala.Int, scala.Int] | scala.Int | java.lang.String | java.lang.Object {
+  type X >: scala.Int <: scala.Int
+  def m(o: scala.Int): scala.Int
+} | M.W | [X >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.Map[X, scala.Int]
