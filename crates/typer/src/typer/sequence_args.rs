@@ -42,7 +42,9 @@ impl Typer<'_> {
         }
     }
 
-    /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`.
+    /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`; cast
+    /// to `<repeated>[elem]` if it conforms only by the bounds of a case or method body, as
+    /// `a*.$asInstanceOf$[CharSequence*]` for a `List[T]` passed to `String.join` where `T` is `String`.
     pub fn pretyped_sequence_arg(
         &mut self,
         a: NodeId,
@@ -50,11 +52,18 @@ impl Typer<'_> {
         elem: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
-        let Some(pre) = pre else { return self.sequence_arg(a, Some(elem), ctx) };
-        match self.repeated_elem(self.tpd.tpe(pre)) {
-            Some(e) if self.conforms(e, elem) => pre,
-            _ => self.unsupported(a, "sequence argument of an overload"),
+        let arg = match pre {
+            None => self.sequence_arg(a, Some(elem), ctx),
+            Some(pre) => match self.repeated_elem(self.tpd.tpe(pre)) {
+                Some(e) if self.conforms(e, elem) => pre,
+                _ => return self.unsupported(a, "sequence argument of an overload"),
+            },
+        };
+        if self.is_error(arg) {
+            return arg;
         }
+        let formal = self.repeated_type(elem);
+        self.gadt_adapted(arg, formal)
     }
 
     /// Sequence argument `a`, `xs*`, passed to a repeated parameter of element type `elem`:

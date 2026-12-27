@@ -46,6 +46,14 @@ object Sequences {
     case TString => String.join(",", a*)
     case TInt => ""
   }
+  def ints(i: Int*): Int = i.sum
+  def overloaded(b: Int*): CharSequence = "ints " + b.sum
+  def overloaded(b: String*): String = "strings " + b.mkString
+  inline def inlined(inline b: CharSequence*): String = String.join("-", b*)
+  def forms[T](t: Ty[T], a: List[T]): List[Any] = t match {
+    case TInt => List(ints(a*), ints(i = a*), overloaded(a*), _root_.java.util.Arrays.asList(a*))
+    case TString => List(inlined(a*), overloaded(a*), _root_.java.util.Arrays.asList[CharSequence](a*))
+  }
 }
 
 object gadtblockcasts {
@@ -60,5 +68,6 @@ object gadtblockcasts {
     println(Sequences.seq(r, List(1, 2)))
     println(Sequences.byName(r, List(1, 2)))
     println(Sequences.java(TString, List("a", "b")))
+    println(Sequences.forms(TInt, List(1, 2)) ++ Sequences.forms(TString, List("a", "b")))
   }
 }

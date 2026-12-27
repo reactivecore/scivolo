@@ -38,9 +38,26 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     })
 }
 
-/// Argument `a`, the `i`th of call `app`, rewritten if it is `seq: <repeated>[T]`.
+/// The argument `seq: <repeated>[T]` that `a` casts to another `<repeated>[U]`, with the type tree
+/// of that, else `a` with its own.
+fn cast_arg(l: &Lower, a: TNodeId) -> Option<(TNodeId, TNodeId)> {
+    match *l.tpd.tree(a) {
+        Tree::Typed { expr, tpt } => Some((expr, tpt)),
+        Tree::TypeApply { fun, args } => {
+            let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { return None };
+            let (Tree::Typed { expr, .. }, &[target]) = (l.tpd.tree(qualifier), l.tpd.items(args)) else {
+                return None;
+            };
+            Some((*expr, target))
+        }
+        _ => None,
+    }
+}
+
+/// Argument `a`, the `i`th of call `app`, rewritten if it is `seq: <repeated>[T]`, cast by the
+/// typer or not.
 fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNodeId> {
-    let Tree::Typed { expr: seq, tpt } = *l.tpd.tree(a) else { return Ok(a) };
+    let Some((seq, tpt)) = cast_arg(l, a) else { return Ok(a) };
     let ascribed = l.tpd.tpe(tpt);
     if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) {
         return Ok(a);

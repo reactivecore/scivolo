@@ -77,6 +77,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
+| 184 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3496,3 +3497,22 @@ the release binaries, run from the repository root:
        has the original name. No upstream report found (2026-12-27).
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: yes, copied: prints `p2` on the VM and the JVM (#1370).
+184. **An array whose element type a case knows, passed as `a*` to Java varargs, fails with a
+     `ClassCastException`**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ArrayInCase.scala`.
+
+       ```scala
+       // ArrayInCase.scala
+       enum Ty[T] { case TString extends Ty[String] }
+       def join[T](t: Ty[T], a: Array[T]): String = t match { case Ty.TString => String.join(",", a*) }
+       @main def Test() = println(join(Ty.TString, Array("a", "b")))
+       ```
+
+     - **Expected**: prints `a,b`, as with `a: Array[String]`.
+     - **Observed**: `ClassCastException`: `[Ljava.lang.String;` cannot be cast to
+       `scala.collection.immutable.Seq`.
+     - **Evidence**: the typer casts the argument, `a*.$asInstanceOf[CharSequence*]`;
+       `ElimRepeated.adaptToArray` asks whether the type of the cast, a repeated type, is an array,
+       and passes the array to `seqToArray`. No upstream report found (2026-12-27).
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no: prints `a,b` on the VM and the JVM.
