@@ -1,7 +1,7 @@
 //! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
-//! is a program of `Mac.scala`, other files its macros need, and `Use.scala` that calls them; its
-//! `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for `quotedoverloads`
-//! and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 182).
+//! is a program of `Mac.scala` if it has macros, other files they need, and `Use.scala` that calls
+//! them; its `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for
+//! `quotedoverloads` and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 182).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,7 +39,10 @@ fn prints_the_check(program: &str) {
     let (one_run, lib, out) = (dir.join("one-run"), dir.join("lib"), dir.join("out"));
 
     compile(&one_run, None, &files);
-    compile(&lib, None, &macros);
+    std::fs::create_dir_all(&lib).expect("a directory");
+    if !macros.is_empty() {
+        compile(&lib, None, &macros);
+    }
     compile(&out, Some(&lib), &callers);
 
     let check = std::fs::read_to_string(sources.join("use.check")).expect("the check");
@@ -95,6 +98,13 @@ fn inline_methods_with_quotes_inline_into_macros_of_their_file_and_of_others() {
     ["quotedinlinehelpers", "quotedinlinehelpersfile", "quotedinlinepatterns"]
         .into_iter()
         .for_each(prints_the_check);
+}
+
+/// Quote patterns on type parameters of an inline method, called with applied types of the type
+/// parameters of a macro, match and bind as patterns written with those types (#1394).
+#[test]
+fn quote_patterns_on_type_parameters_of_inline_methods_take_applied_types() {
+    prints_the_check("quotedinlinepatterntypes");
 }
 
 /// Methods of a quoted class take and return other classes of the quote, in arrays, functions,
