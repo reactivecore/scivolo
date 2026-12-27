@@ -43,12 +43,7 @@ impl Unpickler<'_> {
                 }
                 match (nested, &args[..]) {
                     (Some(tpt), &[content]) => self.nested_splice(tpt, content)?,
-                    _ => {
-                        let args = self.java_annotation_args(fun, args);
-                        let tpe = self.apply_type(fun, &args)?;
-                        let args = self.tpd.list(&args);
-                        self.bare(T::Apply { fun, args }, Some(tpe), None)
-                    }
+                    _ => self.application(id, fun, args)?,
                 }
             }
             TYPEAPPLY => {
