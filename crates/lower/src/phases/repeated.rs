@@ -43,7 +43,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
 fn cast_arg(l: &Lower, a: TNodeId) -> Option<(TNodeId, TNodeId)> {
     match *l.tpd.tree(a) {
         Tree::Typed { expr, tpt } => Some((expr, tpt)),
-        Tree::TypeApply { fun, args } => {
+        Tree::TypeApply { fun, args } if l.tpd.sym(fun) == Some(l.defs.type_cast) => {
             let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { return None };
             let (Tree::Typed { expr, .. }, &[target]) = (l.tpd.tree(qualifier), l.tpd.items(args)) else {
                 return None;

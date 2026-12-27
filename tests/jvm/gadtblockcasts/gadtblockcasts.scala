@@ -55,6 +55,16 @@ object Sequences {
   }
 }
 
+/** Values of a value class taken as a type parameter: boxed. */
+class Meters(val value: Int) extends AnyVal { override def toString: String = s"${value}m" }
+object ValueClasses {
+  def direct[A](e: Eq[A, Meters], m: Meters): A = e match { case Refl() => m }
+  def block[A](e: Eq[A, Meters], m: Meters): A = e match { case Refl() => { println("block"); m } }
+  def alias[A](e: Eq[A, Meters], m: Meters): A = e match { case Refl() => { val x: m.type = m; x } }
+  def back[A](e: Eq[A, Meters], a: A): Int = e match { case Refl() => { val x: a.type = a; x.value } }
+  def list[A](e: Eq[A, Meters], m: Meters): List[A] = e match { case Refl() => List[A](m) }
+}
+
 object gadtblockcasts {
   def main(args: Array[String]): Unit = {
     import Blocks.*
@@ -68,5 +78,9 @@ object gadtblockcasts {
     println(Sequences.byName(r, List(1, 2)))
     println(Sequences.java(TString, List("a", "b")))
     println(Sequences.forms(TInt, List(1, 2)) ++ Sequences.forms(TString, List("a", "b")))
+    val m = Refl[Meters]()
+    println(List(ValueClasses.direct(m, Meters(1)), ValueClasses.block(m, Meters(2)), ValueClasses.alias(m, Meters(3))))
+    println(ValueClasses.back(m, Meters(4)))
+    println(ValueClasses.list(m, Meters(5)))
   }
 }

@@ -86,8 +86,8 @@ impl ViewSearch<'_> {
     }
 
     /// Finds the conversions of `found` whose result has a member `name` that `fits` accepts by
-    /// the conversion, its symbol and type, if the goal calls it one that applies to the arguments, by the type of
-    /// its result; `None` if that is unknown for one of them, as for a called value.
+    /// the conversion, its symbol and type, if the goal calls it one that applies to the arguments,
+    /// by the type of its result; `None` if that is unknown for one of them, as for a called value.
     fn offering(
         &self,
         t: &mut Typer<'_>,

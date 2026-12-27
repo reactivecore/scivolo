@@ -3497,6 +3497,7 @@ the release binaries, run from the repository root:
        has the original name. No upstream report found (2026-12-27).
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: yes, copied: prints `p2` on the VM and the JVM (#1370).
+
 184. **An array whose element type a case knows, passed as `a*` to Java varargs, fails with a
      `ClassCastException`**.
      - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ArrayInCase.scala`.
@@ -3511,7 +3512,7 @@ the release binaries, run from the repository root:
      - **Expected**: prints `a,b`, as with `a: Array[String]`.
      - **Observed**: `ClassCastException`: `[Ljava.lang.String;` cannot be cast to
        `scala.collection.immutable.Seq`.
-     - **Evidence**: the typer casts the argument, `a*.$asInstanceOf[CharSequence*]`;
+     - **Evidence**: the typer casts the argument, `a*.$asInstanceOf$[CharSequence*]`;
        `ElimRepeated.adaptToArray` asks whether the type of the cast, a repeated type, is an array,
        and passes the array to `seqToArray`. No upstream report found (2026-12-27).
      - **Checked**: 2026-12-27, reproduces on the JVM.
