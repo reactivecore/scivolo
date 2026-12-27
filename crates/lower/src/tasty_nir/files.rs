@@ -20,6 +20,8 @@ pub struct TastyFiles {
     java_jars: Option<Vec<usize>>,
     /// What declares the classes the jars lack.
     declared: Declared,
+    /// The top-level names the TASTy file lowered last refers to that its universe lacks.
+    pub unresolved: Vec<String>,
 }
 
 /// What declares the classes macro bodies may name that the library lacks.
@@ -42,7 +44,7 @@ impl TastyFiles {
     pub fn new(library: &[PathBuf], sources: &[PathBuf], mut declared: Declared) -> TastyFiles {
         let jars = [library, sources, &declared.outlines].concat();
         declared.jdk = declared.jdk.filter(|jdk| locked(jdk).is_readable());
-        TastyFiles { jars, library_jars: library.len(), java_jars: None, declared }
+        TastyFiles { jars, library_jars: library.len(), java_jars: None, declared, unresolved: Vec::new() }
     }
 
     /// The jars of the universes, the library's then the sources.
@@ -79,13 +81,16 @@ impl TastyFiles {
             u.use_java_classfiles(&read).unwrap_or_else(|e| panic!("{e:?}"));
             u
         };
+        let unresolved = &mut self.unresolved;
+        unresolved.clear();
         let compiled = catch_unwind(AssertUnwindSafe(|| {
             let mut from = FromTasty::new(&mut open);
             if java {
-                from.compile_java(tasty).map(Compiled::Files)
-            } else {
-                from.compile_calling(tasty, calls)
+                return from.compile_java(tasty).map(Compiled::Files);
             }
+            let compiled = from.compile_calling(tasty, calls);
+            *unresolved = from.unresolved;
+            compiled
         }));
         match compiled {
             Ok(compiled) => compiled.map_err(|refusal| refusal.what),

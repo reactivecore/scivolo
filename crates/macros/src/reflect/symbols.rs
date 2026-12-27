@@ -34,6 +34,11 @@ pub struct Made {
     pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
     /// The TASTy files of the class path that define symbols whose position was asked for.
     pub symbol_files: std::collections::HashSet<tasty::FileId>,
+    /// The TASTy file of the quotes that hold each tree in them, outside the fillings of their
+    /// holes; none for a tree in quotes of several files.
+    pub held_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, Option<tasty::FileId>>,
+    /// The TASTy file of the trees of the macro's arguments that a library's inline method gave.
+    pub inlined_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, tasty::FileId>,
     /// The expressions of the quotes unpickled without holes and definitions, by their pickle.
     pub quote_cache: std::collections::HashMap<String, u32>,
     /// The copies of the trees filling quotes' holes.

@@ -23,9 +23,19 @@ pub trait MissingClasses {
     /// missing until then (ADR 0149).
     fn deferred(&self) -> Vec<String>;
 
-    /// Supplies the NIR files of deferred file `file`, by top-level name, or why it has none; the
-    /// file is no longer deferred, and not deferred again.
-    fn supply(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>);
+    /// Supplies the NIR files of deferred file `file`, by top-level name, or why it has none, and
+    /// the names it refers to that nothing defines; the file is no longer deferred, and not
+    /// deferred again.
+    fn supply(
+        &mut self,
+        file: &str,
+        lowered: Result<Vec<(String, Vec<u8>)>, String>,
+        unresolved: Vec<String>,
+    );
+
+    /// Lists the files asked for that refer to top-level names nothing defines, by top-level name,
+    /// each with those names (`p.Data`).
+    fn unresolved(&self) -> &[(String, Vec<String>)];
 }
 
 impl Classpath {
@@ -57,10 +67,21 @@ impl Classpath {
     }
 
     /// Supplies the provider of missing names with the NIR files of its deferred file `file`, or
-    /// why it has none.
-    pub fn supply_missing(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+    /// why it has none, and the names `unresolved` it refers to that nothing defines.
+    pub fn supply_missing(
+        &mut self,
+        file: &str,
+        lowered: Result<Vec<(String, Vec<u8>)>, String>,
+        unresolved: Vec<String>,
+    ) {
         if let Some(missing) = self.missing.as_mut() {
-            missing.supply(file, lowered);
+            missing.supply(file, lowered, unresolved);
         }
+    }
+
+    /// Lists the files the provider of missing names was asked for that refer to names nothing
+    /// defines, each with those names.
+    pub fn unresolved_missing(&self) -> &[(String, Vec<String>)] {
+        self.missing.as_ref().map(|m| m.unresolved()).unwrap_or_default()
     }
 }

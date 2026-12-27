@@ -74,6 +74,7 @@ mod super_accessors;
 mod symbol;
 mod table;
 mod type_params;
+mod unresolved;
 mod varargs;
 mod variance;
 mod wildcard_apply;
@@ -184,6 +185,8 @@ pub struct Universe {
     resolving: u32,
     /// The abstract types and aliases whose owners of members are being found (`symbol_owner`).
     resolving_bounds: Vec<SymbolId>,
+    /// The members of packages referred to that no class path entry defines.
+    unresolved: SharedSet<(TypeId, NameId)>,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
     /// The base class of a cycle through the parents of a source class, until it is reported.

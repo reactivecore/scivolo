@@ -153,16 +153,9 @@ impl Host {
 
     /// Finds the definition of `s` among the typer's trees (dotty's `Symbol.tree`), if it has one;
     /// one `definition_from_symbol` made is none.
-    pub fn definition(&self, s: SymbolId) -> Option<TNodeId> {
-        let defines = |d: TNodeId| {
-            self.tpd.sym(d) == Some(s)
-                && matches!(
-                    self.tpd.tree(d),
-                    T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }
-                )
-                && !self.tpd.has_mark(d, Mark::MadeFromSymbol)
-        };
-        (0..self.tpd.len()).rev().map(TNodeId::new).find(|&d| defines(d))
+    pub fn definition(&mut self, s: SymbolId) -> Option<TNodeId> {
+        let definitions = self.tpd.definitions(s);
+        definitions.into_iter().rev().find(|&d| !self.tpd.has_mark(d, Mark::MadeFromSymbol))
     }
 }
 

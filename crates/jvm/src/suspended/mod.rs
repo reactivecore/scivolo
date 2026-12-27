@@ -10,6 +10,7 @@ use crate::macro_vm::LazyVm;
 use earlier_runs::EarlierRuns;
 use lower::{Isolated, Refusal};
 use macros::Macros;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use syntax::config::Config;
 use syntax::source::SourceFile;
@@ -87,7 +88,8 @@ pub struct Learned {
 
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
-/// suspends files for macro implementations it defines and compiles some other file, the
+/// suspends files for macro implementations it defines, or for class path macros that name a class
+/// of a file it compiles, and compiles some other file or makes the first outline of a file, the
 /// suspended and refused files are compiled again in a new run, the output of the earlier runs
 /// in a directory of this process beside output `out`, emptied first and written on `threads`
 /// threads, on the class path of the universe and of the macro runner `runner`; that directory is
@@ -107,6 +109,7 @@ pub fn compile<R: Output>(
     let mut learned = Learned::default();
     let mut extra = Vec::new();
     let mut earlier = EarlierRuns::beside(out);
+    let mut outlined: HashSet<String> = HashSet::new();
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(&mut *runner as &mut dyn Macros);
@@ -130,29 +133,46 @@ pub fn compile<R: Output>(
         done.typings += run.typings;
         done.timings.include(&run.timings);
         done.diags.append(run.diags);
-        let progress = !run.out.is_empty();
+        let new_outlines = outlines.iter().filter(|(path, _)| outlined.insert(path.clone())).count();
+        let progress = !run.out.is_empty() || new_outlines > 0;
         done.out.include(run.out);
         done.refused = run.refused;
         let suspended = done.refused.iter().any(|r| r.refusal.kind == Some(typer::RefusalKind::Suspended));
         if !suspended || !progress {
-            break Ok(());
+            break only_refusal(&mut done, sources);
         }
         if config.file_group.take().is_some() {
             (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
             continue;
         }
-        let refused: Vec<&str> = done.refused.iter().flat_map(|r| r.file.split(", ")).collect();
-        for (k, s) in kept.iter_mut().zip(sources) {
-            if !refused.contains(&s.name.as_str()) {
-                *k = lower::copied(s, true);
-            }
-        }
+        keep_refused(&mut kept, &done, sources);
         extra = vec![earlier.dir.clone()];
         if let Err(e) = hand_over(&mut earlier, &done.out.files(), &outlines, runner, threads) {
             break Err(Refusal::new(e));
         }
     };
     outcome.map(|()| (done, learned))
+}
+
+/// Fails with the refusal of the one source of `sources` if `done` compiled nothing of it, with the
+/// warnings of the runs.
+fn only_refusal<R: Output>(done: &mut Isolated<R>, sources: &[SourceFile]) -> Result<(), Refusal> {
+    if sources.len() != 1 || !done.out.is_empty() || done.refused.is_empty() {
+        return Ok(());
+    }
+    let mut refusal = done.refused.swap_remove(0).refusal;
+    refusal.warnings.preceded_by(&std::mem::take(&mut done.diags));
+    Err(refusal)
+}
+
+/// Empties the files of `kept`, copies of `sources`, that `done` did not refuse, for the next run.
+fn keep_refused<R>(kept: &mut [SourceFile], done: &Isolated<R>, sources: &[SourceFile]) {
+    let refused: Vec<&str> = done.refused.iter().flat_map(|r| r.file.split(", ")).collect();
+    for (k, s) in kept.iter_mut().zip(sources) {
+        if !refused.contains(&s.name.as_str()) {
+            *k = lower::copied(s, true);
+        }
+    }
 }
 
 /// Takes the outlines out of `pickles`, each its path from a class directory and its bytes.

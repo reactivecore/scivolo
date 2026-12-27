@@ -36,6 +36,7 @@ impl Host {
     /// Expression `t` numbered as an argument of the macro.
     pub fn add_arg(&mut self, t: TNodeId) -> u32 {
         self.made.args.roots.push(t);
+        self.note_inlined(t);
         self.add_tree(t)
     }
 
