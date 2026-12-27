@@ -1,7 +1,7 @@
 //! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
 //! is a program of `Mac.scala`, other files its macros need, and `Use.scala` that calls them; its
 //! `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for `quotedoverloads`
-//! and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 184).
+//! and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 182).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -151,7 +151,7 @@ fn repeated_arguments_of_opaque_types_are_cast_as_sequences() {
 }
 
 /// An array spread into such a parameter is wrapped, where dotty's code fails with a
-/// `ClassCastException` (`docs/upstream-bugs.md` 184).
+/// `ClassCastException` (`docs/upstream-bugs.md` 182).
 #[test]
 fn arrays_of_opaque_types_spread_into_inline_methods() {
     prints_the_check("opaquearrayspread");

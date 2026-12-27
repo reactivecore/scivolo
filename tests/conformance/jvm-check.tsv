@@ -297,7 +297,7 @@ jvm/nothingconstructors	same
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/onerunrefinementaliases	same		
-jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 184 (case 3)
+jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
 jvm/opaquegivens	same		
 jvm/opaqueinlinematch	same		
 jvm/opaqueunions	same		
