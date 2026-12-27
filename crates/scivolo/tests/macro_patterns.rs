@@ -112,3 +112,9 @@ fn inline_methods_that_match_quote_patterns_expand_in_macros() {
 fn macros_pass_any_value_to_object_parameters_of_jdk_methods() {
     prints_the_check("javaobjectargs");
 }
+
+/// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
+#[test]
+fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {
+    prints_the_check("receivermembers");
+}

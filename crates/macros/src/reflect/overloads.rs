@@ -60,7 +60,7 @@ impl Host {
 
     /// The term members named `name` of `tpe`, inherited overloads included, as `andThen(Lens)`
     /// beside `andThen(Iso)` of a subclass (dotty's `Type.member`).
-    fn denoted_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
+    pub fn denoted_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
         let widened = self.u.widen(tpe);
         if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
             return self.members_by_name(c, name, false);

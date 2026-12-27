@@ -40,6 +40,7 @@ mod package_types;
 mod package_values;
 mod param_refs;
 mod positions;
+mod prefix_members;
 mod quote_positions;
 mod reports;
 mod signatures;
