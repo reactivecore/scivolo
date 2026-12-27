@@ -9,7 +9,7 @@ use crate::host::Host;
 use names::nme;
 use std::collections::HashMap;
 use tasty::tags::{OPAQUE, PRIVATE};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type};
 
 /// The members named alike that `membersNamed` collected, by class.
 type Collected = HashMap<SymbolId, Vec<SymbolId>>;
@@ -55,18 +55,16 @@ impl Host {
     /// Refused where dotty keeps two matching members as alternatives: two classes, or a
     /// method with an empty clause and one without in Scala-3-only code.
     pub fn members_by_name(&mut self, c: SymbolId, name: &str, types: bool) -> Fallible<Vec<SymbolId>> {
-        let name = tasty::decode(name);
-        let raw = self.members_named(c, &name, types, &mut Collected::new());
-        let site = self.u.this_type(c);
-        let mut merged: Vec<SymbolId> = Vec::new();
-        for d in raw {
-            let first = merged.iter().position(|&m| m == d || types || self.same_member(site, m, d));
-            match first {
-                Some(i) => merged[i] = self.preferred(c, merged[i], d)?,
-                None => merged.push(d),
-            }
-        }
-        Ok(merged)
+        let raw = self.members_named(c, &tasty::decode(name), types, &mut Collected::new());
+        self.merged_members(c, raw, types)
+    }
+
+    /// Finds the term members named `name` of class `c` that are not private (dotty's
+    /// `nonPrivateMember`), as `members_by_name` does: of `class B(g: Int) extends A(g)` the `g` of
+    /// `A`, which the parameter of `B` hides.
+    pub fn non_private_terms(&mut self, c: SymbolId, name: &str) -> Fallible<Vec<SymbolId>> {
+        let raw = self.non_private_named(c, &tasty::decode(name), false, &mut Collected::new());
+        self.merged_members(c, raw, false)
     }
 
     /// Lists the names of the members of kinds `of` of class `c` in the order they first occur
@@ -107,6 +105,23 @@ impl Host {
         found
     }
 
+    /// Collects the members named `name` of class `c` that are not private, inherited ones that a
+    /// private one hides included (dotty's `nonPrivateMembersNamed`).
+    fn non_private_named(
+        &mut self,
+        c: SymbolId,
+        name: &str,
+        types: bool,
+        seen: &mut Collected,
+    ) -> Vec<SymbolId> {
+        let mut found = self.members_named(c, name, types, seen);
+        if !found.iter().any(|&d| self.u.symbol(d).flags.has(PRIVATE)) {
+            return found;
+        }
+        found.retain(|&d| !self.u.symbol(d).flags.has(PRIVATE));
+        self.add_inherited(c, name, types, found, seen)
+    }
+
     /// Adds to `own` the inherited members named `name` of class `c` (dotty's `addInherited`).
     fn add_inherited(
         &mut self,
@@ -120,81 +135,12 @@ impl Host {
         let mut found = own.clone();
         for parent in self.u.parents(c).into_iter().rev() {
             let Some(p) = self.u.class_symbol(parent).filter(|&p| self.u.is_class(p)) else { continue };
-            let mut inherited = self.members_named(p, name, types, seen);
-            if inherited.iter().any(|&d| self.u.symbol(d).flags.has(PRIVATE)) {
-                inherited.retain(|&d| !self.u.symbol(d).flags.has(PRIVATE));
-                inherited = self.add_inherited(p, name, types, inherited, seen);
-            }
-            for d in inherited {
+            for d in self.non_private_named(p, name, types, seen) {
                 if !found.contains(&d) && !own.iter().any(|&o| types || self.same_member(site, o, d)) {
                     found.push(d);
                 }
             }
         }
         found
-    }
-
-    /// Picks of matching members `a` and `b` of class `c` the one dotty's `mergeSingleDenot`
-    /// keeps: the one `sym_score` scores higher, `a` on a tie.
-    fn preferred(&mut self, c: SymbolId, a: SymbolId, b: SymbolId) -> Fallible<SymbolId> {
-        if a == b {
-            return Ok(a);
-        }
-        if self.u.is_class(a) && self.u.is_class(b) {
-            return Err("a member type that two unrelated classes declare".into());
-        }
-        let pre = self.u.linearization(c);
-        let (kept, other) = if self.sym_score(a, b, &pre) >= 0 { (a, b) } else { (b, a) };
-        if self.empty_clause(kept) != self.empty_clause(other) && !self.loosely_nullary(kept, other)? {
-            return Err("matching members, one with an empty parameter clause and one without".into());
-        }
-        Ok(kept)
-    }
-
-    /// Whether `a` or `b` matches a method with an empty clause and one without alike (dotty's
-    /// `matchNullaryLoosely`): it or a member it overrides is Java-defined, of `Any` or of a
-    /// Scala 2 class.
-    fn loosely_nullary(&mut self, a: SymbolId, b: SymbolId) -> Fallible<bool> {
-        for m in [a, b] {
-            let mut related = self.all_overridden_symbols(m)?;
-            related.push(m);
-            let any = self.u.defn().any;
-            let loose = related.into_iter().any(|r| {
-                let owner = self.u.symbol(r).owner;
-                self.u.is_java_defined(r) || owner == Some(any) || owner.is_some_and(|o| self.u.is_scala2(o))
-            });
-            if loose {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// Whether method `m` has exactly one parameter clause, an empty one.
-    fn empty_clause(&mut self, m: SymbolId) -> bool {
-        if self.u.symbol(m).kind != Kind::Def {
-            return false;
-        }
-        let info = self.u.info(m);
-        let clauses = self.u.param_clauses(info);
-        self.u.poly(info).is_none() && clauses.len() == 1 && clauses[0].1.is_empty()
-    }
-
-    /// Whether term members `a` and `b` of `site` are the same member, one overriding the other.
-    pub fn same_member(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
-        match (self.u.symbol(a).kind == Kind::Def, self.u.symbol(b).kind == Kind::Def) {
-            (true, true) => self.u.matches(site, a, b) || self.is_nullary(a) && self.is_nullary(b),
-            (true, false) => self.is_nullary(a),
-            (false, true) => self.is_nullary(b),
-            (false, false) => true,
-        }
-    }
-
-    /// Whether method `m` takes no type parameters and no or one empty non-implicit clause.
-    fn is_nullary(&mut self, m: SymbolId) -> bool {
-        let info = self.u.info(m);
-        let clauses = self.u.param_clauses(info);
-        self.u.poly(info).is_none()
-            && (clauses.is_empty() || clauses.len() == 1 && !clauses[0].0 && clauses[0].1.is_empty())
     }
 }

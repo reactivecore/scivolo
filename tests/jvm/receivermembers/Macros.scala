@@ -110,3 +110,29 @@ object Receivers {
     (cls, ClassDef(cls, parents, body))
   }
 }
+
+trait Narrow { def f(x: Int): String; def r: Any }
+
+@experimental
+object Overloads {
+  /** `f(1)` and `r` of `Narrow`, then those of a class made as a subclass of it, selected on `x`. */
+  inline def of(inline x: Any): String = ${ impl('x) }
+
+  def impl(x: Expr[Any])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    def receiver(t: Term): Term = t match {
+      case Inlined(_, Nil, u) => receiver(u)
+      case _ => t
+    }
+    val narrow = TypeRepr.of[Narrow]
+    val members = List("f", "r").map(narrow.typeSymbol.declaredMethod(_).head)
+    def decls(cls: Symbol) = members.map(m => Symbol.newMethod(cls, m.name, narrow.memberType(m)))
+    val cls = Symbol.newClass(Symbol.spliceOwner, "Unused", List(TypeRepr.of[Object], narrow), decls, None)
+    val shown = (members ::: List("f", "r").map(cls.declaredMethod(_).head)).map { m =>
+      val s = receiver(x.asTerm).select(m)
+      val value = if (m.name == "f") s.appliedTo(Literal(IntConstant(1))) else s
+      '{ ${ Expr(s.symbol.owner.name + ".") } + ${ value.asExpr } }
+    }
+    '{ ${ Expr.ofList(shown) }.mkString(" ") }
+  }
+}

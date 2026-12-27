@@ -3,3 +3,9 @@ List(3, n!)
 List(8, 3)
 List(7, 7, 7, 7)
 5 10 7 5 | Own scala.Int, Num scala.Int, Own scala.Int
+Narrow.int1 Tag.r Narrow.int1 Tag.r
+Narrow.int1 Narrow.r Narrow.int1 Narrow.r
+Narrow.int1 Tag.r Narrow.int1 Tag.r
+Narrow.int1 Tag.r Narrow.int1 Tag.r
+Narrow.int1 Narrow.r Narrow.int1 Narrow.r
+Both.int1 Both.r Both.int1 Both.r

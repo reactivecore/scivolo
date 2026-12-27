@@ -27,6 +27,7 @@ mod lambda_variances;
 mod lifting;
 mod made;
 mod member_denots;
+mod member_merge;
 mod members;
 mod method_infos;
 mod ops;
