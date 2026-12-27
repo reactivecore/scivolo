@@ -13,6 +13,19 @@ case class Box(var value: Int) { def twice: Int = value * 2; def apply(i: Int): 
 object Box { implicit def toView(b: Box): View = new View(b); given Conversion[Box, Other] = b => new Other(b) }
 class View(b: Box) { def view = b.value }
 class Other(b: Box) { def other = b.value + 1 }
+class Meters(val v: Int) extends AnyVal {
+  def twice: Int = v * 2
+  def add(o: Meters): Meters = new Meters(v + o.v)
+  def apply(i: Int): Int = v + i
+}
+object Meters { extension (m: Meters) def ex: Int = m.v + 100; implicit class Ops(m: Meters) { def op: String = m.v + "m" } }
+enum Prim[T] {
+  case PMeters extends Prim[Meters]
+  case PInt extends Prim[Int]
+  case PChar extends Prim[Char]
+  case PBool extends Prim[Boolean]
+  case PUnit extends Prim[Unit]
+}
 trait Animal { def name: String }
 class Dog extends Animal { def name = "dog"; def bark = "wau" }
 enum Sub[T] { case IsDog[D <: Dog]() extends Sub[D]; case Up extends Sub[Dog] }
@@ -70,6 +83,26 @@ object gadtmembers {
     def run: Any = t match { case TInt => a.toLong; case _ => a.toString }
   }
 
+  def unboxed[A](p: Prim[A], a: A, b: A, l: List[A]): Any = p match {
+    case Prim.PMeters => (a.twice, a.v, a.add(b).v, a(2), a.ex, a.op, l.head.twice, l.map(_.v), a == b)
+    case Prim.PInt => (a + b, a.toDouble, l.head.toLong, a == b)
+    case Prim.PChar => (a.toInt, a.isDigit, a + 1)
+    case Prim.PBool => (!a, a && b, if a then 1 else 2)
+    case Prim.PUnit => a.toString
+  }
+  def reboxed[A](p: Prim[A], a: A): A = p match {
+    case Prim.PMeters => { val m: Meters = a; val r: A = new Meters(m.twice); r }
+    case Prim.PInt => { val r: A = a + 1; r }
+    case _ => a
+  }
+  class Cell[A](p: Prim[A], var a: A) {
+    def run: Any = p match {
+      case Prim.PMeters => { a = new Meters(a.twice); a.twice }
+      case Prim.PInt => { a = a + 1; a.toLong }
+      case _ => a
+    }
+  }
+
   def main(args: Array[String]): Unit = {
     println(member(TInt, 1))
     println(member(TString, "abc"))
@@ -97,5 +130,14 @@ object gadtmembers {
     println(viewed(TBox, Box(5)))
     println(viewed(TInt, 65))
     println(new Holder(TInt, 7).run)
+    println(unboxed(Prim.PMeters, new Meters(3), new Meters(4), List(new Meters(5))))
+    println(unboxed(Prim.PInt, 3, 4, List(5)))
+    println(unboxed(Prim.PChar, '1', '2', Nil))
+    println(unboxed(Prim.PBool, true, false, Nil))
+    println(unboxed(Prim.PUnit, (), (), Nil))
+    println(reboxed(Prim.PMeters, new Meters(3)).v)
+    println(reboxed(Prim.PInt, 3))
+    println(new Cell(Prim.PMeters, new Meters(3)).run)
+    println(new Cell(Prim.PInt, 3).run)
   }
 }

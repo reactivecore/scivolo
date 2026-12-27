@@ -24,3 +24,12 @@ Some(3)
 (5,6)
 (A,empty Range 65 to 3,65)
 7
+(6,3,7,5,103,3m,10,List(5),false)
+(7,3.0,5,false)
+(49,true,50)
+(false,false,1)
+()
+6
+4
+12
+4
