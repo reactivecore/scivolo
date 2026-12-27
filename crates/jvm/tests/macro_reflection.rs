@@ -1340,7 +1340,7 @@ object M {
   inline def made(inline k: Int): String = ${ impl('k) }
   def impl(k: Expr[Int])(using Quotes): Expr[String] = {
     import quotes.reflect.*
-    val n = '{ List(1).size }.asTerm
+    val (n, one) = ('{ List(1).size }.asTerm, '{ 1 }.asTerm)
     val unit = TypeRepr.of[Unit]
     val x = Symbol.newVal(Symbol.spliceOwner, "x", unit, Flags.Mutable, Symbol.noSymbol)
     def shown(t: Term) = '{ String.valueOf(${ t.asExpr }) }.asTerm
@@ -1348,9 +1348,9 @@ object M {
       case 1 => Block(List(ValDef(x, Some(n))), shown(Ref(x)))
       case 2 => Block(List(ValDef(x, Some('{ () }.asTerm)), Assign(Ref(x), n)), shown(Ref(x)))
       case 3 => Select.overloaded('{ M }.asTerm, "take", Nil, List(n))
-      case 4 => shown(If(n, n, n))
-      case 5 => '{ while (${ n.asExpr.asInstanceOf[Expr[Boolean]] }) (); "b" }.asTerm
-      case 6 => shown(Match(n, List(CaseDef(Wildcard(), Some(n), n), CaseDef(Wildcard(), None, n))))
+      case 4 => shown(If(one, n, n))
+      case 5 => '{ while (${ one.asExpr.asInstanceOf[Expr[Boolean]] }) (); "b" }.asTerm
+      case 6 => shown(Match(n, List(CaseDef(Wildcard(), Some(one), n), CaseDef(Wildcard(), None, n))))
     }
     made.asExprOf[String]
   }
@@ -1361,7 +1361,7 @@ object M {
           scala.compiletime.testing.typeCheckErrors("ud.M.made(5)"),
           scala.compiletime.testing.typeCheckErrors("ud.M.made(6)")).map(_.map(_.message)).mkString("\n")"#;
     if let Some(out) = printed_beside("discarded-for-unit", &[("M.scala", lib)], "", call) {
-        let error = "List(Found:    Int\nRequired: Boolean)\n";
+        let error = "List(Found:    (1 : Int)\nRequired: Boolean)\n";
         assert_eq!(out, format!("() () took ()\n{}", error.repeat(3)));
     }
 }
