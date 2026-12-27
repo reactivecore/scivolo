@@ -110,33 +110,40 @@ impl Lower<'_> {
     }
 
     fn envelope_of(&mut self, parts: &[TNodeId], start: Span) -> Span {
-        let span = self.include_all(start, parts);
-        let span = if !span.exists() || span.end() != MAX_OFFSET {
+        let mut marker = Span::synthetic(MAX_OFFSET, MAX_OFFSET);
+        if start.is_in_other_source() || parts.iter().any(|&p| self.tpd.span(p).is_in_other_source()) {
+            marker = marker.in_other_source();
+        }
+
+        let span = self.include_all(start, parts, marker);
+        let span = if !span.exists() || span.end() != marker.end() {
             span
-        } else if span.start() == MAX_OFFSET {
+        } else if span.start() == marker.start() {
             Span::NONE
         } else {
-            self.include_all(span.start_pos(), parts)
+            self.include_all(span.start_pos(), parts, marker)
         };
         span.to_synthetic()
     }
 
-    fn include_all(&mut self, start: Span, parts: &[TNodeId]) -> Span {
-        parts.iter().fold(start, |span, &p| self.include(span, p))
+    fn include_all(&mut self, start: Span, parts: &[TNodeId], marker: Span) -> Span {
+        parts.iter().fold(start, |span, &p| self.include(span, p, marker))
     }
 
-    fn include(&mut self, span: Span, p: TNodeId) -> Span {
+    /// The union of `span` and the span of `p`, or, without either, `marker`; assigns `p` a span if
+    /// it has none and `span` is not up to `marker`.
+    fn include(&mut self, span: Span, p: TNodeId, marker: Span) -> Span {
         let own = self.tpd.span(p);
         if own.exists() {
             span.union(own)
         } else if span.exists() {
-            if span.end() != MAX_OFFSET {
+            if span.end() != marker.end() {
                 let assigned = self.envelope(p, span.end_pos());
                 self.tpd.get_mut(p).span = assigned;
             }
             span
         } else {
-            Span::synthetic(MAX_OFFSET, MAX_OFFSET)
+            marker
         }
     }
 }

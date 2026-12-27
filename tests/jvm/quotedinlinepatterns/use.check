@@ -1,0 +1,4 @@
+is scala.Int; is scala.Int; successor of n
+not scala.Int; is scala.Option[scala.Int]; option of 5
+not scala.Int; is scala.collection.immutable.List[java.lang.String]; list of java.lang.String
+not scala.Int; is java.lang.String; other

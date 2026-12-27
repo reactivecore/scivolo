@@ -3560,4 +3560,4 @@ the release binaries, run from the repository root:
        scala.collection.immutable.Seq` in `Use$.main`.
      - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
-     - **scivolo**: no — prints `3` on the JVM (case 3, #1367).
+     - **scivolo**: no — prints `3` on the VM and the JVM (case 3, #1367).

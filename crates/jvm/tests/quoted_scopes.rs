@@ -92,7 +92,9 @@ fn macro_arguments_show_the_alias_only_to_macros_in_the_scope() {
 /// patterns of another object of its file and of another file (#1366).
 #[test]
 fn inline_methods_with_quotes_inline_into_macros_of_their_file_and_of_others() {
-    ["quotedinlinehelpers", "quotedinlinehelpersfile"].into_iter().for_each(prints_the_check);
+    ["quotedinlinehelpers", "quotedinlinehelpersfile", "quotedinlinepatterns"]
+        .into_iter()
+        .for_each(prints_the_check);
 }
 
 /// Methods of a quoted class take and return other classes of the quote, in arrays, functions,
