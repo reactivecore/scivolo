@@ -12,9 +12,9 @@ testMagnoliaJVM	ok	0	0	0
 testRefinedJVM	ok	0	0	0	
 testScalaCheckJVM	ok	0	0	0	
 testJunitRunner	ok	0	0	0	
-coreTestsJVM	refused	0	0	0	
+coreTestsJVM	tests refused	0	0	0	
 streamsTestsJVM	tests refused	0	0	0	
 managedTestsJVM	tests refused	0	0	0	
-macrosTestsJVM	ok	0	2	0	zio.macros.ReloadableSpec: - reloadable; zio.macros.ServiceReloaderSpec: ServiceReloader - reload
+macrosTestsJVM	ok	2	0	0	
 testTestsJVM	tests refused	0	0	0	
 testMagnoliaTestsJVM	tests refused	0	0	0	
