@@ -9,7 +9,7 @@ use names::nme;
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 
 /// The flag bit of `Method`.
-pub const METHOD: u32 = 2;
+pub const METHOD: u8 = 2;
 
 /// The symbols an expansion makes: the owner of its splice, the empty package and the root
 /// package's value; the packages and stubs `Symbol.required*` makes; the deferred local values

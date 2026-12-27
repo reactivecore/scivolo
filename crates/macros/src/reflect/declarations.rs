@@ -137,7 +137,7 @@ impl Host {
     }
 
     /// Finds the class whose constructor proxy object has class `c`.
-    fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
+    pub fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
         let sym = self.u.symbol(c);
         if !self.u.is_module_class(c) || !sym.flags.has(SYNTHETIC) {
             return None;

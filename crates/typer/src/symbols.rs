@@ -239,14 +239,14 @@ impl Syms {
         }
         let kind = match s.kind {
             Kind::Param if s.owner.is_some_and(|o| u.symbol(o).kind == Kind::Def) => "parameter",
-            _ if s.kind.is_term() && flags.is(f::GIVEN) => "given instance",
+            _ if s.kind.is_term() && (flags.is(f::GIVEN) || s.flags.has(t::GIVEN)) => "given instance",
             Kind::Val if s.flags.has(t::OBJECT) => "object",
             Kind::Class if flags.is(f::TRAIT) || u.is_trait(sym) => "trait",
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",
             Kind::Def => "method",
-            _ if flags.is(f::MUTABLE) => "variable",
-            _ if flags.is(f::LAZY) => "lazy value",
+            _ if flags.is(f::MUTABLE) || s.flags.has(t::MUTABLE) => "variable",
+            _ if flags.is(f::LAZY) || s.flags.has(t::LAZY) => "lazy value",
             _ => "value",
         };
         format!("{kind} {}", s.name)

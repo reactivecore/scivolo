@@ -3032,3 +3032,39 @@ fn classes_of_one_binary_name_are_refused() {
 fn clauses_selecting_wildcard_alias_refinements_take_the_alias() {
     runs_on_the_jvm("onerunrefinementaliases", "onerunrefinementaliases");
 }
+
+/// `Symbol.flags` has `JavaDefined` on a Java class and its object, no `Synthetic` on that object, and
+/// `Deferred` on a class type parameter read from TASTy (#871).
+#[test]
+fn flags_tell_java_classes_and_type_parameters_of_tasty() {
+    let lib = r#"package r3
+import scala.quoted.*
+class Box[A]
+object M:
+  inline def f[T]: String = ${ fImpl[T] }
+  def fImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    val o = c.companionModule
+    val tp = c.typeMember("A")
+    Expr(
+      s"class JavaDefined=${c.flags.is(Flags.JavaDefined)} " +
+        s"object JavaDefined=${o.flags.is(Flags.JavaDefined)} Synthetic=${o.flags.is(Flags.Synthetic)} " +
+        s"type param A Deferred=${tp.flags.is(Flags.Deferred)}"
+    )
+"#;
+    let user = r"object U:
+  def main(args: Array[String]): Unit =
+    println(r3.M.f[java.util.ArrayList[Int]])
+    println(r3.M.f[r3.Box[Int]])
+";
+    let (compiled, printed) = macro_use("javaflags", lib, user, "U");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if let Some(printed) = printed {
+        assert_eq!(
+            printed,
+            "class JavaDefined=true object JavaDefined=true Synthetic=false type param A Deferred=false\n\
+             class JavaDefined=false object JavaDefined=false Synthetic=true type param A Deferred=true\n"
+        );
+    }
+}

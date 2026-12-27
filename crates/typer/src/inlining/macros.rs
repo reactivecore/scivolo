@@ -83,13 +83,13 @@ pub enum Question {
 }
 
 /// The typer's answer to a macro's question: of a search, the argument found, none fitting, or
-/// several fitting with none ranking above the others (dotty's `AmbiguousImplicits`); the
-/// children asked for.
+/// several fitting with none ranking above the others (dotty's `AmbiguousImplicits`), a failure
+/// with its explanation; the children asked for.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Answer {
     Found(TNodeId),
-    Missing,
-    Ambiguous,
+    Missing(String),
+    Ambiguous(String),
     Children(Vec<SymbolId>),
 }
 

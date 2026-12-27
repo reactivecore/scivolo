@@ -44,10 +44,8 @@ impl vm::QuoteHost for Host {
         {
             h.filled = Some(expr);
             let (root, placeholder) = (q.root, h.placeholder);
-            if let Some(tpe) = fill_tpe {
-                self.retype_around(root, placeholder, tpe);
-            }
-            return self.as_native(Ok(()));
+            let retyped = fill_tpe.map(|tpe| self.retype_around(root, placeholder, tpe));
+            return self.as_native(retyped.transpose().map(|_| ()));
         }
         self.as_native(Err(Refusal::gap("a quote hole filled with an unknown expression")))
     }

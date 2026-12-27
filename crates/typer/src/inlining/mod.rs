@@ -37,6 +37,7 @@ mod inline_call;
 mod inner_opaque_this;
 mod local_implicits;
 mod macro_annotations;
+mod macro_answers;
 mod macro_args;
 mod macro_definitions;
 mod macro_impls;

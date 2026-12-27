@@ -13,7 +13,8 @@ const CHILDREN: Refusal = Refusal::search("the children of a sealed class the ty
 
 impl Host {
     /// Answers `search` as an earlier run's answer of the same search: `[1, tree]` for the one
-    /// found, `[0]` for none, `[2]` for several; `SEARCH` asking the typer if no run asked it.
+    /// found, `[0, k]` for none, `[2, k]` for several, `k` the number of the answer
+    /// (`search_explanation`); `SEARCH` asking the typer if no run asked it.
     pub fn answered(&mut self, search: Search) -> Fallible<Vec<i32>> {
         let at = self.typer.searched.iter().position(|(s, _)| self.same_search(s, &search));
         let answered = match at.map(|k| self.typer.searched[k].clone()) {
@@ -26,12 +27,20 @@ impl Host {
         };
         match answered {
             Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
-            Some(Answer::Missing) => Ok(vec![0]),
-            Some(Answer::Ambiguous) => Ok(vec![2]),
+            Some(Answer::Missing(_)) => Ok(vec![0, at.expect("found") as i32]),
+            Some(Answer::Ambiguous(_)) => Ok(vec![2, at.expect("found") as i32]),
             Some(Answer::Children(_)) | None => {
                 self.typer.wanted.get_or_insert(Question::Implicit(search));
                 Err(SEARCH)
             }
+        }
+    }
+
+    /// Gets the explanation of the failed search that the typer's answer number `k` is about.
+    pub fn search_explanation(&self, k: i32) -> Fallible<String> {
+        match self.typer.searched.get(k as usize) {
+            Some((_, Answer::Missing(why) | Answer::Ambiguous(why))) => Ok(why.clone()),
+            _ => Err(Refusal::internal("the explanation of a search that did not fail")),
         }
     }
 

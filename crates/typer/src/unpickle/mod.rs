@@ -15,6 +15,7 @@ mod concrete;
 mod constructor_calls;
 mod defs;
 mod heal;
+mod hole_selections;
 mod imports;
 mod legacy_patterns;
 mod locals;

@@ -43,8 +43,7 @@ impl Host {
         self.settings.retain_trees
     }
 
-    /// Answers a search of an implicit argument of type `pt`: `[1, tree]` for the one found, `[0]`
-    /// for none, `[2]` for several none ranks above; searched by the
+    /// Answers a search of an implicit argument of type `pt` as `answered` does; searched by the
     /// `asQuotes` of symbol `owner` or its holes' (`-1` for none). `rest` is `n`, then `n` pairs
     /// of a quote and its hole the searching `Quotes` fill, outermost first (`n` is `-1` for
     /// `Quotes` not known to fill any), then the candidates left out (`Implicits.searchIgnoring`).

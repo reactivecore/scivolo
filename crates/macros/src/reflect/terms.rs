@@ -6,7 +6,7 @@ use super::decode::NO_ARGUMENTS;
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
-use tasty::{SymbolId, TypeId};
+use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
@@ -116,6 +116,14 @@ impl Host {
 
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> TNodeId {
         self.reflect().case_def(pat, guard, body)
+    }
+
+    /// `Return(expr, from)`; refused if `from` is no method, which dotty crashes on.
+    pub fn return_(&mut self, expr: TNodeId, from: SymbolId) -> Fallible<TNodeId> {
+        match self.u.symbol(from).kind {
+            Kind::Def => self.reflect().return_(expr, from),
+            _ => unsupported("Return.apply from a symbol that is no method"),
+        }
     }
 
     pub fn wildcard(&mut self) -> TNodeId {

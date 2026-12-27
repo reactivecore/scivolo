@@ -3,7 +3,8 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::{
-    OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
+    OTHER_ELEMENTS, search_explanation, summoned_expansion_failure_text, summoned_not_found_text,
+    summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, Typer, errors};
@@ -156,6 +157,10 @@ impl Host for Typer<'_> {
             }));
         self.swap_lent((u, tpd, names, fresh));
         found.unwrap_or_else(|panic| resume_unwind(panic))
+    }
+
+    fn search_explanation(&mut self, lent: Lent<'_>, pt: TypeId, ambiguous: bool) -> String {
+        self.on_lent(lent, |t| search_explanation(t, pt, ambiguous))
     }
 
     fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {

@@ -73,7 +73,8 @@ trait ReflectControl extends reflectModule { self: reflect.type =>
   }
 
   object Return extends ReturnModule {
-    def apply(expr: Term, from: Symbol): Return = refused("Return.apply")
+    def apply(expr: Term, from: Symbol): Return =
+      ReflectOps.term(ReflectOps.one("return", ReflectOps.id(expr), ReflectOps.id(from))).asInstanceOf[Return]
     def copy(original: Tree)(expr: Term, from: Symbol): Return = {
       val s = ReflectOps.shape(original)
       if (from != s.child(1).asInstanceOf[Tree].symbol) refused("Return.copy from another method")

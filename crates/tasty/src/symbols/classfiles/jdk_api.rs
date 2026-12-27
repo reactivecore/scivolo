@@ -178,7 +178,7 @@ fn jdk_type(u: &mut Universe, m: SymbolId, member: &MemberInfo, info: &ClassInfo
 
 /// The member of JDK class `info` that member `m` of its library class stands for: public or
 /// protected, neither synthetic nor a bridge, of the name, staticness and erasure of `m`.
-fn declaration<'a>(u: &mut Universe, m: SymbolId, info: &'a ClassInfo) -> Option<&'a MemberInfo> {
+pub fn declaration<'a>(u: &mut Universe, m: SymbolId, info: &'a ClassInfo) -> Option<&'a MemberInfo> {
     let s = u.symbol(m);
     let name = s.name.clone();
     let method = s.kind == Kind::Def;
