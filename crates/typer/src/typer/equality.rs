@@ -122,7 +122,7 @@ impl Typer<'_> {
     /// Whether one of `a` and `b` conforms to the other lifted, constraining the type variables
     /// in them (dotty's `assumedCanEqual`).
     pub fn assumed_can_equal(&mut self, a: TypeId, b: TypeId) -> bool {
-        let (lifted_a, lifted_b) = (self.lifted(a, 8), self.lifted(b, 8));
+        let (lifted_a, lifted_b) = (self.lifted(a), self.lifted(b));
         self.conforms(a, lifted_b) || self.conforms(b, lifted_a)
     }
 
