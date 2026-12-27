@@ -2995,3 +2995,26 @@ object Use:
     let expected = "List((Some() 0 0 0 tasty-reflect,Mac.find[Int],0))\nList((Some() 13 13 1 tasty-reflect,  Mac.find[Int],2))\nList((scala.collection.immutable.List[scala.Int] red \u{1b}[x,Mac.colored[Int],11))\n";
     prints_both_ways("samerunmacro-checked-found", mac, code, expected);
 }
+
+/// `Flags.show` of the constructors of Java classes (`assertTrue(new String(bytes) == "a")` of ZIO).
+#[test]
+fn flags_of_java_constructors_are_shown() {
+    let mac = r#"import scala.quoted.*
+object Mac:
+  inline def flags(inline x: Any): String = ${ impl('x) }
+  def impl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm.underlyingArgument match
+      case Apply(f, _) => Expr(s"${f.symbol.owner.fullName} ${f.symbol.flags.show}")
+"#;
+    let code = r#"object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.flags(new String(new Array[Byte](0))))
+    println(Mac.flags(new java.util.Date()))
+    println(Mac.flags(new ProcessBuilder("a", "b")))
+    println(Mac.flags(new java.util.ArrayList[Int](3)))
+    println(Mac.flags(new java.util.AbstractMap.SimpleEntry[Int, Int](1, 2)))
+"#;
+    let expected = "java.lang.String Flags.JavaDefined | Flags.Method\njava.util.Date Flags.JavaDefined | Flags.Method\njava.lang.ProcessBuilder Flags.JavaDefined | Flags.Method\njava.util.ArrayList Flags.JavaDefined | Flags.Method\njava.util.AbstractMap$.SimpleEntry Flags.JavaDefined | Flags.Method\n";
+    prints_both_ways("samerunmacro-java-constructors", mac, code, expected);
+}
