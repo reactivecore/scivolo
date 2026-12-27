@@ -62,6 +62,8 @@ impl Universe {
             made_companions: Default::default(),
             dependencies: Default::default(),
             budgets: Default::default(),
+            counters: Default::default(),
+            profile: None,
             class_path: Default::default(),
             stand_ins: Default::default(),
             resolving: 0,

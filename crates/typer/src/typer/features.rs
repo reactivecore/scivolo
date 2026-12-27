@@ -132,6 +132,15 @@ impl Typer<'_> {
         outer
     }
 
+    /// Charges the time from here on to the class defined by `id` in the file entered; the
+    /// place left.
+    pub fn profile_class(&mut self, id: syntax::ast::NodeId) -> tasty::Place {
+        let class = self.syms.by_tree.get(&id).copied().filter(|_| self.u.profiles());
+        let span = self.ast.span(id);
+        let bytes = span.exists().then(|| span.end() - span.start());
+        class.map_or_else(Default::default, |c| self.u.profile_within(self.files.current, c, bytes))
+    }
+
     /// Makes normalized types keep capture sets if the source file `span` lies in is
     /// capture-checked, for a pass over the trees of all files.
     pub fn keep_captures_at(&mut self, span: Span) {

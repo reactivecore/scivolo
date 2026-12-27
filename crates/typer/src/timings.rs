@@ -67,10 +67,13 @@ impl Started {
     }
 }
 
-/// The wall time spent in each stage so far, summed over the typings of a unit.
-#[derive(Clone, Copy, Default, Debug)]
+/// The wall time spent in each stage so far, summed over the typings of a unit; of a profiled
+/// run also the self times of its places and its counters.
+#[derive(Clone, Default, Debug)]
 pub struct Timings {
     spent: [Duration; Stage::ALL.len()],
+    pub rows: Vec<tasty::ProfileRow>,
+    pub counters: tasty::Counters,
 }
 
 impl Timings {
@@ -94,6 +97,14 @@ impl Timings {
     /// Adds the times of `other` to these.
     pub fn include(&mut self, other: &Timings) {
         Stage::ALL.iter().for_each(|&s| self.add_duration(s, other.get(s)));
+        self.rows.extend(other.rows.iter().cloned());
+        self.counters.include(other.counters);
+    }
+
+    /// Ends the profile of `u`, if it has one, and adds its self times and the counters of `u`.
+    pub fn add_profile(&mut self, u: &mut tasty::Universe) {
+        self.rows.extend(u.take_profile());
+        self.counters.include(u.counters);
     }
 
     /// The time spent in `stage`.

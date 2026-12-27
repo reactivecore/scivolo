@@ -78,6 +78,7 @@ fn pickle_one(
     let at = typer.tpd.span(f);
     let index = typer.file_of(at);
     typer.enter_file(index);
+    typer.u.profile_at(tasty::Place::file("pickling", index));
     let Some((file, base)) = sources.get(index) else {
         return Err((at, "a file without its source".into()));
     };

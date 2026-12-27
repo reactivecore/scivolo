@@ -15,6 +15,7 @@ mod options;
 pub mod output;
 mod panics;
 mod phases;
+mod profiled;
 mod quirk_switches;
 mod reporting;
 pub mod script;
@@ -308,12 +309,13 @@ fn lower_with_rules<R>(
     };
     let late =
         late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
-    phases::inline_traces::transform(&mut l, root);
+    phases::inline_traces::transform(l.at("inline_traces", root), root);
     let out = prep
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
         .and_then(|()| phases::run(&mut l, root))
-        .and_then(|()| generate(&mut l, root));
+        .and_then(|()| generate(l.at("codegen", root), root));
+    l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);

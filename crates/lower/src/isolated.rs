@@ -79,8 +79,9 @@ pub fn compile_isolated<R>(
         timings.add(Stage::Open, start);
         let generate = (backend, &mut generate);
         let lent = macros.as_deref_mut().map(|m| m as &mut dyn Macros);
-        let refusals = match compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings)
-        {
+        let attempt = compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings);
+        timings.add_profile(&mut u);
+        let refusals = match attempt {
             Ok(Attempt { out, mut diags, suspended }) => {
                 let unplaced = left.leave_out(suspended, typings);
                 if unplaced.iter().all(|a| left.covers(&a.files)) {

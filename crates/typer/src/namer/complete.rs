@@ -44,6 +44,8 @@ impl Typer<'_> {
         let import_path_objects = if object_val { None } else { self.scope_levels.path_objects.take() };
         let span = self.ast.span(tree);
         let outer_file = if span.exists() { self.enter_file(self.file_of(span)) } else { self.files.current };
+        let outer_place = self.u.profile_within(self.files.current, sym, None);
+        self.u.counters.completions += 1;
         let reported = self.start_completion_reports();
         self.set_provisional_info(sym, tree, ctx);
         let open = std::mem::take(&mut self.history.open);
@@ -95,6 +97,7 @@ impl Typer<'_> {
         self.history.open = open;
         self.invalidate_if_clashing(sym);
         self.enter_file(outer_file);
+        self.u.profile_at(outer_place);
     }
 
     /// Completes the class of the top-level definitions among package statements `stats`.

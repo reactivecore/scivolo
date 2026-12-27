@@ -16,6 +16,7 @@ use syntax::ast::Span;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::timings::{Stage, Started};
+use typer::timings_json::FileSize;
 
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
@@ -37,6 +38,7 @@ fn main() {
         leave_out_refused,
         scala2_report,
         print_timings,
+        timings_json,
         threads,
         processes,
         file_group,
@@ -75,6 +77,9 @@ fn main() {
         let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
         u.set_jdk(jdk());
+        if timings_json.is_some() {
+            u.start_profile();
+        }
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
@@ -183,6 +188,15 @@ fn main() {
             output::write(&out, &entries, (main_class.as_deref(), threads)).unwrap_or_else(|e| fail(&e));
             timings.add(Stage::Writing, start);
         }
+    }
+    if let Some(path) = &timings_json {
+        let size = |s: &SourceFile| FileSize {
+            name: s.name.clone(),
+            lines: s.text.lines().count(),
+            bytes: s.text.len(),
+        };
+        let sizes: Vec<FileSize> = sources.iter().map(size).collect();
+        std::fs::write(path, timings.json(begun.elapsed(), &sizes)).unwrap_or_else(|e| fail(&e.to_string()));
     }
     if print_timings {
         timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));

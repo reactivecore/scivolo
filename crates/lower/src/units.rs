@@ -87,6 +87,7 @@ pub fn compile_attributed<R>(
     let (mut units, mut syntax_errors) = (Vec::new(), Vec::new());
     let mut parsed = Diagnostics::default();
     for (i, &(base, source)) in sources.files().iter().enumerate() {
+        u.profile_at(tasty::Place::file("parse", i));
         let mark = ast.mark();
         let mut p = Parser::new(source, &mut names, cfg);
         p.ast = std::mem::take(&mut ast);
@@ -112,6 +113,7 @@ pub fn compile_attributed<R>(
         units.push(SourceUnit { root, start: base, cfg: file_cfg });
     }
     timings.add(Stage::Parse, start);
+    u.profile_at(tasty::Place::of("index"));
     if !syntax_errors.is_empty() {
         return Err(syntax_errors);
     }

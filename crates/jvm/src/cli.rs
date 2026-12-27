@@ -64,6 +64,10 @@ pub struct Cli {
     /// Prints the wall time of each stage of the run to stderr, in seconds.
     #[arg(long = "timings")]
     pub print_timings: bool,
+    /// Writes the timings as JSON to this file: the stages, and the self time of each phase per
+    /// source file and class, with counters (`Timings::json` describes it).
+    #[arg(long)]
+    pub timings_json: Option<PathBuf>,
     /// The number of threads of the run; the output is the same for any number (ADR 0147).
     /// Default: `-Ybackend-parallelism`'s, else 1.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]

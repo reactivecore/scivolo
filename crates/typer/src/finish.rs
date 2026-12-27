@@ -159,7 +159,9 @@ impl<S: SyntheticMembers> Units<S> {
         let pickled = self.kept_files(typer, files);
         if let Some(kept) = &pickled {
             let start = crate::timings::Started::now();
+            let outer = typer.u.profile_at(tasty::Place::of("pickling"));
             self.pickle_files(typer, kept, out);
+            typer.u.profile_at(outer);
             self.timings.add(crate::timings::Stage::Pickling, start);
             if deps.is_some() {
                 apis = ExtractApi::default().run(typer, kept);
@@ -167,7 +169,9 @@ impl<S: SyntheticMembers> Units<S> {
         }
         if let Some(root) = self.kept_root(typer, typed, files) {
             typer.select_package_objects(root);
+            let outer = typer.u.profile_at(tasty::Place::of("inlining"));
             let refusals = typer.with_inlining(false, |i| i.run_all(root));
+            typer.u.profile_at(outer);
             if let Err(at) = typer.check_copied_sums(root) {
                 typer.unsupported_at(
                     at,
