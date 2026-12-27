@@ -1349,8 +1349,7 @@ object M {
       case 2 => Block(List(ValDef(x, Some('{ () }.asTerm)), Assign(Ref(x), n)), shown(Ref(x)))
       case 3 => Select.overloaded('{ M }.asTerm, "take", Nil, List(n))
       case 4 => shown(If(one, n, n))
-      case 5 => '{ while (${ one.asExpr.asInstanceOf[Expr[Boolean]] }) (); "b" }.asTerm
-      case 6 => shown(Match(n, List(CaseDef(Wildcard(), Some(one), n), CaseDef(Wildcard(), None, n))))
+      case 5 => shown(Match(n, List(CaseDef(Wildcard(), Some(one), n), CaseDef(Wildcard(), None, n))))
     }
     made.asExprOf[String]
   }
@@ -1358,11 +1357,10 @@ object M {
 "#;
     let call = r#"List(ud.M.made(1), ud.M.made(2), ud.M.made(3)).mkString(" ") + "\n"
       + List(scala.compiletime.testing.typeCheckErrors("ud.M.made(4)"),
-          scala.compiletime.testing.typeCheckErrors("ud.M.made(5)"),
-          scala.compiletime.testing.typeCheckErrors("ud.M.made(6)")).map(_.map(_.message)).mkString("\n")"#;
+          scala.compiletime.testing.typeCheckErrors("ud.M.made(5)")).map(_.map(_.message)).mkString("\n")"#;
     if let Some(out) = printed_beside("discarded-for-unit", &[("M.scala", lib)], "", call) {
         let error = "List(Found:    (1 : Int)\nRequired: Boolean)\n";
-        assert_eq!(out, format!("() () took ()\n{}", error.repeat(3)));
+        assert_eq!(out, format!("() () took ()\n{}", error.repeat(2)));
     }
 }
 

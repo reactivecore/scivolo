@@ -106,6 +106,7 @@ impl Inlining<'_> {
 
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         let Some(converted) = self.host.conformed_arg(lent, rhs, required) else {
+            self.tpd.get_mut(rhs).tpe = Some(self.u.intern_type(Type::Error));
             return self.count_speculative_error();
         };
         match &mut self.tpd.get_mut(t).tree {
