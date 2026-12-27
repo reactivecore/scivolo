@@ -11,10 +11,6 @@ pub const WERROR: &str = "No warnings can be incurred under -Werror";
 /// The refusal of a program with a warning a `-Wconf` rule makes an error.
 pub const WCONF_ERROR: &str = "a warning is an error under -Wconf";
 
-/// The refusal of `-java-output-version` by a backend other than the JVM's.
-pub const UNSUPPORTED_JAVA_OUTPUT_VERSION: &str =
-    "the typer does not support -java-output-version but on the JVM";
-
 /// The settings that compiler options give the lowering: the frontend's, those of the reporting
 /// of warnings, and the macros'.
 #[derive(Debug)]
@@ -29,8 +25,8 @@ pub struct Options {
     pub macros: macros::Settings,
     /// The threads of `-Ybackend-parallelism N`, if given.
     pub backend_parallelism: Option<usize>,
-    /// The Java release of `-java-output-version N`, if given: the class files' version and the
-    /// JDK API the sources see.
+    /// The Java release of `-java-output-version N`, if given: the JDK API the sources see and, on
+    /// the JVM, the class files' version.
     pub java_output_version: Option<u16>,
     /// The warnings dotty reports on the options given, in their order: `Option -Ykind-projector
     /// is deprecated: Use -Xkind-projector instead.`, `bad option '-Yfoo' was ignored`.
@@ -110,14 +106,6 @@ impl Options {
             option_warnings,
             semanticdb,
         })
-    }
-
-    /// Reads `options` as `checked` for a driver that runs what it compiles (`scivolo`, the
-    /// REPL's file mode, `scivolo-aot`); refuses `-java-output-version`, by its name.
-    pub fn checked_to_run(options: &[&str]) -> Result<Options, String> {
-        let checked = Options::checked(options)?;
-        let release = checked.java_output_version;
-        release.map_or(Ok(checked), |release| Err(format!("{} {release}", JAVA_OUTPUT_VERSION[0])))
     }
 
     /// Determines the threads of a run: `given` by the program's `--threads`, else
@@ -214,6 +202,9 @@ fn no_code_effect(o: &str) -> bool {
             | "-explain"
             | "-explain-cyclic"
             | "--explain-cyclic"
+            | "-explain-types"
+            | "--explain-types"
+            | "-explaintypes"
             | "-Ydebug"
             | "-Xignore-scala2-macros"
     ) || ["-W", "-opt", "-Ycheck", "-J"].iter().any(|p| o.starts_with(p))
@@ -255,6 +246,9 @@ mod tests {
             "-explain",
             "-explain-cyclic",
             "--explain-cyclic",
+            "-explain-types",
+            "--explain-types",
+            "-explaintypes",
             "-Ydebug",
             "-Xignore-scala2-macros",
             "-language:adhocExtensions,implicitConversions",
@@ -341,13 +335,6 @@ mod tests {
             Options::checked(&["-source:3.0-migration"]).err().as_deref(),
             Some("-source:3.0-migration")
         );
-    }
-
-    #[test]
-    fn running_drivers_refuse_java_output_versions() {
-        assert!(Options::checked_to_run(&["-deprecation", "-feature", "-unchecked", "-Werror"]).is_ok());
-        let refused = |o: &[&str]| Options::checked_to_run(o).err();
-        assert_eq!(refused(&["-release", "17"]).as_deref(), Some("-java-output-version 17"));
     }
 
     #[test]

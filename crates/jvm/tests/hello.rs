@@ -2922,6 +2922,9 @@ fn javalib_classes_an_older_jdk_lacks_are_not_found() {
     let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
                     object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
     refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");
+    let nested = "//> using options -java-output-version 17\n\
+                  object Nested17:\n  def f(b: Thread.Builder) = b\n";
+    refuses("javaoutputversionnested", nested, "type Builder is not a member of object Thread");
     let source = root().join("tmp/jvm-test/javaoutputversionarraylist.scala");
     let code = "//> using options -java-output-version 17\n\
                 object List17:\n  def n = new java.util.ArrayList[Int]().size\n";
@@ -2938,6 +2941,30 @@ fn classes_extending_javalib_classes_skip_members_of_classes_an_older_jdk_lacks(
         return eprintln!("no java of release 21 or later on the PATH: skipped");
     }
     runs_on_the_jvm("javaoutputversioninherit", "javaoutputversioninherit");
+}
+
+/// `AccessControlException`, final in javalib only, has subclasses and the JDK's constructors.
+#[test]
+fn classes_final_in_javalib_only_are_extended() {
+    runs_on_the_jvm("jdkfinality", "jdkfinality");
+}
+
+/// Classes final in the JDK only (`Character`) or in both are not extended.
+#[test]
+fn classes_final_in_the_jdk_are_not_extended() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    for (class, parent) in [
+        ("Character", "java.lang.Character('a')"),
+        ("WrongThreadException", "java.lang.WrongThreadException(\"a\")"),
+        ("MathContext", "java.math.MathContext(1)"),
+        ("Optional", "java.util.Optional[Int]"),
+    ] {
+        let code = format!("class Sub extends {parent}\n");
+        let message = format!("class Sub cannot extend final class {class}");
+        refuses(&format!("finalinjdk{class}"), &code, &message);
+    }
 }
 
 #[test]

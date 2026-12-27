@@ -90,8 +90,8 @@ pub use bodies::BodyInfo;
 pub use budgets::{BETAS_TOO_DEEP, Budgets};
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{
-    JavaSources, NestedClass, PackageFiles, Retention, SourceAnnotation, SourceArg, WrittenSignatures,
-    WrittenType, descriptor_erasure,
+    JavaSources, NEWER_API, NEWER_PARENTS, NestedClass, NewerApi, PackageFiles, Retention, SourceAnnotation,
+    SourceArg, WrittenSignatures, WrittenType, descriptor_erasure,
 };
 pub use companions::{module_class_name, module_name};
 pub use define::SymbolView;

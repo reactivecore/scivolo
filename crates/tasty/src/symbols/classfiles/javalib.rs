@@ -132,8 +132,12 @@ impl Universe {
     }
 
     /// Determines whether `c` is a public top-level `java.*` or `javax.*` class (or object's class)
-    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; false without a readable JDK.
+    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; without a readable JDK, whether
+    /// it is newer than the Java release given, if one is (`is_newer_api`).
     pub fn jdk_lacks_class(&mut self, c: SymbolId) -> bool {
+        if self.is_newer_api(c) {
+            return true;
+        }
         let s = self.symbol(c);
         let public = !s.flags.has(PRIVATE) && !s.flags.has(PRIVATEqualified);
         let top_level = public && s.owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);

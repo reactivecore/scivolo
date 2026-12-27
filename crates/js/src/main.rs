@@ -52,11 +52,17 @@ fn main() {
     let (java, files): (Vec<&String>, Vec<&String>) = files.iter().partition(|f| javac::is_java(f));
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let library_len = jars.len() - cp.len();
+    let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
+    let options: Vec<&str> = options.iter().map(String::as_str).collect();
+    let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
+    js.name_sources(&files);
+    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let java_output_version = checked.java_output_version;
     let mut open = |earlier: &[PathBuf]| {
         let with_earlier = library::class_path(&[earlier, &cp].concat(), dependency_classpath);
         let ClassPath { jars, on_the_jvm } = with_earlier.unwrap_or_else(|e| fail(&e));
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
-        u.set_jdk(classfile::Jdk::default());
+        driver::use_jdk(&mut u, java_output_version).unwrap_or_else(|e| fail(&e));
         u.modes.scala_js = true;
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
@@ -66,14 +72,6 @@ fn main() {
         }
         u
     };
-    let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
-    let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let (mut js, options) = Settings::read(&options).unwrap_or_else(|e| fail(&e));
-    js.name_sources(&files);
-    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
-    if checked.java_output_version.is_some() {
-        fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
-    }
     let threads = checked.threads(threads);
     let mut config = checked.config;
     let mut settings = std::mem::take(&mut checked.macros);
