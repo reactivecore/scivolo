@@ -6,34 +6,49 @@
 //! the type after their first clause (`skipParamClause`) or without their leading implicit
 //! clauses (`stripImplicit`).
 
+use super::poly::poly_arg_types;
+use super::skipped_clause::{Skipped, flattened_poly};
 use super::{Resolution, Unchosen};
-use crate::typer::{Pt, Refusal, Typer};
-use names::nme;
-use tasty::{Binder, Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
+use crate::typer::Typer;
+use tasty::{Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
 
 /// An alternative's copy, paired with the alternative.
 type Mapped = (SymbolId, SymbolId);
 
 impl Resolution {
-    /// Chooses the alternative of `alts`, applicable to the arguments of `proto`, that the
-    /// arguments of the following clause `next` select, as `f(1)("a")` among
-    /// `def f(x: Int)(y: Int)` and `def f(x: Int)(y: String)`.
+    /// Chooses the alternative of `alts`, applicable to the arguments of `proto`, by what follows
+    /// the application, `poly` its poly proto if that starts with type arguments:
+    /// - the arguments of the next clause, as `f(1)("a")` among `def f(x: Int)(y: Int)` and
+    ///   `def f(x: Int)(y: String)`;
+    /// - type arguments, which instantiate the type parameters after the first clause, and what
+    ///   follows them, as `"a".f[Int](true)` and `"a".f[Int].get` among the extension methods
+    ///   `def f[T](b: Boolean): Option[T]` and `def f[T](using C[T]): Option[T]`.
     pub fn resolve_by_next_clause(
         self,
         t: &mut Typer,
         alts: &[SymbolId],
-        (proto, next): (usize, usize),
+        proto: usize,
+        poly: Option<usize>,
     ) -> Result<SymbolId, Unchosen> {
         let arg_types = self.proto_arg_types(t, proto, &self.members(alts))?;
+        let (targs, pt, member) = match poly {
+            Some(poly) => {
+                let targs = poly_arg_types(t, poly);
+                (targs, t.poly_protos[poly].pt, t.poly_protos[poly].member)
+            }
+            None => (Vec::new(), t.protos[proto].pt, None),
+        };
+
         let mut mapped = Vec::new();
         for &alt in alts.iter().filter(|&&alt| t.u.symbol(alt).owner.is_some()).collect::<Vec<_>>() {
             let tpe = t.u.intern_type(Type::Sym(self.prefix, alt));
             let Some(info) = t.method_info(tpe) else { continue };
-            if let Some(info) = skip_param_clause(t, info, &arg_types, &[])? {
+            let skipped = Skipped { alt, arg_types: &arg_types, targs: &targs, pt };
+            if let Some(info) = skipped.skip_param_clause(t, info, &[])? {
                 mapped.push((mapped_alternative(t, alt, info, 1), alt));
             }
         }
-        choose_mapped(t, &mapped, Resolution { prefix: None, pt: Pt::Fun(next), ..self })
+        choose_mapped(t, &mapped, Resolution { prefix: None, pt, member, ..self })
     }
 
     /// Chooses the alternative of methods `alts` that the expected type selects with their
@@ -106,77 +121,6 @@ pub fn strip_implicit_clauses(u: &mut Universe, info: TypeId, meth: SymbolId) ->
         }
         _ => (info, 0),
     }
-}
-
-/// The type parameters of the polymorphic types around a method type, by binder.
-type TypeParams = [(Binder, Vec<(NameId, TypeId)>)];
-
-/// Gives method type `info` after its first parameter clause applied to arguments of types
-/// `arg_types`, under its type parameters and those of `outer`: a method, or a value with `apply`
-/// members, as `ByRole[A]` for `def apply(c: Color): ByRole[A]`, the upper bound of one whose type
-/// is a type parameter; none if `info` is no method or that type is a value of a class without
-/// `apply` members.
-fn skip_param_clause(
-    t: &mut Typer,
-    info: TypeId,
-    arg_types: &[TypeId],
-    outer: &TypeParams,
-) -> Result<Option<TypeId>, Refusal> {
-    match *t.u.ty(info) {
-        Type::Poly { binder, params, result } => {
-            let params = t.u.params_of(params).to_vec();
-            let scope: Vec<_> = outer.iter().cloned().chain([(binder, params.clone())]).collect();
-            let Some(rt) = skip_param_clause(t, result, arg_types, &scope)? else { return Ok(None) };
-            Ok(Some(flattened_poly(t.u, binder, params, rt)))
-        }
-        Type::Method { binder, params, result, .. } => {
-            let names: Vec<NameId> = t.u.params_of(params).iter().map(|&(n, _)| n).collect();
-            let result = t.u.subst(result, binder, &names, arg_types);
-            if matches!(t.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
-                return Ok(Some(result));
-            }
-            let result = upper_bound(t.u, result, outer);
-            match t.u.class_symbol(result) {
-                _ if !t.type_members(result, nme::APPLY).is_empty() => Ok(Some(result)),
-                Some(_) => Ok(None),
-                None => Err(Refusal::gap("ambiguous overload resolved by an apply method of a later clause")),
-            }
-        }
-        _ => Ok(None),
-    }
-}
-
-/// Gives the upper bound of `tpe` if it is a type parameter of `outer`, that bound's if it is one
-/// too, else `tpe`.
-fn upper_bound(u: &Universe, tpe: TypeId, outer: &TypeParams) -> TypeId {
-    let mut tpe = tpe;
-    for _ in 0..=outer.iter().map(|(_, ps)| ps.len()).sum::<usize>() {
-        let Some((binder, i)) = u.param_ref(tpe) else { break };
-        let Some((_, params)) = outer.iter().find(|(b, _)| *b == binder) else { break };
-        let Some((_, hi)) = params.get(i as usize).and_then(|&(_, bounds)| u.bounds(bounds)) else { break };
-        tpe = hi;
-    }
-    tpe
-}
-
-/// Gives the polymorphic type of binder `binder`, parameters `params` and result `result`,
-/// merged with `result` if that is polymorphic too, its parameters appended (dotty's
-/// `PolyType.flatten`).
-fn flattened_poly(u: &mut Universe, binder: Binder, params: Vec<(NameId, TypeId)>, result: TypeId) -> TypeId {
-    let Some((inner, more, result)) = u.poly(result).map(|p| (p.binder, p.params.to_vec(), p.result)) else {
-        return u.intern_poly(binder, &params, result);
-    };
-    let n = params.len() as u32;
-    let mut shift = |t| {
-        u.map_type(t, &mut |u, x| {
-            let (_, i) = u.param_ref(x).filter(|&(b, _)| b == inner)?;
-            Some(u.intern_type(Type::Param(binder, n + i)))
-        })
-    };
-    let more: Vec<(NameId, TypeId)> = more.into_iter().map(|(name, bounds)| (name, shift(bounds))).collect();
-    let result = shift(result);
-    let params: Vec<_> = params.into_iter().chain(more).collect();
-    u.intern_poly(binder, &params, result)
 }
 
 /// Makes a copy of alternative `alt` of type `info`, entered nowhere, its default arguments

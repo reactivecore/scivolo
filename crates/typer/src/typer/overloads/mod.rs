@@ -22,6 +22,7 @@ mod refinements;
 mod resolve;
 mod selection;
 mod shapes;
+mod skipped_clause;
 mod specific;
 mod term_member;
 mod told_apart;
