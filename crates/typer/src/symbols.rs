@@ -207,6 +207,7 @@ impl Syms {
         self.pending_selves.clear();
         self.pending_types.clear();
         self.def_trees.clear();
+        u.clear_definition_points();
         self.closure_syms.clear();
         self.annotation_trees.clear();
         self.static_members.clear();

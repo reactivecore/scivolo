@@ -1761,6 +1761,18 @@ fn a_scala_3_3_1_infix_quote_pattern_matches() {
     assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
 }
 
+/// The calls of constructors with using clauses in tests/macros/lib/legacy31.jar, built by Scala
+/// 3.1.3, have a leading `()` that Scala 3.2 no longer pickles: `new Only()(using env)`, as in
+/// verify 1.0.0's `RecorderMacro`. Macro implementations and inline methods with them expand as
+/// dotty's (#1307).
+#[test]
+fn constructor_calls_of_scala_3_1_with_using_clauses_are_read() {
+    let expr = "{ given legacy31.Env = new legacy31.Env(4); given String = \"t\"; \
+                legacy31.Calls.recorded(1 + 1) + \"; \" + legacy31.Calls.inlined }";
+    let out = run_inlined("legacy31.jar", "legacy31-using", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "2; 1 1 1 3 1 1 7s; 4 t 3 7\n"), "{out:?}");
+}
+
 /// A type variable in a contravariant position of a quote pattern read from the TASTy of Scala
 /// 3.3.1 is approximated from above (#1103).
 #[test]

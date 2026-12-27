@@ -52,6 +52,7 @@ ops! {
     "requiredModule" => required_module(name: Name) -> Fallible<Seen>;
     // copies
     "copy" => copy(original: Expr, parts: Rest<OptTree>, name: Name) -> Fallible<i32>;
+    "copyAs" => copy_as(original: Expr, kind: Num, parts: Rest<OptTree>, name: Name) -> Fallible<i32>;
     // type kinds
     "typeKind" => type_kind(t: TyShape) -> i32;
     "typeParts" => type_parts(t: TyShape) -> Fallible<Vec<TypeId>>;

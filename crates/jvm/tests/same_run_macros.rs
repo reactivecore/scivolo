@@ -1943,3 +1943,250 @@ object Lib:
         &"up low chain many both2 of within member\n".repeat(4),
     );
 }
+
+const POSITION_MACROS: &str = "import scala.annotation.{MacroAnnotation, experimental}
+import scala.quoted.*
+object N {
+  def show(using q: Quotes)(s: q.reflect.Symbol): String =
+    s.name + s.pos.map(p => s\"@${p.sourceFile.name}:${p.startLine}:${p.startColumn}-${p.endColumn}\").getOrElse(\"@none\")
+  def impl[T: Type](using q: Quotes): Expr[String] =
+    import q.reflect.*
+    report.warning(\"sym\", TypeRepr.of[T].typeSymbol.pos.get)
+    report.warning(\"owner\", Symbol.spliceOwner.pos.get)
+    Expr(\"ok\")
+  inline def where[T]: String = ${ impl[T] }
+  def ownersImpl(using q: Quotes): Expr[String] =
+    val owners = Iterator.iterate(q.reflect.Symbol.spliceOwner.owner)(_.owner).takeWhile(s => !s.isPackageDef)
+    Expr(owners.map(show(_)).mkString(\" \"))
+  inline def owners: String = ${ ownersImpl }
+  transparent inline def ownersT: String = ${ ownersImpl }
+  def partsImpl[T: Type](using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    val members = c.declarations.sortBy(_.name)
+    val params = members.flatMap(m => if m.isDefDef then m.paramSymss.flatten else Nil)
+    Expr((List(c, c.companionClass, c.companionModule) ++ members ++ params).map(show(_)).mkString(\" \"))
+  inline def parts[T]: String = ${ partsImpl[T] }
+  def refsImpl(x: Expr[Any])(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val found = List.newBuilder[String]
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case i: Ident => found += show(i.symbol); case s: Select => found += show(s.symbol); case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(x.asTerm)(Symbol.spliceOwner)
+    Expr(found.result().mkString(\" \"))
+  inline def refs(inline x: Any): String = ${ refsImpl('x) }
+  def madeImpl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val made = Symbol.newVal(Symbol.spliceOwner, \"v\", TypeRepr.of[Int], Flags.EmptyFlags, Symbol.noSymbol)
+    val quoted = '{ val quoted = 1; quoted + 1 }.asTerm match
+      case Inlined(_, _, Block(defs, _)) => defs.map(_.symbol)
+      case Block(defs, _) => defs.map(_.symbol)
+    Expr((made :: quoted).map(show(_)).mkString(\" \"))
+  inline def made: String = ${ madeImpl }
+}
+@experimental
+class at extends MacroAnnotation:
+  def transform(using Quotes)(tree: quotes.reflect.Definition, companion: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    report.warning(N.show(tree.symbol) + \" \" + N.show(Symbol.spliceOwner))
+    tree :: companion.toList
+";
+
+/// `Symbol.pos` of a class of the calling file and of `Symbol.spliceOwner`, where a macro warns:
+/// at the outermost inline call, as dotty's (#1336).
+#[test]
+fn macros_warn_at_the_definitions_of_the_calling_file() {
+    let use_ = "class Here
+object Use {
+  def f: String = N.where[Here]
+  def main(args: Array[String]): Unit = println(f)
+}
+";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-symbol-pos", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    for at in ["Use.scala:3:25: sym", "Use.scala:3:25: owner"] {
+        assert!(stderr.contains(at), "{stderr}");
+    }
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "ok\n");
+    }
+}
+
+/// `Symbol.pos` is the empty position at a symbol's name, for the definitions of the calling file
+/// and of a file compiled before it, locals, parameters, pattern variables, synthetic members and
+/// constructor proxies, also while typing and in a macro annotation; at the start of the file for
+/// library symbols and those a macro makes: dotty's output (#1336).
+#[test]
+fn symbol_positions_are_those_of_the_names_as_dotty() {
+    let use_ = "// \u{e9}
+import scala.annotation.experimental
+@experimental
+object Use {
+  case class Cc[A](\u{e9}: A)
+  val lam = Some(1).map { x => N.owners }
+  lazy val typed = { def loc = N.ownersT; loc }
+  class In { val anon = new Object { override def toString = N.ownersT } }
+  println(\"body \" + N.owners)
+  @at def meth = 1
+  def main(args: Array[String]): Unit =
+    val local = List(1, 2)
+    println(lam.get)
+    println(typed)
+    println(new In().anon)
+    println(N.parts[Cc[Int]])
+    println(N.parts[Other])
+    println(local match { case hd :: (tl @ (_ :: _)) => N.refs((local.size, hd, tl)); case _ => \"\" })
+    println(N.made)
+}
+";
+    let other = "\nclass Other(val o: Int) { def e(s: Int): Int = s }\n";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_), ("Other.scala", other)];
+    let (dir, run) = compile_sources("samerunmacro-symbol-positions", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:10:10: meth@Use.scala:9:10-10 Use$@Use.scala:3:7-7"), "{stderr}");
+    let expected = "\
+body <local Use$>@Use.scala:0:0-0 Use$@Use.scala:3:7-7\n\
+$anonfun@Use.scala:5:28-28 lam@Use.scala:5:6-6 Use$@Use.scala:3:7-7\n\
+loc@Use.scala:6:25-25 typed@Use.scala:6:11-11 Use$@Use.scala:3:7-7\n\
+toString@Use.scala:7:50-50 $anon@Use.scala:7:24-24 anon@Use.scala:7:17-17 \
+In@Use.scala:7:8-8 Use$@Use.scala:3:7-7\n\
+Cc@Use.scala:4:13-13 Cc$@Use.scala:4:13-13 Cc@Use.scala:4:13-13 <init>@Use.scala:4:15-15 \
+A@Use.scala:4:16-16 _1@Use.scala:4:22-22 canEqual@Use.scala:4:13-13 copy@Use.scala:4:2-2 \
+copy$default$1@Use.scala:4:23-23 equals@Use.scala:4:13-13 hashCode@Use.scala:4:13-13 \
+productArity@Use.scala:4:13-13 productElement@Use.scala:4:13-13 \
+productElementName@Use.scala:4:13-13 productPrefix@Use.scala:4:13-13 \
+toString@Use.scala:4:13-13 \u{e9}@Use.scala:4:19-19 A@Use.scala:4:16-16 \
+\u{e9}@Use.scala:4:19-19 that@Use.scala:4:13-13 A@Use.scala:4:16-16 \
+\u{e9}@Use.scala:4:19-19 A@Use.scala:4:16-16 x$0@Use.scala:4:13-13 n@Use.scala:4:13-13 \
+n@Use.scala:4:13-13\n\
+Other@Other.scala:1:6-6 Other$@Other.scala:1:6-6 Other@Other.scala:1:6-6 \
+<init>@Other.scala:1:11-11 e@Other.scala:1:30-30 o@Other.scala:1:16-16 \
+o@Other.scala:1:16-16 s@Other.scala:1:32-32\n\
+apply@Tuple3.scala:0:0-0 Tuple3@Tuple3.scala:0:0-0 size@Seq.scala:0:0-0 \
+local@Use.scala:11:8-8 hd@Use.scala:17:31-31 tl@Use.scala:17:38-38\n\
+v@Use.scala:0:0-0 quoted@U.scala:36:24-24\n";
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, expected);
+    }
+}
+
+/// Symbols of class files and packages have no `Symbol.pos`, as in dotty (#1336).
+#[test]
+fn symbols_of_class_files_have_no_position() {
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit =
+    println(N.refs((\"a\".length, java.lang.Math.max(1, 2), List(1).size)))
+}
+";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_)];
+    let expected = "apply@Tuple3.scala:0:0-0 Tuple3@Tuple3.scala:0:0-0 length@none max@none Math@none \
+lang@none java@none size@Seq.scala:0:0-0 apply@Factory.scala:0:0-0 List@package.scala:0:0-0\n";
+    compiles_and_prints("samerunmacro-class-file-pos", &sources, expected);
+}
+
+const COPY_MACROS: &str = "import scala.quoted.*
+object Rec {
+  def record[T](value: T, anchor: Int): T = { println(s\"$anchor: $value\"); value }
+  def id(i: Int): Int = i + 1
+  def two(a: Int, b: Int): Int = a * 10 + b
+  def fun(using q: Quotes)(x: Expr[Any]): q.reflect.Term =
+    import q.reflect.*
+    x.asTerm match
+      case Inlined(_, _, Apply(f, _)) => f
+      case Apply(f, _) => f
+  def copiesImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    val arg = x.asTerm.underlyingArgument
+    val a = Apply.copy(arg)(fun('{ Rec.id(0) }), List(arg))
+    val b = Typed.copy(a)(a, TypeTree.of[Int])
+    val c = Block.copy(b)(Nil, b)
+    val d = If.copy(c)(Literal(BooleanConstant(true)), c, arg)
+    val e = Block.copy(c)(List(arg, arg), d)
+    report.warning(List(a, b, c, d, e).map(t => s\"${t.pos.startLine}:${t.pos.startColumn}-${t.pos.endColumn}\").mkString(\" \"))
+    e.asExprOf[Int]
+  inline def copies(inline x: Int): Int = ${ copiesImpl('x) }
+  def growImpl(x: Expr[Int])(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    x.asTerm.underlyingArgument match
+      case a @ Apply(_, List(arg)) => Apply.copy(a)(fun('{ Rec.two(1, 2) }), List(arg, arg)).asExprOf[Int]
+  inline def grow(inline x: Int): Int = ${ growImpl('x) }
+  def recImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val rec = fun('{ Rec.record[Int](1, 2) }) match { case TypeApply(f, _) => f }
+    x.asTerm.underlyingArgument match
+      case t @ Apply(f, Nil) =>
+        val recorded = Apply.copy(f)(rec.appliedToType(f.tpe), List(f, Literal(IntConstant(7))))
+        Apply.copy(t)(recorded, Nil).asExpr
+  inline def rec(inline x: Any): Any = ${ recImpl('x) }
+  def show(a: Any): String = a.toString
+  def later[T](a: => T): T = a
+  def uncalledImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val f = x.asTerm.underlyingArgument match { case Apply(f, Nil) => f }
+    Apply(fun('{ Rec.show(1) }), List(f)).asExpr
+  inline def uncalled(inline x: Any): Any = ${ uncalledImpl('x) }
+  def uncalledLaterImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val f = x.asTerm.underlyingArgument match { case Apply(f, Nil) => f }
+    Apply(fun('{ Rec.later[Any](1) }), List(f)).asExpr
+  inline def uncalledLater(inline x: Any): Any = ${ uncalledLaterImpl('x) }
+  def matchImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    Match.copy(x.asTerm.underlyingArgument)(Literal(IntConstant(1)), Nil).asExpr
+  inline def matched(inline x: Any): Any = ${ matchImpl('x) }
+}
+class S { def m(): String = { println(\"m\"); \"s\" }; def i(): Int = 5 }
+";
+
+/// `X.copy(original)` of a tree of another kind or with another number of arguments makes an `X`
+/// in its place; a method `f` of `f()` passed as an argument is called, as verify's `assert`
+/// records it: dotty's output (#1307).
+#[test]
+fn copies_of_other_trees_and_recorded_methods_run_as_in_dotty() {
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit = {
+    val n = 4
+    println(Rec.copies(n + 1))
+    println(Rec.grow(Rec.id(3)))
+    val s = new S
+    println(Rec.rec(new java.util.Date(0L).getTime()))
+    println(Rec.rec(s.m()))
+    println(Rec.rec(s.i()))
+  }
+}
+";
+    let sources = [("U.scala", COPY_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-copies", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:4:22: 3:23-28 3:23-28 3:23-28 3:23-28 3:23-28"), "{stderr}");
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "6\n33\n7: 0\n0\nm\n7: s\ns\n7: 5\n5\n");
+    }
+}
+
+/// A macro that passes the method `f` of `f()` where a value is expected is refused, as dotty's
+/// E100; so is `Match.copy` of another kind of tree, by name (#1307).
+#[test]
+fn unapplied_methods_as_values_and_unsupported_copies_are_refused() {
+    let cases = [
+        ("Rec.uncalled(new S().m())", "Select"),
+        ("Rec.uncalledLater(new S().m())", "Select"),
+        ("Rec.matched(1 + n)", "Match.copy of another kind of tree"),
+    ];
+    for (i, (call, reason)) in cases.into_iter().enumerate() {
+        let use_ = format!(
+            "object Use {{\n  def main(args: Array[String]): Unit = {{ val n = 4; println({call}) }}\n}}\n"
+        );
+        let sources = [("U.scala", COPY_MACROS), ("Use.scala", use_.as_str())];
+        let (_, run) = compile_sources(&format!("samerunmacro-refused-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{call} is accepted");
+        assert!(stderr.contains(reason), "{call}: {stderr}");
+    }
+}

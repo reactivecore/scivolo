@@ -6,13 +6,21 @@ use super::{RefusalKind, Typer};
 use crate::inlining::{Annotations, Expanded, Lent, MacroError, MacroRefusal, Macros, SUSPENDED};
 use crate::pickle::post_typer_annotations;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-use syntax::ast::Span;
+use syntax::ast::{NodeId, Span};
 use tasty::SymbolId;
 
 impl Typer<'_> {
     /// Determines whether the run's sources define `s`.
     pub fn is_of_run(&self, s: SymbolId) -> bool {
         self.syms.def_trees.contains_key(&s)
+    }
+
+    /// Records that `tree` defines `s`, for a macro's `Symbol.pos` (dotty's `Symbol.coord`).
+    pub fn record_definition_point(&mut self, s: SymbolId, tree: NodeId) {
+        let span = self.ast.span(tree);
+        if span.exists() {
+            self.u.set_definition_point(s, span.point());
+        }
     }
 
     /// Records that the macro call at `at` suspends its file, and returns that refusal; one in

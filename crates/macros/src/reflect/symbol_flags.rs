@@ -124,12 +124,17 @@ impl Host {
     }
 
     /// Determines whether `s` is defined in a class an earlier run of the suspended files compiled.
-    fn in_earlier_run(&self, s: SymbolId) -> bool {
+    pub fn in_earlier_run(&self, s: SymbolId) -> bool {
+        self.u.class_origin(self.top_level(s)) == Some(ClassOrigin::EarlierRun)
+    }
+
+    /// Finds the definition in a package that is or holds `s`.
+    pub fn top_level(&self, s: SymbolId) -> SymbolId {
         let mut top = s;
         while let Some(o) = self.u.symbol(top).owner.filter(|&o| self.u.symbol(o).kind != Kind::Package) {
             top = o;
         }
-        self.u.class_origin(top) == Some(ClassOrigin::EarlierRun)
+        top
     }
 
     /// Determines whether `s` is an object in an object, not in a class, of an earlier run of the

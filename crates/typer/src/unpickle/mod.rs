@@ -12,6 +12,7 @@ mod cases;
 mod class_defs;
 mod closure_type;
 mod concrete;
+mod constructor_calls;
 mod defs;
 mod heal;
 mod imports;
@@ -72,6 +73,7 @@ pub struct Unpickler<'a> {
     pickled_holes: Vec<(SymbolId, TypeId)>,
     /// The annotations of the definitions in quotes.
     quoted: quoted_annotations::QuotedAnnotations,
+    adapted_calls: constructor_calls::AdaptedCalls,
 }
 
 impl<'a> Unpickler<'a> {
@@ -81,9 +83,23 @@ impl<'a> Unpickler<'a> {
         file: FileId,
         owner: SymbolId,
     ) -> Self {
-        let (holes, stubs, foreign, pickled_holes, quoted) = Default::default();
+        let (holes, stubs, foreign, pickled_holes, quoted, adapted_calls) = Default::default();
         let (meth, level) = (owner, 0);
-        Unpickler { u, tpd, names, file, meth, owner, holes, stubs, foreign, level, pickled_holes, quoted }
+        Unpickler {
+            u,
+            tpd,
+            names,
+            file,
+            meth,
+            owner,
+            holes,
+            stubs,
+            foreign,
+            level,
+            pickled_holes,
+            quoted,
+            adapted_calls,
+        }
     }
 }
 

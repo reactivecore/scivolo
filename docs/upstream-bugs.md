@@ -77,6 +77,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
 | 169 | dotty | not reported | no |
+| 171 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3501,3 +3502,35 @@ the release binaries, run from the repository root:
        (GitHub search, 2026-12-27).
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `Base` on the VM and the JVM (case 3, #1352).
+
+171. **`Symbol.spliceOwner.pos` has an offset of the macro's file in the calling file**: `Splicer`
+     makes the splice's owner with `coord = tree.span`, the span of the splice in the file of the
+     inline method, but `Symbol.source` finds the file of the owner, the calling file.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 SplicePos.scala UseSplicePos.scala`.
+
+       ```scala
+       // SplicePos.scala
+       import scala.quoted.*
+       object SplicePos {
+         def impl(using q: Quotes): Expr[String] =
+           val p = q.reflect.Symbol.spliceOwner.pos.get
+           Expr(s"${p.sourceFile.name}: offset ${p.start} of ${p.sourceFile.content.get.length}")
+         inline def at: String = ${ impl }
+       }
+       ```
+
+       ```scala
+       // UseSplicePos.scala
+       object UseSplicePos {
+         def main(args: Array[String]): Unit = println(SplicePos.at)
+       }
+       ```
+
+     - **Expected**: a position in `UseSplicePos.scala`, or the one of the splice in
+       `SplicePos.scala`.
+     - **Observed**: `UseSplicePos.scala: offset 273 of 108`: the splice's offset in
+       `SplicePos.scala`, past the end of the file named.
+     - **Evidence**: the position contradicts itself; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — `UseSplicePos.scala: offset 50 of 108`, the name of `main`, which owns
+       the splice (case 3, #1336). A warning there is reported at the call, as dotty's.

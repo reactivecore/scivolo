@@ -202,6 +202,7 @@ impl Typer<'_> {
             self.unsupported(tree, "definition tree shared by two definitions");
         }
         self.syms.def_trees.insert(sym, tree);
+        self.record_definition_point(sym, tree);
         if !kind.is_term() {
             self.record_witness_names(sym, mods);
         }
