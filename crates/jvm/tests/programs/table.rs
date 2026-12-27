@@ -1546,4 +1546,10 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("proxyfunctions", "proxyfunctions", "constructor calls without new as function values (#1388)"),
     program("singletonselves", "singletonselves", "objects of traits with the self type Singleton"),
+    program("calleeparams", "calleeparams", "function parameters typed by a generic callee (#1400)"),
+    program(
+        "wildcardtycons",
+        "wildcardtycons",
+        "members of a type constructor parameter given a lambda over a wildcard (#1401)",
+    ),
 ];
