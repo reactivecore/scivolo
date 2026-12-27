@@ -1137,6 +1137,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
     program(
+        "receivermembers",
+        "receivermembers",
+        "macros that select a member of a subclass they make on a value of the parent",
+    ),
+    program(
         "javaobjectargs",
         "javaobjectargs",
         "macros that pass values to `Object` parameters of JDK methods",

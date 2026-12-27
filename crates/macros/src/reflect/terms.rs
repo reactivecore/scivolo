@@ -122,8 +122,11 @@ impl Host {
         self.reflect().select(qual, m)
     }
 
+    /// `Select(qual, s)`, of the member of `qual`'s type that `s` stands for (`member_on_receiver`).
     pub fn select(&mut self, qual: TNodeId, s: SymbolId) -> Fallible<TNodeId> {
-        self.reflect().select(qual, s)
+        let prefix = self.tpd.tpe(qual);
+        let member = self.member_on_receiver(prefix, s)?;
+        self.reflect().select(qual, member)
     }
 
     pub fn applied_to_types(&mut self, fun: TNodeId, targs: Vec<TypeId>) -> Fallible<TNodeId> {

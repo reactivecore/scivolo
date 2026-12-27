@@ -50,24 +50,12 @@ impl Host {
         let targs = targs.iter().map(|&t| self.type_of(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let terms = terms.iter().map(|&t| self.seen_tree(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let tpe = self.tpd.tpe(qual);
-        let members = self.denoted_terms(tpe, &name)?;
+        let members = self.denoted_terms(tpe, &name, true)?;
         let chosen = match members[..] {
             [m] => m,
             _ => self.most_specific(qual, &members, (&targs, &terms), to)?,
         };
         self.applied_with_defaults(qual, chosen, &targs, &terms)
-    }
-
-    /// The term members named `name` of `tpe`, inherited overloads included, as `andThen(Lens)`
-    /// beside `andThen(Iso)` of a subclass (dotty's `Type.member`).
-    fn denoted_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
-        let widened = self.u.widen(tpe);
-        if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
-            return self.members_by_name(c, name, false);
-        }
-        let mut members = self.u.member_of_type(tpe, name);
-        members.retain(|&m| self.u.symbol(m).kind.is_term());
-        Ok(members)
     }
 
     /// `qual.m[targs]`, at the start of the expansion.
