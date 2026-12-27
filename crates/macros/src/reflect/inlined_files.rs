@@ -41,9 +41,21 @@ impl Host {
     /// Notes as well the trees of a root written in the code of `typeChecks` that lie in no
     /// library expansion.
     pub fn note_inlined(&mut self, root: TNodeId) {
-        let mut found: FxHashMap<TNodeId, Within> = FxHashMap::default();
         let checked = self.typer.checked_code.is_some() && self.typer.checked_args.contains(&root);
-        let mut todo = vec![(root, if checked { Within::Checked } else { Within::Own })];
+        self.note_within(root, if checked { Within::Checked } else { Within::Own });
+    }
+
+    /// Notes the trees of `root`, an implicit argument the typer found, that lie in the code of
+    /// `typeChecks` the macro call is in, as `note_inlined` does.
+    pub fn note_found(&mut self, root: TNodeId) {
+        if self.typer.checked_code.is_some() && self.expansion.is_in_other_source() {
+            self.note_within(root, Within::Checked);
+        }
+    }
+
+    fn note_within(&mut self, root: TNodeId, around: Within) {
+        let mut found: FxHashMap<TNodeId, Within> = FxHashMap::default();
+        let mut todo = vec![(root, around)];
         while let Some((t, mut within)) = todo.pop() {
             if within == Within::Own && self.is_from_other_source(t) {
                 within = Within::Unknown;

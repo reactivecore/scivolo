@@ -38,7 +38,7 @@ pub struct CodeError {
 
 /// Converts the errors among `diags` to errors of kind `kind` of the code of `typeChecks`, a
 /// parser's at offsets of the code, the typer's in another source or, of a macro, at `call`, the
-/// call of `typeChecks` in the file; `None` if one is elsewhere.
+/// call of `typeChecks` in the file, their messages without colors; `None` if one is elsewhere.
 pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind, call: Option<Span>) -> CheckedErrors {
     let errors = diags.iter().filter(|d| d.level == Level::Error);
     errors
@@ -46,7 +46,20 @@ pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind, call: Option<Span>) ->
             let at = Span::new(d.start, d.end, d.offset?);
             let at = if kind == ErrorKind::Parser { at.in_other_source() } else { at };
             let listed = at.is_in_other_source() || call == Some(at);
-            listed.then(|| CodeError { at, message: d.message.clone(), kind })
+            listed.then(|| CodeError { at, message: without_colors(&d.message), kind })
         })
         .collect()
+}
+
+/// Removes the ANSI color sequences `ESC [ … m` from `message` (dotty's `Diagnostic.message`).
+fn without_colors(message: &str) -> String {
+    let mut parts = message.split("\u{1b}[");
+    let mut kept = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        match part.trim_start_matches(|c: char| c == ';' || c.is_ascii_digit()).strip_prefix('m') {
+            Some(rest) => kept.push_str(rest),
+            None => kept.extend(["\u{1b}[", part]),
+        }
+    }
+    kept
 }

@@ -26,7 +26,10 @@ impl Host {
             answered => answered.map(|(_, a)| a),
         };
         match answered {
-            Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
+            Some(Answer::Found(t)) => {
+                self.note_found(t);
+                Ok(vec![1, self.add_tree(t) as i32])
+            }
             Some(Answer::Missing(_)) => Ok(vec![0, at.expect("found") as i32]),
             Some(Answer::Ambiguous(_)) => Ok(vec![2, at.expect("found") as i32]),
             Some(Answer::Children(_)) | None => {

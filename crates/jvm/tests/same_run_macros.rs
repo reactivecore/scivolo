@@ -2965,3 +2965,33 @@ object Mac:
     let expected = ["Aux", "Plain", "More", "Nest", "Upper", "Curried"].map(|n| format!("{n} {members}"));
     prints_both_ways("samerunmacro-alias-members", mac, code, &expected.concat());
 }
+
+/// An implicit argument a macro finds in code of `typeCheckErrors` has the position of the call in
+/// that code (#1381), and a listed message has no colors, as dotty's `Diagnostic.message`.
+#[test]
+fn implicits_found_in_checked_code_have_its_position() {
+    let mac = r#"import scala.quoted.*
+trait D[A]
+object D { implicit val int: D[Int] = new D[Int] {} }
+object Mac:
+  transparent inline def find[A]: Int = ${ findImpl[A] }
+  transparent inline def colored[A]: Int = ${ coloredImpl[A] }
+  def findImpl[A: Type](using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val p = Expr.summon[D[A]].get.asTerm.pos
+    report.errorAndAbort(s"${p.sourceCode} ${p.start} ${p.end} ${p.startLine} ${p.sourceFile.path}", p)
+  def coloredImpl[A: Type](using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    report.errorAndAbort(TypeRepr.of[List[A]].show(using Printer.TypeReprAnsiCode) + " \u001b[1;31mred\u001b[0m \u001b[x")
+"#;
+    let code = r#"import scala.compiletime.testing.*
+object Use:
+  def p(es: List[Error]): Unit = println(es.map(e => (e.message, e.lineContent, e.column)))
+  def main(args: Array[String]): Unit =
+    p(typeCheckErrors("Mac.find[Int]"))
+    p(typeCheckErrors("val a = 1;\n  Mac.find[Int]"))
+    p(typeCheckErrors("Mac.colored[Int]"))
+"#;
+    let expected = "List((Some() 0 0 0 tasty-reflect,Mac.find[Int],0))\nList((Some() 13 13 1 tasty-reflect,  Mac.find[Int],2))\nList((scala.collection.immutable.List[scala.Int] red \u{1b}[x,Mac.colored[Int],11))\n";
+    prints_both_ways("samerunmacro-checked-found", mac, code, expected);
+}
