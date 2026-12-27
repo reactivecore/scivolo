@@ -104,6 +104,14 @@ fn macros_find_the_class_of_every_kind_of_type() {
     prints_the_check("macroclasssymbols");
 }
 
+/// The `typeRef` of the symbol of an opaque type refers to it through the `this` of its owner and is
+/// its alias in every macro, called in its scope or outside, at the inlining or in the typer
+/// (#1393).
+#[test]
+fn macros_see_the_alias_of_an_opaque_type_through_the_reference_of_its_symbol() {
+    prints_the_check("quotedopaquethisrefs");
+}
+
 /// A macro selects a member of the alias from an argument of such a type, where dotty reports the
 /// member undefined (`docs/upstream-bugs.md` 193).
 #[test]

@@ -35,6 +35,10 @@ refined Some(List) List List(List, DefaultSerializable, Serializable, StrictOpti
 lambda Some(List) List List(List, DefaultSerializable, Serializable, StrictOptimizedSeqOps) 31
 lambda Map Some(Map) Map List(Map, MapOps, Map, Pure) 18
 lambda param Some(A) A List(A, Object, Matchable, Any) 4
+lambda params Some(A) <none> List(A, Object, Matchable, Any) 4
+lambda param | Null Some(Any) <none> List(Any) 1
+lambda applied param Some(Any) Any List(Any) 1
+lambda bounded applied param Some(Seq) Seq List(Seq, SeqOps, Seq, Pure) 17
 M Some(List) List List(List, DefaultSerializable, Serializable, StrictOptimizedSeqOps) 31
 poly Some(PolyFunction) PolyFunction List(PolyFunction, Object, Matchable, Any) 4
 dependent Some(Function1) Function1 List(Function1, Object, Matchable, Any) 4
@@ -44,3 +48,18 @@ out Q Q A,In/2 A,In/2 A/1 x,y/2 /0 head/1 head/1 <init>,A,In,head,x/6 head/1
 out N N A,In/2 A,In/2 A/1 x,y/2 /0 head/1 head/1 <init>,A,In,head,x/6 head/1
 out AN AN A,In/2 A,In/2 A/1 x,y/2 x,y/2 head/1 head/1 <init>,A,In,head,x/6 head/1
 out w w A,In/2 A,In/2 A/1 x,y/2 x,y/2 head/1 head/1 <init>,A,In,head,x/6 head/1
+a: Some(Any) Any Any; Some(Any) Any Any; Some(Any) Any Any
+b: Some(A) A A,Object; Some(A) A A,Object; Some(List) List List,DefaultSerializable; Some(Option) Option Option,Serializable
+c: Some(A) A A,Object; Some(A) A A,Object; Some(A) A A,Object; Some(A) A A,Object
+d: Some(Any) Any Any; Some(Any) Any Any; Some(Any) Any Any
+e: Some(Seq) Seq Seq,SeqOps; Some(Any) Any Any; Some(Seq) Seq Seq,SeqOps; Some(Any) Any Any; Some(Any) Any Any
+f: Some(String) String String,ConstantDesc; Some(String) String String,ConstantDesc
+g: Some(Comparable) Comparable Comparable,Object; Some(Comparable) Comparable Comparable,Object; None <none> A,Comparable
+h: Some(A) A A,Object; Some(A) <none> Object,Matchable; Some(A) <none> A,Object
+Refined List(E of Keyed, K of Keyed) List(K, E)
+RefinedMember List(E of Keyed, K of Keyed) List(K, E)
+RefinedBoth List(K of Keys, Z of Keys, E of Keyed) List()
+prefix Some(scala) scala List(scala)
+java prefix Some(java.lang) java.lang List(lang)
+nested prefix Some(scala.collection.mutable) scala.collection.mutable List(mutable)
+cases List(Some(scala.runtime.MatchCase) MatchCase 4, Some(scala.runtime.MatchCase) MatchCase 4)

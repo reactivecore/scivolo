@@ -1388,6 +1388,11 @@ pub const PROGRAMS: &[Program] = &[
         "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
     ),
     program(
+        "higherkindedviews",
+        "higherkindedviews",
+        "conversions from applied type parameters found in their own implicit arguments (#1393)",
+    ),
+    program(
         "specializedlambdas",
         "specializedlambdas",
         "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",

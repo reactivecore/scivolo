@@ -13,7 +13,7 @@ impl Host {
     /// The type members of type `t`: those of the classes it stands for, of two members of a
     /// name the one dotty's `Denotation.meet` keeps.
     pub fn members_of_type(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
-        let pre = self.reflect().base_classes(t)?;
+        let pre = self.reflect().base_classes(t, Vec::new())?;
         let mut found: Vec<SymbolId> = Vec::new();
         for c in self.classes_of(t)? {
             for x in self.class_members(c, |k| k.is_type(), None)? {
@@ -33,6 +33,7 @@ impl Host {
     fn classes_of(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         let t = self.reflect().without_proxies(t);
         Ok(match *self.u.ty(t) {
+            Type::Refined(parent, ..) => self.classes_of(parent)?,
             Type::And(a, b) => {
                 let mut out = self.classes_of(a)?;
                 out.extend(self.classes_of(b)?);
@@ -54,7 +55,7 @@ impl Host {
     /// The base classes both sides of union `t` share, in the order of its left side's.
     fn or_base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         let t = self.reflect().without_proxies(t);
-        let Type::Or(a, b, _) = *self.u.ty(t) else { return self.reflect().base_classes(t) };
+        let Type::Or(a, b, _) = *self.u.ty(t) else { return self.reflect().base_classes(t, Vec::new()) };
         let right = self.or_base_classes(b)?;
         Ok(self.or_base_classes(a)?.into_iter().filter(|c| right.contains(c)).collect())
     }
@@ -93,6 +94,7 @@ impl Host {
     pub fn type_sorted_parents(&mut self, t: TypeId, order: &mut Vec<SymbolId>) {
         let t = self.reflect().without_proxies(t);
         match *self.u.ty(t) {
+            Type::Refined(parent, ..) => self.type_sorted_parents(parent, order),
             Type::And(a, b) => {
                 self.type_sorted_parents(a, order);
                 self.type_sorted_parents(b, order);

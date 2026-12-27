@@ -101,6 +101,7 @@ pub use function_classes::MAX_IMPLEMENTED_ARITY;
 pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use modes::{Modes, SourceLanguage};
+pub use opaques::OpaqueView;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;

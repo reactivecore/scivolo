@@ -6,6 +6,7 @@
 use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::{Binder, NameId, Type, TypeId};
+use typer::inlining::Lambdas;
 
 impl Host {
     /// Finds the lambda type parameter reference `t` refers to (dotty's `ParamRef.binder`): the
@@ -65,6 +66,29 @@ impl Host {
         self.rebound.insert(t, own);
         self.binder_origins.insert(fresh, binder);
         own
+    }
+
+    /// Lists the lambda types the macro was given whose parameters `t`, or the bounds of those
+    /// parameters, refer to, as the method type for `U` in the type of `def m[U <: A](u: U)`.
+    pub fn outer_lambdas(&mut self, t: TypeId) -> Lambdas {
+        let mut found: Lambdas = Vec::new();
+        let mut rest = vec![t];
+        while let Some(t) = rest.pop() {
+            self.u.any_part(t, &mut |u, part| {
+                if let Type::Param(b, _) | Type::Local(b, _) = *u.ty(part)
+                    && !found.iter().any(|&(x, _)| x == b)
+                    && let Some(&lambda) = self.lambdas.get(&b)
+                    && let Type::Method { params, .. }
+                    | Type::Poly { params, .. }
+                    | Type::Lambda { params, .. } = *u.ty(lambda)
+                {
+                    found.push((b, params));
+                    rest.extend(u.params_of(params).iter().map(|&(_, bounds)| bounds));
+                }
+                false
+            });
+        }
+        found
     }
 
     /// Lists the binders of the parameter references in `t` whose lambda types the macro was

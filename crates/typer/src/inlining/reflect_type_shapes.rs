@@ -10,6 +10,9 @@ use tasty::{Binder, Kind, NO_TYPE, ParamList, SymbolId, Type, TypeId};
 /// The refusal of a type the frontend does not know what it stands for.
 const UNRESOLVED: Refusal = Refusal::gap("the class of an unresolved type");
 
+/// The class of a match type's case.
+pub const MATCH_CASE: &str = "scala.runtime.MatchCase";
+
 /// What the class of a type is found by.
 pub enum Shape {
     /// The type is an instance of the class.
@@ -20,7 +23,7 @@ pub enum Shape {
     And(TypeId, TypeId),
     /// A union.
     Or(TypeId, TypeId),
-    /// A type of no class: a method type, a package.
+    /// A type of no class, as a method type.
     None,
 }
 
@@ -66,18 +69,35 @@ impl Reflect<'_> {
             | Type::Alias(u)
             | Type::Bounds(_, u)
             | Type::Wildcard(Some(u)) => Shape::Under(u),
+            Type::MatchCase(..) => Shape::Under(self.u.class_ref(MATCH_CASE)),
             Type::Match { bound, .. } => Shape::Under(self.u.try_normalize(t).unwrap_or(bound)),
-            Type::Method { .. }
-            | Type::Poly { .. }
-            | Type::MatchCase(..)
-            | Type::Package(_)
-            | Type::NoPrefix
-            | NO_TYPE
-            | Type::Wildcard(None) => Shape::None,
-            Type::Applied(tycon, _) => self.reference_shape(t, tycon)?,
+            Type::Method { .. } | Type::Poly { .. } | Type::NoPrefix | NO_TYPE | Type::Wildcard(None) => {
+                Shape::None
+            }
+            Type::Applied(tycon, _) => match self.lambda_param_bounds(tycon, lambdas) {
+                Some(bounds) => {
+                    let upper = self.u.bounds(bounds).map_or(bounds, |(_, hi)| hi);
+                    Shape::Under(self.applied_as(t, upper))
+                }
+                None => self.reference_shape(t, tycon)?,
+            },
             Type::Sym(..) | Type::TypeRef(..) => self.reference_shape(t, t)?,
-            _ => Shape::Under(self.u.widen_once(t).ok_or(UNRESOLVED)?),
+            _ => match self.package_named(t) {
+                Some(package) => Shape::Class(package),
+                None => Shape::Under(self.u.widen_once(t).ok_or(UNRESOLVED)?),
+            },
         })
+    }
+
+    /// Finds the package path `t` names, such as `p.q` in the prefix of `p.q.C`, which stands for
+    /// the package's class too.
+    pub fn package_named(&mut self, t: TypeId) -> Option<SymbolId> {
+        let named = match *self.u.ty(t) {
+            Type::Package(s) => Some(s),
+            Type::TermRef(..) => self.u.resolve_ref(t),
+            _ => None,
+        };
+        named.filter(|&s| self.u.symbol(s).kind == Kind::Package)
     }
 
     /// The shape of `t`, a reference `tycon` or its application to arguments: its class, else what
@@ -120,11 +140,17 @@ impl Reflect<'_> {
         } else {
             self.u.opaque_underlying(s, prefix)?
         };
+        Some(self.applied_as(t, unapplied))
+    }
+
+    /// Applies `tycon` to the type arguments of `t`; `tycon` itself if `t` has none or `tycon`
+    /// takes none, as `Any` above `F[_]` (dotty's `applyIfParameterized`).
+    fn applied_as(&mut self, t: TypeId, tycon: TypeId) -> TypeId {
         let args = self.type_args(t);
-        if args.is_empty() {
-            return Some(unapplied);
+        if args.is_empty() || matches!(self.u.sym_of(tycon), Some(s) if s == self.u.defn().any) {
+            return tycon;
         }
-        let applied = self.u.intern_applied(unapplied, &args);
-        Some(self.u.beta_reduced(applied))
+        let applied = self.u.intern_applied(tycon, &args);
+        self.u.beta_reduced(applied)
     }
 }

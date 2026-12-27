@@ -2610,6 +2610,29 @@ object O:
 }
 
 #[test]
+fn a_given_shadows_outer_ones_of_its_name_if_its_type_fits_whatever_its_parameters_are() {
+    let outer = "trait Pair[A, B]
+given x: [A, B] => Pair[A, B] = new Pair[A, B] {}
+def pair[A, B](a: A, b: B)(using Pair[A, B]) = ()
+object K:
+";
+    let bounded = format!("{outer}  given x: [A <: AnyVal, B] => Pair[A, B] = new Pair[A, B] {{}}\n");
+    let same = format!("{outer}  given x: [A] => Pair[A, A] = new Pair[A, A] {{}}\n");
+    let applied = format!("{outer}  given x: [F[_], A, B] => Pair[F[A], B] = new Pair[F[A], B] {{}}\n");
+    check(
+        &[
+            (&format!("{bounded}  val r = pair(\"a\", 1)\n"), "No given instance of type Pair[String, Int]"),
+            (&format!("{same}  val r = pair(1, \"a\")\n"), "No given instance of type Pair[Int, String]"),
+        ],
+        &[
+            &format!("{bounded}  val r = pair(1, \"a\")\n"),
+            &format!("{same}  val r = pair(1, 2)\n"),
+            &format!("{applied}  val r = pair(1, 2)\n  val s = pair(List(1), 2)\n"),
+        ],
+    );
+}
+
+#[test]
 fn opaque_aliases_and_type_members_after_the_same_reference_was_compared() {
     let opaque = "object M:
   opaque type T = Int

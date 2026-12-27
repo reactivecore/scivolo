@@ -107,7 +107,8 @@ impl Host {
     /// `TypeRepr.baseClasses`, refused as `completed_in` refuses.
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         self.completed_in(t)?;
-        self.reflect().base_classes(t)
+        let lambdas = self.outer_lambdas(t);
+        self.reflect().base_classes(t, lambdas)
     }
 
     /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, an

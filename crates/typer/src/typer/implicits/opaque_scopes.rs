@@ -5,7 +5,7 @@
 use super::super::Typer;
 use super::candidates::Candidate;
 use super::contextual::Eligible;
-use tasty::SymbolId;
+use tasty::{OpaqueView, SymbolId};
 
 impl<'a> Typer<'a> {
     /// Tells whether `owner` is in a class or object with opaque types of the unit.
@@ -27,11 +27,9 @@ impl<'a> Typer<'a> {
         if !eligible(self, c) {
             return true;
         }
-        let site = self.u.set_comparison_owner(scope);
-        let through_this = self.u.set_opaques_seen_through_this(true);
+        let site = self.u.set_opaque_view(OpaqueView { owner: scope, through_this: true });
         let fits = eligible(self, c);
-        self.u.set_opaques_seen_through_this(through_this);
-        self.u.set_comparison_owner(site);
+        self.u.set_opaque_view(site);
         fits
     }
 }
