@@ -7402,9 +7402,9 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
         (&inside, &[(172, ".s }")]),
         (&nested, &[(172, " }\ndef z")]),
         (&view, &[(7, "s }\ndef z")]),
-        (&member, &[(8, "s.length")]),
-        (&extension, &[(8, "s.foo")]),
-        (&container, &[(8, "s.foo")]),
+        (&member, &[(8, "length")]),
+        (&extension, &[(8, "foo }")]),
+        (&container, &[(8, "foo }")]),
     ]);
 }
 

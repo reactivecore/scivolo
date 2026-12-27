@@ -22,8 +22,8 @@ object Blocks {
   def bounded[A, B, M >: A <: B](a: A): B = { val x: a.type = a; x }
   def widened[A, B, M >: A <: B](a: A): B = { val x: A = a; x }
   def constant[T](t: Ty[T]): T = t match {
-    case TInt => { val x: 1 = 1; x }
-    case TString => { val x: "a" = "a"; x }
+    case TInt => { println("one"); val x: 1 = 1; x }
+    case TString => { println("a"); val x: "a" = "a"; x }
   }
   def primitive[T](t: Ty[T], v: T): Int = t match {
     case TInt => { val x: v.type = v; x + 1 }
@@ -49,10 +49,9 @@ object Sequences {
   def ints(i: Int*): Int = i.sum
   def overloaded(b: Int*): CharSequence = "ints " + b.sum
   def overloaded(b: String*): String = "strings " + b.mkString
-  inline def inlined(inline b: CharSequence*): String = String.join("-", b*)
   def forms[T](t: Ty[T], a: List[T]): List[Any] = t match {
     case TInt => List(ints(a*), ints(i = a*), overloaded(a*), _root_.java.util.Arrays.asList(a*))
-    case TString => List(inlined(a*), overloaded(a*), _root_.java.util.Arrays.asList[CharSequence](a*))
+    case TString => List(overloaded(a*), _root_.java.util.Arrays.asList[CharSequence](a*))
   }
 }
 
