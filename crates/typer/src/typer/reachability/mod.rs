@@ -4,12 +4,14 @@
 
 mod by_types;
 mod fitting;
+mod literals;
 mod products;
 pub(super) mod projection;
 mod spaces;
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
+use literals::CoveredType;
 use projection::{Prod, Projected};
 use spaces::Spaces;
 use syntax::ast::tree::MatchKind;
@@ -38,7 +40,7 @@ fn only_null_case() -> Message {
 /// What the earlier cases without guards cover (dotty's `prevs`).
 pub struct Prev {
     /// The values of the selector's type each typed, literal or wildcard case covers.
-    types: Vec<TypeId>,
+    types: Vec<CoveredType>,
     /// The extractor patterns of the cases, as far as they match the selector's type.
     prods: Vec<Prod>,
     /// A wildcard or `null` case covers `null`.

@@ -5007,6 +5007,38 @@ fn match_types_matching_no_case_are_warned_about_once() {
     }
 }
 
+/// A literal case is an E030 warning after one of the same value and type, through `final val`,
+/// `inline val`, aliases and singleton types, in alternatives, type patterns and arguments; not
+/// after an equal literal of another type, `0.0` after `-0.0` or a case with a guard.
+#[test]
+fn literal_cases_are_unreachable_after_the_same_literal() {
+    let objects = "object K:\n  final val X = 2\n  inline val I = 7\n  final val S = \"a\"\n  type Two = 2\n  \
+                   val t: Two = 2\n  val y: 3 = 3\n  val z: y.type = y\n  final val N = -0.0\n";
+    let cases: [(&str, &[&str], &[usize]); 8] = [
+        ("Int", &["1 | 2", "K.X", "K.I", "7", "K.z", "3", "K.y"], &[1, 3, 5, 6]),
+        ("Int", &["K.t", "2", "'a'", "97"], &[1]),
+        ("Int", &["_: (1 | 2)", "2", "_: 3", "3 | 4", "4"], &[1, 4]),
+        ("Double", &["0.0", "-0.0", "K.N", "1.0", "1"], &[2, 4]),
+        ("Any", &["1", "1L", "1.0", "'\\u0001'", "1", "1L", "null", "null", "()", "()"], &[4, 5, 7, 9]),
+        (
+            "String",
+            &["\"a\" if s != null", "K.S", "\"b\" | \"a\"", "\"b\"", "null | \"d\"", "\"d\""],
+            &[3, 5],
+        ),
+        ("(Int, Int)", &["(1, 2)", "(1, K.X)", "(1 | 3, 2)", "(3, 2)", "(_, 4)", "(5, 4)"], &[1, 3, 5]),
+        ("Char", &["'a' | 'b'", "97", "'b'", "'c'"], &[2]),
+    ];
+    for (selector, patterns, unreachable) in cases {
+        let patterns: String = patterns.iter().map(|p| format!("  case {p} => 0\n")).collect();
+        let text = format!("{objects}def f(s: {selector}) = s match\n{patterns}  case _ => 0\n");
+        let first = objects.lines().count() + 2;
+        let expected: Vec<_> =
+            unreachable.iter().map(|i| (first + i, 30, "Unreachable case".to_owned())).collect();
+        let Some(got) = warnings(&text) else { return };
+        assert_eq!(got, expected, "{text}");
+    }
+}
+
 /// Cases naming another object or enum case than a selector of its singleton type are E030
 /// warnings, a case before a reachable one included; a wildcard after the selector's own case is
 /// E030 on an object, E121 on an enum case, whose class is nullable.
@@ -5032,9 +5064,9 @@ fn cases_of_other_objects_and_enum_cases_are_unreachable() {
     }
 }
 
-/// A repeated stable identifier pattern and alternatives of enum cases the selector is not are
-/// E030 warnings, the alternatives as a case before a reachable one; alternatives covering the
-/// selector are not.
+/// A repeated stable identifier pattern, one whose constant an earlier alternative is, and
+/// alternatives of enum cases the selector is not are E030 warnings, the alternatives as a case
+/// before a reachable one; alternatives covering the selector are not.
 #[test]
 fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     let unreachable = |l: usize| vec![(l, 30, "Unreachable case".to_owned())];
@@ -5044,7 +5076,10 @@ fn repeated_stable_identifiers_and_disjoint_alternatives_are_unreachable() {
     let covering = "enum E { case A, B, C }\ndef q = E.A match\n  case E.B | E.A => 0\n  case E.C => 1\n";
     let distinct = "object K:\n  val x = \"a\"\n  val y = \"b\"\ndef d(s: String) = s match\n  case K.x => 1\n  \
                     case K.y => 2\n  case _ => 3\n";
+    let constants = "object K:\n  final val X = 2\n  val y: 3 = 3\ndef n(i: Int) = i match\n  case 1 | 2 => 1\n  \
+                     case K.X => 2\n  case 3 | 4 => 3\n  case K.y => 4\n  case 4 | 5 => 5\n  case _ => 6\n";
     let cases = [
+        (constants, [unreachable(6), unreachable(8)].concat()),
         (repeated, unreachable(5)),
         (alternatives, unreachable(3)),
         (covering, unreachable(4)),

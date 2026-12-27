@@ -4,6 +4,7 @@
 //! `checkReachability`).
 
 use super::Verdict;
+use super::literals::Literals;
 use crate::tpd::TNodeId;
 use crate::typer::Typer;
 use crate::typer::exhaustivity::space::Space;
@@ -20,7 +21,13 @@ pub struct Spaces {
     null: Option<Space>,
     /// What each earlier case without a guard matches of the selector's values; a case the spaces
     /// do not model is left out.
-    prevs: Vec<Space>,
+    prevs: Vec<CoveredSpace>,
+}
+
+/// What an earlier case matches, with its literals.
+struct CoveredSpace {
+    space: Space,
+    literals: Literals,
 }
 
 impl Spaces {
@@ -58,6 +65,7 @@ impl Spaces {
         }
         let covered = a.intersect(t, &curr, &self.target)?;
         let covered = a.simplify(t, &covered)?;
+        let covered = CoveredSpace { literals: Literals::of_space(t, &covered), space: covered };
         let verdict = self.decide(t, &covered, wildcard && !had_null_only);
         if !partial {
             self.prevs.push(covered);
@@ -66,10 +74,13 @@ impl Spaces {
     }
 
     /// Decides the verdict of a case that matches `covered`, a wildcard that may be reachable
-    /// only by `null` if `may_be_null_only`.
-    fn decide(&mut self, t: &mut Typer<'_>, covered: &Space, may_be_null_only: bool) -> Res<Verdict> {
+    /// only by `null` if `may_be_null_only`, by the earlier cases that may match a value of it.
+    fn decide(&mut self, t: &mut Typer<'_>, covered: &CoveredSpace, may_be_null_only: bool) -> Res<Verdict> {
+        let overlapping = self.prevs.iter().filter(|p| p.literals.may_overlap(&covered.literals));
+        let prevs = Space::Or(overlapping.map(|p| p.space.clone()).collect());
+        let covered = &covered.space;
         let a = &mut self.arithmetic;
-        let prev = a.simplify(t, &Space::Or(self.prevs.clone()))?;
+        let prev = a.simplify(t, &prevs)?;
         if prev == Space::Empty && *covered == Space::Empty {
             return Ok(Verdict::Defer);
         }
