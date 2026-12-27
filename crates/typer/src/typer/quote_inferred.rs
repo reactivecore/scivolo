@@ -6,26 +6,51 @@
 use super::Typer;
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tree as T};
+use rustc_hash::FxHashSet;
 use syntax::ast::Tree;
+use syntax::config::Config;
 use tasty::Type;
 use tasty::tags::INLINE;
 
 impl Typer<'_> {
+    /// Records which source files write capture syntax, for `has_capture_syntax`, if a file is
+    /// capture-checked. Called once the unit's trees are as written, before their bodies are typed.
+    pub fn record_capture_syntax(&mut self) {
+        let checked = |cfg: &Config| cfg.features.capture_checking();
+        if self.features.capture_checking() || self.files.cfgs.iter().any(checked) {
+            self.files.capture_syntax = Some(self.files_with_capture_syntax());
+        }
+    }
+
     /// Whether the current source file of the unit writes a capture set, an annotation other than
     /// the `@Repeated` of `T*`, a function or a by-name type.
     pub fn has_capture_syntax(&self) -> bool {
-        self.ast.exists_subtree(self.unit, &|a, n| {
-            let in_file = |n| {
-                let span = a.span(n);
-                !span.exists() || self.file_of(span) == self.files.current
-            };
-            match *a.tree(n) {
-                Tree::CapturesAndResult { .. } | Tree::UseRef { .. } => in_file(n),
-                Tree::Annotated { annot, .. } => in_file(n) && !self.is_repeated_syntax(annot),
-                Tree::Function { .. } | Tree::ByNameTypeTree { .. } => in_file(n) && a.is_type(n),
+        match &self.files.capture_syntax {
+            Some(files) => files.contains(&self.files.current),
+            None => self.files_with_capture_syntax().contains(&self.files.current),
+        }
+    }
+
+    /// Determines the source files whose trees have capture syntax; a tree without a span counts
+    /// for every file.
+    fn files_with_capture_syntax(&self) -> FxHashSet<usize> {
+        let mut files = FxHashSet::default();
+        self.ast.for_each_tree(self.unit, &mut |n| {
+            let found = match *self.ast.tree(n) {
+                Tree::CapturesAndResult { .. } | Tree::UseRef { .. } => true,
+                Tree::Annotated { annot, .. } => !self.is_repeated_syntax(annot),
+                Tree::Function { .. } | Tree::ByNameTypeTree { .. } => self.ast.is_type(n),
                 _ => false,
+            };
+            let span = self.ast.span(n);
+            if found && span.exists() {
+                files.insert(self.file_of(span));
+            } else if found {
+                files.extend(0..=self.files.starts.len());
             }
-        })
+            true
+        });
+        files
     }
 
     /// Whether `annot` is `new scala.annotation.internal.Repeated()`, which desugaring writes
