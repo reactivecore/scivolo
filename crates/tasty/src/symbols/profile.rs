@@ -73,10 +73,10 @@ pub struct ProfileRow {
 }
 
 impl Universe {
-    /// Starts charging the time of the run to places if `on`, from `Place::default()` on.
+    /// Starts charging the time of the run to places if `on`, from phase `open` on.
     pub fn start_profile(&mut self, on: bool) {
         let (spent, sizes) = Default::default();
-        let spans = || Box::new(Spans { at: Place::default(), since: Instant::now(), spent, sizes });
+        let spans = || Box::new(Spans { at: Place::of("open"), since: Instant::now(), spent, sizes });
         self.profile.spans = on.then(spans);
     }
 

@@ -19,7 +19,7 @@ impl Timings {
     /// Formats the run of `files` that took `total` as one JSON object:
     /// - `total_s`, `stages` (wall time per stage, as `--timings`) and `unattributed_s`, the rest
     ///   of the total;
-    /// - `profiled_s`, the time from parsing to code generation, split into self times that add
+    /// - `profiled_s`, the time from opening the class path to code generation, split into self times that add
     ///   up to it: `phases` sums them per phase, `unit`, `files` and `classes` hold the parts
     ///   charged to no file, to a file outside its classes, and to a class. A definition
     ///   completed on demand is charged to its own file and class, in the phase that needed it;
