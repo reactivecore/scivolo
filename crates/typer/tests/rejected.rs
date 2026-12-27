@@ -1326,6 +1326,35 @@ class ConcreteGraph extends DirectedGraph {
     );
 }
 
+/// Of several conflicting inherited members, E164 names the one the nearest base class declares
+/// first (#1395), also where that is declared later in the other class or has overloads.
+#[test]
+fn the_first_conflicting_inherited_member_is_reported() {
+    check(
+        &[
+            (
+                "trait A { def h: Int = 1; def g: Int = 1; def f: Int = 1; def i: Int = 1; def b: Int = 1; def a: Int = 1 }
+trait B { def a: Int = 2; def b: Int = 2; def i: Int = 2; def h: Int = 2; def g: Int = 2; def f: Int = 2 }
+class C extends A with B\n",
+                "method a in trait A  and\n  method a in trait B",
+            ),
+            (
+                "trait A { def f(x: Int): Int = 1; def f(x: String): Int = 1; def g: Int = 1; def f(x: Char): Int = 1 }
+trait B { def g: Int = 2; def f(x: Char): Int = 2; def f(x: Int): Int = 2; def f(x: String): Int = 2 }
+class C extends A with B\n",
+                "method g in trait A  and\n  method g in trait B",
+            ),
+            (
+                "trait A { def f(x: Int): Int = 1; def f(x: String): Int = 1; def f(x: Char): Int = 1 }
+trait B { def f(x: Char): Int = 2; def f(x: Int): Int = 2; def f(x: String): Int = 2 }
+class C extends A with B\n",
+                "of type (x: Char): Int",
+            ),
+        ],
+        &[],
+    );
+}
+
 #[test]
 fn overrides_through_self_types_default_getters_and_unchecked_override() {
     check(

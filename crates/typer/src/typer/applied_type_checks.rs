@@ -132,6 +132,6 @@ impl Typer<'_> {
             span: self.tpd.span(t),
             recs: &[],
         };
-        self.check_application(&app, untyped, "");
+        self.check_application(&app, untyped, None);
     }
 }
