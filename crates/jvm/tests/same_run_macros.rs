@@ -2934,3 +2934,34 @@ object Use:
 "#;
     prints_both_ways("samerunmacro-checked-via", mac, code, "true\nList()\ntrue\nfalse\n");
 }
+
+/// The members a macro looks up from the symbol of an alias of a refinement, of a type lambda and
+/// of a bounded higher-kinded type are those of the class behind it, as dotty's `lookupPrefix`
+/// gives them (#1421).
+#[test]
+fn members_are_looked_up_through_refined_and_higher_kinded_aliases() {
+    let mac = r#"import scala.quoted.*
+trait D[A] { type R; type E <: AnyRef; def f(a: A): R; val v: Int = 1 }
+object D:
+  type Aux[R0, E0, A] = D[A] { type R = R0; type E = E0 }
+  type Plain = D[Int] { type R = Int }
+  type More[A] = D[A] { type X = A }
+  type Nest[A] = Aux[A, String, A]
+  type Upper[X] <: D[X]
+  type Curried = [X] =>> [Y] =>> D[Either[X, Y]]
+object Mac:
+  inline def ask: String = ${ impl }
+  def impl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def show(s: Symbol) = if s.isNoSymbol then "-" else s.fullName
+    val lines = List("Aux", "Plain", "More", "Nest", "Upper", "Curried").map { n =>
+      val s = TypeRepr.of[D.type].typeSymbol.typeMember(n)
+      s"$n ${List("R", "E", "X").map(n => show(s.typeMember(n)))} ${s.methodMember("f").map(show)} ${show(s.fieldMember("v"))}"
+    }
+    Expr(lines.mkString("\n"))
+"#;
+    let code = "object Use { def main(args: Array[String]): Unit = println(Mac.ask) }\n";
+    let members = "List(D.R, D.E, -) List(D.f) D.v\n";
+    let expected = ["Aux", "Plain", "More", "Nest", "Upper", "Curried"].map(|n| format!("{n} {members}"));
+    prints_both_ways("samerunmacro-alias-members", mac, code, &expected.concat());
+}

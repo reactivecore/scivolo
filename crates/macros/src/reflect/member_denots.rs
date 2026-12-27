@@ -5,11 +5,12 @@
 //! The members of a class by name as dotty's `findMember` collects and merges them.
 
 use super::Fallible;
+use super::type_reprs::DEALIAS_STEPS;
 use crate::host::Host;
 use names::nme;
 use std::collections::HashMap;
 use tasty::tags::{OPAQUE, PRIVATE};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The members named alike that `membersNamed` collected, by class.
 type Collected = HashMap<SymbolId, Vec<SymbolId>>;
@@ -18,8 +19,8 @@ impl Host {
     /// Finds the class whose members a member lookup on `s` sees (dotty's `lookupPrefix`): `s`
     /// for a class, the module class of an object, the class of the widened type of a value, the
     /// class a type alias, abstract type, type parameter or opaque type stands for or is bounded
-    /// by; none for methods with parameters and other symbols. Refused for a type or value type
-    /// that stands for no class, as `type T <: A { def g: Int }` or `val v: A & B`.
+    /// by, also refined or of a type lambda; none for methods with parameters and other symbols.
+    /// Refused for a type or value type that stands for no class, as `type T <: A { def g: Int }` or `val v: A & B`.
     pub fn lookup_class(&mut self, s: SymbolId) -> Fallible<Option<SymbolId>> {
         let kind = self.u.symbol(s).kind;
         if self.u.is_module(s) {
@@ -45,8 +46,35 @@ impl Host {
         if self.u.symbol(s).flags.has(OPAQUE) {
             info = self.u.opaque_rhs(s).unwrap_or(info);
         }
-        let class = self.u.class_symbol(info).filter(|&c| self.u.is_class(c));
-        class.map(Some).ok_or("a member of a type that stands for no class".into())
+        self.class_behind(info).map(Some).ok_or("a member of a type that stands for no class".into())
+    }
+
+    /// Finds the class behind type `t`, looking through refinements, type lambdas, aliases and
+    /// upper bounds: `Default` of `type Aux[R0, A] = Default[A] { type R = R0 }`.
+    fn class_behind(&mut self, mut t: TypeId) -> Option<SymbolId> {
+        for _ in 0..DEALIAS_STEPS {
+            if let Some(c) = self.u.class_symbol(t).filter(|&c| self.u.is_class(c)) {
+                return Some(c);
+            }
+            t = match *self.u.ty(t) {
+                Type::Lambda { result: inner, .. }
+                | Type::Alias(inner)
+                | Type::Bounds(_, inner)
+                | Type::Refined(inner, ..)
+                | Type::Rec(_, inner)
+                | Type::Applied(inner, _) => inner,
+                Type::Sym(..) | Type::TypeRef(..) => {
+                    let s = self.u.referenced(t)?;
+                    let opaque = self.u.symbol(s).flags.has(OPAQUE);
+                    if opaque || !self.u.symbol(s).kind.is_type() {
+                        return None;
+                    }
+                    self.u.info(s)
+                }
+                _ => return None,
+            };
+        }
+        None
     }
 
     /// Finds the term or type members named `name` of class `c` that `c.this.member(name)`
