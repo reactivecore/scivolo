@@ -76,6 +76,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
+| 187, 188, 194 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3517,3 +3518,26 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
+
+194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
+     `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
+     (`approximateParent`), which `List[Int]` is not.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 HkCase.scala`.
+
+       ```scala
+       // HkCase.scala
+       sealed trait Exp[T]
+       case class Lit(i: Int) extends Exp[Int]
+       case class Lst(i: List[Int]) extends Exp[List[Int]]
+       object HkCase:
+         def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
+           case Lst(_) => "Lst"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g[List, Int](Lst(Nil)))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `Lst`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).

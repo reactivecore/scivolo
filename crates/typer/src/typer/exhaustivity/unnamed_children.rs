@@ -2,34 +2,76 @@
 
 use crate::typer::Typer;
 use names::nme;
-use rustc_hash::FxHashSet;
-use syntax::ast::{Ast, NodeId, Tree};
+use rustc_hash::{FxHashMap, FxHashSet};
+use syntax::ast::{Ast, List, NodeId, Tree};
 use tasty::SymbolId;
 
-/// The simple names of the parents of the anonymous classes and the classes in blocks of the
-/// unit's sources, each with its file.
+/// The simple names of the parents of the anonymous classes and the classes in blocks, also
+/// those nested in them, of the unit's sources, each with its file; of a parent named by a type
+/// alias or a renaming import also the names it stands for, as `T` of `new U {}` for `type U = T`.
 pub struct UnnamedChildren(FxHashSet<(usize, String)>);
+
+/// The unit's classes without symbols and its aliases, as the scan of its trees finds them.
+#[derive(Default)]
+struct Scan {
+    /// The files and names of the parents.
+    parents: Vec<(usize, String)>,
+    /// The names of type aliases and renaming imports, each with the name it stands for.
+    aliases: FxHashMap<String, Vec<String>>,
+}
 
 impl UnnamedChildren {
     fn collect(t: &Typer<'_>) -> Self {
-        let mut parents = FxHashSet::default();
-        let mut add = |template: NodeId| {
-            let Tree::Template { parents_or_derived, .. } = *t.ast.tree(template) else { return };
-            let file = t.file_of(t.ast.span(template));
-            for &p in t.ast.items(parents_or_derived) {
-                parents.extend(parent_name(t, p).map(|name| (file, name.to_owned())));
-            }
-        };
+        let mut scan = Scan::default();
         for id in t.ast.ids() {
             match *t.ast.tree(id) {
-                Tree::New { tpt } => add(tpt),
-                Tree::Block { stats, .. } => {
-                    t.ast.items(stats).iter().filter_map(|&s| template_of(t.ast, s)).for_each(&mut add);
+                Tree::New { tpt } => scan.add_class(t, tpt),
+                Tree::Block { stats, .. } => scan.add_classes(t, stats),
+                Tree::TypeDef { name, rhs, .. } => scan.add_alias(t, t.text(name.name), rhs),
+                Tree::ImportSelector { imported, renamed: Some(renamed), .. } => {
+                    if let Tree::Ident { name } = *t.ast.tree(renamed) {
+                        scan.add_alias(t, t.text(name.name), imported);
+                    }
                 }
                 _ => {}
             }
         }
-        UnnamedChildren(parents)
+
+        let mut names = FxHashSet::default();
+        while let Some((file, name)) = scan.parents.pop() {
+            let stands_for = scan.aliases.get(&name).cloned().unwrap_or_default();
+            if names.insert((file, name)) {
+                scan.parents.extend(stands_for.into_iter().map(|target| (file, target)));
+            }
+        }
+        UnnamedChildren(names)
+    }
+}
+
+impl Scan {
+    /// Adds the parents of the class with template `template`, if it is one, and those of the
+    /// classes nested in it.
+    fn add_class(&mut self, t: &Typer<'_>, template: NodeId) {
+        let Tree::Template { parents_or_derived, body, .. } = *t.ast.tree(template) else { return };
+        let file = t.file_of(t.ast.span(template));
+        for &p in t.ast.items(parents_or_derived) {
+            self.parents.extend(parent_name(t, p).map(|name| (file, name.to_owned())));
+        }
+        self.add_classes(t, body);
+    }
+
+    /// Adds the classes and objects among the definitions `stats`.
+    fn add_classes(&mut self, t: &Typer<'_>, stats: List) {
+        for template in t.ast.items(stats).iter().filter_map(|&s| template_of(t.ast, s)) {
+            self.add_class(t, template);
+        }
+    }
+
+    /// Adds `name` as an alias of the class type `target` names, if it does.
+    fn add_alias(&mut self, t: &Typer<'_>, name: &str, target: NodeId) {
+        if let Some(target) = parent_name(t, target).filter(|&target| target != name) {
+            self.aliases.entry(name.to_owned()).or_default().push(target.to_owned());
+        }
     }
 }
 
@@ -55,14 +97,17 @@ fn template_of(ast: &Ast, def: NodeId) -> Option<NodeId> {
     }
 }
 
-/// The simple name of the class that parent `p`, a type or a constructor call, names.
+/// The simple name of the class that parent `p`, a type, a type lambda or a constructor call,
+/// names.
 fn parent_name<'a>(t: &'a Typer<'_>, p: NodeId) -> Option<&'a str> {
     match *t.ast.tree(p) {
         Tree::Apply { fun, .. } | Tree::TypeApply { fun, .. } => parent_name(t, fun),
         Tree::Select { qualifier, name } if t.text(name.name) == nme::CONSTRUCTOR => {
             parent_name(t, qualifier)
         }
-        Tree::New { tpt } | Tree::AppliedTypeTree { tpt, .. } => parent_name(t, tpt),
+        Tree::New { tpt } | Tree::AppliedTypeTree { tpt, .. } | Tree::LambdaTypeTree { body: tpt, .. } => {
+            parent_name(t, tpt)
+        }
         Tree::Ident { name } | Tree::Select { name, .. } => Some(t.text(name.name)),
         _ => None,
     }

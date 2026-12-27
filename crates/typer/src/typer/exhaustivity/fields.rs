@@ -115,9 +115,9 @@ pub fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
 }
 
 /// Whether a field of class type `tp`, not lazy, has type `Nothing` (dotty's
-/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has; a wildcard type has values. Refuses, while a type is
-/// inferred, a class with a field whose type is inferred and not known yet, as `val n = tag` of a
-/// child whose `tag` matches on it.
+/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has; a wildcard type has
+/// values. Refuses, while a type is inferred, a class with a field whose type is inferred and not
+/// known yet, as `val n = tag` of a child whose `tag` matches on it.
 pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
     let Some(cls) = t.u.class_symbol(tp) else { return Ok(false) };
     if t.u.is_module_class(cls) || t.is_term_ref(tp) {

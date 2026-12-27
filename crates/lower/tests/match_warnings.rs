@@ -766,3 +766,72 @@ object Loc:
 ";
     check(text, &["10:11 E092", "11:11 E030", "15:4 E092", "27:11 E092"]);
 }
+
+/// An application of a higher-kinded parameter may be any type its bounds allow, so a child of a
+/// type of its own fits, as `Lit` with `Lit extends Exp[Int]` for `F[A]`; dotty also calls the
+/// case of `Lst` unreachable for the bounded `F`, though it is taken (#1385).
+#[test]
+fn cases_of_sealed_types_of_applied_parameters() {
+    let text = "sealed trait Exp[T]
+case class Lit(i: Int) extends Exp[Int]
+case class Lst(i: List[Int]) extends Exp[List[Int]]
+object Applied:
+  def f[F[_], A](x: Exp[F[A]]) = x match
+    case Lit(_) => 1
+    case Lst(_) => 2
+    case _ => 3
+  def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
+    case Lit(_) => 1
+    case Lst(_) => 2
+    case _ => 3
+";
+    check(text, &["10:9 E030"]);
+}
+
+/// Children nested in later objects, classes and blocks, and anonymous ones named by an alias or
+/// a renaming import, keep the last case reachable (#1384).
+#[test]
+fn cases_of_sealed_types_with_later_nested_children() {
+    let text = "sealed trait T
+case class A() extends T
+sealed trait S
+case class B() extends S
+sealed trait U[X]
+case class C() extends U[Int]
+sealed trait V
+case class D() extends V
+sealed trait W
+case class E() extends W
+object Later:
+  def f(x: T) = x match
+    case A() => 1
+    case _ => 2
+  def g(x: S) = x match
+    case B() => 1
+    case _ => 2
+  def h(x: U[Int]) = x match
+    case C() => 1
+    case _ => 2
+  def i(x: V) = x match
+    case D() => 1
+    case _ => 2
+  def j(x: W) = x match
+    case E() => 1
+    case _ => 2
+  object I:
+    object J:
+      class L extends T
+  def s: S =
+    object K:
+      class L extends S
+    K.L()
+  type UU[X] = U[X]
+  def u: U[Int] = new UU[Int] {}
+  def v: V =
+    import Holder.VV as Renamed
+    new Renamed {}
+object Holder:
+  type VV = V
+";
+    check(text, &["26:9 E121"]);
+}
