@@ -50,6 +50,15 @@ impl Constraint {
         self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
     }
 
+    /// Tells whether `t` is a variable without instance bounded by `Singleton`, as one that stands
+    /// for a parameter in a dependent result.
+    pub fn is_singleton_var(&self, u: &Universe, t: TypeId) -> bool {
+        let Some(v) = u.var(t).filter(|_| self.is_open_var(u, t)) else { return false };
+        let singleton = |t| matches!(*u.ty(t), Type::Sym(_, c) if c == u.defn().singleton);
+        let hi = self.vars[v.0 as usize].hi;
+        singleton(hi) || matches!(*u.ty(hi), Type::And(a, b) if singleton(a) || singleton(b))
+    }
+
     /// Tells whether `t` is a type member selected on a variable without instance.
     pub fn selects_on_open_var(&self, u: &Universe, t: TypeId) -> bool {
         matches!(*u.ty(t), Type::Sym(Some(pre), _) if self.is_open_var(u, pre))

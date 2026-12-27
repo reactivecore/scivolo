@@ -164,11 +164,12 @@ impl Typer<'_> {
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { binder, params, result, .. } => {
-                if self.u.any_part(result, &mut |u, p| u.param_ref(p).is_some_and(|(b, _)| b == binder)) {
+                let (names, mut args): (Vec<NameId>, Vec<TypeId>) =
+                    self.u.params_of(params).iter().copied().unzip();
+                if self.mentions_clause_params(result, (binder, &names), meth) {
                     return None;
                 }
                 let rt = self.proto_normalized((result, meth), pt, true, depth)?;
-                let mut args: Vec<TypeId> = self.u.params_of(params).iter().map(|&(_, p)| p).collect();
                 let empty = args.is_empty();
                 args.push(rt);
                 let class = self.function_class(args.len() - 1)?;
