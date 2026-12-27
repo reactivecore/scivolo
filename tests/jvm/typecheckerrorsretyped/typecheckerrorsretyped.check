@@ -1,0 +1,62 @@
+infix
+  48: Found:    Orange Required: Apple
+enum
+  56: Found:    FruitEnum.Orange Required: FruitEnum.Apple
+list
+  15: Found:    ("s" : String) Required: Int
+nested
+  8: Found:    ("s" : String) Required: Int
+  8: Found:    ("s" : String) Required: Int
+nested twice
+  12: Found:    ("s" : String) Required: Int
+  12: Found:    ("s" : String) Required: Int
+  12: Found:    ("s" : String) Required: Int
+  12: Found:    ("s" : String) Required: Int
+nested infix
+  8: Found:    ("s" : String) Required: Int
+  8: Found:    ("s" : String) Required: Int
+apply
+  6: Found:    ("s" : String) Required: Int
+  6: Found:    ("s" : String) Required: Int
+constructor
+  10: Found:    ("s" : String) Required: Int
+other parameter type
+  11: Found:    ("s" : String) Required: Int
+both
+  20: Found:    ("t" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+  20: Found:    ("t" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+second own
+  16: Found:    ("t" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+first own
+  15: Found:    ("t" : String) Required: Int
+  6: Found:    ("s" : String) Required: Int
+  15: Found:    ("t" : String) Required: Int
+both own
+  15: Found:    ("t" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+  15: Found:    ("t" : String) Required: Int
+  10: Found:    ("s" : String) Required: Int
+default
+  9: missing argument for parameter b of method default in class W: (a: Int, b: Int): Int
+  10: Found:    ("s" : String) Required: Int
+own default
+  3: missing argument for parameter b of method own in object Test: (a: Int, b: Int): Int
+  4: Found:    ("s" : String) Required: Int
+copy
+  7: missing argument for parameter b of method copy in class C2: (a: Int, b: Int): C2
+  12: Found:    ("s" : String) Required: Int
+copy last
+  12: Found:    ("s" : String) Required: Int
+copy nested
+  7: missing argument for parameter b of method copy in class C2: (a: Int, b: Int): C2
+  16: Found:    ("s" : String) Required: Int
+  16: Found:    ("s" : String) Required: Int
+constructor default
+  0: missing argument for parameter b of constructor D2 in class D2: (a: Int, b: Int): D2
+  7: Found:    ("s" : String) Required: Int
+false
+true

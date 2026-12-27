@@ -462,6 +462,7 @@ jvm/twoouters	same
 jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
 jvm/typecheckerrorslist	same		
+jvm/typecheckerrorsretyped	same		
 jvm/typechecksboundedparams	same		
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		

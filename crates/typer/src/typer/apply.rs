@@ -4,6 +4,7 @@
 
 use super::late_views::Call;
 use super::reordered_args::Misaligned;
+use super::repeated_arg_errors::TypedArgs;
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -242,7 +243,12 @@ impl Typer<'_> {
             let tpe = self.zonk(self.tpd.tpe(a));
             *self.u.ty(tpe) == Type::Error
         });
-        self.note_retyped_arg_errors(fun, f, &[&typed_args[..], &lifted].concat(), pretyped.is_some());
+        if let Some(aligned) = &aligned {
+            self.missing_after_error(id, f, &all_params, (aligned, &typed_args));
+        }
+        let typed = TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals };
+        let typed_before = pretyped.is_some() && !self.late_views.kept_args(proto);
+        self.repeat_retyped_arg_errors(fun, f, &typed, typed_before);
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {
