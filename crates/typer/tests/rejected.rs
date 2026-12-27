@@ -5884,12 +5884,21 @@ fn implicits_of_partial_applications_know_the_expected_result() {
 /// avoided in the inferred function result by the member's bound, not by `K.T` (#1350).
 #[test]
 fn dependent_results_of_partial_applications_are_avoided() {
-    let defs = "trait K { type T; def t: T }\ndef curried(n: Int)(k: K)(y: Int): k.T = k.t\n\
-                def list(n: Int)(k: K): List[k.T] = List(k.t)\n";
+    let defs = "trait K { type T; type H[X] <: Seq[X]; def t: T; def h: H[Int] }\n\
+                def curried(n: Int)(k: K)(y: Int): k.T = k.t\n\
+                def list(n: Int)(k: K): List[k.T] = List(k.t)\n\
+                def applied(n: Int)(k: K): Option[k.H[Int]] = Some(k.h)\n";
     let inferred = |f: &str| {
         format!("{defs}def expand(ks: List[K]) = {{\n  val fs = ks.map({f}(1))\n  val n: Nothing = fs\n}}\n")
     };
-    check(&[(&inferred("curried"), "List[Int => Any]"), (&inferred("list"), "List[List[Any]]")], &[]);
+    check(
+        &[
+            (&inferred("curried"), "List[Int => Any]"),
+            (&inferred("list"), "List[List[Any]]"),
+            (&inferred("applied"), "List[Option[Seq[Int]]]"),
+        ],
+        &[],
+    );
 }
 
 /// `NotGiven[Contra[L]]` holds beside a `given [A >: L <: U]: Contra[A]` of a contravariant

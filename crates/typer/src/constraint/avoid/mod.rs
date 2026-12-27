@@ -31,7 +31,7 @@ impl Constraint {
     /// flexible type `T?` by `T` avoided, flexible; where covariant, the type of a value refinement
     /// (`{ def b: B }`) avoided; the body of a type lambda avoided; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`), where
-    /// covariant one of a variable for a method's parameter (`?k.T`) by its alias or upper bound.
+    /// covariant one of a variable for a method's parameter (`?k.T`) as that of the argument.
     /// An application of an alias, match alias, abstract type or type parameter as
     /// `avoided_applied` gives it, an applied variable with its variable arguments (`?CC[?A]`) at
     /// variance 0; a type member referred to by name, as an inherited one in TASTy, as that member.
@@ -72,12 +72,11 @@ impl Constraint {
                 }
                 Some(u.intern_applied(out[0], &out[1..]))
             }
-            Type::Sym(Some(pre), s)
-                if v > 0 && u.symbol(s).kind == Kind::Type && self.is_singleton_var(u, pre) =>
+            _ if v > 0
+                && let Some(member) = self.member_of_argument(u, t)
+                && let Some(avoided) = self.avoided(u, member, at, v) =>
             {
-                let info = u.member_info(pre, s);
-                let bound = u.type_alias(info).or_else(|| u.bounds(info).map(|(_, hi)| hi))?;
-                self.avoided(u, bound, at, v)
+                Some(avoided)
             }
             Type::Sym(Some(pre), s) if self.is_open_var(u, pre) => {
                 let pre = self.avoided(u, pre, at, v.max(0))?;

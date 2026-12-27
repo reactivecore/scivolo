@@ -4,7 +4,8 @@
 //! selected on open ones.
 
 use super::super::{At, Constraint};
-use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+use crate::typer::avoid::is_path;
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
     /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
@@ -50,13 +51,20 @@ impl Constraint {
         self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
     }
 
-    /// Tells whether `t` is a variable without instance bounded by `Singleton`, as one that stands
-    /// for a parameter in a dependent result.
-    pub fn is_singleton_var(&self, u: &Universe, t: TypeId) -> bool {
-        let Some(v) = u.var(t).filter(|_| self.is_open_var(u, t)) else { return false };
-        let singleton = |t| matches!(*u.ty(t), Type::Sym(_, c) if c == u.defn().singleton);
-        let hi = self.vars[v.0 as usize].hi;
-        singleton(hi) || matches!(*u.ty(hi), Type::And(a, b) if singleton(a) || singleton(b))
+    /// Gives type member `t` of an open variable that stands for a parameter in a dependent result,
+    /// applied or not, selected on the argument, a path, that is the variable's lower bound: `k.T`
+    /// for `?k.T` with `?k >: k.type`; `None` for another type.
+    pub fn member_of_argument(&self, u: &mut Universe, t: TypeId) -> Option<TypeId> {
+        if let Type::Applied(tycon, args) = *u.ty(t) {
+            let tycon = self.member_of_argument(u, tycon)?;
+            return Some(u.intern_type(Type::Applied(tycon, args)));
+        }
+        let Type::Sym(Some(pre), s) = *u.ty(t) else { return None };
+        if u.symbol(s).kind != Kind::Type || !self.is_open_var(u, pre) {
+            return None;
+        }
+        let argument = self.vars[u.var(pre)?.0 as usize].lo;
+        is_path(u, argument).then(|| u.intern_type(Type::Sym(Some(argument), s)))
     }
 
     /// Tells whether `t` is a type member selected on a variable without instance.
