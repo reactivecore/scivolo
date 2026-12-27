@@ -88,7 +88,8 @@ impl Universe {
         }
     }
 
-    /// The value class `t` refers to, if any; of a refinement, that of its parent; of an
+    /// The value class `t` refers to, if any; of a refinement, that of its parent; of an abstract
+    /// type or type parameter bounded by one, as `T <: K { type V = Int }`, that of its bound; of an
     /// intersection, that of either side (dotty's `erasedGlb` ranks value classes first); of a
     /// union with `Nothing`, that of the other side (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
@@ -125,7 +126,13 @@ impl Universe {
             }
             _ => {}
         }
-        self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
+        match self.class_symbol(dealiased) {
+            Some(c) => self.underlying(c).is_some().then_some(c),
+            None => {
+                let upper = self.upper_step(dealiased).filter(|&u| u != dealiased)?;
+                self.value_class_seen(upper, dealias)
+            }
+        }
     }
 
     /// Whether `t` erases to `Nothing`, a union if both sides do.

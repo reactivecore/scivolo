@@ -4,6 +4,8 @@ class K(val name: String) extends AnyVal {
   def twice = name + name
 }
 class N(val n: Int) extends AnyVal { type V }
+class L[A](val a: A) extends AnyVal { type V }
+class ann extends annotation.StaticAnnotation
 
 object Test {
   type R = K { type V = Int }
@@ -18,12 +20,22 @@ object Test {
     case k: K => k.asInstanceOf[R].twice
     case _ => "no"
   }
+  def bounded[T <: K { type V = Int }](t: T): T = t
+  def cast[T <: R](k: K): T = k.asInstanceOf[T]
+  def annotated(k: K): R @ann = k.asInstanceOf[(K { type V = Int }) @ann]
+  def list[A](l: L[A]): L[A] { type V = A } = l.asInstanceOf[L[A] { type V = A }]
+  def rec(k: K): K { type V; def x: V } = k.asInstanceOf[K { type V; def x: V }]
 
   def main(args: Array[String]): Unit = {
     println(id(plain(new K("x"))).twice + ofAny(new K("y")).name + num(new N(3)).n + matched(new K("z")))
     println(aux[Int]("a").name)
     val xs = List(plain(new K("q")))
     println(xs.map(_.name).mkString + xs.head.twice)
+    val r: R = new K("a").asInstanceOf[R]
+    println(bounded(r).twice + bounded[R](r).name + cast[R](new K("c")).name + annotated(new K("d")).name)
+    println(list(new L(3)).a + 1)
+    println(rec(new K("e")).name)
+    println((r == new K("a"), r.hashCode == "a".hashCode))
     println(Array[R](plain(new K("w"))).head.name)
   }
 }
