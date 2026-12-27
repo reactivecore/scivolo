@@ -52,8 +52,8 @@ jvm/boxedunitlubs	same
 jvm/bridgesignatures	same		
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
-jvm/calleeparams	same
-jvm/canequalgivensdiffer	canequalgivens$.class	upstream bug 54 (case 3)
+jvm/calleeparams	same		
+jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
 jvm/capturedmatches	differ	capturedmatches$.class	#729
 jvm/capturedpathresults	same		
@@ -521,8 +521,8 @@ jvm/wildcardmembers	same
 jvm/wildcardoverloads	same		
 jvm/wildcardproxies	same		
 jvm/wildcardtrees	same		
-jvm/wildcardtycons	same
-jvm/wildcardvariancessame		
+jvm/wildcardtycons	same		
+jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
 jvm/wrappedcandidates	same		
 programs/Er26erased	same		
