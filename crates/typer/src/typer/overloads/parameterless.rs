@@ -7,7 +7,7 @@ use super::normalized::{is_method_ignoring_pt, normalized_compatible};
 use super::poly_instances::mapped_info;
 use super::resolve::result_is_method;
 use super::selection::takes_params;
-use super::{OVERLOADED_REFERENCE, Resolution};
+use super::{AMBIGUOUS, OVERLOADED_REFERENCE, Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
 use tasty::{SymbolId, TypeId};
 
@@ -33,6 +33,31 @@ impl Resolution {
             [s] => Ok(s),
             _ => try_parameterless(t, syms),
         }
+    }
+
+    /// Chooses the alternative of `syms`, copies resolved by the type arguments that follow their
+    /// first clause, that the expected type selects as `parameterless_alternative` does, but
+    /// ambiguous without a single choice. The member selected of the type application only breaks
+    /// a tie: `f(1)[Int].b` is `b` of an `R1` by an extension method among `def f(x: Int)[A]: R1`
+    /// and `def f(x: Int)[A](using P): R2`, also if `R2` has a member `b` (dotty's
+    /// `ignoreSelectionProto` of a `PolyProto`).
+    pub fn type_applied_alternative(self, t: &mut Typer, syms: &[SymbolId]) -> Result<SymbolId, Unchosen> {
+        if let [s] = syms {
+            return Ok(*s);
+        }
+        let ignoring = Resolution { member: None, ..self };
+        for views in [false, true] {
+            let mut found = ignoring.resolve_unapplied(t, syms, views)?;
+            if found.len() > 1 && self.member.is_some() {
+                found = self.resolve_unapplied(t, syms, views)?;
+            }
+            match found[..] {
+                [] => {}
+                [s] => return Ok(s),
+                _ => return Err(Unchosen { what: AMBIGUOUS, ambiguous: Some(found) }),
+            }
+        }
+        Err(OVERLOADED_REFERENCE.into())
     }
 
     /// Gives the type of alternative `s` seen from the prefix, instantiated if it is resolved

@@ -164,9 +164,18 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether the type of `qual` has a term member `name`, possibly after an implicit
-    /// conversion.
+    /// Tells whether the type of `qual`, or the type the enclosing cases give it, has a term member
+    /// `name`, possibly after an implicit conversion.
     fn has_member(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
+        if self.has_typed_member(qual, name, ctx)? {
+            return Ok(true);
+        }
+        self.gadt_healed(qual).map_or(Ok(false), |healed| self.has_typed_member(healed, name, ctx))
+    }
+
+    /// Tells whether the type of `qual` has a term member `name`, possibly after an implicit
+    /// conversion.
+    fn has_typed_member(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
         let tpe = self.tpd.tpe(qual);
         let tpe = self.widen_if_unstable(tpe);
         let members = self.type_members(tpe, name);

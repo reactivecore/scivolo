@@ -9,7 +9,7 @@
 use super::poly::poly_arg_types;
 use super::skipped_clause::{Skipped, flattened_poly};
 use super::{Resolution, Unchosen};
-use crate::typer::Typer;
+use crate::typer::{Pt, Typer};
 use tasty::{Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
 
 /// An alternative's copy, paired with the alternative.
@@ -48,7 +48,11 @@ impl Resolution {
                 mapped.push((mapped_alternative(t, alt, info, 1), alt));
             }
         }
-        choose_mapped(t, &mapped, Resolution { prefix: None, pt, member, ..self })
+        let nested = Resolution { prefix: None, pt, member, tupling: false, ..self };
+        match pt {
+            Pt::Fun(_) | Pt::PolyFun(_) => choose_mapped(&mapped, |copies| nested.choose(t, copies)),
+            _ => choose_mapped(&mapped, |copies| nested.type_applied_alternative(t, copies)),
+        }
     }
 
     /// Chooses the alternative of methods `alts` that the expected type selects with their
@@ -66,7 +70,8 @@ impl Resolution {
             let (info, clauses) = strip_implicit_clauses(t.u, info, original);
             mapped.push((mapped_alternative(t, alt, info, clauses), alt));
         }
-        choose_mapped(t, &mapped, Resolution { prefix: None, ..self })
+        let nested = Resolution { prefix: None, tupling: false, ..self };
+        choose_mapped(&mapped, |copies| nested.choose(t, copies))
     }
 }
 
@@ -78,12 +83,14 @@ pub fn leading_implicit(u: &mut Universe, s: SymbolId) -> Option<bool> {
     u.method(info).filter(|m| m.implicit).map(|m| m.contextual)
 }
 
-/// Chooses the original of the alternative of copies `mapped` that `nested` selects.
-fn choose_mapped(t: &mut Typer, mapped: &[Mapped], nested: Resolution) -> Result<SymbolId, Unchosen> {
+/// Chooses the original of the alternative that `choose` selects among the copies of `mapped`.
+fn choose_mapped(
+    mapped: &[Mapped],
+    choose: impl FnOnce(&[SymbolId]) -> Result<SymbolId, Unchosen>,
+) -> Result<SymbolId, Unchosen> {
     let copies: Vec<SymbolId> = mapped.iter().map(|&(c, _)| c).collect();
     let back = |s: SymbolId| mapped.iter().find(|&&(c, _)| c == s).map_or(s, |&(_, a)| a);
-    let chosen = Resolution { tupling: false, ..nested }.choose(t, &copies);
-    chosen
+    choose(&copies)
         .map(back)
         .map_err(|e| Unchosen { ambiguous: e.ambiguous.map(|a| a.into_iter().map(back).collect()), ..e })
 }

@@ -32,7 +32,23 @@ enum Sub[T] { case IsDog[D <: Dog]() extends Sub[D]; case Up extends Sub[Dog] }
 extension (i: Int) def ext: Int = i + 100
 extension (b: Box) def boxed: Int = b.value
 
+class Counter(var n: Int) {
+  def +=(i: Int): Unit = n += i
+  def +(i: Int): Counter = new Counter(n + 100 * i)
+}
+enum Mut[T] {
+  case MInt extends Mut[Int]
+  case MCounter extends Mut[Counter]
+  case MBuffer extends Mut[collection.mutable.ListBuffer[Int]]
+}
+class Ref[A](var a: A)
+
 object gadtmembers {
+  def assigned[A](m: Mut[A], r: Ref[A], a: A): Any = m match {
+    case Mut.MInt => r.a += 7; r.a
+    case Mut.MCounter => r.a += 7; a += 1; (r.a.n, a.n)
+    case Mut.MBuffer => r.a += 7; a ++= List(3); a
+  }
   def member[A](t: Ty[A], a: A): Any = t match {
     case TInt => a.toDouble
     case TString => a.length
@@ -139,5 +155,10 @@ object gadtmembers {
     println(reboxed(Prim.PInt, 3))
     println(new Cell(Prim.PMeters, new Meters(3)).run)
     println(new Cell(Prim.PInt, 3).run)
+    println(assigned(Mut.MInt, new Ref(1), 1))
+    val counter = new Counter(1)
+    println(assigned(Mut.MCounter, new Ref(counter), counter))
+    val buffer = collection.mutable.ListBuffer(1)
+    println(assigned(Mut.MBuffer, new Ref(buffer), buffer))
   }
 }
