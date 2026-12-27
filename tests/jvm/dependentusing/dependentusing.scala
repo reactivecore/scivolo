@@ -13,6 +13,13 @@ object Lib {
   def own(using c: Ctx)(x: Ctx): (c.R, x.R) = (c.r, x.r)
   def gen[T](using c: Ctx)(x: T): Either[T, c.R] = Right(c.r)
   def named[T](using c: Ctx, b: Box[T])(): Either[T, c.R] = { println(b.name); Right(c.r) }
+  def curried[T](using c: Ctx)(using b: Box[T])(): (T => Unit, c.R) = { println(b.name); (_ => (), c.r) }
+}
+
+/** Methods whose parameter types leave type variables open. */
+object Open {
+  def right[A](x: Either[String, A]): A = x.toOption.get
+  def second[A](x: (String => Unit, A)): A = x._2
 }
 
 def ids(using c: Ctx)(xs: List[c.R]): List[c.R] = xs.map(x => Lib.id(x))
@@ -36,6 +43,16 @@ def ids(using c: Ctx)(xs: List[c.R]): List[c.R] = xs.map(x => Lib.id(x))
 
   val named: Either[String, Any] = Lib.named()
   println(named)
+
+  val right = Open.right(Lib.named())
+  val rights: String = right
+  println(rights)
+  val second = Open.second(Lib.curried())
+  val seconds: ctx.R = second
+  println(seconds)
+  println(List(1).map(n => Open.right(Lib.named())))
+  val same: Either[String, ctx.R] = Lib.named()
+  println(same)
 
   println(shown(1, "a", List(2).head))
 }

@@ -9,4 +9,5 @@
   println(converted)
   println(higherKinded)
   println(curried)
-  println(singleton)}
+  println(singleton)
+}

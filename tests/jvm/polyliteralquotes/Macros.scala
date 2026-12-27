@@ -15,7 +15,8 @@ object PolyLiterals {
   def converted(using Quotes): Expr[Long] = '{ ([V <: AnyVal] => (v: V) => v).apply[Long](2) }
   def higherKinded(using Quotes): Expr[Int] = '{ ([F[_]] => (v: F[Int]) => v).apply[Option](Some(3)).get }
   def curried(using Quotes): Expr[String] = '{ ([V] => (v: V) => (w: V) => s"$v$w").apply[Int](2)(3) }
-  def singleton(using Quotes): Expr[Int] = '{ ([V <: Key] => (v: V) => v).apply[IntKey.type](IntKey).value }}
+  def singleton(using Quotes): Expr[Int] = '{ ([V <: Key] => (v: V) => v).apply[IntKey.type](IntKey).value }
+}
 
 inline def printed: Unit = ${ PolyLiterals.printed }
 inline def second: Int = ${ PolyLiterals.second }
