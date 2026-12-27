@@ -422,6 +422,16 @@ pub const PROGRAMS: &[Program] = &[
         "a closure's applied higher-kinded variable bounds the result type outside it",
     ),
     program(
+        "localderivations",
+        "localderivations",
+        "a class of a block has no companion of another block, derived or not (#1360)",
+    ),
+    program(
+        "severalinlineerrors",
+        "severalinlineerrors",
+        "typeCheckErrors lists the errors of inline expansions as often as dotty (#1359)",
+    ),
+    program(
         "blockcaseclasses",
         "blockcaseclasses",
         "case classes of one name in sibling blocks keep their own companions",

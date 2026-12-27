@@ -286,19 +286,20 @@ impl Host for Typer<'_> {
         (self.diags.items.len(), self.late.expansions.len())
     }
 
+    fn errors_reported(&self, from: usize) -> usize {
+        let since = self.diags.items.get(from..).unwrap_or_default();
+        since.iter().filter(|d| d.level == syntax::diag::Level::Error).count()
+    }
+
     fn repeat_errors(&mut self, (diags, expansions): (usize, usize)) {
         self.diags.items.extend_from_within(diags..);
         self.late.expansions.extend_from_within(expansions..);
     }
 
     fn errors_since(&mut self, (diags, expansions): (usize, usize)) -> CheckedErrors {
-        let errors = |t: &Self| {
-            let since = t.diags.items.get(diags..).unwrap_or_default();
-            since.iter().filter(|d| d.level == syntax::diag::Level::Error).count()
-        };
-        let all = errors(self);
+        let all = self.errors_reported(diags);
         self.retract_checked_code_diags(diags);
-        let errors = all - errors(self);
+        let errors = all - self.errors_reported(diags);
         let reported = self.late.expansions.split_off(expansions).into_iter();
         let reported = reported.map(|e| CodeError { at: e.at, message: e.text, kind: ErrorKind::Typer });
         (reported.len() == errors).then(|| reported.collect())

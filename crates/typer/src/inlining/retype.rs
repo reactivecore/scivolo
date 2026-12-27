@@ -9,7 +9,6 @@ use super::{Inlining, Unsupported};
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{MatchKind, TNodeId, Tree as T, try_map_children};
 use rustc_hash::FxHashMap;
-use syntax::ast::constant::Constant as C;
 use tasty::SymbolId;
 
 impl Inlining<'_> {
@@ -38,6 +37,7 @@ impl Inlining<'_> {
         }
         let t = self.within_level(t, |i| i.retype_node(t, args, owner))?;
         if self.staging == 0
+            && !self.has_inlining_errors()
             && let Some(expanded) = self.expand_splice(t, owner)?
         {
             return Ok(expanded);
@@ -88,23 +88,7 @@ impl Inlining<'_> {
                 let tpe = self.tpd.get(t).tpe;
                 Ok(self.tpd.node(T::TypeTree { inferred: false }, span, tpe, None))
             }
-            T::If { cond, thenp, elsep, inline } => {
-                let cond = self.retype_forced(inline, cond, args, owner)?;
-                if let Some(C::Boolean(b)) = self.constant_of(cond) {
-                    let selected = self.retype(if b { thenp } else { elsep }, args, owner)?;
-                    if self.pure().is_idempotent_expr(cond) {
-                        return Ok(selected);
-                    }
-                    let span = self.envelope(&[cond], selected);
-                    return self.block(&[cond], selected, span);
-                }
-                if inline {
-                    return Err((span, "inline if whose condition is not a constant value").into());
-                }
-                let (thenp, elsep) = (self.retype(thenp, args, owner)?, self.retype(elsep, args, owner)?);
-                let tpe = self.u.lub(self.tpd.tpe(thenp), self.tpd.tpe(elsep));
-                Ok(self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None))
-            }
+            T::If { .. } => self.retype_if(t, args, owner),
             T::Match { selector, cases, kind: MatchKind::Inline } if !self.is_inline_method(owner) => {
                 let selector = selector.map(|s| self.retype_forced(true, s, args, owner)).transpose()?;
                 self.reduce_inline_match(t, selector, cases, args, owner)
@@ -155,15 +139,18 @@ impl Inlining<'_> {
                 };
                 let selected = unadapted.map(|f| self.tpd.sym(self.tpd.meth_part(f)));
                 let mut errors = self.host.error_count();
+                let outer_errors = self.errors;
                 let mapped = try_map_children(self, t, &mut |i, c| match Some(c) == call {
                     true => Ok(c),
                     false if Some(c) == unadapted => {
                         let fun = i.in_class_part((t, c), |i| i.retype_part(c, args, inner, false));
                         errors = i.host.error_count();
+                        i.enter_argument_errors();
                         fun
                     }
                     false => i.in_class_part((t, c), |i| i.retype_part(c, args, inner, true)),
                 });
+                self.errors = outer_errors;
                 self.scopes.truncate(mark);
                 self.enclosing_class = outer_class;
                 self.owner = outer_owner;
@@ -188,7 +175,7 @@ impl Inlining<'_> {
     }
 
     /// `t` retyped, with every inline call in it expanded if `force`.
-    fn retype_forced(
+    pub fn retype_forced(
         &mut self,
         force: bool,
         t: TNodeId,

@@ -146,7 +146,7 @@ impl Inlining<'_> {
     }
 
     /// The definition of the inline method `t` calls with all its arguments, if it is one
-    /// (dotty's `needsInlining`).
+    /// and the expansion that holds it has reported no error (dotty's `needsInlining`).
     pub fn inline_method(&mut self, t: TNodeId) -> Result<Option<TNodeId>, Unsupported> {
         let Some(tpe) = self.tpd.get(t).tpe else { return Ok(None) };
         if self.staging > 0 {
@@ -161,6 +161,7 @@ impl Inlining<'_> {
         if sym.kind != Kind::Def
             || !sym.flags.has(INLINE)
             || self.transparent_only && !self.force_inline && !sym.flags.has(TRANSPARENT)
+            || self.has_inlining_errors()
         {
             return Ok(None);
         }

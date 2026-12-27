@@ -1,0 +1,12 @@
+Top(A,B)#1
+Top(X,Y,Z)#2
+Top(P,Q)#1third
+alone
+Top(first,second)=Top(1,s)
+3
+Top(V)#0
+Top(M)#0
+Top(N,O)#1
+Top(I)#0
+copy 1 1
+copy 2 2

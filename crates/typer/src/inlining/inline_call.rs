@@ -104,7 +104,6 @@ impl Inlining<'_> {
         }
         if self.depth == 0 {
             self.outermost_span = self.typer_calls.first().map_or(span, |&(s, _)| s);
-            self.reported = false;
             self.after_typer = false;
             self.enter_outermost_call(call);
         }
@@ -127,7 +126,10 @@ impl Inlining<'_> {
         self.local_implicits |= self.defines_implicit(def);
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
         let expanding = self.enter_library_body(def);
+        let outer_errors = self.enter_expansion_errors();
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
+        let failed = self.has_inlining_errors();
+        self.errors = outer_errors;
         self.expanding.truncate(expanding);
         self.calls.pop();
         (self.local_implicits, self.in_macro_result, self.after_typer) =
@@ -138,7 +140,7 @@ impl Inlining<'_> {
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
             self.issue_error(call)?;
         }
-        self.finish(expansion)?;
+        self.finish(expansion, failed)?;
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);
         let declared = Some(self.tpd.tpe(call))
@@ -156,10 +158,10 @@ impl Inlining<'_> {
         self.sealed_opaques(inlined, call, &locals, expanded)
     }
 
-    /// Refuses `expansion` if an inline call is left in it, else heals its quotes if it is the
-    /// expansion of the outermost call (`heal_quotes`).
-    fn finish(&mut self, expansion: TNodeId) -> Result<(), Unsupported> {
-        if let Some(inner) = self.inline_ref_in(expansion, 0) {
+    /// Refuses `expansion` if an inline call is left in it, unless it `failed` with an error, else
+    /// heals its quotes if it is the expansion of the outermost call (`heal_quotes`).
+    fn finish(&mut self, expansion: TNodeId, failed: bool) -> Result<(), Unsupported> {
+        if let Some(inner) = self.inline_ref_in(expansion, 0).filter(|_| !failed) {
             return Err((self.tpd.span(inner), "inline call in an inline expansion").into());
         }
         if self.depth == 0 {

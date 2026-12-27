@@ -52,15 +52,6 @@ const CASES: &[(&str, &str)] = &[
         "cyclic reference",
     ),
     (
-        "object O { inline def two[A, B]: Show[B] = { summonInline[Show[A]]; summonInline[Show[B]] }; \
-         def g = two[Boolean, Long] }",
-        "a second error in one inline expansion",
-    ),
-    (
-        "object O { inline def two: Int = { error(\"one\"); error(\"two\") }; def g = two }",
-        "a second error in one inline expansion",
-    ),
-    (
         "class Setter[A, B]; class Getter[A, B]; \
          object O { def later[C](o: Setter[Int, C], c: C): Int = 1; val getter = new Getter[Int, Int]; \
          def g = testing.typeCheckErrors(\"later(getter, 1)\") }",

@@ -17,6 +17,8 @@ pub struct MadeCompanions {
     /// The companion object of each class a block defines beside it, and that class for the
     /// object's class, with the owner of the block.
     block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
+    /// The owner of the block of each class and object class a block defines without a companion.
+    alone_in_block: SharedMap<SymbolId, SymbolId>,
     /// The `apply` methods made for the class of each constructor proxy object.
     proxy_applies: SharedMap<SymbolId, Vec<SymbolId>>,
 }
@@ -80,6 +82,9 @@ impl Universe {
         if let Some(class) = self.block_companion(c) {
             return Some(class);
         }
+        if self.is_alone_in_block(c) {
+            return None;
+        }
         let owner = self.symbol(c).owner?;
         let name = module_name(&self.symbol(c).name)?.to_owned();
         let found = self.decl(owner, &name).ok()?;
@@ -101,6 +106,9 @@ impl Universe {
     pub fn companion_module(&mut self, c: SymbolId) -> Option<SymbolId> {
         if let Some(module) = self.block_companion(c) {
             return Some(module);
+        }
+        if self.is_alone_in_block(c) {
+            return None;
         }
         let owner = self.symbol(c).owner?;
         let name = self.symbol(c).name.clone();
@@ -128,6 +136,19 @@ impl Universe {
         let (found, owner) = self.made_companions.block_companions.get(&c).copied()?;
         let beside = |s: SymbolId| self.symbol(s).owner == Some(owner);
         (beside(c) && beside(found)).then_some(found)
+    }
+
+    /// Records that the block defining class or object class `c` has no companion of it, where
+    /// other blocks of the same owner may define one of its name.
+    pub fn mark_alone_in_block(&mut self, c: SymbolId) {
+        if let Some(owner) = self.symbol(c).owner {
+            self.made_companions.alone_in_block.insert(c, owner);
+        }
+    }
+
+    /// Whether `mark_alone_in_block` recorded `c` and it is still declared in the block's owner.
+    fn is_alone_in_block(&self, c: SymbolId) -> bool {
+        self.made_companions.alone_in_block.get(&c).is_some_and(|&owner| self.symbol(c).owner == Some(owner))
     }
 
     /// The constructor proxy object of class `c`, made by `make` on the first call.
