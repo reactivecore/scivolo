@@ -94,6 +94,12 @@ impl Reflect<'_> {
         self.tpd.node(tree, self.span, Some(tpe), None)
     }
 
+    /// `Return(expr, from)` from method `from`, of type `Nothing`.
+    pub fn return_(&mut self, expr: TNodeId, from: SymbolId) -> Result<TNodeId, Refusal> {
+        let span = self.span;
+        Ok(self.build()?.return_(expr, from, span))
+    }
+
     /// `CaseDef(pat, guard, body)`.
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> TNodeId {
         self.tpd.node(T::CaseDef { pat, guard, body }, self.span.to_synthetic(), None, None)

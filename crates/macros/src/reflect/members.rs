@@ -11,8 +11,14 @@ use tasty::{Kind, SymbolId, Type};
 use typer::tpd::Tree as T;
 
 impl Host {
+    /// `Symbol.primaryConstructor`: the first constructor of class `s`, a JDK class's by the order of
+    /// its class file.
     pub fn primary_constructor(&mut self, s: SymbolId) -> Option<SymbolId> {
-        self.u.is_class(s).then(|| self.u.decl(s, nme::CONSTRUCTOR).ok()?.first().copied()).flatten()
+        if !self.u.is_class(s) {
+            return None;
+        }
+        let java = self.u.first_java_constructor(s);
+        java.or_else(|| self.u.decl(s, nme::CONSTRUCTOR).ok()?.first().copied())
     }
 
     pub fn case_fields(&mut self, s: SymbolId) -> Vec<SymbolId> {

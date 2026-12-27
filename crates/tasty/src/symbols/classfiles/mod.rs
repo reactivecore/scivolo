@@ -8,6 +8,7 @@ mod classpath;
 mod companion;
 mod constant;
 mod inner;
+mod java_access;
 mod java_sources;
 mod javalib;
 mod jdk_api;
@@ -28,6 +29,7 @@ mod visibility;
 
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
+pub use java_access::JavaClassAccess;
 pub use java_sources::{
     JavaSources, NestedClass, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType,
 };

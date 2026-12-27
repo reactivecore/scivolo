@@ -3,7 +3,8 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::{
-    OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
+    OTHER_ELEMENTS, search_explanation, summoned_expansion_failure_text, summoned_not_found_text,
+    summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, Typer, errors};
@@ -158,6 +159,10 @@ impl Host for Typer<'_> {
         found.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
+    fn search_explanation(&mut self, lent: Lent<'_>, pt: TypeId, ambiguous: bool) -> String {
+        self.on_lent(lent, |t| search_explanation(t, pt, ambiguous))
+    }
+
     fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
@@ -207,6 +212,9 @@ impl Host for Typer<'_> {
         let conformed = catch_unwind(AssertUnwindSafe(|| {
             if let Some(converted) = self.converted_constant(arg, required) {
                 return Ok(converted);
+            }
+            if self.u.is_class_named(required, crate::defn::UNIT) {
+                return Ok(self.discarded(arg, at));
             }
             let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);

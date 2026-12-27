@@ -1,10 +1,18 @@
-//! Checks and adaptations of the arguments of applications in a macro's result.
+//! Checks and adaptations of the arguments, right-hand sides and conditions in a macro's result.
 
 use super::{Inlining, Unsupported};
+use crate::protected_access::is_jdk;
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Inlining<'_> {
+    /// Retypes the arguments of application `t`, the right-hand side of definition or assignment `t`
+    /// or the condition of `if` or case `t`, a node of a macro's result.
+    pub fn check_macro_node(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+        self.check_macro_rhs(t);
+        self.check_macro_args(t)
+    }
+
     /// Retypes the arguments of application `t` in a macro's result as dotty's retyping of an
     /// expansion in `Inliner` does:
     /// - a polymorphic argument is applied to inferred type arguments, `Lib.take(Lib.pick)` to
@@ -15,10 +23,10 @@ impl Inlining<'_> {
     /// - an argument whose type does not conform to its parameter's (or element type) is dotty's
     ///   E007, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for `def foo(x: Int)`.
     ///
-    /// By-name parameters, ones whose types depend on others and arguments that conform with
-    /// opaque types seen as their right-hand sides are not checked. Refused where a polymorphic
-    /// argument stays a method.
-    pub fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+    /// By-name parameters, ones whose types depend on others, `Object` ones of JDK methods and
+    /// arguments that conform with opaque types seen as their right-hand sides are not checked.
+    /// Refused where a polymorphic argument stays a method.
+    fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(method) = self.u.method(info) else { return Ok(()) };
@@ -47,6 +55,7 @@ impl Inlining<'_> {
             if self.u.by_name(formal).is_some()
                 || self.u.repeated_elem(formal).is_some()
                 || self.is_dependent(formal)
+                || self.takes_any_java_value(self.tpd.sym(fun), formal)
                 || self.conforms_transparently(self.tpd.tpe(*arg), formal)
             {
                 continue;
@@ -68,6 +77,43 @@ impl Inlining<'_> {
             self.tpd.get_mut(t).tree = T::Apply { fun, args };
         }
         Ok(())
+    }
+
+    /// Retypes the right-hand side of definition or assignment `t`, or the condition of `if` or
+    /// guarded case `t`, in a macro's result as dotty's `InlineTyper` does: a constant converts,
+    /// `val x: Long = 1`, a value for `Unit` is discarded; another type than the declared one is
+    /// dotty's E007, as `ValDef(x, Some('{ 1 }.asTerm))` for `x: String` or `If('{ 1 }.asTerm, a, b)`.
+    /// Types that name a type member of a local class are not checked.
+    fn check_macro_rhs(&mut self, t: TNodeId) {
+        let (required, rhs) = match *self.tpd.tree(t) {
+            T::ValDef { tpt, rhs: Some(rhs), .. } | T::DefDef { tpt, rhs: Some(rhs), .. } => {
+                (self.tpd.get(tpt).tpe, rhs)
+            }
+            T::Assign { lhs, rhs } => (self.tpd.get(lhs).tpe.map(|l| self.u.widen(l)), rhs),
+            T::If { cond, .. } | T::WhileDo { cond, .. } | T::CaseDef { guard: Some(cond), .. } => {
+                (Some(self.u.class_ref(crate::defn::BOOLEAN)), cond)
+            }
+            _ => return,
+        };
+        let (Some(required), Some(found)) = (required, self.tpd.get(rhs).tpe) else { return };
+        let widened = self.u.widen(found);
+        if self.conforms_transparently(found, required)
+            || names_local_class_member(self.u, widened)
+            || names_local_class_member(self.u, required)
+        {
+            return;
+        }
+
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        let Some(converted) = self.host.conformed_arg(lent, rhs, required) else {
+            self.tpd.get_mut(rhs).tpe = Some(self.u.intern_type(Type::Error));
+            return self.count_speculative_error();
+        };
+        match &mut self.tpd.get_mut(t).tree {
+            T::ValDef { rhs, .. } | T::DefDef { rhs, .. } => *rhs = Some(converted),
+            T::Assign { rhs, .. } => *rhs = converted,
+            _ => {}
+        }
     }
 
     /// Gives the element type of repeated parameter type `p`, by-name or not.
@@ -94,6 +140,13 @@ impl Inlining<'_> {
         self.u.is_subtype(found, required)
     }
 
+    /// Whether parameter type `formal` of `method` is the `Object` of a JDK class, which takes any
+    /// value (dotty's `FromJavaObject`), as that of `String.valueOf`.
+    fn takes_any_java_value(&mut self, method: Option<SymbolId>, formal: TypeId) -> bool {
+        let owner = method.and_then(|m| self.u.symbol(m).owner);
+        owner.is_some_and(|o| is_jdk(self.u, o)) && self.u.class_symbol(formal) == Some(self.u.defn().object)
+    }
+
     /// Whether type `t` refers to a parameter of a method or type lambda.
     fn is_dependent(&mut self, t: TypeId) -> bool {
         self.u.any_part(t, &mut |u, x| matches!(u.ty(x), Type::Param(..)))
@@ -105,5 +158,15 @@ fn without_opaques(u: &mut Universe, t: TypeId) -> TypeId {
     u.map_type(t, &mut |u, x| {
         let expanded = u.dealias_opaque(x);
         (expanded != x).then(|| without_opaques(u, expanded))
+    })
+}
+
+/// Whether `t` names a class or type that is a member of a class in a term, as `O.A` for a local
+/// `object O { class A }`, whose copies do not always have equal prefixes.
+fn names_local_class_member(u: &Universe, t: TypeId) -> bool {
+    u.any_part(t, &mut |u, part| {
+        let member = u.sym_of(part).filter(|&s| matches!(u.symbol(s).kind, Kind::Class | Kind::Type));
+        let class = member.and_then(|s| u.symbol(s).owner).filter(|&o| u.is_class(o));
+        std::iter::successors(class, |&o| u.symbol(o).owner).any(|o| u.symbol(o).kind.is_term())
     })
 }

@@ -2,13 +2,10 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::{
-    AnnotationCall, Answer, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Question, Reports,
-    Unsupported,
-};
+use super::{AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark};
+use crate::typer::{FailedInlines, NOT_FOUND, Refusal, RefusalMark};
 use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
@@ -76,6 +73,11 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
+    /// Explains why the last `summon`, of type `_pt`, failed, `_ambiguous` or finding nothing
+    /// (dotty's `SearchFailureType.explanation`); empty for a host that finds nothing.
+    fn search_explanation(&mut self, _lent: Lent<'_>, _pt: TypeId, _ambiguous: bool) -> String {
+        String::new()
+    }
     /// Reports dotty's `MissingImplicitArgument` (E172) for `summonInline[pt]` that found nothing
     /// in `ctx`, at `at` about inlined code at `inner`: dotty's text where it is known, else
     /// plain words that `typeCheckErrors` does not list; false, reporting nothing, where a
@@ -96,8 +98,9 @@ pub trait Host {
     ) -> Result<(), Refusal>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
-    /// Converts argument `arg` of a macro's result to `required` if it is a constant that
-    /// converts (`1` to `1L`), else reports dotty's `TypeMismatch` (E007) at it.
+    /// Converts argument, right-hand side or condition `arg` of a macro's result to `required`: a
+    /// constant that converts (`1` to `1L`), any value for `Unit` to `{ arg; () }`; else reports
+    /// dotty's `TypeMismatch` (E007) at it.
     fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId>;
     /// Applies each polymorphic argument of application `apply` in a macro's result to type
     /// arguments inferred from its formal type in `formals` (dotty's `adaptNoArgs` of a
@@ -212,34 +215,10 @@ impl Inlining<'_> {
         self.summon_ignoring(pt, at, (&[], &[]), false)
     }
 
-    /// Answers question `asked` of a macro: an implicit search, an argument found placed at the
-    /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), or the children
-    /// of a sealed class.
-    pub fn answer(&mut self, asked: &Question) -> Result<Answer, Unsupported> {
-        let at = self.outermost_span;
-        let search = match asked {
-            Question::Implicit(search) => search,
-            &Question::Children(s) => {
-                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-                let children = self.host.macro_children(lent, s).map_err(|r| Unsupported::from((at, r)))?;
-                return Ok(Answer::Children(children));
-            }
-        };
-        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
-            Ok(Some(f)) => {
-                self.tpd.get_mut(f).span = Span::at(at.start());
-                Ok(Answer::Found(f))
-            }
-            Ok(None) => Ok(Answer::Missing),
-            Err(e) if e.refusal == AMBIGUOUS => Ok(Answer::Ambiguous),
-            Err(refused) => Err(refused),
-        }
-    }
-
     /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
     /// the givens and implicits `defined` inside the expansion, its type variables instantiated if
     /// `force`.
-    fn summon_ignoring(
+    pub fn summon_ignoring(
         &mut self,
         pt: TypeId,
         at: Span,

@@ -88,9 +88,11 @@ impl Universe {
         }
     }
 
-    /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's
-    /// `erasedGlb` ranks value classes first), as `Meters` of `m.type & A` for `m: Meters`; of a
-    /// union with `Nothing`, that of the other side (dotty's `erasedLub`).
+    /// The value class `t` refers to, if any; of a refinement, that of its parent; of an abstract
+    /// type or type parameter bounded by one, as `T <: K { type V = Int }`, that of its bound; of an
+    /// intersection, that of either side (dotty's `erasedGlb` ranks value classes first), as
+    /// `Meters` of `m.type & A` for `m: Meters`; of a union with `Nothing`, that of the other side
+    /// (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
         self.value_class_seen(t, Universe::dealias)
     }
@@ -114,6 +116,10 @@ impl Universe {
                 let left = self.value_class_seen(a, dealias);
                 return left.or_else(|| self.value_class_seen(b, dealias));
             }
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+                let parent = self.widen_annotated(parent);
+                return self.value_class_seen(parent, dealias);
+            }
             Type::Or(a, b, _) => {
                 let (a, b) = (self.widen_annotated(a), self.widen_annotated(b));
                 return match (self.erases_to_nothing(a), self.erases_to_nothing(b)) {
@@ -124,7 +130,14 @@ impl Universe {
             }
             _ => {}
         }
-        self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
+        match self.class_symbol(dealiased) {
+            Some(c) => self.underlying(c).is_some().then_some(c),
+            None => {
+                let upper = self.upper_step(dealiased).filter(|&u| u != dealiased)?;
+                let upper = self.widen_annotated(upper);
+                self.value_class_seen(upper, dealias)
+            }
+        }
     }
 
     /// Widens `t` (`widen`), also under annotations, as `m.type @uncheckedStable` to `Meters`.

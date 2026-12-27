@@ -45,6 +45,10 @@ impl Inlining<'_> {
 
         let (thenp, elsep) = (self.retype(thenp, args, owner)?, self.retype(elsep, args, owner)?);
         let tpe = self.u.lub(self.tpd.tpe(thenp), self.tpd.tpe(elsep));
-        Ok(self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None))
+        let made = self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None);
+        if self.in_macro_result {
+            self.check_macro_node(made)?;
+        }
+        Ok(made)
     }
 }

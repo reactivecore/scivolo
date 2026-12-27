@@ -6,7 +6,7 @@ use super::decode::NO_ARGUMENTS;
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::TName;
-use tasty::{SymbolId, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
@@ -74,10 +74,39 @@ impl Host {
             return self.reflect().select(qual, s);
         }
         let local = self.u.symbol(s).owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
-        Ok(match local {
-            true => self.reflect().local_ident(s)?,
-            false => self.reflect().ref_(s)?,
-        })
+        if local {
+            return self.reflect().local_ident(s);
+        }
+        match prefix {
+            Some(p) if !self.u.is_static_symbol(s) => self.inherited_ref(p, s),
+            _ => self.reflect().ref_(s),
+        }
+    }
+
+    /// The reference to member `s` of a class, maybe an inherited one, through its prefix `p`: an
+    /// identifier if `p` is a static object or its `this`, `C.this.s` if `p` is the `this` of
+    /// class `C` (dotty's `tpd.ref`), else through the `this` of the class of `s`.
+    fn inherited_ref(&mut self, p: TypeId, s: SymbolId) -> Fallible<TNodeId> {
+        let object = self.u.sym_of(p).filter(|&o| self.u.is_module(o));
+        let of_this = match *self.u.ty(p) {
+            Type::This(c) => self.u.class_symbol(c),
+            _ => None,
+        };
+        let span = self.expansion;
+        match (object.or(of_this), of_this) {
+            (Some(o), _) if self.u.is_static_symbol(o) && (object.is_some() || self.u.is_module_class(o)) => {
+                let tpe = self.reflect().select_type(p, s);
+                Ok(self.reflect().build()?.ident(s, tpe, span))
+            }
+            (_, Some(c)) => {
+                let class = self.reflect().symbol_ref(c);
+                let mut b = self.reflect();
+                let mut b = b.build()?;
+                let this = b.this(class, span);
+                Ok(b.select(this, s, span))
+            }
+            _ => self.reflect().ref_(s),
+        }
     }
 
     pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<TNodeId> {
@@ -116,6 +145,14 @@ impl Host {
 
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> TNodeId {
         self.reflect().case_def(pat, guard, body)
+    }
+
+    /// `Return(expr, from)`; refused if `from` is no method, which dotty crashes on.
+    pub fn return_(&mut self, expr: TNodeId, from: SymbolId) -> Fallible<TNodeId> {
+        match self.u.symbol(from).kind {
+            Kind::Def => self.reflect().return_(expr, from),
+            _ => unsupported("Return.apply from a symbol that is no method"),
+        }
     }
 
     pub fn wildcard(&mut self) -> TNodeId {

@@ -111,9 +111,9 @@ abstract class ReflectImpl
       found(ReflectOps.results("search", ((ReflectOps.id(tpe) +: (searchOwner - 1) +: n +: scope) ++ ignored.map(ReflectOps.id))*))
     }
     private def found(results: List[Int]): ImplicitSearchResult = results match {
-      case List(1, tree) => new SearchImpl(tree).asInstanceOf[ImplicitSearchResult]
-      case List(2)       => new SearchImpl(-2).asInstanceOf[ImplicitSearchResult]
-      case _             => new SearchImpl(-1).asInstanceOf[ImplicitSearchResult]
+      case List(1, tree)   => new SearchImpl(tree, -1).asInstanceOf[ImplicitSearchResult]
+      case List(2, answer) => new SearchImpl(-2, answer).asInstanceOf[ImplicitSearchResult]
+      case List(_, answer) => new SearchImpl(-1, answer).asInstanceOf[ImplicitSearchResult]
     }
   }
 
@@ -132,15 +132,18 @@ abstract class ReflectImpl
   }
 
   abstract class FailureMethods extends ImplicitSearchFailureMethods {
-    extension (self: ImplicitSearchFailure) def explanation: String = "no implicit argument of the type was found"
+    extension (self: ImplicitSearchFailure) def explanation: String =
+      ReflectOps.text("searchExplanation", self.asInstanceOf[SearchImpl].answer)
   }
 
   private def searched[T](low: Int, high: Int): T = new SearchTest(low, high).asInstanceOf[T]
 }
 }
 
-/** The result of an implicit search: the expression found, `-1` for none, `-2` for several. */
-final class SearchImpl(val tree: Int)
+/** The result of an implicit search: the expression found, `-1` for none, `-2` for several; the
+ *  number of the typer's answer if the search failed.
+ */
+final class SearchImpl(val tree: Int, val answer: Int)
 
 /** The type test of the searches whose result is from `low` to `high`. */
 final class SearchTest(low: Int, high: Int) extends TypeTest[Any, Any] {

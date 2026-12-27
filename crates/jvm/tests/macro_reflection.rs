@@ -1054,3 +1054,339 @@ def volatile(c: Class[?]): Boolean = java.lang.reflect.Modifier.isVolatile(c.get
         assert_eq!(out, dotty);
     }
 }
+
+/// `Symbol.flags` of Java classes of the JDK and of a source of the run, their objects, members and
+/// parameters, of class type parameters read from TASTy and of `Any` are dotty's, but for the object
+/// dotty gives an interface without static members and the `Abstract` it gives an enum (#871).
+#[test]
+fn java_symbols_have_dotty_s_flags() {
+    let lib = r#"package jf
+import scala.quoted.*
+class Box[A]
+object M {
+  inline def of[T](inline members: String): String = ${ ofImpl[T]('members) }
+  def ofImpl[T: Type](members: Expr[String])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val all = List("Abstract" -> Flags.Abstract, "AbsOverride" -> Flags.AbsOverride, "Deferred" -> Flags.Deferred,
+      "Enum" -> Flags.Enum, "Final" -> Flags.Final, "JavaDefined" -> Flags.JavaDefined, "JavaStatic" -> Flags.JavaStatic,
+      "JavaAnnotation" -> Flags.JavaAnnotation, "Lazy" -> Flags.Lazy, "Method" -> Flags.Method, "Module" -> Flags.Module,
+      "Mutable" -> Flags.Mutable, "Open" -> Flags.Open, "Param" -> Flags.Param, "Private" -> Flags.Private,
+      "Protected" -> Flags.Protected, "Sealed" -> Flags.Sealed, "Synthetic" -> Flags.Synthetic, "Trait" -> Flags.Trait,
+      "Transparent" -> Flags.Transparent)
+    def shown(s: Symbol): String =
+      if (s.isNoSymbol) "none" else s.name + "[" + all.collect { case (n, f) if s.flags.is(f) => n }.mkString(" ") + "]"
+    val c = TypeRepr.of[T].typeSymbol
+    val o = c.companionModule
+    val owners = c :: (if (o.isNoSymbol) Nil else List(o.moduleClass))
+    val found = members.valueOrAbort.split(' ').toList.filter(_.nonEmpty).flatMap { n =>
+      owners.flatMap(k => k.declarations.filter(_.name == n).take(1))
+    }
+    val params = found.flatMap(_.paramSymss.flatten.take(1)).map(p => shown(p).dropWhile(_ != '['))
+    Expr(((List(c, o) ++ owners.drop(1) ++ found).map(shown) ++ params).mkString(" "))
+  }
+}
+"#;
+    let java = r"package js;
+public class J<T> {
+  protected J(int size) {}
+  public static final int LIMIT = 3;
+  public int open;
+  public static native void nat(long l);
+  public enum Kind { ONE, TWO }
+  public interface Shape { void draw(int at); default void hide() {} }
+  public @interface Mark { int value(); }
+}
+";
+    let call = r#"List(
+  jf.M.of[java.util.ArrayList[Int]]("E size add"),
+  jf.M.of[java.lang.Runnable]("run").replaceAll("Runnable\\$?\\[Final[^\\]]*\\] |none ", ""),
+  jf.M.of[java.util.Map[Int, Int]]("getOrDefault"),
+  jf.M.of[java.util.Map.Entry[Int, Int]](""),
+  jf.M.of[java.lang.Integer]("MAX_VALUE parseInt"),
+  jf.M.of[java.util.concurrent.TimeUnit]("SECONDS").replace(" Sealed", "").replace("Abstract ", ""),
+  jf.M.of[js.J[Int]]("T LIMIT open nat"),
+  jf.M.of[js.J.Kind]("ONE"),
+  jf.M.of[js.J.Shape]("draw hide"),
+  jf.M.of[js.J.Mark]("value"),
+  jf.M.of[jf.Box[Int]]("A"),
+  jf.M.of[Any](""),
+  jf.M.of[Here[Int]]("X")
+).mkString("\n")"#;
+    if let Some(out) =
+        printed_with("java-symbol-flags", (&[("M.scala", lib)], &[("J.java", java)]), "class Here[X]\n", call)
+    {
+        assert_eq!(
+            out,
+            r"ArrayList[JavaDefined] ArrayList[Final JavaDefined Lazy Module] ArrayList$[Final JavaDefined Module] E[Deferred Param Private] size[JavaDefined Method] add[JavaDefined Method] [Param Synthetic]
+Runnable[Abstract JavaDefined Trait] run[Deferred JavaDefined Method]
+Map[Abstract JavaDefined Trait] Map[Final JavaDefined Lazy Module] Map$[Final JavaDefined Module] getOrDefault[JavaDefined Method] [Param Synthetic]
+Entry[Abstract JavaDefined JavaStatic Trait] Entry[AbsOverride Final JavaDefined JavaStatic Lazy Module] Entry$[Final JavaDefined JavaStatic Module]
+Integer[Final JavaDefined] Integer[Final JavaDefined Lazy Module] Integer$[Final JavaDefined Module] MAX_VALUE[Final JavaDefined JavaStatic] parseInt[JavaDefined JavaStatic Method] [Param Synthetic]
+TimeUnit[Enum Final JavaDefined] TimeUnit[Final JavaDefined Lazy Module] TimeUnit$[Final JavaDefined Module] SECONDS[Enum Final JavaDefined JavaStatic]
+J[JavaDefined] J[Final JavaDefined Lazy Module] J$[Final JavaDefined Module] T[JavaDefined Param Private] LIMIT[Final JavaDefined JavaStatic] open[JavaDefined Mutable] nat[Deferred JavaDefined JavaStatic Method] [JavaDefined Mutable Param]
+Kind[Abstract Enum JavaDefined JavaStatic Sealed] Kind[Final JavaDefined JavaStatic Lazy Module] Kind$[Enum Final JavaDefined JavaStatic Module] ONE[Enum JavaDefined JavaStatic]
+Shape[JavaDefined JavaStatic Trait] Shape[Final JavaDefined JavaStatic Lazy Module] Shape$[Final JavaDefined JavaStatic Module] draw[Deferred JavaDefined Method] hide[JavaDefined Method] [JavaDefined Mutable Param]
+Mark[JavaDefined JavaStatic JavaAnnotation Trait] Mark[Final JavaDefined JavaStatic Lazy Module] Mark$[Final JavaDefined JavaStatic Module] value[Deferred JavaDefined Method]
+Box[] Box[Final Lazy Module Synthetic] Box$[Final Module Synthetic] A[Deferred Param Private]
+Any[Abstract Open Transparent] none
+Here[] Here[Final Lazy Module Synthetic] Here$[Final Module Synthetic] X[Param Private]
+"
+        );
+    }
+}
+
+/// A quote selects members of a spliced expression whose type is an inner class of an unstable prefix,
+/// `Enumeration#Value`, `Outer#Inner` or `Gen[Int]#In[String]` (#1376).
+#[test]
+fn quotes_select_members_of_inner_class_expressions() {
+    let lib = r"package iq
+import scala.quoted.*
+class Outer { class Inner(val v: Int) { def w(k: Int): Int = v + k; def self: Inner = this } }
+class Gen[A] { class In[B](val a: A, val b: B); trait Tr { def t: Int = 4 } }
+object M {
+  inline def id[T](inline x: T): String = ${ idImpl[T]('x) }
+  def idImpl[T: Type](x: Expr[T])(using Quotes): Expr[String] = {
+    val e = x.asInstanceOf[Expr[Enumeration#Value]]
+    '{ $e.id.toString + $e.toString }
+  }
+  inline def inner[T](inline x: T): Int = ${ innerImpl[T]('x) }
+  def innerImpl[T: Type](x: Expr[T])(using Quotes): Expr[Int] = {
+    val e = x.asInstanceOf[Expr[Outer#Inner]]
+    '{ $e.v + $e.w(2) + $e.self.v }
+  }
+  inline def gen[T, U](inline x: T, inline y: U): String = ${ genImpl[T, U]('x, 'y) }
+  def genImpl[T: Type, U: Type](x: Expr[T], y: Expr[U])(using Quotes): Expr[String] = {
+    val (i, t) = (x.asInstanceOf[Expr[Gen[Int]#In[String]]], y.asInstanceOf[Expr[Gen[Int]#Tr]])
+    '{ ($i.a + 1).toString + $i.b.length + $t.t }
+  }
+}
+";
+    let defs = r"object Color extends Enumeration { val Red, Green = Value }
+val outer = new iq.Outer
+val gen = new iq.Gen[Int]
+";
+    let call = r#"List(iq.M.id[Color.Value](Color.Green), iq.M.inner(new outer.Inner(3)), iq.M.gen(new gen.In(1, "abc"), new gen.Tr {})).mkString(" ")"#;
+    if let Some(out) = printed_beside("inner-class-members", &[("M.scala", lib)], defs, call) {
+        assert_eq!(
+            out,
+            r"1Green 11 234
+"
+        );
+    }
+}
+
+/// `Return.apply` returns from a method the macro made, also out of a function in it (#1378).
+#[test]
+fn a_macro_returns_from_the_method_it_makes() {
+    let lib = r#"package rt
+import scala.quoted.*
+object M {
+  inline def run(inline n: Int): Int = ${ impl('n, false) }
+  inline def nonLocal(inline n: Int): Int = ${ impl('n, true) }
+  def impl(n: Expr[Int], inLambda: Boolean)(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val m = Symbol.newMethod(Symbol.spliceOwner, "m", MethodType(Nil)(_ => Nil, _ => TypeRepr.of[Int]))
+    val made = Return('{ 1 }.asTerm, m)
+    val Return(Literal(IntConstant(1)), from) = made: @unchecked
+    assert(from == m && made.tpe =:= TypeRepr.of[Nothing])
+    val early = made.asExprOf[Unit]
+    val body =
+      if (inLambda) '{ List(1).foreach(_ => if ($n > 3) $early); 2 }
+      else '{ if ($n > 3) $early; 2 }
+    val d = DefDef(m, _ => Some(body.asTerm.changeOwner(m)))
+    Block(List(d), Apply(Ref(m), Nil)).asExprOf[Int]
+  }
+}
+"#;
+    let defs = "";
+    let call = "List(rt.M.run(4), rt.M.run(3), rt.M.nonLocal(4), rt.M.nonLocal(3))";
+    if let Some(out) = printed_beside("macro-return", &[("M.scala", lib)], defs, call) {
+        assert_eq!(
+            out,
+            r"List(1, 2, 1, 2)
+"
+        );
+    }
+}
+
+/// `ImplicitSearchFailure.explanation` names both candidates of an ambiguity and the type nothing was
+/// found for (#1377).
+#[test]
+fn implicit_search_failures_are_explained() {
+    let lib = r#"package wy
+import scala.quoted.*
+class Codec[A]
+class Shape
+object Shape { given s1: Codec[Shape] = new Codec[Shape]; given s2: Codec[Shape] = new Codec[Shape] }
+object M {
+  inline def find[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    Expr(Implicits.search(TypeRepr.of[Codec[T]]) match {
+      case s: ImplicitSearchSuccess => "found"
+      case f: AmbiguousImplicits => "ambiguous: " + f.explanation
+      case f: ImplicitSearchFailure => f.explanation
+    })
+  }
+}
+"#;
+    let defs = r"import wy.*
+def local = {
+  given codec1: Codec[Int] = new Codec[Int]
+  given codec2: Codec[Int] = new Codec[Int]
+  M.find[Int]
+}
+def param(using c: Codec[Byte], d: Codec[Byte]) = M.find[Byte]
+";
+    let call =
+        r#"List(local, param(using new Codec, new Codec), M.find[Shape], M.find[String]).mkString("\n")"#;
+    if let Some(out) = printed_beside("search-explanation", &[("M.scala", lib)], defs, call) {
+        assert_eq!(
+            out,
+            r"ambiguous: both given instance codec2 and given instance codec1 match type wy.Codec[Int]
+ambiguous: both parameter d and parameter c match type wy.Codec[Byte]
+ambiguous: both given instance s1 in object Shape and given instance s2 in object Shape match type wy.Codec[wy.Shape]
+no implicit values were found that match type wy.Codec[String]
+"
+        );
+    }
+}
+
+/// `Ref.term(TermRef(prefix, name))` of an inherited object keeps the prefix: `Nested.User`, `In.this.User`
+/// (#1376).
+#[test]
+fn references_to_inherited_objects_keep_their_prefix() {
+    let lib = r#"package pr
+import scala.quoted.*
+
+object M {
+  inline def default[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[T]
+    val m = tpe.typeSymbol.companionModule
+    val ref = (tpe match { case AppliedType(t, _) => t; case t => t }) match {
+      case TypeRef(pre, _) => Ref.term(TermRef(pre, m.name))
+    }
+    val method = m.moduleClass.declaredMethod("$lessinit$greater$default$2").head
+    val sel = Select(ref, method)
+    val made = (method.paramSymss match {
+      case Nil => sel
+      case _ => TypeApply(sel, tpe.typeArgs.map(Inferred(_)))
+    }).asExprOf[Int]
+    '{ ${ Expr(ref.show(using Printer.TreeStructure)) } + " " + $made }
+  }
+}
+"#;
+    let defs = r#"trait Nested {
+  case class User(name: String, age: Int = 42)
+  case class Box[A](a: A, n: Int = 43)
+}
+object Nested extends Nested { val d = pr.M.default[User]; val b = pr.M.default[Box[String]] }
+class In extends Nested { val d = pr.M.default[User] }
+"#;
+    let call = r#"List(Nested.d, Nested.b, new In().d, pr.M.default[Nested.User]).mkString("\n")"#;
+    if let Some(out) = printed_beside("inherited-object-ref", &[("M.scala", lib)], defs, call) {
+        assert_eq!(
+            out,
+            r#"Ident("User") 42
+Ident("Box") 43
+Select(This(Some("In")), "User") 42
+Ident("User") 42
+"#
+        );
+    }
+}
+
+/// A definition a macro makes with a right-hand side of another type is an error, as dotty's
+/// retyping of the expansion finds: `val x: String = 1` (found by jsoniter-scala's tests).
+#[test]
+fn definitions_a_macro_makes_have_right_hand_sides_of_their_type() {
+    let lib = r#"package il
+import scala.quoted.*
+
+object M {
+  inline def first[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[T]
+    val m = tpe.typeSymbol.companionModule
+    val method = m.moduleClass.declaredMethod("$lessinit$greater$default$1").head
+    val default = TypeApply(Select(Ref(m), method), tpe.typeArgs.map(Inferred(_)))
+    val sym = Symbol.newVal(Symbol.spliceOwner, "x", tpe.typeArgs.head, Flags.EmptyFlags, Symbol.noSymbol)
+    val v = ValDef(sym, Some(default))
+    Block(List(v), '{ "made" }.asTerm).asExprOf[String]
+  }
+}
+"#;
+    let defs = "case class Poly[A, B](i: A = 1, cs: List[B] = Nil)\n";
+    let call = r#"List(il.M.first[Poly[Int, String]], il.M.first[Poly[Any, String]]).mkString(" ") + "\n"
+      + scala.compiletime.testing.typeCheckErrors("il.M.first[Poly[String, Int]]").map(_.message).mkString"#;
+    if let Some(out) = printed_beside("ill-typed-definition", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, "made made\nFound:    Int\nRequired: String\n");
+    }
+}
+
+/// A value a macro gives for `Unit`, as `val x: Unit = 1`, `x = 1` or an argument, is discarded, as in
+/// dotty's retyping of the expansion; it threw a `ClassCastException`. A condition that is no
+/// `Boolean` is an error.
+#[test]
+fn values_a_macro_gives_for_unit_are_discarded() {
+    let lib = r#"package ud
+import scala.quoted.*
+
+object M {
+  def take(u: Unit): String = "took " + u
+  inline def made(inline k: Int): String = ${ impl('k) }
+  def impl(k: Expr[Int])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val (n, one) = ('{ List(1).size }.asTerm, '{ 1 }.asTerm)
+    val unit = TypeRepr.of[Unit]
+    val x = Symbol.newVal(Symbol.spliceOwner, "x", unit, Flags.Mutable, Symbol.noSymbol)
+    def shown(t: Term) = '{ String.valueOf(${ t.asExpr }) }.asTerm
+    val made = k.valueOrAbort match {
+      case 1 => Block(List(ValDef(x, Some(n))), shown(Ref(x)))
+      case 2 => Block(List(ValDef(x, Some('{ () }.asTerm)), Assign(Ref(x), n)), shown(Ref(x)))
+      case 3 => Select.overloaded('{ M }.asTerm, "take", Nil, List(n))
+      case 4 => shown(If(one, n, n))
+      case 5 => shown(Match(n, List(CaseDef(Wildcard(), Some(one), n), CaseDef(Wildcard(), None, n))))
+    }
+    made.asExprOf[String]
+  }
+}
+"#;
+    let call = r#"List(ud.M.made(1), ud.M.made(2), ud.M.made(3)).mkString(" ") + "\n"
+      + List(scala.compiletime.testing.typeCheckErrors("ud.M.made(4)"),
+          scala.compiletime.testing.typeCheckErrors("ud.M.made(5)")).map(_.map(_.message)).mkString("\n")"#;
+    if let Some(out) = printed_beside("discarded-for-unit", &[("M.scala", lib)], "", call) {
+        let error = "List(Found:    (1 : Int)\nRequired: Boolean)\n";
+        assert_eq!(out, format!("() () took ()\n{}", error.repeat(2)));
+    }
+}
+
+/// Definitions in a class nested in an object of a macro's argument are not mistaken for ones of
+/// another type: `E.A` as the `MirroredMonoType` of `E.A`, an opaque type's value for the type.
+#[test]
+fn nested_classes_in_macro_arguments_keep_their_types() {
+    let lib = r#"package nc
+import scala.quoted.*
+
+object M {
+  inline def id[T](inline x: T): T = ${ impl[T]('x) }
+  def impl[T: Type](x: Expr[T])(using Quotes): Expr[T] = x
+}
+"#;
+    let call = r#"nc.M.id({
+      enum E[+T] { case A(i: Int) extends E[Int]; case N }
+      object O {
+        opaque type T = Int
+        object T { def apply(i: Int): T = i; def un(t: T): Int = t }
+        class C { type X = String; val x: X = "s" }
+        val c = new C; val y: c.X = c.x; val z: C#X = y
+      }
+      E.A(3).toString + O.T.un(O.T(4)) + O.z
+    })"#;
+    if let Some(out) = printed_beside("nested-classes-in-arguments", &[("M.scala", lib)], "", call) {
+        assert_eq!(out, "A(3)4s\n");
+    }
+}

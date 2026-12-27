@@ -117,6 +117,7 @@ ops! {
     "typeMember" => type_member(s: Sym, name: Name) -> Fallible<Option<SymbolId>>;
     // implicits
     "isWhileTyping" => is_while_typing() -> bool;
+    "searchExplanation" => search_explanation(k: Num) -> Fallible<String>;
     "macroSettings" => macro_settings() -> String;
     "retainTrees" => retains_trees() -> bool;
     "search" => search(pt: Ty, owner: Num, rest: Rest<Num>) -> Fallible<Vec<i32>>;
@@ -189,6 +190,7 @@ ops! {
     "apply" => apply(fun: Tree, args: Rest<Tree>) -> Fallible<TNodeId>;
     "typed" => typed(expr: Tree, tpts: Rest<Tree>) -> Fallible<TNodeId>;
     "caseDef" => case_def(pat: Tree, guard: OptTree, body: Tree) -> TNodeId;
+    "return" => return_(expr: Tree, from: Sym) -> Fallible<TNodeId>;
     "wildcard" => wildcard() -> TNodeId;
     "assign" => assign(lhs: Tree, rhs: Tree) -> TNodeId;
     "namedArg" => named_arg(arg: Tree, name: Name) -> TNodeId;
