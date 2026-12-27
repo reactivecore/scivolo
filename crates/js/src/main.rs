@@ -19,6 +19,10 @@ use syntax::ast::Span;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
+/// Allocates the memory of the Rust code; C code keeps the C library's `malloc` (ADR 0209).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() {
     let Cli {
         cp,

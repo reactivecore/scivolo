@@ -17,6 +17,10 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::timings::{Stage, Started};
 
+/// Allocates the memory of the Rust code; C code keeps the C library's `malloc` (ADR 0209).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
     fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
