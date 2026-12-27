@@ -3,16 +3,21 @@ use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
-/// Asserts that compiling `text` alone gives the warnings `expected`, each as `LINE:COLUMN CODE`.
-#[track_caller]
-fn check(text: &str, expected: &[&str]) {
+/// The library; none, with a message, where it is not downloaded.
+fn universe() -> Option<Universe> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let jars = typer::dump::library_jars(&root.join("ref/libs"));
     if !jars[0].exists() && std::env::var_os("CI").is_none() {
         eprintln!("skipped: the library jars are not in ref/libs");
-        return;
+        return None;
     }
-    let mut u = Universe::open(&jars).unwrap();
+    Some(Universe::open(&jars).unwrap())
+}
+
+/// Asserts that compiling `text` alone gives the warnings `expected`, each as `LINE:COLUMN CODE`.
+#[track_caller]
+fn check(text: &str, expected: &[&str]) {
+    let Some(mut u) = universe() else { return };
     let source = SourceFile::new("case.scala", text);
     let options = lower::Options::checked(&[]).unwrap();
     let compiled = lower::compile_with(&mut u, &source, Config::from_options(&[]), None);
@@ -475,4 +480,23 @@ class Foo {
 }
 ";
     check(text, &[]);
+}
+
+/// A test for `Singleton` in an inline method is an error at the call (#1353).
+#[test]
+fn tests_for_singleton_in_expansions_are_errors_at_the_call() {
+    let Some(mut u) = universe() else { return };
+    let text = "object O:
+  inline def g(x: Any): Boolean = x.isInstanceOf[String & Singleton]
+  def f = g(\"a\")
+";
+    let source = SourceFile::new("case.scala", text);
+    let Err(refusal) = lower::compile_with(&mut u, &source, Config::from_options(&[]), None) else {
+        panic!("compiled: {text}")
+    };
+    let mut errors: Vec<(u32, &str)> =
+        refusal.diags.items.iter().map(|d| (d.start, d.message.as_str())).collect();
+    errors.dedup();
+    let at = text.find("g(\"").unwrap() as u32;
+    assert_eq!(errors, [(at, "trait Singleton cannot be used in runtime type tests")]);
 }

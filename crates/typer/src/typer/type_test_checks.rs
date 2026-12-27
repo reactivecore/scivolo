@@ -21,15 +21,17 @@ impl Typer<'_> {
     /// Reports the type tests of `root`, whose inline calls are expanded, outside inline
     /// definitions and quotes, as erasure does: `x.isInstanceOf[T]` as `check_type_test_call`, and
     /// a type pattern `case _: T` in the expansion of a call as `warn_unchecked_type_test`, one
-    /// outside being checked when it is typed. A test in code of another source is reported at the
-    /// outermost call in the unit.
-    pub fn check_type_tests(&mut self, root: TNodeId) {
-        TypeTestChecks { calls: Vec::new(), quotes: 0 }.visit(self, root);
+    /// outside being checked when it is typed, and none if not `patterns`. A test in code of
+    /// another source is reported at the outermost call in the unit.
+    pub fn check_type_tests(&mut self, root: TNodeId, patterns: bool) {
+        TypeTestChecks { patterns, calls: Vec::new(), quotes: 0 }.visit(self, root);
     }
 }
 
 /// The walk over a unit's trees that finds its type tests.
 struct TypeTestChecks {
+    /// Whether to check the type patterns of expansions.
+    patterns: bool,
     /// The spans of the inline calls whose expansions the walk is in, the innermost last.
     calls: Vec<Span>,
     /// The quotation level.
@@ -58,7 +60,7 @@ impl TypeTestChecks {
             }
             T::TypeApply { .. } if self.quotes <= 0 => t.check_type_test_call(tree, self.call()),
             T::Match { selector: Some(selector), cases, .. }
-                if self.quotes <= 0 && !self.calls.is_empty() =>
+                if self.patterns && self.quotes <= 0 && !self.calls.is_empty() =>
             {
                 let sel = (!t.is_unchecked_selector(selector)).then(|| t.tpd.tpe(selector));
                 for case in t.tpd.items(cases).to_vec() {

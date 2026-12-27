@@ -13,7 +13,7 @@ impl Typer<'_> {
     /// `Null` or `Nothing` in `T` (see `untestable_class`), and warns if `x` cannot be tested for
     /// `T` at runtime (see `warn_unchecked_type_test`), as erasure does.
     /// A test in code from another source is reported at `call`, the outermost inline call around
-    /// it in the unit, or unpositioned (dotty's `SourcePosition.nonInlined`).
+    /// it in the unit, or unpositioned (dotty's `SourcePosition.nonInlined`), an error always there.
     pub fn check_type_test_call(&mut self, t: TNodeId, call: Span) {
         let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
         let any = self.u.defn().any;
@@ -34,7 +34,8 @@ impl Typer<'_> {
             self.warn_unchecked_type_test(Pt::Type(x), tested, at);
         }
         if let Some(c) = self.untestable_class(tested) {
-            match in_unit(self.tpd.span(t), call) {
+            let at = if call.exists() { call } else { in_unit(self.tpd.span(t), call) };
+            match at {
                 span if span.exists() => self.report_untestable(c, (span.start(), span.end(), span.point())),
                 _ => self.late.erasure.error_unpositioned(self.untestable_message(c)),
             }
