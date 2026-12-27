@@ -262,6 +262,7 @@ jvm/manylambdas	differ	Manylambdas$.class	#1032
 jvm/mappedviews	same		
 jvm/matchavoid	same		
 jvm/matches	same		
+jvm/matchrefusals	same		
 jvm/matchresultclass	same		
 jvm/matchresults	same		
 jvm/maxinlines	same		

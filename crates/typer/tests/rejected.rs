@@ -249,6 +249,27 @@ fn comparisons_of_unrelated_types() {
     );
 }
 
+/// Unions of literals compare with values of their operands' classes only, not through an alias of
+/// the union nor under strict equality (#1383).
+#[test]
+fn comparisons_of_literal_unions() {
+    check_codes(&[
+        ("def f(x: 1 | \"a\") = x == 'c'\n", &[(172, "x == 'c'")]),
+        ("def f(x: \"b\" | \"c\") = x match { case 1 => 1; case _ => 2 }\n", &[(172, "1 =>")]),
+        ("def f(x: 1 | \"a\") = x == Some(1)\n", &[(172, "x == Some")]),
+        ("type U = 1 | \"a\"\ndef f(x: U) = x == \"a\"\n", &[(172, "x == \"a\"")]),
+        ("import scala.language.strictEquality\ndef f(x: 1 | \"a\") = x == 1\n", &[(172, "x == 1")]),
+    ]);
+    check(
+        &[],
+        &[
+            "def f(x: 1 | \"a\", y: 2 | \"a\") = List(x == 1, 1 == x, x == 7, x == \"b\", x == y, x == null)\n\
+           def g(x: 1 | \"a\") = x match { case 1 => 1; case \"a\" => 2 }\n\
+           def h(x: List[1 | \"a\"], y: List[Int]) = x == y\ndef i[T <: 1 | \"a\"](x: T) = x == 1\n",
+        ],
+    );
+}
+
 /// A method of an empty clause without its arguments is E100, one of parameters E178 against a
 /// singleton type and in statement position.
 #[test]

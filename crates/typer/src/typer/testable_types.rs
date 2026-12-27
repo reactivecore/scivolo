@@ -31,7 +31,7 @@ impl Typer<'_> {
         {
             let x = self.tpd.tpe(qualifier);
             let at = in_unit(self.tpd.span(qualifier), call);
-            self.warn_unchecked_type_test(Pt::Type(x), tested, at);
+            self.warn_unchecked_type_test(Pt::Type(x), (tested, false), at);
         }
         if let Some(c) = self.untestable_class(tested) {
             let at = if call.exists() { call } else { in_unit(self.tpd.span(t), call) };

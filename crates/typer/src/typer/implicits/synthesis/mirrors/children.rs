@@ -71,9 +71,9 @@ pub fn child_type(
     }
 }
 
-/// A reference to `s` reachable from outside its owners (dotty's `reachableTermRef`): through the
-/// paths of the objects that are not static it is nested in.
-fn reachable_ref(u: &mut Universe, s: SymbolId) -> TypeId {
+/// Builds a reference to `s` reachable from outside its owners (dotty's `reachableTermRef`):
+/// through the paths of the objects that are not static it is nested in.
+pub fn reachable_ref(u: &mut Universe, s: SymbolId) -> TypeId {
     let owner = u.symbol(s).owner;
     match owner.filter(|&o| u.is_module_class(o) && !u.is_static_symbol(o)) {
         Some(o) => match u.source_module(o) {

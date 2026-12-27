@@ -27,13 +27,14 @@ const NO_PRODUCT: Refusal = Refusal::gap("named patterns of an extractor without
 const NO_CASE_CLASS: Refusal = Refusal::gap("named pattern of a type that is no case class");
 
 impl UnapplyPattern {
-    /// Types the argument patterns of an `unapply` with result type `result` against the types it
-    /// gives them; named patterns `C(x = p)` first placed at the elements they name, the others
-    /// wildcards. Refuses names of no element and a number of patterns the result has no types
-    /// for.
+    /// Types the argument patterns of extractor `fun`, an `unapply` with result type `result`
+    /// called on a value of type `value`, against the types it gives them; named patterns
+    /// `C(x = p)` first placed at the elements they name, the others wildcards. Refuses names of
+    /// no element and a number of patterns the result has no types for.
     pub fn typed_product_patterns(
         &mut self,
         t: &mut Typer<'_>,
+        (fun, value): (TNodeId, TypeId),
         result: TypeId,
     ) -> Result<Vec<TNodeId>, Refusal> {
         let mut values = None;
@@ -54,9 +55,14 @@ impl UnapplyPattern {
         if arg_types.len() < self.args.len() {
             self.args = vec![auto_tupled_patterns(t, &self.args)];
         }
-        Ok((self.args.iter().zip(arg_types))
-            .map(|(&a, tpe)| typed_pattern_arg(t, a, tpe, self.ctx))
-            .collect())
+        let components = t.component_types(fun, value, self.args.len()).unwrap_or_default();
+        let mut patterns = Vec::new();
+        for (i, (&a, tpe)) in self.args.iter().zip(arg_types).enumerate() {
+            t.pattern.component = components.get(i).copied().filter(|_| takes_component(t, a));
+            patterns.push(typed_pattern_arg(t, a, tpe, self.ctx));
+        }
+        t.pattern.component = None;
+        Ok(patterns)
     }
 }
 
@@ -121,6 +127,17 @@ fn refuse_match_type(t: &mut Typer<'_>, tpe: TypeId) -> Result<(), Refusal> {
 fn auto_tupled_patterns(t: &mut Typer<'_>, args: &[NodeId]) -> NodeId {
     let span = t.ast.span(args[0]).union(t.ast.span(args[args.len() - 1])).to_synthetic();
     t.tuple_apply(args, span.start_pos(), span)
+}
+
+/// Whether argument pattern `a` is a typed or extractor pattern or alternatives, which take the
+/// type of the value they are tested on before anything else is typed.
+fn takes_component(t: &Typer<'_>, mut a: NodeId) -> bool {
+    while let Tree::Bind { body: inner, .. } | Tree::Parens { t: inner } | Tree::NamedArg { arg: inner, .. } =
+        *t.ast.tree(a)
+    {
+        a = inner;
+    }
+    matches!(t.ast.tree(a), Tree::Apply { .. } | Tree::Typed { .. } | Tree::Alternative { .. })
 }
 
 /// Types pattern `a`, possibly named, against expected type `tpe`.

@@ -84,6 +84,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 182 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
+| 187, 188, 194 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3687,3 +3688,74 @@ the release binaries, run from the repository root:
        and passes the array to `seqToArray`. No upstream report found (2026-12-27).
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no: prints `a,b` on the VM and the JVM.
+
+187. **The cases of a refined sealed type are called unreachable, and are taken**: a child of the
+     sealed trait without the refined member does not fit the refinement (`refineUsingParent`), so
+     the type decomposes into no parts, though a subclass of the child has the member.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 RefinedSealed.scala`.
+
+       ```scala
+       // RefinedSealed.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       class D extends CB(1) { def y = 1 }
+       object RefinedSealed:
+         def f(x: T1 { def y: Int }) = x match
+           case CB(_) => "CB"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(f(D()))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `CB`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E121 at 8:9 alone, `CB` (#1384).
+
+188. **`case null` after a case of a child is called unreachable for `(T & M) | Null`, and is
+     taken**: the space of the earlier type pattern covers `null` when the sealed type is an
+     operand of an intersection.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 NullCase.scala`.
+
+       ```scala
+       // NullCase.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       trait M
+       object NullCase:
+         def g(x: (T1 & M) | Null) = x match
+           case _: CB => "CB"
+           case null => "null"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g(null))
+       ```
+
+     - **Expected**: no E030 at 8:9, since the case is taken (the E030 at 9:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 8:9 and 9:9, then the run prints
+       `null`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
+
+194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
+     `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
+     (`approximateParent`), which `List[Int]` is not.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 HkCase.scala`.
+
+       ```scala
+       // HkCase.scala
+       sealed trait Exp[T]
+       case class Lit(i: Int) extends Exp[Int]
+       case class Lst(i: List[Int]) extends Exp[List[Int]]
+       object HkCase:
+         def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
+           case Lst(_) => "Lst"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g[List, Int](Lst(Nil)))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `Lst`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
