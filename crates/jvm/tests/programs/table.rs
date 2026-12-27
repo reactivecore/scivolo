@@ -1392,6 +1392,11 @@ pub const PROGRAMS: &[Program] = &[
         "conversions from applied type parameters found in their own implicit arguments (#1393)",
     ),
     program(
+        "approximatedgivens",
+        "approximatedgivens",
+        "givens for unions with an open type variable and type variables of patterns (#1393)",
+    ),
+    program(
         "specializedlambdas",
         "specializedlambdas",
         "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",

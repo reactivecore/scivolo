@@ -82,8 +82,8 @@ impl Typer<'_> {
 
     /// Tells whether dotty may still type `tree`, which neither conforms to `pt` nor converts to
     /// it, with `pt`: it conforms to `pt` with the open type variables of `pt` approximated by
-    /// wildcards, none of them a type constructor, the typer decides the conformance with less than dotty
-    /// (`mismatch_beyond_typer`, `mismatch_doubtful`), or a numeric constant converts.
+    /// wildcards, none of them a type constructor, the typer decides the conformance with less than
+    /// dotty (`mismatch_beyond_typer`, `mismatch_doubtful`), or a numeric constant converts.
     pub fn mismatch_uncertain(&mut self, tree: TNodeId, pt: TypeId) -> bool {
         let found = self.tpd.tpe(tree);
         if self.mismatch_beyond_typer(pt) {
