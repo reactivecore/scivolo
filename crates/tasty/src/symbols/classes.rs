@@ -100,8 +100,8 @@ impl Universe {
 
     /// The linearization of class `c`, computed on first use.
     fn linearized(&mut self, c: SymbolId) -> &[SymbolId] {
-        if !self.linearizations.contains_key(&c) {
-            self.linearizations.insert(c, Vec::new());
+        if !self.linearizations.of.contains_key(&c) {
+            self.linearizations.of.insert(c, Vec::new());
             let mut lin: Vec<SymbolId> = Vec::new();
             let mut seen: FxHashSet<SymbolId> = FxHashSet::default();
             for parent in self.parents(c) {
@@ -112,9 +112,9 @@ impl Universe {
                 lin.splice(0..0, plin);
             }
             lin.insert(0, c);
-            self.linearizations.insert(c, lin);
+            self.linearizations.of.insert(c, lin);
         }
-        &self.linearizations[&c]
+        &self.linearizations.of[&c]
     }
 
     /// Whether class `c` is `base` or derives from it.

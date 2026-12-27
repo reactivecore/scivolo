@@ -203,6 +203,10 @@ impl Typer<'_> {
         }
         self.syms.def_trees.insert(sym, tree);
         self.record_definition_point(sym, tree);
+        if kind == Kind::Class {
+            let file = self.file_of(self.ast.span(tree));
+            self.syms.class_trees.entry(file).or_default().push((sym, tree));
+        }
         if !kind.is_term() {
             self.record_witness_names(sym, mods);
         }

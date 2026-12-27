@@ -31,6 +31,9 @@ impl Universe {
             if targeted || !tasty && !plain_term {
                 self.drop_erasures();
             }
+            if !tasty {
+                self.forget_completed_bases(o);
+            }
             if let Some(index) = self.by_name.get_mut(&o) {
                 let named = index.entry(self.types.intern_name(&s.name)).or_default();
                 let new_name = named.is_empty();
@@ -61,6 +64,7 @@ impl Universe {
     /// again.
     fn decls_changed(&mut self, owner: SymbolId) {
         self.by_name.remove(&owner);
+        self.forget_completed_bases(owner);
         if self.symbol(owner).kind == Kind::Package {
             self.loaders.class_file_misses.retain(|&(pkg, _)| pkg != owner);
         }
@@ -88,7 +92,7 @@ impl Universe {
         self.nullified_infos.remove(&sym);
         if self.infos.insert(sym, info).is_some_and(|old| old != info) {
             if self.symbol(sym).kind == Kind::Type {
-                self.linearizations.clear();
+                self.drop_linearizations();
             }
             self.changed();
         }
@@ -97,7 +101,7 @@ impl Universe {
     /// Sets the parents of class `c`; linearizations and resolved references are dropped.
     pub fn set_parents(&mut self, c: SymbolId, parents: Vec<TypeId>) {
         self.parents.insert(c, parents);
-        self.linearizations.clear();
+        self.drop_linearizations();
         self.changed();
     }
 

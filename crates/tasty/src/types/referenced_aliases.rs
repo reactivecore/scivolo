@@ -3,6 +3,7 @@
 //! The aliases type references name, seen from their prefixes (dotty's `TypeRef.info` of an
 //! alias as `dealias` follows it).
 
+use super::refinement_meets::RefinedAlias;
 use super::{Type, TypeId};
 use crate::approx::Approx;
 use crate::symbols::Budgets;
@@ -48,13 +49,13 @@ impl Universe {
             },
             _ => return None,
         };
-        if let Some(met) = prefix.and_then(|p| self.met_refinement(p, s)) {
-            return self.type_alias(met);
+        if self.symbol(s).kind == Kind::Class {
+            return None;
         }
-        if let Some(info) = prefix.and_then(|p| self.refinement_info(p, s))
-            && let Some(a) = self.type_alias(info)
-        {
-            return Some(a);
+        match prefix.map_or(RefinedAlias::None, |p| self.refined_alias(p, s)) {
+            RefinedAlias::To(alias) => return Some(alias),
+            RefinedAlias::Bounds => return None,
+            RefinedAlias::None => {}
         }
         if prefix.is_some_and(|p| self.is_hidden_private(s, p)) {
             return None;

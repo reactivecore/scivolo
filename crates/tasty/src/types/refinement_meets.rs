@@ -7,19 +7,46 @@
 use super::{Type, TypeId};
 use crate::{ANY, Kind, SymbolId, Universe};
 
+/// What the refinements of a prefix's type say about the alias a type member of it is.
+pub enum RefinedAlias {
+    /// Nothing: no refinement gives it one.
+    None,
+    To(TypeId),
+    /// None: the refinement of one side of an intersection met with the other side's member gives
+    /// it bounds.
+    Bounds,
+}
+
 impl Universe {
     /// The info a refinement of `prefix`'s widened type gives type member `s`; of an intersection
     /// only one side of which refines `s` by an alias, the member's info, which meets both
     /// (`refinement_met`).
     pub fn refinement_info(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
-        let met = self.met_refinement(prefix, s);
-        met.or_else(|| self.own_refinement_info(prefix, s))
+        let refined = self.own_refinement_info(prefix, s)?;
+        Some(self.met_with_other_side(prefix, s, refined).unwrap_or(refined))
+    }
+
+    /// Determines the alias that refinements of `prefix`'s widened type give type member `s`, as
+    /// `Int` for `T` of `C { type T = Int }`, from the info `refinement_info` determines.
+    pub fn refined_alias(&mut self, prefix: TypeId, s: SymbolId) -> RefinedAlias {
+        let Some(refined) = self.own_refinement_info(prefix, s) else { return RefinedAlias::None };
+        let met = self.met_with_other_side(prefix, s, refined);
+        match (self.type_alias(met.unwrap_or(refined)), met) {
+            (Some(alias), _) => RefinedAlias::To(alias),
+            (None, Some(_)) => RefinedAlias::Bounds,
+            (None, None) => RefinedAlias::None,
+        }
     }
 
     /// The info of type member `s` of `prefix` whose widened type is an intersection only one side
     /// of which refines `s` by an alias: the alias met with the other side's info.
     pub fn met_refinement(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
         let refined = self.own_refinement_info(prefix, s)?;
+        self.met_with_other_side(prefix, s, refined)
+    }
+
+    /// Meets `refined`, the info refinements of `prefix`'s type give `s`, as `met_refinement` does.
+    fn met_with_other_side(&mut self, prefix: TypeId, s: SymbolId, refined: TypeId) -> Option<TypeId> {
         let one_sided = matches!(self.ty(refined), Type::Alias(_)) && self.refined_on_one_side(prefix, s);
         one_sided.then(|| self.member_info(prefix, s))
     }

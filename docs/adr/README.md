@@ -57,6 +57,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0178](0178-unused-checks-resolve-references-again.md) | Unused checks resolve references again | `-Wunused` walks the typed trees before and after inlining, as dotty's `CheckUnused` | |
 | [0181](0181-exhaustivity-checks-only-what-it-models.md) | Exhaustivity checks what it models | A match with a part the space engine lacks is not checked | |
 | [0188](0188-reachability-by-spaces-and-types.md) | Reachability by spaces and types | Each case gets a verdict from the spaces and from the types; the stronger wins | |
+| [0214](0214-completed-bases-are-remembered-in-the-universe.md) | Completed bases are remembered | The universe holds the classes with completed bases, dropped with its linearizations | |
 
 ## Lowering and Scala Native
 

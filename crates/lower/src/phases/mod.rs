@@ -111,6 +111,7 @@ mod mirrors;
 pub(crate) mod mixin;
 mod mixin_forwarders;
 mod module_purity;
+mod moved_classes;
 mod narrowed;
 mod native_interop;
 mod nested_partial_functions;
