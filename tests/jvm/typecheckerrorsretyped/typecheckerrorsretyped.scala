@@ -21,6 +21,10 @@ class W {
   def two(a: Int, b: Int): Int = a
   def list(a: List[Int]): Int = 1
   def text(a: String, b: Int): Int = 1
+  def label(a: String): String = a
+  def ints(a: List[Int]): List[Int] = a
+  def function(a: Int => Int): Int = 1
+  def scalaInt(a: scala.Int): Int = a
   def default(a: Int, b: Int = 1): Int = 1
 }
 case class C(a: Int)
@@ -52,6 +56,13 @@ object Test {
     show("apply", typeCheckErrors("C(w.n(\"s\"))"))
     show("constructor", typeCheckErrors("new D(w.n(\"s\"))"))
     show("other parameter type", typeCheckErrors("w.text(w.n(\"s\"), 1)"))
+    show("written alike", typeCheckErrors("w.text(w.label(1), 1)"))
+    show("applied type", typeCheckErrors("w.list(w.ints(1))"))
+    show("qualified Int", typeCheckErrors("w.m(w.scalaInt(\"s\"))"))
+    show("library", typeCheckErrors("ints.take(w.n(\"s\"))"))
+    show("library twice", typeCheckErrors("ints.take(ints.apply(\"s\"))"))
+    show("function value", typeCheckErrors("w.function(x => w.function(1))"))
+    show("typed function value", typeCheckErrors("w.function((x: Int) => w.function(1))"))
     show("both", typeCheckErrors("w.two(w.n(\"s\"), w.n(\"t\"))"))
     show("second own", typeCheckErrors("w.two(w.n(\"s\"), \"t\")"))
     show("first own", typeCheckErrors("w.two(\"s\", w.n(\"t\"))"))

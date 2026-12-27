@@ -246,7 +246,14 @@ impl Typer<'_> {
         if let Some(aligned) = &aligned {
             self.missing_after_error(id, f, &all_params, (aligned, &typed_args));
         }
-        let typed = TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals };
+        let functions = self.open_functions(&arg_ids);
+        let typed = TypedArgs {
+            args: &typed_args,
+            lifted: &lifted,
+            formals: &formals,
+            params: &all_params,
+            functions: &functions,
+        };
         let typed_before = pretyped.is_some() && !self.late_views.kept_args(proto);
         self.repeat_retyped_arg_errors(fun, f, &typed, typed_before);
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {

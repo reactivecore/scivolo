@@ -23,6 +23,9 @@ pub const CONVERSION_TO_OTHER_TYPE: Refusal = Refusal::misfit("conversion to ano
 /// The failure of a candidate applied to a type argument outside its bounds.
 pub const OUTSIDE_BOUNDS: Refusal =
     Refusal::misfit("type argument outside its bounds").reported_as(OUTSIDE_BOUND);
+/// As `OUTSIDE_BOUNDS`, where a type parameter in scope is involved, whose own bounds may relate it.
+pub const OUTSIDE_GENERIC_BOUNDS: Refusal =
+    Refusal::misfit("type argument outside bounds with type parameters").reported_as(OUTSIDE_BOUND);
 
 /// The failure of the search for a mirror of other element types or labels than those asked for; a
 /// default argument does not take its place.
@@ -30,7 +33,7 @@ pub const OTHER_ELEMENTS: Refusal =
     Refusal::misfit("Mirror whose element types or labels mismatch the expected ones");
 
 /// The misfits, each the failure of one candidate.
-pub const MISFITS: [Refusal; 10] = [
+pub const MISFITS: [Refusal; 11] = [
     OTHER_TYPE,
     INACCESSIBLE,
     DIVERGING,
@@ -40,5 +43,6 @@ pub const MISFITS: [Refusal; 10] = [
     CONVERSION_OF_OTHER_TYPE,
     CONVERSION_TO_OTHER_TYPE,
     OUTSIDE_BOUNDS,
+    OUTSIDE_GENERIC_BOUNDS,
     OTHER_ELEMENTS,
 ];

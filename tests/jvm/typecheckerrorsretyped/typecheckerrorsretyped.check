@@ -22,6 +22,25 @@ constructor
   10: Found:    ("s" : String) Required: Int
 other parameter type
   11: Found:    ("s" : String) Required: Int
+written alike
+  15: Found:    (1 : Int) Required: String
+  15: Found:    (1 : Int) Required: String
+applied type
+  14: Found:    (1 : Int) Required: List[Int]
+  14: Found:    (1 : Int) Required: List[Int]
+qualified Int
+  15: Found:    ("s" : String) Required: Int
+  15: Found:    ("s" : String) Required: Int
+library
+  14: Found:    ("s" : String) Required: Int
+library twice
+  21: Found:    ("s" : String) Required: Int
+  21: Found:    ("s" : String) Required: Int
+function value
+  27: Found:    (1 : Int) Required: Int => Int
+typed function value
+  34: Found:    (1 : Int) Required: Int => Int
+  34: Found:    (1 : Int) Required: Int => Int
 both
   20: Found:    ("t" : String) Required: Int
   10: Found:    ("s" : String) Required: Int

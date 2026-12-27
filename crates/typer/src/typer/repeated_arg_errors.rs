@@ -4,12 +4,14 @@
 //! The errors of the arguments of a failed call that dotty reports twice.
 
 use super::Typer;
+use super::overloads::unknown_param_function;
+use super::param_origins::CallParam;
 use super::retyped_mismatches::{ArgErrors, has_span};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
 use syntax::diag::{Diagnostic, ErrorMessageId, Level};
-use tasty::{SymbolId, TypeId};
+use tasty::{NameId, SymbolId, TypeId};
 
 /// The arguments of a call, typed.
 pub struct TypedArgs<'a> {
@@ -19,6 +21,26 @@ pub struct TypedArgs<'a> {
     pub lifted: &'a [TNodeId],
     /// The types of the parameters, for a repeated one that of its elements.
     pub formals: &'a [TypeId],
+    /// The parameters with their declared types.
+    pub params: &'a [(NameId, TypeId)],
+    /// The places of function values with a parameter without a type, as `x => x + 1`.
+    pub functions: &'a [Span],
+}
+
+impl TypedArgs<'_> {
+    /// Returns the parameter of `method` that argument `i` is passed to.
+    fn param(&self, method: SymbolId, i: usize) -> Option<CallParam> {
+        let &formal = self.formals.get(i).or(self.formals.last())?;
+        let &(name, _) = self.params.get(i).or(self.params.last())?;
+        Some(CallParam { method, name, formal })
+    }
+
+    /// Tells whether argument `arg` is a function value with a parameter without a type, whose
+    /// body dotty does not type again.
+    fn is_open_function(&self, t: &Typer, arg: TNodeId) -> bool {
+        let at = t.tpd.span(arg);
+        self.functions.iter().any(|f| f.start() <= at.start() && at.end() <= f.end())
+    }
 }
 
 impl Typer<'_> {
@@ -59,9 +81,24 @@ impl Typer<'_> {
         match has(ArgErrors::Repeated) {
             _ if has(ArgErrors::Unknown) => self.unlisted_messages(),
             true if has(ArgErrors::Other) => self.unlisted_messages(),
+            true if typed.functions.iter().any(|&at| self.has_error_in(at)) => self.unlisted_messages(),
             true => self.repeat_errors_in(&all),
             false => {}
         }
+    }
+
+    /// Tells whether an error was reported inside `at`.
+    fn has_error_in(&self, at: Span) -> bool {
+        let inside = |d: &Diagnostic| d.start >= at.start() && d.end <= at.end();
+        self.diags.items.iter().any(|d| d.level == Level::Error && inside(d))
+    }
+
+    /// Collects the places of those of `args` that are function values with a parameter without a
+    /// type, in the code of `typeChecks`.
+    pub fn open_functions(&self, args: &[NodeId]) -> Vec<Span> {
+        let checked = self.checked_code.is_some();
+        let open = args.iter().filter(|&&a| checked && unknown_param_function(self, a).is_some());
+        open.map(|&a| self.ast.span(a)).collect()
     }
 
     /// Determines what the errors of each of the arguments `typed` of a call of `method` say
@@ -69,15 +106,18 @@ impl Typer<'_> {
     fn errors_by_arg(&mut self, typed: &TypedArgs, method: SymbolId) -> Vec<ArgErrors> {
         let mut found = Vec::new();
         for (i, &arg) in typed.args.iter().enumerate() {
-            let Some(&formal) = typed.formals.get(i).or(typed.formals.last()) else { continue };
-            let errors = self.arg_errors(arg, method, formal);
+            let Some(param) = typed.param(method, i) else { continue };
+            let errors = match self.arg_errors(arg, param) {
+                ArgErrors::Repeated if typed.is_open_function(self, arg) => ArgErrors::Own,
+                errors => errors,
+            };
             let packed = matches!(*self.tpd.tree(arg), T::Typed { expr, .. }
                 if matches!(self.tpd.tree(expr), T::SeqLiteral { .. }));
             found.push(if packed { errors.in_unknown_place() } else { errors });
         }
-        if let Some(&formal) = typed.formals.first() {
+        if let Some(param) = typed.param(method, 0) {
             for &def in typed.lifted {
-                found.push(self.arg_errors(def, method, formal).in_unknown_place());
+                found.push(self.arg_errors(def, param).in_unknown_place());
             }
         }
         found

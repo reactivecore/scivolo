@@ -4,12 +4,12 @@
 //! argument again.
 
 use super::Typer;
-use super::param_origins::Relation;
+use super::param_origins::{CallParam, Relation};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, ErrorMessageId, Level};
-use tasty::{SymbolId, TypeId};
+use tasty::TypeId;
 
 /// What dotty's `TypeMismatch` shows before the required type.
 const REQUIRED: &str = "\nRequired: ";
@@ -37,16 +37,17 @@ impl ArgErrors {
 }
 
 impl Typer<'_> {
-    /// Determines what the errors inside argument `arg` of a call of `method`, passed to a parameter
-    /// of type `formal`, say about dotty typing it again. A mismatch does not keep dotty from it if
-    /// it requires `formal`, as that of `"s"` in `w.m(w.n("s"))` where both methods take an `Int`
-    /// (compared as shown and by the `Relation` of the parameters); another error does unless
-    /// `arg` has the same error type.
-    pub fn arg_errors(&mut self, arg: TNodeId, method: SymbolId, formal: TypeId) -> ArgErrors {
+    /// Determines what the errors inside argument `arg`, passed to `param`, say about dotty
+    /// typing it again. A mismatch does not keep dotty from it if it requires the type of `param`,
+    /// as that of `"s"` in `w.m(w.n("s"))` where both methods take an `Int`: not if that shows as
+    /// another type, else by the `Relation` of the parameters. Another error does unless `arg` has
+    /// the same error type.
+    pub fn arg_errors(&mut self, arg: TNodeId, param: CallParam) -> ArgErrors {
         let mut own = Vec::new();
         self.result_spans(arg, &mut own);
-        let shown = if self.has_raw_vars(formal) { Vec::new() } else { self.shown_formal(formal) };
-        let relations = self.nested_args(arg, method);
+        let open = self.has_raw_vars(param.formal);
+        let shown = if open { Vec::new() } else { self.shown_formal(param.formal) };
+        let relations = self.nested_args(arg, param);
         let (mut retyped, mut others, mut unknown) = (Vec::new(), false, false);
         for (at, required) in self.leaf_errors(arg) {
             if has_span(&own, at) && required.is_some() {

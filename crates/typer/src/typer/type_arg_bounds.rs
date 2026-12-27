@@ -4,7 +4,7 @@
 //! The type arguments of type applications outside the bounds of their parameters, reported
 //! after typing.
 
-use super::{Typer, errors};
+use super::{Refusal, Typer, errors};
 use crate::tpd::{TNodeId, Tree};
 use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Span};
@@ -155,6 +155,16 @@ impl Typer<'_> {
                 let d = self.u.dealias(t);
                 (!self.u.is_class_named(d, tasty::defn::PURE)).then_some(t)
             }
+        }
+    }
+
+    /// Makes the refusal of a method of type `info` applied to `args` outside its bounds: another
+    /// one if they mention a type parameter in scope, as `k(p)` of `def k[A >: Sub, B >: A <: P](b: B)`
+    /// for `P` and `Q >: Sub <: P` in scope, where dotty knows `Sub <: P` and we do not.
+    pub fn outside_bounds(&mut self, info: TypeId, args: &[TypeId]) -> Refusal {
+        match args.iter().chain([&info]).any(|&t| self.mentions_type_symbol(t)) {
+            true => super::implicits::OUTSIDE_GENERIC_BOUNDS,
+            false => super::implicits::OUTSIDE_BOUNDS,
         }
     }
 
