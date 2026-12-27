@@ -115,9 +115,8 @@ impl Universe {
 
     fn erase_method_of(&mut self, def: SymbolId, semi: bool) -> (Vec<Erased>, Erased) {
         let language = self.erasure_language(def);
-        let scala2 = language == crate::SourceLanguage::Scala2;
         let previous = self.set_erasure_language(language);
-        let pseudo_unions = self.set_pseudo_unions(scala2 && self.modes.scala_js);
+        let pseudo_unions = self.set_pseudo_unions(self.scala2_erasure() && self.modes.scala_js);
         let (info, val) = (self.info(def), self.symbol(def).kind == Kind::Val);
         let erased = self.erase_method(info, val, semi);
         self.set_pseudo_unions(pseudo_unions);

@@ -13,8 +13,15 @@ use rustc_hash::FxHashMap;
 impl UnapplyPattern {
     /// Wraps extractor function `fun` as `Inlining::inlined_unapply_fun` wraps it if it applies a
     /// transparent inline method, as `case Macro(x) =>` for `transparent inline def unapply`.
-    /// Refuses one inside an inline method or a quote, or whose type is not fully defined.
+    /// Reports a Scala 2 macro as an error. Refuses a transparent one inside an inline method or a
+    /// quote, or whose type is not fully defined, and a macro under `-Xignore-scala2-macros`.
     pub fn transparent_unapply(&self, t: &mut Typer<'_>, fun: TNodeId) -> Result<TNodeId, Refusal> {
+        if t.ignore_scala2_macros && t.tpd.sym(t.tpd.meth_part(fun)).is_some_and(|m| t.is_scala2_macro(m)) {
+            return Err(Refusal::gap("Scala 2 macro extractor under -Xignore-scala2-macros"));
+        }
+        if let Some(reported) = t.scala2_macro_call(fun) {
+            return Ok(reported);
+        }
         let Some(meth) = t.tpd.sym(t.tpd.meth_part(fun)).filter(|&m| t.is_transparent_inline(m)) else {
             return Ok(fun);
         };

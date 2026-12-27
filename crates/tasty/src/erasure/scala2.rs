@@ -7,8 +7,9 @@ use crate::tags::TRAIT;
 use crate::types::{Type, TypeId};
 use crate::{SymbolId, Universe};
 
-/// What stands for a type's symbol in Scala 2: a symbol, or an intersection, refinement or
-/// structural member, which Scala 2 gives a symbol of its own.
+/// What stands for a type's symbol in Scala 2: a symbol, or an intersection, refinement,
+/// structural member or type parameter of a method (its bounds), which Scala 2 gives a symbol of
+/// its own.
 #[derive(Clone, Copy, PartialEq)]
 enum Pseudo {
     Sym(SymbolId),
@@ -71,6 +72,7 @@ impl Universe {
         let t = self.dealias(widened);
         match *self.ty(t) {
             Type::And(..) | Type::Refined(..) => Pseudo::Type(t),
+            Type::Bounds(..) if self.modes.erasure == crate::SourceLanguage::Scala2Pickle => Pseudo::Type(t),
             Type::Sym(..) | Type::TypeRef(..) => self.referenced(t).map_or(Pseudo::Type(t), Pseudo::Sym),
             Type::Applied(u, _)
             | Type::Annotated(u, _)
@@ -106,7 +108,7 @@ impl Universe {
                 _ => self.upper_bound_is_subclass(a, that),
             },
             Pseudo::Type(t) => match *self.ty(t) {
-                Type::Refined(parent, _, _) => {
+                Type::Refined(parent, _, _) | Type::Bounds(_, parent) => {
                     let q = self.pseudo(parent);
                     self.is_non_bottom_subclass(q, that)
                 }

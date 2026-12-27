@@ -109,13 +109,22 @@ impl Universe {
     }
 
     /// Part `p` of an intersection under Scala 2 erasure: a type parameter by its upper bound, an
-    /// intersection bound kept as the parameter's bounds, which `flatten` does not split.
+    /// intersection bound kept as the parameter's bounds, which `flatten` does not split; for a
+    /// method of a Scala 2 pickle, each parameter `V` and application `F[V]` of one as the bounds
+    /// from the parameter itself to its upper bound, so that two parameters stay distinct.
     fn scala2_intersection_part(
         &mut self,
         p: TypeId,
         bounds: &[(Binder, Vec<TypeId>)],
         reduced: &[(Binder, u32)],
     ) -> TypeId {
+        let head = self.applied(p).map_or(p, |(tycon, _)| tycon);
+        if self.modes.erasure == crate::SourceLanguage::Scala2Pickle && self.param_ref(head).is_some() {
+            let hi = self.upper_bound_except(p, bounds, reduced);
+            let hi = self.bounds(hi).map_or(hi, |(_, hi)| hi);
+            return self.intern_type(Type::Bounds(head, hi));
+        }
+
         let param = self.param_ref(p).filter(|r| !reduced.contains(r));
         let Some(((b, i), param_bounds)) = param.and_then(|r| Some((r, param_bound(self, bounds, r)?)))
         else {

@@ -3534,3 +3534,46 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — `UseSplicePos.scala: offset 50 of 108`, the name of `main`, which owns
        the splice (case 3, #1336). A warning there is reported at the call, as dotty's.
+
+173. **An export of a Scala 2 macro crashes the compiler**: PostTyper throws a
+     `ClassCastException` on the forwarder.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ExportNat.scala`.
+
+       ```scala
+       // ExportNat.scala
+       //> using dep com.chuusai:shapeless_2.13:2.3.13
+       object ExportNat {
+         export shapeless.Nat.apply
+         def main(args: Array[String]): Unit = println("compiled")
+       }
+       ```
+
+     - **Expected**: the error of a call, `Scala 2 macro cannot be used in Dotty`, or no forwarder.
+     - **Observed**: `unhandled exception while running posttyper`, `Types$NoType$ cannot be cast to
+       class dotty.tools.dotc.core.Types$MethodType` at `PostTyper.scala:579`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — refused by name, `export of a macro` (#1314).
+
+174. **A Scala 2 method whose signature intersects its own type parameter is called with a
+     descriptor its class file lacks**: `Scala2Erasure.pseudoSymbol` replaces a method's type
+     parameter, a `TypeParamRef` in its signature, by its bound; in Scala 2 it is an abstract type,
+     which no class shadows. A type parameter of a class, a `TypeRef`, is right.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 FieldApply.scala`.
+
+       ```scala
+       // FieldApply.scala
+       //> using dep com.chuusai:shapeless_2.13:2.3.13
+       object FieldApply {
+         def main(args: Array[String]): Unit = println(shapeless.labelled.field[Int]("a"): String)
+       }
+       ```
+
+     - **Expected**: `a`; `apply[V](v: V): V with KeyTag[K, V]` is `(Object)Object` in the class
+       file.
+     - **Observed**: `java.lang.NoSuchMethodError: 'shapeless.labelled$KeyTag
+       shapeless.labelled$FieldBuilder.apply(java.lang.Object)'`.
+     - **Evidence**: a program dotty accepts that fails at runtime; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — prints `a`; test `scala2_class_files_are_read`,
+       `tests/jvm/scala2/intersections` (#1314).
