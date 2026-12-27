@@ -81,6 +81,7 @@ impl Host {
             self.u.symbol(s).owner.filter(|_| constructor).and_then(|c| self.primary_constructor(c));
         let primary = primary.filter(|&p| p != s);
         if let Some(primary) = primary.filter(|_| sizes.iter().sum::<usize>() > params.len()) {
+            self.known(primary)?;
             let mut shared = self.u.symbol(primary).decls.clone();
             shared.retain(|&p| self.u.symbol(p).kind == Kind::TypeParam);
             params.splice(0..0, shared);

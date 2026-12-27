@@ -58,7 +58,9 @@ impl Host {
             true => host.members_by_name(c, name, false),
             false => host.non_private_terms(c, name),
         };
+        self.known_parts(tpe)?;
         let classes = self.receiver_classes(tpe, MAX_STEPS);
+        classes.iter().try_for_each(|&c| self.known(c))?;
         if let [c] = classes[..] {
             return of_class(self, c);
         }

@@ -343,6 +343,10 @@ impl Host for Typer<'_> {
         self.on_lent(lent, |t| t.mirror_children(s))
     }
 
+    fn complete_for_macro(&mut self, lent: Lent<'_>, s: SymbolId) {
+        self.on_lent(lent, |t| t.complete(s));
+    }
+
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
         let module = lent.0.module_class(call.receiver);
         let defined_here = [Some(call.receiver), module].into_iter().flatten().any(|s| self.is_of_run(s));

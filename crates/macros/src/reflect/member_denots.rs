@@ -21,6 +21,14 @@ impl Host {
     /// by; none for methods with parameters and other symbols. Refused for a type or value type
     /// that stands for no class, as `type T <: A { def g: Int }` or `val v: A & B`.
     pub fn lookup_class(&mut self, s: SymbolId) -> Fallible<Option<SymbolId>> {
+        self.known(s)?;
+        let class = self.class_looked_up(s)?;
+        class.map_or(Ok(()), |c| self.known(c))?;
+        Ok(class)
+    }
+
+    /// Finds the class `lookup_class` completes.
+    fn class_looked_up(&mut self, s: SymbolId) -> Fallible<Option<SymbolId>> {
         let kind = self.u.symbol(s).kind;
         if self.u.is_module(s) {
             return Ok(self.u.module_class(s));
@@ -55,6 +63,7 @@ impl Host {
     /// Refused where dotty keeps two matching members as alternatives: two classes, or a
     /// method with an empty clause and one without in Scala-3-only code.
     pub fn members_by_name(&mut self, c: SymbolId, name: &str, types: bool) -> Fallible<Vec<SymbolId>> {
+        self.known_overloads(c, name)?;
         let raw = self.members_named(c, &tasty::decode(name), types, &mut Collected::new());
         self.merged_members(c, raw, types)
     }
@@ -63,8 +72,24 @@ impl Host {
     /// `nonPrivateMember`), as `members_by_name` does: of `class B(g: Int) extends A(g)` the `g` of
     /// `A`, which the parameter of `B` hides.
     pub fn non_private_terms(&mut self, c: SymbolId, name: &str) -> Fallible<Vec<SymbolId>> {
+        self.known_overloads(c, name)?;
         let raw = self.non_private_named(c, &tasty::decode(name), false, &mut Collected::new());
         self.merged_members(c, raw, false)
+    }
+
+    /// Has the typer complete the terms named `name` of class `c` and its base classes if there are
+    /// several, whose types tell which of them match.
+    fn known_overloads(&mut self, c: SymbolId, name: &str) -> Fallible<()> {
+        let name = tasty::decode(name);
+        let mut found = Vec::new();
+        for base in self.u.linearization(c) {
+            found.extend(self.u.decls_named(base, &name));
+        }
+        found.retain(|&d| self.u.symbol(d).kind.is_term());
+        match found.len() {
+            0 | 1 => Ok(()),
+            _ => found.into_iter().try_for_each(|d| self.known(d)),
+        }
     }
 
     /// Lists the names of the members of kinds `of` of class `c` in the order they first occur

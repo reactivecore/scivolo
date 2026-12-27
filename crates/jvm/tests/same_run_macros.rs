@@ -2707,6 +2707,197 @@ ok
     compiles_and_prints("samerunmacro-made-params", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
 }
 
+/// A transparent macro that asks each question of `quotes.reflect` a definition answers.
+const ASKING_MACROS: &str = r#"package lib
+import scala.quoted.*
+object M {
+  transparent inline def ask[A](inline what: String): Any = ${ askImpl[A]('what) }
+  transparent inline def ints(x: Any): Any = ${ intsImpl('x) }
+  def intsImpl(x: Expr[Any])(using Quotes): Expr[Any] = x match {
+    case '{ $l: List[Int] } => '{ $l.sum }
+    case _ => '{ "no list" }
+  }
+  def askImpl[A: Type](what: Expr[String])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[A]
+    val s = tpe.typeSymbol
+    val f = s.declarations.find(_.name == "f").getOrElse(s)
+    val inherited = TypeRepr.of[AnyRef].typeSymbol.methodMembers.map(_.name).toSet
+    def names(l: List[Symbol]) = l.map(_.name).filterNot(inherited).sorted.mkString(",")
+    Expr(what.valueOrAbort match {
+      case "constructor" => tpe.memberType(s.primaryConstructor).show
+      case "constructorTree" =>
+        s.primaryConstructor.tree.asInstanceOf[DefDef].paramss.map(_.params.map(_.name)).toString
+      case "paramSymss" => s.primaryConstructor.paramSymss.map(_.map(_.name)).toString
+      case "signature" => s.primaryConstructor.signature.toString + f.signature
+      case "declarations" => names(s.declarations)
+      case "methods" => names(s.methodMembers)
+      case "fields" => names(s.fieldMembers)
+      case "types" => names(s.typeMembers)
+      case "caseFields" => s.caseFields.map(c => c.name + ":" + tpe.memberType(c).widen.show).toString
+      case "flags" => s"${s.flags.is(Flags.Final)} ${s.flags.is(Flags.Case)} ${f.flags.is(Flags.Lazy)}"
+      case "annotations" => (s.annotations ++ f.annotations).map(_.tpe.show).filterNot(_.endsWith("SourceFile")).toString
+      case "memberType" => tpe.memberType(f).widen.show
+      case "tree" => f.tree.asInstanceOf[ValDef].tpt.tpe.show
+      case "select" => tpe.select(f).widen.show
+      case "termRef" => names(f.termRef.widen.typeSymbol.declarations)
+      case "memberBases" => tpe.memberType(f).widen.baseClasses.map(_.name).toString
+      case "baseClasses" => tpe.baseClasses.map(_.name).toString
+      case "conforms" => (tpe <:< TypeRepr.of[Product]).toString
+      case "typeRef" => s.typeMember("T").typeRef.dealias.show
+      case "companion" => names(s.companionModule.moduleClass.declarations)
+      case "children" => names(s.children)
+      case "overridden" => f.allOverriddenSymbols.map(_.fullName).toList.toString
+      case "nested" => tpe.memberType(f).widen.show
+      case "structural" => (tpe <:< TypeRepr.of[{ def f: Int }]).toString
+      case "classTree" => s.tree.asInstanceOf[ClassDef].body.map(_.show).toString
+      case "overriding" =>
+        tpe.baseClasses(1).declaredMethod("f").map(_.overridingSymbol(s).fullName).toString
+    })
+  }
+}
+"#;
+
+/// Calls of `ASKING_MACROS`, each about a class nothing before it has typed.
+const ASKING_CALLS: &str = r#"object Use {
+  import lib.M.{ask, ints}
+  val constructor = ask[C01]("constructor")
+  val constructorTree = ask[C02[Int]]("constructorTree")
+  val paramSymss = ask[C03[Int]]("paramSymss")
+  val signature = ask[C04]("signature")
+  val declarations = ask[C05]("declarations")
+  val methods = ask[C06]("methods")
+  val fields = ask[C07]("fields")
+  val types = ask[C08]("types")
+  val caseFields = ask[C09]("caseFields")
+  val flags = ask[C10]("flags")
+  val annotations = ask[C11]("annotations")
+  val memberType = ask[C12]("memberType")
+  val tree = ask[C13]("tree")
+  val select = ask[C14]("select")
+  val termRef = ask[C15]("termRef")
+  val memberBases = ask[C16]("memberBases")
+  val baseClasses = ask[C17]("baseClasses")
+  val conforms = ask[C18]("conforms")
+  val typeRef = ask[C19]("typeRef")
+  val companion = ask[C20]("companion")
+  val children = ask[C21]("children")
+  val overridden = ask[C22]("overridden")
+  val nested = ask[C23]("nested")
+  val structural = ask[C24]("structural")
+  val classTree = ask[C25]("classTree")
+  val overriding = ask[C26]("overriding")
+  def matched(l: L24) = ints(l)
+  def main(args: Array[String]): Unit = {
+    val asked = List(constructor, constructorTree, paramSymss, signature, declarations, methods, fields,
+      types, caseFields, flags, annotations, memberType, tree, select, termRef, memberBases, baseClasses,
+      conforms, typeRef, companion, children, overridden, nested, structural, classTree, overriding, matched(List(1, 2)))
+    asked.foreach(println)
+  }
+}
+"#;
+
+/// The definitions `ASKING_CALLS` asks about.
+const ASKED_DEFINITIONS: &str = r#"class C01(a: Int, b: => String)(using c: In1)
+class C02[X](a: Int, b: X)
+class C03[X](a: Int, b: X)
+class C04(a: Int, b: In1) { def f(x: List[In1], y: V) = 1 }
+class C05(a: Int, val b: String) { type T = Int; def f = 1; lazy val l = 2; object O }
+class C06(a: Int) extends Base { type T = Int; override def f = 1; def g(x: String) = 2 }
+class C07(a: Int, val b: String) extends Base { type T = Int; val h = 1 }
+class C08(a: Int) extends Base { type T = Int; trait K; type U <: K }
+case class C09(a: Int, b: List[In1])
+final case class C10(a: Int) { lazy val f = 1 }
+@ann class C11 { @ann def f = 1 }
+class C12 { val f = List(1) }
+class C13 { val f = List("") }
+class C14 { def f = new In1(1) }
+class C15 { def f = new In2(1) }
+class C16 { val f: In3 = null }
+class C17 extends In1(1) { type T = Int }
+case class C18()
+class C19 { type T = List[In1] }
+trait C20
+object C20 { def x = 1; val y = "" }
+sealed trait C21
+case class C21a() extends C21
+object C21b extends C21
+class C22 extends Base { type T = Int; override def f: Int = 1 }
+class C23 { val f = lib.M.ask[C23a]("fields") }
+class C23a { val f = 1; val h = List(f) }
+class C24 { def f = 1 }
+class C25 { val f = 1; def g(x: Int) = List(x); type T = List[Int] }
+class C26 extends Mid { type T = Int; override def f = 2 }
+type L24 = List[Int]
+trait Mid extends Base { override def f: Any = "" }
+class In1(val q: Int) extends Base { def z = 1 }
+class In2(val q: Int) extends Base { def z = 1 }
+class In3(val q: Int) extends Base { def z = 1 }
+class V(val x: Int) extends AnyVal
+trait Base { type T; def f: Any = 1; def g(x: Int): Int = x }
+class ann extends scala.annotation.StaticAnnotation
+"#;
+
+/// What `ASKING_CALLS` prints.
+const ASKED_ANSWERS: &str = "\
+(a: scala.Int, b:  => scala.Predef.String)(c: In1)C01
+List(List(X), List(a, b))
+List(List(X), List(a, b))
+Signature(List(scala.Int, In1),C04)Signature(List(scala.collection.immutable.List, scala.Int),scala.Int)
+<init>,O,O$,T,a,b,f,l
+f,g,g
+a,b,h
+K,T,U
+List(a:scala.Int, b:scala.collection.immutable.List[In1])
+true true true
+List(ann, ann)
+scala.collection.immutable.List[scala.Int]
+scala.collection.immutable.List[java.lang.String]
+In1
+<init>,q,z
+List(In3, Base, Object, Matchable, Any)
+List(C17, In1, Base, Object, Matchable, Any)
+true
+scala.collection.immutable.List[In1]
+<init>,x,y
+C21a,C21b
+List(Base.f)
+java.lang.String
+true
+List(val f: scala.Int, def g(x: scala.Int): scala.collection.immutable.List[scala.Int], type T = scala.collection.immutable.List[scala.Int])
+List(C26.f)
+3
+";
+
+/// A transparent macro sees the definitions of its run that are not typed yet as dotty completes
+/// them: those later in its file, before it, and in a later file (#1416).
+#[test]
+fn transparent_macros_complete_the_definitions_they_read() {
+    let after = format!("{ASKING_CALLS}{ASKED_DEFINITIONS}");
+    let before = format!("{ASKED_DEFINITIONS}{ASKING_CALLS}");
+    prints_both_ways("samerunmacro-asked-after", ASKING_MACROS, &after, ASKED_ANSWERS);
+    prints_both_ways("samerunmacro-asked-before", ASKING_MACROS, &before, ASKED_ANSWERS);
+
+    let files = [("M.scala", ASKING_MACROS), ("Use.scala", ASKING_CALLS), ("Z.scala", ASKED_DEFINITIONS)];
+    compiles_and_prints("samerunmacro-asked-apart", &files, ASKED_ANSWERS);
+    let dir = root().join("tmp/jvm-test/samerunmacro-asked-apart-cp");
+    let run = compile_against_lib(&dir, ASKING_MACROS, &files[1..]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let Some(out) = run_use(&dir) else { return };
+    assert_eq!(out, ASKED_ANSWERS, "against the class path");
+}
+
+/// A transparent macro reading a definition whose inferred type needs that of the value the macro
+/// initializes is a cycle, as in dotty (`Recursive value a needs type`), not an answer (#1416).
+#[test]
+fn transparent_macros_reading_definitions_that_need_them_do_not_compile() {
+    let code = "object Use { val a = lib.M.ask[D](\"memberType\") }\nclass D { val f = Use.a }\n";
+    let (_, run) = compile_against("samerunmacro-asked-cycle", ASKING_MACROS, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "the cycle is accepted");
+    assert!(stderr.to_lowercase().contains("cyclic") || stderr.contains("Recursive"), "{stderr}");
+}
+
 /// A macro that passes the method `f` of `f()` where a value is expected is refused, as dotty's
 /// E100; so is `Match.copy` of another kind of tree, by name (#1307).
 #[test]

@@ -10,8 +10,8 @@ use tasty::tags::OPAQUE;
 use tasty::{Kind, NO_TYPE, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// How many aliases `dealias_keeping` follows at most.
-const DEALIAS_STEPS: u32 = 100;
+/// How many aliases `dealias_keeping` and `known_parts` follow at most.
+pub const DEALIAS_STEPS: u32 = 100;
 
 impl Host {
     pub fn show_type(&mut self, t: TypeId) -> Fallible<String> {

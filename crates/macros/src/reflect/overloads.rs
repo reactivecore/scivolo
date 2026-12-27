@@ -60,6 +60,7 @@ impl Host {
 
     /// `qual.m[targs]`, at the start of the expansion.
     pub fn selected(&mut self, qual: TNodeId, m: SymbolId, targs: &[TypeId]) -> Fallible<TNodeId> {
+        self.known(m)?;
         let sel = self.reflect().select(qual, m)?;
         let fun = match targs.is_empty() {
             true => sel,
