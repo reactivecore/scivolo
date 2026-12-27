@@ -29,6 +29,12 @@ impl Universe {
         self.dependencies.comparison_owner
     }
 
+    /// Sets whether comparisons see the right-hand sides of opaque types through the `this` of
+    /// their owner also from outside it; the previous setting.
+    pub fn set_opaques_seen_through_this(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.modes.opaques_seen_through_this, on)
+    }
+
     /// Sets how comparisons treat `Null`; the previous mode.
     pub fn set_null_mode(&mut self, mode: crate::NullMode) -> crate::NullMode {
         std::mem::replace(&mut self.modes.null_mode, mode)
@@ -146,7 +152,8 @@ impl Universe {
         if self.class_symbol(c) != owner {
             return None;
         }
-        let inside = self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
+        let inside = self.modes.opaques_seen_through_this
+            || self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
         inside.then_some(alias)
     }
 

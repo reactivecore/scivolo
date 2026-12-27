@@ -2582,6 +2582,14 @@ object Ids:
   opaque type Id = Int
   opaque type S = String
 ";
+    let both_scopes = "class TC[A]
+object O:
+  given TC[(Int, String)] = new TC[(Int, String)]
+  opaque type A = Int
+  object I:
+    opaque type B = String
+    val a = summon[TC[(O.A, B)]]
+";
     check(
         &[
             (&format!("{applied}val e: Ids.L[Int] = List(1)\n"), "Found:    List[Int]\nRequired: Ids.L[Int]"),
@@ -2596,6 +2604,7 @@ object Ids:
             of_class,
             &format!("{given}  val a = summon[TC[Id]]\n  val b = summon[Ids.Id =:= Int]\n"),
             &format!("{given}  given TC[Int] = new TC[Int]\n  val a = summon[TC[Ids.Id]]\n"),
+            both_scopes,
         ],
     );
 }
