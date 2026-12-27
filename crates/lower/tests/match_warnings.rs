@@ -524,3 +524,51 @@ fn tests_for_singleton_in_expansions_are_errors_at_the_call() {
     let at = text.find("g(\"").unwrap() as u32;
     assert_eq!(errors, [(at, "trait Singleton cannot be used in runtime type tests")]);
 }
+
+/// A class argument refined by a GADT bound is determined by the selector's type (#1339).
+#[test]
+fn arguments_bounded_by_enums() {
+    let text = "class S[E <: Enum[E]] extends java.util.ArrayList[E]
+object Det:
+  def g[E <: Enum[E]](c: java.util.Collection[E]): Int = c match
+    case e: S[E] => e.size
+    case _ => -1
+";
+    check(text, &[]);
+}
+
+/// An invariant argument bounded by a class final in the JDK is determined, not one bounded by a
+/// class final only in Scala Native's javalib.
+#[test]
+fn arguments_bounded_by_final_jdk_classes() {
+    let text = "class Final[T <: java.math.MathContext]
+class Open[T <: java.security.AccessControlException]
+object M:
+  def a(x: Any) = x.isInstanceOf[Final[java.math.MathContext]]
+  def b(x: Any) = x.isInstanceOf[Open[java.security.AccessControlException]]
+";
+    check(text, &["5:18 E092"]);
+}
+
+/// A case matching nothing warns only with a later reachable case, not where the later ones match
+/// nothing either, as `Obj(o)` of an `Exp[AnyRef]` for `Exp[A]` with `A <: Txn[A]` (#1375).
+#[test]
+fn cases_matching_nothing_without_a_reachable_one() {
+    let text = "sealed trait Exp[T]
+object UnitExp extends Exp[Unit]
+trait Txn[T <: Txn[T]]
+case class Obj(o: AnyRef) extends Txn[Obj] with Exp[AnyRef]
+case class Own(o: Int) extends Txn[Own] with Exp[Own]
+class Foo:
+  def bar[A <: Txn[A]](x: Exp[A]): Unit = x match
+    case UnitExp =>
+    case Obj(o) =>
+  def own[A <: Txn[A]](x: Exp[A]): Unit = x match
+    case UnitExp =>
+    case Own(o) =>
+  def wild[A <: Txn[A]](x: Exp[A]): Unit = x match
+    case UnitExp =>
+    case _ =>
+";
+    check(text, &["11:9 E030", "14:9 E030"]);
+}

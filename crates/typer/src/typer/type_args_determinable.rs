@@ -6,7 +6,7 @@
 //! `typeArgsDeterminable`).
 
 use super::{Typer, narrowing::ConstraintMark};
-use tasty::tags::{FINAL, TRAIT};
+use tasty::tags::TRAIT;
 use tasty::{ANY, Flags, Kind, NOTHING, NameKind, Symbol, SymbolId, Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
@@ -168,8 +168,8 @@ impl Typer<'_> {
         })
     }
 
-    /// Whether the class of `t` is final.
+    /// Whether the class of `t` is final, a JDK class as in the JDK.
     fn is_final_class(&mut self, t: TypeId) -> bool {
-        self.u.class_symbol(t).is_some_and(|c| self.u.symbol(c).flags.has(FINAL))
+        self.u.class_symbol(t).is_some_and(|c| self.u.is_class_final_as_in_jdk(c))
     }
 }
