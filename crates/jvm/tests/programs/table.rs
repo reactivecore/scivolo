@@ -1513,4 +1513,5 @@ pub const PROGRAMS: &[Program] = &[
         "typeonlymethods",
         "results of methods with only type parameters are operands and converted (#1411)",
     ),
+    program("objectvarargs", "objectvarargs", "sequences passed on to Java methods with `Object...` (#1396)"),
 ];
