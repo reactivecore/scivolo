@@ -97,6 +97,7 @@ impl Inlining<'_> {
             span,
             expansion,
             checked_code: checked.code,
+            in_checked_code: self.outermost_span.is_in_other_source(),
             searched: Vec::new(),
             while_typing,
             fixed_type,

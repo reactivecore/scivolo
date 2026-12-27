@@ -1905,6 +1905,58 @@ false [X >: scala.Nothing <: scala.Any] =>> scala.Option[X] [X >: scala.Nothing 
     compiles_and_prints("samerunmacro-translucent", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
 }
 
+/// `TypeRef.translucentSuperType` of types read from a library names the classes behind Scala's
+/// aliases, as `scala.collection.immutable.List` for `List`: dotty's output (#1356).
+#[test]
+fn translucent_super_types_of_a_library_are_the_right_hand_sides_as_dotty() {
+    let lib = r#"package lib
+import scala.quoted.*
+object Macro {
+  inline def of[T <: AnyKind]: String = ${ impl[T] }
+  def impl[T <: AnyKind: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val t = TypeRepr.of[T] match { case AppliedType(t, _) => t; case t => t }
+    val under = t.asInstanceOf[TypeRef].translucentSuperType
+    val body = under match { case TypeLambda(_, _, body) => body; case t => t }
+    val isList = body match { case AppliedType(c, _) => c.typeSymbol == TypeRepr.of[List].typeSymbol; case _ => false }
+    Expr(s"${under.show} $isList")
+  }
+}
+object Types {
+  opaque type Id = Long
+  opaque type Ids = List[Id]
+  opaque type Lam = [X] =>> List[X]
+  opaque type Table[K] <: Map[K, Id] = Map[K, Id]
+  type Alias = List[Int]
+  type Upper <: List[Int]
+}
+"#;
+    let main = "package app
+import lib.{Macro, Types}
+object Main {
+  def main(args: Array[String]): Unit = {
+    println(Macro.of[Types.Id])
+    println(Macro.of[Types.Ids])
+    println(Macro.of[Types.Lam])
+    println(Macro.of[Types.Table[String]])
+    println(Macro.of[Types.Alias])
+    println(Macro.of[Types.Upper])
+  }
+}
+";
+    let expected = "scala.Long false
+scala.collection.immutable.List[lib.Types.Id] true
+[X >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[X] true
+[K >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.Map[K, lib.Types.Id] false
+scala.collection.immutable.List[scala.Int] true
+scala.collection.immutable.List[scala.Int] true
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-translucent-library");
+    if let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) {
+        assert_eq!(out, expected);
+    }
+}
+
 /// Types written with the prefix `_root_` compare as without it: dotty's output (#1358).
 #[test]
 fn types_written_with_the_root_package_compare_as_dotty() {
@@ -2070,6 +2122,62 @@ fn expansion_positions_in_nested_checked_code_are_refused() {
     }
 }
 
+/// An error a macro reports at a quote of its own, in code of `typeChecks`, makes it `false`, and
+/// `typeCheckErrors`, which would list it with a line of the macro's source, is refused: never
+/// listed at that offset of the code (#1355).
+#[test]
+fn errors_at_a_quote_of_the_macro_are_not_listed_in_the_checked_code() {
+    let mac = r#"import scala.quoted.*
+object Helper { def target(x: Int): Int = x }
+object Macro {
+  inline def atTree: Int = ${ atTreeImpl }
+  def atTreeImpl(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val q = '{ Helper.target(1) }
+    report.error("in quote", q)
+    q
+  }
+  inline def atPos: Int = ${ atPosImpl }
+  transparent inline def transparentAtPos: Int = ${ atPosImpl }
+  def atPosImpl(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val q = '{ Helper.target(1) }
+    report.error("in quote", q.asTerm.pos)
+    q
+  }
+}
+"#;
+    let long = format!("val {} = 1; ", "a".repeat(mac.len()));
+    let methods = ["atTree", "atPos", "transparentAtPos"];
+    let program = |calls: &str| {
+        format!(
+            "import scala.compiletime.testing.*
+object Use {{
+  inline def shown(inline code: String): Unit = println(typeChecks(code))
+  inline def listed(inline code: String): Unit = println(typeCheckErrors(code).map(_.column))
+  def main(args: Array[String]): Unit = {{ {calls} }}
+}}
+"
+        )
+    };
+
+    let checks: Vec<_> = methods.iter().map(|m| format!("shown(\"{long}Macro.{m}\")")).collect();
+    let use_ = program(&checks.join("; "));
+    let sources = [("Macro.scala", mac), ("Use.scala", use_.as_str())];
+    compiles_and_prints("samerunmacro-checked-quote", &sources, "false\nfalse\nfalse\n");
+
+    for m in methods {
+        for listed in ["println(typeCheckErrors(CODE).map(_.column))", "listed(CODE)"] {
+            let use_ = program(&listed.replace("CODE", &format!("\"{long}Macro.{m}\"")));
+            let sources = [("Macro.scala", mac), ("Use.scala", use_.as_str())];
+            let (_, run) = compile_sources("samerunmacro-checked-quote-listed", &sources);
+            let stderr = String::from_utf8_lossy(&run.stderr);
+            assert!(!run.status.success(), "{m} is accepted");
+            assert!(stderr.contains("does not support typeCheckErrors of"), "{m}: {stderr}");
+        }
+    }
+}
+
 /// An error or warning at `Position.ofMacroExpansion` is shown at the point of the call, as an
 /// `Expr`'s is, one at a position the macro made at its start: dotty's columns (#1355).
 #[test]
@@ -2154,22 +2262,38 @@ java.lang.NullPointerException: null
     compiles_and_prints("samerunmacro-module-field", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
 }
 
-/// A field that a JDK class may have is refused, also in a `try` of the macro (#1357).
+/// A field that the JVM's class may have is refused, also in a `try` of the macro: of a JDK class,
+/// of a Java class of Scala's library, an object in an object, a `@static` value (#1357).
 #[test]
-fn fields_of_jdk_classes_are_refused_by_name() {
-    let mac = r#"import scala.quoted.*
-object Macro {
-  inline def run: String = ${ impl }
+fn fields_the_jvm_classes_may_have_are_refused_by_name() {
+    let cases = [
+        ("java.lang.Integer", "MAX_VALUE"),
+        ("scala.runtime.IntRef", "elem"),
+        ("scala.runtime.BoxedUnit", "UNIT"),
+        ("Holder$", "Nested"),
+        ("Static", "value"),
+    ];
+    for (i, (class, field)) in cases.into_iter().enumerate() {
+        let mac = format!(
+            r#"import scala.quoted.*
+import scala.annotation.static
+object Holder {{ object Nested }}
+class Static
+object Static {{ @static val value = 5 }}
+object Macro {{
+  inline def run: String = ${{ impl }}
   def impl(using Quotes): Expr[String] =
-    Expr(scala.util.Try(classOf[java.lang.Integer].getField("MAX_VALUE").getName).getOrElse("none"))
-}
-"#;
-    let use_ = "object Use { def main(args: Array[String]): Unit = println(Macro.run) }\n";
-    let sources = [("Macro.scala", mac), ("Use.scala", use_)];
-    let (_, run) = compile_sources("samerunmacro-jdk-field", &sources);
-    let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success(), "{stderr}");
-    assert!(stderr.contains("Class.getField of java.lang.Integer.MAX_VALUE"), "{stderr}");
+    Expr(scala.util.Try(Class.forName("{class}").getField("{field}").getName).getOrElse("none"))
+}}
+"#
+        );
+        let use_ = "object Use { def main(args: Array[String]): Unit = println(Macro.run) }\n";
+        let sources = [("Macro.scala", mac.as_str()), ("Use.scala", use_)];
+        let (_, run) = compile_sources(&format!("samerunmacro-refused-field-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{class}.{field}: {stderr}");
+        assert!(stderr.contains(&format!("Class.getField of {class}.{field}")), "{stderr}");
+    }
 }
 
 /// `Symbol.paramSymss` of a method made by `Symbol.newMethod` gives the parameters its `DefDef`

@@ -80,6 +80,7 @@ impl Macros for VmMacros<'_> {
         (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
         host.typer.completing = call.completing.clone();
         host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));
+        host.typer.in_checked_code = call.in_checked_code;
         let args = args::numbered(flat, &mut host);
         let (host, result) = self.vm.expand_macro(host, (&module, &sig), &args);
         self.finish(lent, host, result.map(|r| vec![r]))
@@ -94,6 +95,7 @@ impl Macros for VmMacros<'_> {
         let (class, ctor, args) = annotations::instantiation(lent.0, lent.1, call.annotation)?;
         let mut host = self.host(&mut lent, (call.owner, call.span), annotations);
         host.annotating = true;
+        host.typer.in_checked_code = call.span.is_in_other_source();
         let definition = host.add_tree(call.definition);
         let companion = call.companion.map_or(-1, |c| host.add_tree(c) as i32);
         let (host, result) = self.vm.expand_annotation(host, (&class, &ctor), &args, (definition, companion));

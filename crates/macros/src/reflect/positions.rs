@@ -120,7 +120,7 @@ impl Host {
     }
 
     /// Gets source file number `file` of the run or of the code of `typeChecks`.
-    fn source(&self, file: i32) -> Fallible<&SourceFile> {
+    pub fn source(&self, file: i32) -> Fallible<&SourceFile> {
         let source = match file {
             CHECKED_CODE => self.typer.checked_code.as_ref(),
             _ => self.sources.get(file as usize),
