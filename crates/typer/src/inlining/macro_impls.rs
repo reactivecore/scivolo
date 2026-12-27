@@ -83,9 +83,9 @@ impl Inlining<'_> {
             args.push(self.prepared_arg(arg)?);
         }
         args.extend((0..context).map(|_| MacroArg::Quotes));
+        let checked = self.host.checked_call();
         let expansion = self.enclosing_call.unwrap_or(self.outermost_span);
-        let expansion =
-            self.host.checked_call().filter(|_| expansion.is_in_other_source()).unwrap_or(expansion);
+        let expansion = checked.within.filter(|_| expansion.is_in_other_source()).unwrap_or(expansion);
         let while_typing = self.transparent_only;
         let fixed_type = !self.in_transparent && !self.checked && self.typer_calls.is_empty();
         Ok(MacroCall {
@@ -96,6 +96,8 @@ impl Inlining<'_> {
             owner,
             span,
             expansion,
+            checked_code: checked.code,
+            in_checked_code: self.outermost_span.is_in_other_source(),
             searched: Vec::new(),
             while_typing,
             fixed_type,

@@ -2170,6 +2170,543 @@ fn copies_of_other_trees_and_recorded_methods_run_as_in_dotty() {
     }
 }
 
+/// `TypeRef.translucentSuperType` is the right-hand side of an opaque type or alias and the upper
+/// bound of an abstract type, seen from its prefix, a type lambda for one with parameters:
+/// dotty's output (#1356).
+#[test]
+fn translucent_super_types_are_the_right_hand_sides_as_dotty() {
+    let mac = r#"import scala.quoted.*
+object Macro {
+  inline def of[T <: AnyKind]: String = ${ impl[T] }
+  def impl[T <: AnyKind: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val r = TypeRepr.of[T] match
+      case t: TypeRef => s"${t.isOpaqueAlias} ${t.translucentSuperType.show} ${t.translucentSuperType.dealias.show}"
+      case AppliedType(t: TypeRef, args) =>
+        val u = t.translucentSuperType
+        s"applied ${u.show} ${u.appliedTo(args).show}"
+      case t => "other " + t.show
+    Expr(r)
+  }
+}
+"#;
+    let use_ = r#"case class Point(x: Int, y: Int)
+opaque type Location = Point
+opaque type Bounded <: Any = Location
+opaque type Box[T] = List[T]
+opaque type Pair[A, B] <: (A, B) = (A, B)
+type AlAl = Al
+type Al = List[Int]
+type Lam[X] = Option[X]
+class Outer[A] {
+  opaque type M = List[A]
+  type Abs <: Seq[A]
+  type Alias = Map[A, M]
+}
+trait Tr { self => opaque type P = self.type }
+object Impl extends Tr
+object Use {
+  val o = new Outer[Int]
+  def main(args: Array[String]): Unit = {
+    println(Macro.of[Location])
+    println(Macro.of[Bounded])
+    println(Macro.of[Box[Int]])
+    println(Macro.of[Pair[Int, String]])
+    println(Macro.of[AlAl])
+    println(Macro.of[o.M])
+    println(Macro.of[o.Abs])
+    println(Macro.of[o.Alias])
+    println(Macro.of[Outer[String]#M])
+    println(Macro.of[Impl.P])
+    println(Macro.of[IArray[Int]])
+    println(Macro.of[Box])
+    println(Macro.of[Lam])
+  }
+}
+"#;
+    let expected = "true Point Point
+true Use$package.Location Use$package.Location
+applied [T >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[T] scala.collection.immutable.List[scala.Int]
+applied [A >: scala.Nothing <: scala.Any, B >: scala.Nothing <: scala.Any] =>> scala.Tuple2[A, B] scala.Tuple2[scala.Int, scala.Predef.String]
+false Use$package.Al scala.collection.immutable.List[scala.Int]
+true scala.collection.immutable.List[scala.Int] scala.collection.immutable.List[scala.Int]
+false scala.collection.immutable.Seq[scala.Int] scala.collection.immutable.Seq[scala.Int]
+false scala.collection.immutable.Map[scala.Int, Use.o.M] scala.collection.immutable.Map[scala.Int, Use.o.M]
+true scala.collection.immutable.List[scala.Predef.String] scala.collection.immutable.List[scala.Predef.String]
+true Impl Impl
+applied [T >: scala.Nothing <: scala.Any] =>> scala.Array[_ >: scala.Nothing <: T] scala.Array[_ >: scala.Nothing <: scala.Int]
+true [T >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[T] [T >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[T]
+false [X >: scala.Nothing <: scala.Any] =>> scala.Option[X] [X >: scala.Nothing <: scala.Any] =>> scala.Option[X]
+";
+    compiles_and_prints("samerunmacro-translucent", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
+}
+
+/// `TypeRef.translucentSuperType` of types read from a library names the classes behind Scala's
+/// aliases, as `scala.collection.immutable.List` for `List`: dotty's output (#1356).
+#[test]
+fn translucent_super_types_of_a_library_are_the_right_hand_sides_as_dotty() {
+    let lib = r#"package lib
+import scala.quoted.*
+object Macro {
+  inline def of[T <: AnyKind]: String = ${ impl[T] }
+  def impl[T <: AnyKind: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val t = TypeRepr.of[T] match { case AppliedType(t, _) => t; case t => t }
+    val under = t.asInstanceOf[TypeRef].translucentSuperType
+    val body = under match { case TypeLambda(_, _, body) => body; case t => t }
+    val isList = body match { case AppliedType(c, _) => c.typeSymbol == TypeRepr.of[List].typeSymbol; case _ => false }
+    Expr(s"${under.show} $isList")
+  }
+}
+object Types {
+  opaque type Id = Long
+  opaque type Ids = List[Id]
+  opaque type Lam = [X] =>> List[X]
+  opaque type Table[K] <: Map[K, Id] = Map[K, Id]
+  type Alias = List[Int]
+  type Upper <: List[Int]
+}
+"#;
+    let main = "package app
+import lib.{Macro, Types}
+object Main {
+  def main(args: Array[String]): Unit = {
+    println(Macro.of[Types.Id])
+    println(Macro.of[Types.Ids])
+    println(Macro.of[Types.Lam])
+    println(Macro.of[Types.Table[String]])
+    println(Macro.of[Types.Alias])
+    println(Macro.of[Types.Upper])
+  }
+}
+";
+    let expected = "scala.Long false
+scala.collection.immutable.List[lib.Types.Id] true
+[X >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[X] true
+[K >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.Map[K, lib.Types.Id] false
+scala.collection.immutable.List[scala.Int] true
+scala.collection.immutable.List[scala.Int] true
+";
+    let dir = root().join("tmp/jvm-test/samerunmacro-translucent-library");
+    if let Some(out) = run_against_lib(&dir, lib, &[("Main.scala", main)]) {
+        assert_eq!(out, expected);
+    }
+}
+
+/// Types written with the prefix `_root_` compare as without it: dotty's output (#1358).
+#[test]
+fn types_written_with_the_root_package_compare_as_dotty() {
+    let mac = r#"import scala.quoted.*
+object Macro {
+  inline def kinds[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val t = TypeRepr.of[T]
+    val checks = List(t <:< TypeRepr.of[Iterable[?]], t <:< TypeRepr.of[java.lang.Enum[?]], t =:= TypeRepr.of[String])
+    Expr(checks.mkString("", " ", " ") + Type.show[T])
+  }
+  inline def same[A, B]: String = ${ sameImpl[A, B] }
+  def sameImpl[A: Type, B: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val (a, b) = (TypeRepr.of[A], TypeRepr.of[B])
+    Expr(s"${a =:= b} ${a <:< b} ${b <:< a} ${a == b} ${a.typeSymbol == b.typeSymbol}")
+  }
+}
+"#;
+    let use_ = r#"package p {
+  class D
+  object In { class E; type A = _root_.p.D }
+}
+object Use {
+  def main(args: Array[String]): Unit = {
+    println(Macro.kinds[_root_.scala.collection.concurrent.TrieMap[String, Int]])
+    println(Macro.kinds[_root_.java.lang.String])
+    println(Macro.kinds[_root_.java.time.DayOfWeek])
+    println(Macro.kinds[_root_.p.D])
+    println(Macro.kinds[List[_root_.p.D]])
+    println(Macro.same[_root_.p.D, p.D])
+    println(Macro.same[_root_.p.D, p.In.E])
+    println(Macro.same[_root_.p.In.A, p.D])
+    println(Macro.same[_root_.java.util.Date, java.util.Date])
+    println(Macro.same[_root_.java.util.Date, _root_.java.time.Instant])
+  }
+}
+"#;
+    let expected =
+        "true false false _root_.scala.collection.concurrent.TrieMap[scala.Predef.String, scala.Int]
+false false true _root_.java.lang.String
+false true false _root_.java.time.DayOfWeek
+false false false _root_.p.D
+true false false scala.collection.immutable.List[_root_.p.D]
+true true true false true
+false false false false false
+true true true false false
+true true true false true
+false false false false false
+";
+    compiles_and_prints("samerunmacro-root-path", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
+}
+
+const EXPANSION_POSITION_MACROS: &str = r#"import scala.quoted.*
+object Macro {
+  inline def bad[T]: Int = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    report.errorAndAbort("no codec", Position.ofMacroExpansion)
+  }
+  inline def err[T](x: T): Int = ${ errImpl[T]('x) }
+  def errImpl[T: Type](x: Expr[T])(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    report.error("first", Position.ofMacroExpansion)
+    report.error("second")
+    report.error("third", x)
+    '{ 1 }
+  }
+  transparent inline def tbad[T]: Any = ${ tbadImpl[T] }
+  def tbadImpl[T: Type](using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    report.errorAndAbort("no transparent", Position.ofMacroExpansion)
+  }
+  inline def warn(x: Int): Int = ${ warnImpl('x) }
+  def warnImpl(x: Expr[Int])(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    report.warning("careful", Position.ofMacroExpansion)
+    x
+  }
+  inline def where: String = ${ whereImpl }
+  def whereImpl(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val p = Position.ofMacroExpansion
+    report.errorAndAbort(List(p.start, p.end, p.startLine, p.startColumn, p.endLine, p.endColumn, p.sourceCode,
+      p.sourceFile.path, p.sourceFile.name, p.sourceFile.content).mkString("|"), p)
+  }
+  inline def part: Int = ${ partImpl }
+  def partImpl(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val p = Position.ofMacroExpansion
+    report.errorAndAbort("part", Position(p.sourceFile, p.start + 2, p.end))
+  }
+  inline def nested: Int = bad[Int]
+}
+"#;
+
+/// The errors macros report at `Position.ofMacroExpansion` in the code of `typeCheckErrors`, in
+/// its source `tasty-reflect`, and the answers of `typeChecks`: dotty's output (#1355).
+#[test]
+fn macro_errors_at_the_expansion_are_listed_by_type_check_errors() {
+    let use_ = r#"import scala.compiletime.testing.*
+object Use {
+  inline def show(inline code: String): Unit = {
+    println(typeCheckErrors(code).map(e => (e.message, e.lineContent, e.column, e.kind)))
+    println(typeChecks(code))
+  }
+  def main(args: Array[String]): Unit = {
+    println(typeCheckErrors("Macro.bad[Int]").map(e => (e.message, e.lineContent, e.column, e.kind)))
+    println(typeChecks("Macro.bad[Int]"))
+    println(typeCheckErrors("val a = 1\n  val é = Macro.bad[Int]\n").map(e => (e.message, e.lineContent, e.column)))
+    println(typeCheckErrors("Macro.err[Int](1 + 2)").map(e => (e.message, e.column)))
+    println(typeCheckErrors("Macro.tbad[Int]").map(e => (e.message, e.column)))
+    println(typeChecks("Macro.tbad[Int]"))
+    println(typeCheckErrors("Macro.warn(3)").map(e => (e.message, e.column)))
+    println(typeChecks("Macro.warn(3)"))
+    println(typeCheckErrors("val 𝒳 = 1;\nMacro.where").map(e => (e.message, e.column)))
+    println(typeCheckErrors("Macro.part").map(e => (e.message, e.column)))
+    println(typeCheckErrors("Macro.nested").map(e => (e.message, e.column)))
+    println(typeCheckErrors("{ val x = Macro.bad[Int]; Macro.bad[String] }").map(e => (e.message, e.column)))
+    show("Macro.bad[Int]")
+    show("val x: Int = 1; Macro.nested")
+  }
+}
+"#;
+    let expected = r#"List((no codec,Macro.bad[Int],9,Typer))
+false
+List((no codec,  val é = Macro.bad[Int],19))
+List((third,15), (second,14), (first,14))
+List((no transparent,10))
+false
+List()
+true
+List((12|23|1|0|1|11|Some(Macro.where)|tasty-reflect|tasty-reflect|Some(val 𝒳 = 1;
+Macro.where),6))
+List((part,2))
+List((no codec,6))
+List((no codec,35), (no codec,19))
+List((no codec,    show("Macro.bad[Int]"),8,Typer))
+false
+List((no codec,    show("val x: Int = 1; Macro.nested"),8,Typer))
+false
+"#;
+    let sources = [("Macro.scala", EXPANSION_POSITION_MACROS), ("Use.scala", use_)];
+    compiles_and_prints("samerunmacro-expansion-pos", &sources, expected);
+}
+
+/// `Position.ofMacroExpansion` in code checked by `typeChecks` in the code of another one, whose
+/// source is not known, is refused at each depth (#1355).
+#[test]
+fn expansion_positions_in_nested_checked_code_are_refused() {
+    let twice = r#"typeChecks(\"Macro.where\")"#;
+    let thrice = r#"typeChecks(\"typeChecks(\\\"Macro.where\\\")\")"#;
+    for (i, code) in [twice, thrice].into_iter().enumerate() {
+        let use_ = format!(
+            "import scala.compiletime.testing.*\nobject Use {{\n  def main(args: Array[String]): Unit = println(typeChecks(\"{code}\"))\n}}\n"
+        );
+        let sources = [("Macro.scala", EXPANSION_POSITION_MACROS), ("Use.scala", use_.as_str())];
+        let (_, run) = compile_sources(&format!("samerunmacro-nested-checked-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{code} is accepted");
+        assert!(stderr.contains("a position outside the sources of the unit"), "{code}: {stderr}");
+    }
+}
+
+/// An error a macro reports at a quote of its own, in code of `typeChecks`, makes it `false`, and
+/// `typeCheckErrors`, which would list it with a line of the macro's source, is refused: never
+/// listed at that offset of the code (#1355).
+#[test]
+fn errors_at_a_quote_of_the_macro_are_not_listed_in_the_checked_code() {
+    let mac = r#"import scala.quoted.*
+object Helper { def target(x: Int): Int = x }
+object Macro {
+  inline def atTree: Int = ${ atTreeImpl }
+  def atTreeImpl(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val q = '{ Helper.target(1) }
+    report.error("in quote", q)
+    q
+  }
+  inline def atPos: Int = ${ atPosImpl }
+  transparent inline def transparentAtPos: Int = ${ atPosImpl }
+  def atPosImpl(using Quotes): Expr[Int] = {
+    import quotes.reflect.*
+    val q = '{ Helper.target(1) }
+    report.error("in quote", q.asTerm.pos)
+    q
+  }
+}
+"#;
+    let long = format!("val {} = 1; ", "a".repeat(mac.len()));
+    let methods = ["atTree", "atPos", "transparentAtPos"];
+    let program = |calls: &str| {
+        format!(
+            "import scala.compiletime.testing.*
+object Use {{
+  inline def shown(inline code: String): Unit = println(typeChecks(code))
+  inline def listed(inline code: String): Unit = println(typeCheckErrors(code).map(_.column))
+  def main(args: Array[String]): Unit = {{ {calls} }}
+}}
+"
+        )
+    };
+
+    let checks: Vec<_> = methods.iter().map(|m| format!("shown(\"{long}Macro.{m}\")")).collect();
+    let use_ = program(&checks.join("; "));
+    let sources = [("Macro.scala", mac), ("Use.scala", use_.as_str())];
+    compiles_and_prints("samerunmacro-checked-quote", &sources, "false\nfalse\nfalse\n");
+
+    for m in methods {
+        for listed in ["println(typeCheckErrors(CODE).map(_.column))", "listed(CODE)"] {
+            let use_ = program(&listed.replace("CODE", &format!("\"{long}Macro.{m}\"")));
+            let sources = [("Macro.scala", mac), ("Use.scala", use_.as_str())];
+            let (_, run) = compile_sources("samerunmacro-checked-quote-listed", &sources);
+            let stderr = String::from_utf8_lossy(&run.stderr);
+            assert!(!run.status.success(), "{m} is accepted");
+            assert!(stderr.contains("does not support typeCheckErrors of"), "{m}: {stderr}");
+        }
+    }
+}
+
+/// An error or warning at `Position.ofMacroExpansion` is shown at the point of the call, as an
+/// `Expr`'s is, one at a position the macro made at its start: dotty's columns (#1355).
+#[test]
+fn macro_reports_at_the_expansion_are_shown_at_its_point() {
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit = {
+    println(Macro.bad[Int])
+    println(Macro.err(args.length + 2))
+    println(Macro.warn(1 + 2))
+    println(Macro.part)
+  }
+}
+";
+    let sources = [("Macro.scala", EXPANSION_POSITION_MACROS), ("Use.scala", use_)];
+    let (_, run) = compile_sources("samerunmacro-expansion-point", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let shown = ["3:21: no codec", "4:21: first", "5:22: careful", "6:14: part"];
+    assert!(shown.iter().all(|s| stderr.contains(&format!("Use.scala:{s}"))), "{stderr}");
+}
+
+/// `Class.getField("MODULE$")` in a macro implementation gives an object of the library or of the
+/// compiled program, another field `NoSuchFieldException`: the JVM's output (#1357).
+#[test]
+fn macros_reach_objects_by_their_module_field() {
+    let mac = r#"import scala.quoted.*
+trait Named { def label: String }
+object Lib extends Named {
+  def label = "lib"
+  object Nested extends Named { def label = "nested" }
+}
+class Plain { val x = 1; var y = 2 }
+object Macro {
+  inline def run: String = ${ impl }
+  def tried(f: => Any): String =
+    try String.valueOf(f)
+    catch { case e: Throwable => e.getClass.getName + ": " + e.getMessage }
+  def impl(using Quotes): Expr[String] = {
+    val f = Class.forName("scala.Predef$").getField("MODULE$")
+    val g = Class.forName("Lib$").getField("MODULE$")
+    Expr(List(
+      f.getName,
+      tried(f.get(null) eq Predef),
+      tried(g.get("ignored") eq Lib),
+      tried(Class.forName("Lib$Nested$").getField("MODULE$").get(null).asInstanceOf[Named].label),
+      tried(f.getType),
+      tried(f.getDeclaringClass),
+      tried(f),
+      tried(f.getModifiers),
+      tried(f == Class.forName("scala.Predef$").getField("MODULE$")),
+      tried(f == g),
+      tried(Class.forName("scala.Predef$").getField("nope")),
+      tried(classOf[Plain].getField("x")),
+      tried(classOf[Plain].getField("MODULE$")),
+      tried(classOf[Named].getField("MODULE$")),
+      tried(classOf[Array[Int]].getField("length")),
+      tried(classOf[Int].getField("x")),
+      tried(Class.forName("Lib$").getField(null))
+    ).mkString("\n"))
+  }
+}
+"#;
+    let use_ = "object Use { def main(args: Array[String]): Unit = println(Macro.run) }\n";
+    let expected = "MODULE$
+true
+true
+nested
+class scala.Predef$
+class scala.Predef$
+public static final scala.Predef$ scala.Predef$.MODULE$
+25
+true
+false
+java.lang.NoSuchFieldException: nope
+java.lang.NoSuchFieldException: x
+java.lang.NoSuchFieldException: MODULE$
+java.lang.NoSuchFieldException: MODULE$
+java.lang.NoSuchFieldException: length
+java.lang.NoSuchFieldException: x
+java.lang.NullPointerException: null
+";
+    compiles_and_prints("samerunmacro-module-field", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
+}
+
+/// A field that the JVM's class may have is refused, also in a `try` of the macro: of a JDK class,
+/// of a Java class of Scala's library, an object in an object, a `@static` value (#1357).
+#[test]
+fn fields_the_jvm_classes_may_have_are_refused_by_name() {
+    let cases = [
+        ("java.lang.Integer", "MAX_VALUE"),
+        ("scala.runtime.IntRef", "elem"),
+        ("scala.runtime.BoxedUnit", "UNIT"),
+        ("Holder$", "Nested"),
+        ("Static", "value"),
+    ];
+    for (i, (class, field)) in cases.into_iter().enumerate() {
+        let mac = format!(
+            r#"import scala.quoted.*
+import scala.annotation.static
+object Holder {{ object Nested }}
+class Static
+object Static {{ @static val value = 5 }}
+object Macro {{
+  inline def run: String = ${{ impl }}
+  def impl(using Quotes): Expr[String] =
+    Expr(scala.util.Try(Class.forName("{class}").getField("{field}").getName).getOrElse("none"))
+}}
+"#
+        );
+        let use_ = "object Use { def main(args: Array[String]): Unit = println(Macro.run) }\n";
+        let sources = [("Macro.scala", mac.as_str()), ("Use.scala", use_)];
+        let (_, run) = compile_sources(&format!("samerunmacro-refused-field-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{class}.{field}: {stderr}");
+        assert!(stderr.contains(&format!("Class.getField of {class}.{field}")), "{stderr}");
+    }
+}
+
+/// `Symbol.paramSymss` of a method made by `Symbol.newMethod` gives the parameters its `DefDef`
+/// has, the same on each call: dotty's output (#1361).
+#[test]
+fn made_methods_have_the_parameters_of_their_definition() {
+    let mac = r#"import scala.quoted.*
+object Macro {
+  inline def params: String = ${ impl }
+  inline def call: Int = ${ callImpl }
+  inline def poly: String = ${ polyImpl }
+  def impl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val (int, str) = (TypeRepr.of[Int], TypeRepr.of[String])
+    def names(m: Symbol): String = m.paramSymss.map(_.map(p =>
+      s"${p.name}:${p.isType}:${p.isValDef}:${p.owner == m}:${p.flags.is(Flags.Param)}:${p.flags.is(Flags.Synthetic)}")).toString
+    def made(tpe: TypeRepr): Symbol = Symbol.newMethod(Symbol.spliceOwner, "m", tpe)
+    val poly = made(PolyType(List("A", "B"))(_ => List(TypeBounds.empty, TypeBounds.upper(str)),
+      t => MethodType(List("x"))(_ => List(t.param(0)), _ => t.param(1))))
+    val all = List(
+      made(MethodType(List("p"))(_ => List(int), _ => int)),
+      made(MethodType(List("a", "b"))(_ => List(int, str), _ => MethodType(List("c"))(_ => List(str), _ => int))),
+      made(MethodType(Nil)(_ => Nil, _ => int)),
+      made(ByNameType(int)),
+      poly,
+      made(MethodType(MethodTypeKind.Contextual)(List("p"))(_ => List(int), _ => int)))
+    val same = all.map(m => m.paramSymss == m.paramSymss)
+    val types = poly.paramSymss.flatten.map(p => if p.isType then p.name else p.termRef.widen.show)
+    Expr((all.map(names) ++ List(same.toString, types.toString)).mkString("\n"))
+  def callImpl(using q: Quotes): Expr[Int] =
+    import q.reflect.*
+    val int = TypeRepr.of[Int]
+    val m = Symbol.newMethod(Symbol.spliceOwner, "add",
+      MethodType(List("a", "b"))(_ => List(int, int), _ => MethodType(List("c"))(_ => List(int), _ => int)))
+    val before = m.paramSymss
+    val body = before.flatten.map(p => Ref(p).asExprOf[Int]).reduce((x, y) => '{ $x * 10 + $y })
+    var seen = ""
+    val d = DefDef(m, { argss =>
+      seen += argss.map(_.map(_.symbol)) == before
+      Some(body.asTerm.changeOwner(m))
+    })
+    seen += " " + (d.symbol.paramSymss == before)
+    seen += " " + (d.paramss.map(_.params.map(_.symbol)) == before)
+    val c = Ref(m).appliedToArgss(List(List(Literal(IntConstant(1)), Literal(IntConstant(2))), List(Literal(IntConstant(3)))))
+    Block(List(d, '{ println(${ Expr(seen) }) }.asTerm), c).asExprOf[Int]
+  def polyImpl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val m = Symbol.newMethod(Symbol.spliceOwner, "id",
+      PolyType(List("A"))(_ => List(TypeBounds.empty), t => MethodType(List("x"))(_ => List(t.param(0)), _ => t.param(0))))
+    val List(List(a), List(x)) = m.paramSymss: @unchecked
+    val d = DefDef(m, _ => Some(Ref(x)))
+    Block(List(d), Ref(m).appliedToType(TypeRepr.of[String]).appliedTo(Literal(StringConstant("ok")))).asExprOf[String]
+}
+"#;
+    let use_ = "object Use {
+  def main(args: Array[String]): Unit = {
+    println(Macro.params)
+    println(Macro.call)
+    println(Macro.poly)
+  }
+}
+";
+    let expected = "List(List(p:false:true:true:true:true))
+List(List(a:false:true:true:true:true, b:false:true:true:true:true), List(c:false:true:true:true:true))
+List(List())
+List()
+List(List(A:true:false:true:true:true, B:true:false:true:true:true), List(x:false:true:true:true:true))
+List(List(p:false:true:true:true:true))
+List(true, true, true, true, true, true)
+List(A, B, A)
+true true true
+123
+ok
+";
+    compiles_and_prints("samerunmacro-made-params", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
+}
+
 /// A macro that passes the method `f` of `f()` where a value is expected is refused, as dotty's
 /// E100; so is `Match.copy` of another kind of tree, by name (#1307).
 #[test]

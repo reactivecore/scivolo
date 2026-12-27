@@ -9,8 +9,8 @@ use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector, Inlining, Lent,
-    MacroCall, MacroError,
+    AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
+    Inlining, Lent, MacroCall, MacroError,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -94,11 +94,11 @@ impl Host for Typer<'_> {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
-    fn checked_call(&self) -> Option<Span> {
-        self.checked_call
+    fn checked_call(&self) -> CheckedCall {
+        self.checked_call.clone()
     }
 
-    fn set_checked_call(&mut self, call: Option<Span>) -> Option<Span> {
+    fn set_checked_call(&mut self, call: CheckedCall) -> CheckedCall {
         std::mem::replace(&mut self.checked_call, call)
     }
 

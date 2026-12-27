@@ -1,6 +1,7 @@
 //! The arguments of operations decoded from their numbers and text.
 
 use super::Fallible;
+pub use super::positions::At;
 use crate::host::Host;
 use std::marker::PhantomData;
 use tasty::{SymbolId, TypeId};
@@ -81,6 +82,13 @@ impl Decode for Num {
     type Out = i32;
     fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<i32> {
         args.next()
+    }
+}
+
+impl Decode for At {
+    type Out = At;
+    fn decode(_: &mut Host, args: &mut Args<'_>) -> Fallible<At> {
+        Ok(At { file: args.next()?, start: args.next()?, end: args.next()?, point: args.next()? })
     }
 }
 

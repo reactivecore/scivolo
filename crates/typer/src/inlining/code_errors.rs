@@ -2,8 +2,24 @@
 //! them.
 
 use super::CheckedErrors;
+use std::rc::Rc;
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, Level};
+
+/// The path of the source of the code of `typeChecks` (dotty's `SourceFile.virtual`).
+pub const CHECKED_SOURCE: &str = "tasty-reflect";
+
+/// The call of `typeChecks` whose code is typed and expanded.
+#[derive(Clone, Default, Debug)]
+pub struct CheckedCall {
+    /// The outermost inline call around it, if it is in an expansion.
+    pub within: Option<Span>,
+    /// Its code, which the spans in another source of a macro call in it are in; none if
+    /// `is_nested`, as they may be in the outer code as well.
+    pub code: Option<Rc<str>>,
+    /// Whether it is in the code of another `typeChecks`.
+    pub is_nested: bool,
+}
 
 /// What reported an error of the code of `typeChecks` (`scala.compiletime.testing.ErrorKind`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

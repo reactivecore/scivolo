@@ -30,7 +30,13 @@ impl Host {
         self.u.only_source(file).ok_or(OUTSIDE)?;
         let span = span.without_inlined_call().in_own_source();
         let number = self.sources.len() as u32 + file.0;
-        Ok((vec![number as i32, span.start() as i32, span.end() as i32], None))
+        Ok((vec![number as i32, span.start() as i32, span.end() as i32, span.point() as i32], None))
+    }
+
+    /// Determines whether `t` has a position in a library's source, as `quote_pos` gives it.
+    pub fn is_of_library(&self, t: TNodeId) -> bool {
+        self.tpd.span(t).without_inlined_call().is_in_other_source()
+            && (self.made.at_holes.contains_key(&t) || self.quote_file(t).is_some())
     }
 
     /// Notes quote `root`'s file for `filled`, its copy with its holes filled, and for the

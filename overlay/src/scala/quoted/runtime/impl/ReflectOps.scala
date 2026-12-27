@@ -25,8 +25,8 @@ object ReflectOps {
 
   /** The position operation `op` answers, if it answers one. */
   def optPosition(op: String, args: Int*): Option[PositionImpl] = results(op, args*) match {
-    case List(file, start, end) => Some(new PositionImpl(file, start, end))
-    case _                      => None
+    case List(file, start, end, point) => Some(new PositionImpl(file, start, end, point))
+    case _                             => None
   }
 
   /** The flags of symbol `sym`. */
@@ -157,8 +157,8 @@ final class SymbolImpl(val id: Int) {
     }
 }
 
-/** Offsets `start` until `end` of source file number `file`. */
-final class PositionImpl(val file: Int, val start: Int, val end: Int) {
+/** Offsets `start` until `end` of source file number `file`, a report shown at `point`. */
+final class PositionImpl(val file: Int, val start: Int, val end: Int, val point: Int) {
   private lazy val lines: (List[Int], String) = {
     val n = ReflectOps.run("position", Array(file, start, end), null)
     (List.tabulate(n)(QuoteHost.result), QuoteHost.resultText())

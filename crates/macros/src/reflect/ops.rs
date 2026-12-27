@@ -2,7 +2,7 @@
 //! runs each and its result.
 
 use super::decode::{
-    Args, Bits, Compared, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
+    Args, At, Bits, Compared, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
 };
 use super::encode::Encode;
 use super::package_values::Seen;
@@ -42,9 +42,9 @@ macro_rules! ops {
 ops! {
     // reports
     "error" => error(at: OptTree, message: Name) -> ();
-    "errorAt" => error_at(file: Num, start: Num, end: Num, message: Name) -> Fallible<()>;
+    "errorAt" => error_at(at: At, message: Name) -> Fallible<()>;
     "warning" => warning(at: OptTree, message: Name) -> ();
-    "warningAt" => warning_at(file: Num, start: Num, end: Num, message: Name) -> Fallible<()>;
+    "warningAt" => warning_at(at: At, message: Name) -> Fallible<()>;
     // type members
     "typeMembers" => type_members(s: Sym) -> Fallible<Vec<SymbolId>>;
     "fieldMembers" => field_members(s: Sym, name: Name) -> Fallible<Vec<Seen>>;
@@ -134,6 +134,7 @@ ops! {
     "typeName" => type_name(t: Ty) -> Fallible<String>;
     "appliedTo" => applied_to(tycon: Ty, targs: Rest<Ty>) -> Fallible<TypeId>;
     "dealias" => dealias(t: Ty) -> TypeId;
+    "translucentSuperType" => translucent_super_type(t: Ty) -> Fallible<TypeId>;
     "simplified" => simplified(t: Ty) -> Fallible<TypeId>;
     "byName" => by_name(t: Ty) -> TypeId;
     "isSingleton" => is_singleton(t: Ty) -> bool;

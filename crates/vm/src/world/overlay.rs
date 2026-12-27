@@ -30,8 +30,12 @@ pub fn is_helper(name: &str) -> bool {
 }
 
 /// The JDK classes javalib lacks that the overlay defines.
-const JDK_CLASSES: [&str; 3] =
-    ["java.lang.reflect.Method", "java.security.SecureRandom", "java.security.SecureRandom$"];
+const JDK_CLASSES: [&str; 4] = [
+    "java.lang.reflect.Field",
+    "java.lang.reflect.Method",
+    "java.security.SecureRandom",
+    "java.security.SecureRandom$",
+];
 
 /// Determines whether top-level `name` is of dotty's compiler: a class of that name on the class
 /// path is used in place of the overlay's helper.

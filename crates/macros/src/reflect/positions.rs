@@ -1,5 +1,5 @@
-//! The positions of `quotes.reflect`: a position is the number of its source file and its two
-//! offsets in that file.
+//! The positions of `quotes.reflect`: a position is the number of its source file and its start,
+//! end and point in that file.
 
 use super::{Answer, Fallible, Refusal, unsupported};
 use crate::host::Host;
@@ -7,9 +7,40 @@ use syntax::ast::Span;
 use syntax::source::{Offset, SourceFile, Sources};
 use typer::tpd::{TNodeId, Tree as T};
 
+/// The number of the source file of the code of `typeChecks`, past those of all others.
+const CHECKED_CODE: i32 = i32::MAX;
+
+/// A position as a macro gives it: the number of its source file and offsets in UTF-16 units.
+#[derive(Clone, Copy)]
+pub struct At {
+    pub file: i32,
+    pub start: i32,
+    pub end: i32,
+    pub point: i32,
+}
+
+impl At {
+    /// Makes the span of these offsets converted by `offset`; refuses offsets out of order.
+    pub fn span(self, offset: impl Fn(u32) -> Offset) -> Fallible<Span> {
+        match [self.start, self.end, self.point].map(u32::try_from) {
+            [Ok(start), Ok(end), Ok(point)] if start <= end => {
+                Ok(Span::new(offset(start), offset(end), offset(point)))
+            }
+            _ => unsupported("a position with offsets out of order"),
+        }
+    }
+}
+
 impl Host {
+    /// Answers `Position.ofMacroExpansion`, in the code of `typeChecks` for a call in it.
     pub fn expansion_pos(&self) -> Answer {
-        self.located(self.expansion)
+        match &self.typer.checked_code {
+            Some(code) if self.expansion.is_in_other_source() => {
+                let span = self.expansion.in_own_source().without_inlined_call();
+                Ok((at_numbers(CHECKED_CODE, (code, 0), span), None))
+            }
+            _ => self.located(self.expansion),
+        }
     }
 
     pub fn pos(&self, t: TNodeId) -> Answer {
@@ -51,7 +82,7 @@ impl Host {
         if start < 0 || end < start {
             return unsupported("a position with offsets out of order");
         }
-        if file as usize >= self.sources.len() {
+        if self.source(file).is_err() {
             return self.quote_position(file, start as u32, end as u32);
         }
         let f = self.source(file)?;
@@ -88,8 +119,13 @@ impl Host {
         Sources::new(&self.sources).map_or(0, |sources| sources.index(at.start()))
     }
 
-    fn source(&self, file: i32) -> Fallible<&SourceFile> {
-        self.sources.get(file as usize).ok_or(Refusal::gap("a position in no source file"))
+    /// Gets source file number `file` of the run or of the code of `typeChecks`.
+    pub fn source(&self, file: i32) -> Fallible<&SourceFile> {
+        let source = match file {
+            CHECKED_CODE => self.typer.checked_code.as_ref(),
+            _ => self.sources.get(file as usize),
+        };
+        source.ok_or(Refusal::gap("a position in no source file"))
     }
 
     /// `span` as the number of its source file and its offsets in that file, in UTF-16 units.
@@ -101,19 +137,32 @@ impl Host {
         let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
         let i = sources.index(span.start());
         let (base, f) = sources.files()[i];
-        Ok((vec![i as i32, utf16(f, span.start() - base), utf16(f, span.end() - base)], None))
+        Ok((at_numbers(i as i32, (f, base), span), None))
     }
 
-    /// The span of offsets `start` until `end`, in UTF-16 units, of source file number `file`.
-    pub fn span_of(&self, (file, start, end): (i32, i32, i32)) -> Fallible<Span> {
-        let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
-        let &(base, f) = sources.files().get(file as usize).ok_or("a position in no source file")?;
-        if start < 0 || end < start {
-            return unsupported("a position with offsets out of order");
+    /// Makes the span of `at`; one in the code of `typeChecks` or a library source, whose
+    /// offsets it keeps, in another source.
+    pub fn span_of(&self, at: At) -> Fallible<Span> {
+        if at.file == CHECKED_CODE {
+            let f = self.source(at.file)?;
+            return Ok(at.span(|units| f.advance_utf16(0, units as usize))?.in_other_source());
         }
-        let byte = |units: i32| base + f.advance_utf16(0, units as usize);
-        Ok(Span::new(byte(start), byte(end), byte(start)))
+        let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
+        match sources.files().get(at.file as usize) {
+            Some(&(base, f)) => at.span(|units| base + f.advance_utf16(0, units as usize)),
+            None => {
+                self.library_source(at.file)?;
+                Ok(at.span(|units| units)?.in_other_source())
+            }
+        }
     }
+}
+
+/// The numbers of `span` in source `f` at offset `base`: number `file` and the start, the end and
+/// the point.
+fn at_numbers(file: i32, (f, base): (&SourceFile, Offset), span: Span) -> Vec<i32> {
+    let units = |offset: Offset| utf16(f, offset - base);
+    vec![file, units(span.start()), units(span.end()), units(span.point())]
 }
 
 /// The UTF-16 units of `f` before byte offset `offset`.

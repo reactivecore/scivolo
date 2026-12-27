@@ -19,6 +19,7 @@ impl Universe {
         }
         let s = match *self.types.get(t) {
             Type::TypeRef(p, n) => self.resolve(p, n, true)?,
+            Type::TermRef(p, n) if self.is_root_path(p, n) => self.root(),
             Type::TermRef(p, n) => self.resolve(p, n, false)?,
             _ => return None,
         };

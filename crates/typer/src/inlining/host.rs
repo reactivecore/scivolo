@@ -4,7 +4,8 @@
 use super::local_implicits::Scope;
 use super::unsupported::SECOND_ERROR;
 use super::{
-    AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Question, Reports, Unsupported,
+    AnnotationCall, Answer, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Question, Reports,
+    Unsupported,
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
@@ -43,15 +44,13 @@ pub trait Host {
     fn completing(&self) -> Vec<SymbolId> {
         Vec::new()
     }
-    /// The outermost inline call around the `typeChecks` code the typer is typing, if it is
-    /// typing such code in an expansion.
-    fn checked_call(&self) -> Option<Span> {
-        None
+    /// Gets the call of `typeChecks` whose code is typed or expanded, empty for none.
+    fn checked_call(&self) -> CheckedCall {
+        CheckedCall::default()
     }
-    /// Sets `checked_call` to `call` for the `typeChecks` code typed next, and returns the one
-    /// before.
-    fn set_checked_call(&mut self, _call: Option<Span>) -> Option<Span> {
-        None
+    /// Sets `checked_call` to `call` and returns the one before.
+    fn set_checked_call(&mut self, call: CheckedCall) -> CheckedCall {
+        call
     }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;

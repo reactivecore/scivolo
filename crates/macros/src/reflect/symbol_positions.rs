@@ -74,6 +74,6 @@ impl Host {
         }
         self.made.symbol_files.insert(file);
         let number = self.sources.len() as u32 + file.0;
-        Ok((vec![number as i32, point, point], None))
+        Ok((vec![number as i32, point, point, point], None))
     }
 }

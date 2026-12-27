@@ -49,6 +49,7 @@ mod symbol_positions;
 mod symbols;
 mod term_type_refs;
 mod terms;
+mod translucent;
 mod tree_kinds;
 mod tree_parts;
 mod trees;

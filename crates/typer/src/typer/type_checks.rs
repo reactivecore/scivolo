@@ -7,7 +7,7 @@ use super::did_you_mean::{JDK_ROOTS, close};
 use super::implicits::OUTSIDE_BOUNDS;
 use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::inlining::{CheckedErrors, ErrorKind, code_errors};
+use crate::inlining::{CHECKED_SOURCE, CheckedErrors, ErrorKind, code_errors};
 use crate::tpd::{MatchKind, TNodeId, Tpd, Tree as T};
 use names::nme;
 use rustc_hash::FxHashMap;
@@ -32,7 +32,7 @@ impl Typer<'_> {
     /// arguments cannot be within their bounds, as `new Sink[Int, String](1).zip(that)` for
     /// `def zip[A <: Int, B >: String <: A]`, is an error that is not listed (`PostTyper`'s E057).
     pub fn typed_code_in(&mut self, code: &str, ctx: Ctx) -> Result<TNodeId, CheckedErrors> {
-        let source = SourceFile::new("tasty-reflect", code);
+        let source = SourceFile::new(CHECKED_SOURCE, code);
         let mut p = Parser::new(&source, self.names, Config::default());
         p.ast = std::mem::take(&mut *self.ast);
         p.fresh = std::mem::take(&mut *self.fresh);
@@ -90,7 +90,9 @@ impl Typer<'_> {
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();
         let listed = match first_refusal {
-            None if !summons => code_errors(&self.diags.items[mark..], ErrorKind::Typer, self.checked_call),
+            None if !summons => {
+                code_errors(&self.diags.items[mark..], ErrorKind::Typer, self.checked_call.within)
+            }
             _ => None,
         };
         self.late.expansions.truncate(expansion_mark);
