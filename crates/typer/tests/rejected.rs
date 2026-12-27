@@ -7240,6 +7240,8 @@ fn opaque_types_of_values_of_this_type_are_seen_in_their_class_only() {
         (in_class("def b: Int = o.v"), "K.this.o.T"),
         (in_class("def b(k: K, x: k.type & K): Int = x.v"), "x.T"),
         (format!("{class}class L extends K {{ def b: Int = p.v }}\n"), "L.this.p.T"),
+        (in_class("type O = o.type; val q: O = o; def b: Int = q.v"), "K.this.q.T"),
+        (in_class("def b(x: this.type | o.type): Int = x.v"), "x.T"),
         (format!("{class}def b(k: K): Int = k.p.v\n"), "k.p.T"),
     ];
     let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();

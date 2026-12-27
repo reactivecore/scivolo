@@ -134,8 +134,9 @@ fn static_form(u: &mut Universe, t: TypeId) -> TypeId {
     }
 }
 
-/// The classes of `tpe`, through the upper bounds of abstract types, type variables,
-/// intersections and singletons, as the self type of `this` in `K & this.type`; `None` if a part of `tpe` has none.
+/// The classes of `tpe`, through the upper bounds of abstract types, type variables, intersections
+/// and singletons, as the self type of `this` in `K & this.type`; `None` if a part of `tpe` has
+/// none.
 fn bound_classes(ty: &mut TypeOps<'_>, tpe: TypeId, steps: u32) -> Option<Vec<SymbolId>> {
     let tpe = ty.zonk(tpe);
     if let Some(c) = ty.u.class_symbol(tpe) {

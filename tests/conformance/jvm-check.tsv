@@ -472,6 +472,7 @@ jvm/tastylib	skipped		not only Scala sources of one run (its own Java, class or 
 jvm/tastysamsuper	scalac failed		compiles against its lib
 jvm/tastysuper	scalac failed		compiles against its lib
 jvm/tastywildcards	scalac failed		compiles against its lib
+jvm/thisaliasvalues	same		
 jvm/thiscallsearch	same		
 jvm/thisintersectionvalues	same		
 jvm/thissingletontests	same		

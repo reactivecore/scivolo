@@ -8,10 +8,6 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::OPAQUE;
 use crate::types::{Type, TypeId};
 
-/// How many values of singleton types and intersections `Universe::is_this_behind` follows to a
-/// `this`.
-const MAX_THIS_VALUES: usize = 16;
-
 /// What comparisons see opaque types from.
 #[derive(Clone, Copy)]
 pub struct OpaqueView {
@@ -162,7 +158,7 @@ impl Universe {
     }
 
     /// The right-hand side of opaque type `s`, defined outside TASTy, if a reference through
-    /// `prefix` sees it: through the `this` of its owner or a value of that type (`self.T` for
+    /// `prefix` sees it: through the `this` of its owner or a path to it (`self.T` for
     /// `val self: this.type` or `K & this.type`), through any prefix once elided.
     pub fn visible_opaque_alias(&mut self, s: SymbolId, prefix: Option<TypeId>) -> Option<TypeId> {
         if !self.symbol(s).flags.has(OPAQUE) {
@@ -173,32 +169,12 @@ impl Universe {
             return Some(alias);
         }
         let owner = self.symbol(s).owner?;
-        if !self.is_this_behind(prefix?, owner, MAX_THIS_VALUES) {
+        if !self.is_this_behind(prefix?, owner) {
             return None;
         }
         let inside = self.modes.opaques_seen_through_this
             || self.read_comparison_owner().is_none_or(|o| self.encloses(Some(owner), o));
         inside.then_some(alias)
-    }
-
-    /// Determines whether path `t` is the `this` of class `owner` or has it as its type or as a
-    /// part of the intersection its type is (`p.T` for `val p: C & this.type`), also through other
-    /// values, `steps` at most.
-    fn is_this_behind(&mut self, t: TypeId, owner: SymbolId, steps: usize) -> bool {
-        let Some(steps) = steps.checked_sub(1) else { return false };
-        if let Some(class) = self.this_of(t) {
-            return self.class_symbol(class) == Some(owner);
-        }
-        let term = match *self.ty(t) {
-            Type::And(a, b) => {
-                return self.is_this_behind(a, owner, steps) || self.is_this_behind(b, owner, steps);
-            }
-            Type::TermRef(..) | Type::Skolem(..) => true,
-            Type::Sym(_, s) => self.symbol(s).kind.is_term(),
-            _ => false,
-        };
-        let widened = term.then(|| self.widen_once(t)).flatten();
-        widened.is_some_and(|w| self.is_this_behind(w, owner, steps))
     }
 
     /// Determines the alias that type reference `t` stands for in a quote (dotty's
