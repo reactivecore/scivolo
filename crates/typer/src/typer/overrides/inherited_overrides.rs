@@ -18,10 +18,8 @@ impl OverrideChecks {
     /// whose overriding member overrides a final member, inherits in conflict, overrides by
     /// accident, is of another kind, as a `def` implementing a `val`, or has an incompatible type,
     /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`; whether
-    /// it noted one. Else warns at the class of the first other pair, by the overriding member's
-    /// owner in the linearization and its place among the owner's declarations, whose overridden
-    /// member has `@deprecatedOverriding`; later ones at the same place are hidden, as by dotty's
-    /// reporter.
+    /// it noted one. Else warns at the class of the first other pair whose overridden member has
+    /// `@deprecatedOverriding`; later ones at the same place are hidden, as by dotty's reporter.
     pub fn inherited_overrides(&self, t: &mut Typer<'_>) -> bool {
         let (mut reported, mut matching) = (false, Vec::new());
         for (d, m) in self.inherited_pairs(t) {
@@ -33,14 +31,6 @@ impl OverrideChecks {
             }
         }
         if !reported {
-            let lin = t.u.linearization(self.cls);
-            let place = |t: &Typer<'_>, d: SymbolId| {
-                let owner = t.u.symbol(d).owner;
-                let base = lin.iter().position(|&b| Some(b) == owner);
-                let decl = owner.and_then(|o| t.u.symbol(o).decls.iter().position(|&s| s == d));
-                (base, decl)
-            };
-            matching.sort_by_key(|&(d, _)| place(t, d));
             for (d, m) in matching {
                 if self.check_deprecated_overriding(t, d, m) {
                     break;

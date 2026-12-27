@@ -6,13 +6,13 @@
 use super::super::Typer;
 use super::OverrideChecks;
 use super::inherited_conflicts::is_synthesized_case_member;
+use super::pair_candidates::PairCandidates;
 use super::result_types::is_checked_term;
 use names::nme;
-use rustc_hash::FxHashMap;
-use std::collections::HashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::flags as f;
 use tasty::tags::{ABSTRACT, OVERRIDE};
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Symbol, SymbolId, Type, TypeId};
 
 /// The parents of a class: their types as written and their classes.
 pub struct Parents {
@@ -40,45 +40,47 @@ impl OverrideChecks {
     /// The pairs of inherited members, the overriding one first, that the class's own members and
     /// its parents do not already check (dotty's `OverridingPairs.Cursor` without own members),
     /// as `foo` of `trait B[X] extends A[X]` over `foo` of `A` in `object C extends B[Int]`, which
-    /// match in `C` but not in `B`. Names the class declares are left to its own members' checks.
+    /// match in `C` but not in `B`; in the order of the overriding members (`PairCandidates`).
+    /// Names the class declares are left to its own members' checks.
     pub fn inherited_pairs(&self, t: &mut Typer<'_>) -> Vec<(SymbolId, SymbolId)> {
         let mut parents = Parents::of(t, self.cls);
 
         let own = term_names(t, self.cls);
-        let names_of: Vec<HashSet<String>> = self.bases.iter().map(|&b| term_names(t, b)).collect();
-        let mut names = Vec::new();
-        for (i, a) in names_of.iter().enumerate() {
-            for b in &names_of[i + 1..] {
-                let shared = a.intersection(b).filter(|&n| !own.contains(n));
-                names.extend(shared.filter(|&n| !names.contains(n)).cloned().collect::<Vec<_>>());
-            }
-        }
+        let checked = |t: &Typer<'_>, d| {
+            let member = t.u.symbol(d);
+            is_visible_term(member) && is_checked_term(t, d) && !own.contains(&member.name)
+        };
+        let candidates = PairCandidates::collect(t, &self.bases, |s| &s.name, checked);
 
         let mut pairs = Vec::new();
-        for name in names {
-            let entries = self.pair_entries(t, &name);
-            let first_owner = entries.first().and_then(|&d| t.u.symbol(d).owner);
-            if first_owner.is_some_and(|o| is_synthesized_case_member(t.u, self.cls, o, &name)) {
+        let mut visited = FxHashSet::default();
+        for candidate in candidates.iter() {
+            let d = candidate.member;
+            if visited.contains(&d) {
                 continue;
             }
-            let mut visited = HashSet::new();
-            for (k, &d) in entries.iter().enumerate() {
-                if visited.contains(&d) {
+            if candidate.first && self.is_synthesized(t, d) {
+                visited.extend(candidates.later(candidate));
+                continue;
+            }
+            for m in candidates.later(candidate) {
+                let (od, om) = (t.u.symbol(d).owner, t.u.symbol(m).owner);
+                if od == om || !t.matches_loosely(self.site, d, m) {
                     continue;
                 }
-                for &m in &entries[k + 1..] {
-                    let (od, om) = (t.u.symbol(d).owner, t.u.symbol(m).owner);
-                    if od == om || !t.matches_loosely(self.site, d, m) {
-                        continue;
-                    }
-                    visited.insert(m);
-                    if !self.handled_by_parent(t, &mut parents, d, m) {
-                        pairs.push((d, m));
-                    }
+                visited.insert(m);
+                if !self.handled_by_parent(t, &mut parents, d, m) {
+                    pairs.push((d, m));
                 }
             }
         }
         pairs
+    }
+
+    /// Whether the class gets a synthetic member overriding inherited member `d`.
+    fn is_synthesized(&self, t: &Typer<'_>, d: SymbolId) -> bool {
+        let member = t.u.symbol(d);
+        member.owner.is_some_and(|o| is_synthesized_case_member(t.u, self.cls, o, &member.name))
     }
 
     /// Whether a parent deriving from the owners of `d` and `m` as the class does already checks
@@ -140,26 +142,6 @@ impl OverrideChecks {
         parents.sub.insert(bc, found.clone());
         found
     }
-
-    /// The checked terms named `name` of the base classes, overriding candidates first: the
-    /// concrete ones, then the abstract ones, each from the nearest base class on.
-    fn pair_entries(&self, t: &mut Typer<'_>, name: &str) -> Vec<SymbolId> {
-        let mut found = Vec::new();
-        for &b in &self.bases {
-            let decls = t.u.symbol(b).decls.clone();
-            for d in decls.into_iter().rev() {
-                let s = t.u.symbol(d);
-                if s.name == name && !s.is_private() && is_checked_term(t, d) {
-                    t.complete(d);
-                    found.push(d);
-                }
-            }
-        }
-        let (mut concrete, deferred): (Vec<SymbolId>, Vec<SymbolId>) =
-            found.into_iter().partition(|&d| t.is_concrete(d));
-        concrete.extend(deferred);
-        concrete
-    }
 }
 
 /// Whether member `s` is `abstract override`.
@@ -170,8 +152,12 @@ fn abs_override(t: &Typer<'_>, s: SymbolId) -> bool {
 }
 
 /// The names of the non-private term members class `c` declares, its local dummy aside.
-fn term_names(t: &Typer<'_>, c: SymbolId) -> HashSet<String> {
+fn term_names(t: &Typer<'_>, c: SymbolId) -> FxHashSet<String> {
     let decls = t.u.symbol(c).decls.iter().map(|&d| t.u.symbol(d));
-    let members = decls.filter(|s| !s.is_private() && s.is_term_member());
-    members.filter(|s| !s.name.starts_with(nme::LOCAL_DUMMY_PREFIX)).map(|s| s.name.clone()).collect()
+    decls.filter(|s| is_visible_term(s)).map(|s| s.name.clone()).collect()
+}
+
+/// Whether `s` is a non-private term member of a class, not its local dummy.
+fn is_visible_term(s: &Symbol) -> bool {
+    !s.is_private() && s.is_term_member() && !s.name.starts_with(nme::LOCAL_DUMMY_PREFIX)
 }

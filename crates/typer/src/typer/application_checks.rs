@@ -28,10 +28,10 @@ pub struct Application<'a> {
 
 impl Typer<'_> {
     /// Reports `app` if it applies an abstract higher-kinded type to a wildcard (E043) or an
-    /// argument is outside its bounds (E057), each error followed by `suffix`. Inside a case this
-    /// typer did not type if `untyped`: then arguments or bounds with abstract types are not
-    /// checked (dotty's `checkAppliedType`).
-    pub fn check_application(&mut self, app: &Application, untyped: bool, suffix: &str) {
+    /// argument is outside its bounds (E057), each error naming the inferred type `inferred` it is
+    /// a part of, if any. Inside a case this typer did not type if `untyped`: then arguments or
+    /// bounds with abstract types are not checked (dotty's `checkAppliedType`).
+    pub fn check_application(&mut self, app: &Application, untyped: bool, inferred: Option<TypeId>) {
         let &Application { tpe, tycon, args: arg_types, arg_spans, span, recs } = app;
         if matches!(self.u.ty(tpe), Type::Error | Type::And(..) | Type::Or(..))
             || arg_types.iter().any(|&a| matches!(self.u.ty(a), Type::Error | Type::ByName(_)))
@@ -43,7 +43,7 @@ impl Typer<'_> {
                 self.u.sym_of(tycon).is_some_and(|s| self.u.symbol(s).flags.has(tasty::tags::OPAQUE));
             let lambda = Some(self.u.dealias(tycon)).filter(|&d| !opaque && self.u.lambda(d).is_some());
             let mut msg = errors::unreducible_application(&self.u.show_user(lambda.unwrap_or(tycon)));
-            msg.text.push_str(suffix);
+            msg.text.push_str(&self.place_in_inferred(tpe, inferred));
             self.error_at(span, msg);
             return;
         }
@@ -65,6 +65,10 @@ impl Typer<'_> {
             let hi = pure_free.unwrap_or(hi);
             let lower = self.types().frozen_conforms(lo, arg_hi);
             self.u.set_checks_bounds_or_self_type(outer);
+            if upper && lower {
+                continue;
+            }
+
             let shown = self.u.show_user(arg);
             let violated = [(!upper).then_some(("upper", hi)), (!lower).then_some(("lower", lo))];
             let message = match arg_lo != arg_hi {
@@ -73,7 +77,7 @@ impl Typer<'_> {
             };
             for (which, bound) in violated.into_iter().flatten() {
                 let mut msg = message(&shown, which, &self.u.show_user(bound));
-                msg.text.push_str(suffix);
+                msg.text.push_str(&self.place_in_inferred(tpe, inferred));
                 self.error_at(at, msg);
             }
         }
