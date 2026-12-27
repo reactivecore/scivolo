@@ -77,6 +77,16 @@ def bounds[X](t: Ty[X], i: Item[X]): List[String] = t match {
     givens.map(_.s) ++ List(result.s, size.s, i.ext)
 }
 
+/** Of two conversions with a `plus`, the one whose `plus` takes the `X` known to be `Int`. */
+class Adds
+object Adds {
+  implicit def ints(a: Adds): AddsInt = AddsInt()
+  implicit def strings(a: Adds): AddsString = AddsString()
+}
+class AddsInt { def plus(i: Int): String = "plus int" }
+class AddsString { def plus(s: String): String = "plus string" }
+def ambiguous[X](t: Ty[X], x: X): String = t match { case TInt => Adds().plus(x) }
+
 /** Givens of a companion inside the method do not know the bounds around the body. */
 def inBody[In, L, M >: L <: In](l: L): String = {
   class Local[+A](val s: String)
@@ -94,6 +104,7 @@ object typescopegivens {
     println(ofBlock(TInt))
     nested(TInt, Box[Int]("b"))(using Ord("int")).foreach(println)
     println(bounds(TInt, Item[Int]("i")))
+    println(ambiguous(TInt, 1))
     println(inBody[Any, Int, Int](1))
   }
 }

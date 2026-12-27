@@ -1524,4 +1524,14 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasslambdaowner",
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
+    program(
+        "etaresultimplicits",
+        "etaresultimplicits",
+        "implicits of partial applications searched with the expected function result (#1350)",
+    ),
+    program(
+        "deepenedviews",
+        "deepenedviews",
+        "ambiguous conversions told apart by what is selected or expected of their member (#1348)",
+    ),
 ];

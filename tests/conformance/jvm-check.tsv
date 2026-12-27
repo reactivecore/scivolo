@@ -85,6 +85,7 @@ jvm/ctorlocalclasses	same
 jvm/cyclicbounds	same		
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
+jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
 jvm/deprecatednames	same		
@@ -99,6 +100,7 @@ jvm/erasedconstantscrutinees	differ	Erasedconstantscrutinees$.class	case 2: dott
 jvm/erasedcontexts	same		
 jvm/erroneousfunargs	same		
 jvm/etaqualifiers	same		
+jvm/etaresultimplicits	same		
 jvm/explicitnulls	same		
 jvm/exportedopaqueextensions	same		
 jvm/extbesidenullary	same		
@@ -148,6 +150,7 @@ jvm/inapplicableextensions	same
 jvm/infixuntupling	same		
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
+jvm/inheritedtypemembers	scalac failed		compiles against its lib
 jvm/inlineaccessortypes	same		
 jvm/inlinearggivens	scalac failed		dotty refuses, suspected dotty bug, upstream bug 66 (case 3), #862
 jvm/inlinedidentifiers	differ	inlinedidentifiers$package$.class	upstream bug 102 (case 3), #913
@@ -331,6 +334,7 @@ jvm/patterntypecases	same
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
 jvm/polyinlineaccessors	same		
+jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/prefixvalueclass	same		

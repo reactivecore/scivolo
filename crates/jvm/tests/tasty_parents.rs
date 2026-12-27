@@ -61,6 +61,16 @@ fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
 }
 
 #[test]
+fn inherited_type_members_of_lambda_parameters_read_from_tasty_are_avoided() {
+    runs_against_tasty("inheritedtypemembers", "inheritedtypemembers");
+}
+
+#[test]
+fn type_parameters_of_partially_applied_extensions_read_from_tasty_are_instantiated() {
+    runs_against_tasty("polyresults", "polyresults");
+}
+
+#[test]
 fn macros_naming_jdk_classes_javalib_lacks_run() {
     runs_against_tasty("jdkmacros", "Main");
 }
