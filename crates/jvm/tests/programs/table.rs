@@ -995,6 +995,7 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasshashes",
         "hash codes and equality of case classes with value class and primitive fields",
     ),
+    program("thisintersectionvalues", "Main", "members of values of a type `K & this.type` in `K` (#1405)"),
     program("opaqueunions", "Main", "unions of opaque types of a value class and of its underlying type"),
     program("hkwildcardpatterns", "Main", "wildcard arguments of higher-kinded parameters bounded by others"),
     program("viewoverloadaccess", "Main", "the accessible overloads of a member an implicit view gives"),

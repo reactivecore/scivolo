@@ -7206,6 +7206,23 @@ fn structural_value_class_results_that_may_hold_their_box_are_refused() {
     check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
 }
 
+/// An opaque type is seen through a value of a type `K & this.type` in its class `K`, not through
+/// another instance, from a subclass or from outside (#1405).
+#[test]
+fn opaque_types_of_values_of_this_type_are_seen_in_their_class_only() {
+    let class = "class K {\n  opaque type T = Int\n  val v: T = 1\n  val o: K = this\n  \
+                 val p: K & this.type = this\n  def a: Int = p.v\n}\n";
+    let in_class = |member: &str| class.replace("  def a", &format!("  {member}\n  def a"));
+    let rejected = [
+        (in_class("def b: Int = o.v"), "K.this.o.T"),
+        (in_class("def b(k: K, x: k.type & K): Int = x.v"), "x.T"),
+        (format!("{class}class L extends K {{ def b: Int = p.v }}\n"), "L.this.p.T"),
+        (format!("{class}def b(k: K): Int = k.p.v\n"), "k.p.T"),
+    ];
+    let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    check(&rejected, &[class]);
+}
+
 /// A `summonInline` no implicit supplies in a reduced inline match is E172 at the call with the
 /// type's `implicitNotFound` text (dotty's `neg/summonInline.scala`); local definitions whose
 /// `@targetName` clashes in their block are errors, those whose target names do not are accepted
