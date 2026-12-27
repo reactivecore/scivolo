@@ -51,9 +51,16 @@ impl Expansion<'_, '_> {
 
     /// Casts argument `arg` of parameter `p`, at `span`, to the type `bind_arg_opaques` recorded for
     /// it, if any. That of an inline parameter gets the type dotty simplifies the intersection to:
-    /// `M.o` for `M.o & $proxy1.O`, `List[$proxy1.O]` for `List[M.O] & List[$proxy1.O]`.
+    /// `M.o` for `M.o & $proxy1.O`, `List[$proxy1.O]` for `List[M.O] & List[$proxy1.O]`. The
+    /// arguments of a repeated parameter `xs: O*` are cast as a `Seq`.
     pub fn opaque_cast(&mut self, p: SymbolId, arg: TNodeId, span: Span) -> Result<TNodeId, Unsupported> {
-        let Some(&(_, both)) = self.opaque_args.iter().find(|&&(a, _)| a == arg) else { return Ok(arg) };
+        let Some(&(_, mut both)) = self.opaque_args.iter().find(|&&(a, _)| a == arg) else { return Ok(arg) };
+        let (arg, tpe) = self.unrepeated(arg)?;
+        if let Type::And(_, exposed) = *self.i.u.ty(both)
+            && let Some(seq) = self.i.seq_of_repeated(exposed)
+        {
+            both = self.i.u.intern_type(Type::And(tpe, seq));
+        }
         let cast = self.i.cast(arg, both)?;
         if let T::TypeApply { args, .. } = *self.i.tpd.tree(cast) {
             let tpt = self.i.tpd.items(args)[0];

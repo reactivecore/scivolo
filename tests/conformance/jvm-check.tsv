@@ -340,7 +340,7 @@ jvm/privatestatics	same
 jvm/protectedselfinline	same		
 jvm/qualifiedprivate	scalac failed		compiles against its lib
 jvm/quotedclasses	differ	Use2$.class Use2$C$Gen$1.class Use2$C$Im$1.class Use2$C$Item$1.class Use2$C$Obj$2$In.class Use2$C.class	line number of the constructor of a quoted class (cosmetic), order of its lambdas (case 1)
-jvm/quotedinlinehelpers	differ	M$.class	line numbers of inline calls in arguments (cosmetic)
+jvm/quotedinlinehelpers	differ	M$.class	line numbers of inline calls in arguments, number of a given in a debug name (cosmetic)
 jvm/quotedinlinehelpersfile	differ	M$.class	jumps to the next instruction in an inlined quote pattern (cosmetic)
 jvm/quotedopaque	same		
 jvm/quotedopaquearguments	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
@@ -352,7 +352,7 @@ jvm/quotedopaqueoutside	same
 jvm/quotedopaqueparams	differ	Use$.class	no load of a module without effects at an inline call (case 2)
 jvm/quotedopaquepatterns	same		
 jvm/quotedopaquereflect	differ	Use$.class	no load of a module without effects at an inline call (case 2)
-jvm/quotedopaquetoplevel	differ	Use$.class	no load of a module without effects at an inline call (case 2)
+jvm/quotedopaquetoplevel	differ	Use$.class	no load of a module without effects at an inline call, so its string is part of a constant concatenation (case 2)
 jvm/quotedoverloads	scalac failed		dotty rejects it, upstream bug 181 (case 3)
 jvm/quotedsingletons	differ	Use$Item$1.class Use$Item$2.class Use$Item$3.class	line number of the constructor of a quoted class (cosmetic)
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)

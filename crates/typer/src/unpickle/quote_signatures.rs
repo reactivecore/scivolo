@@ -3,7 +3,7 @@
 //! The signatures the members of a quote's local classes were pickled with, before its types are
 //! spliced.
 
-use super::Unpickler;
+use super::{Refusal, Unpickler};
 use crate::defn::type_ref;
 use crate::signatures::{info_params_sig, params_sig};
 use crate::tpd::print::symbols::{TERM_OWNER, full_name_prefix};
@@ -21,20 +21,53 @@ impl Unpickler<'_> {
         self.pickled_holes.push((sym, abstracted));
     }
 
-    /// Determines whether method `s` was pickled with the parameter signature `sig`. A class the
+    /// Retains the methods of `methods` pickled with the parameter signature `sig`. A class the
     /// quote read defines has the name `M$._$Item` in `sig` where the quote is in a method of
-    /// object `M`, and `Use$._$Item` where `Use` calls the macro: the parts of both names before
-    /// the quote's own definitions may differ.
-    pub fn is_pickled_with(&mut self, s: SymbolId, sig: &[String]) -> bool {
-        let params = self.pickled_params_sig(s);
-        if params == sig || self.holes.is_none() || params.len() != sig.len() {
-            return params == sig;
+    /// object `M`, and `Use$._$Item` where `Use` calls the macro: if no signature is `sig`, the
+    /// parts of the names before the quote's own definitions may differ. Refused if the methods
+    /// match for different places of the quote: overloads on two classes `Item` of one quote, one
+    /// in a method of the quote.
+    pub fn pickled_with(&mut self, methods: Vec<SymbolId>, sig: &[String]) -> Result<Vec<SymbolId>, Refusal> {
+        let (mut exact, mut placed, mut places) = (Vec::new(), Vec::new(), Vec::new());
+        for s in methods {
+            let params = self.pickled_params_sig(s);
+            if params == sig {
+                exact.push(s);
+            } else if self.holes.is_some()
+                && let Some(place) = self.quote_place(&params, sig)
+            {
+                placed.push(s);
+                places.push(place);
+            }
+        }
+        if !exact.is_empty() {
+            return Ok(exact);
+        }
+
+        places.dedup();
+        match places.len() > 1 {
+            true => Err("selection of a method overloaded on classes of one name in a quote"),
+            false => Ok(placed),
+        }
+    }
+
+    /// Determines the start `M$._$` of the names that the classes of the quote read have in `sig`,
+    /// if it is that of all of them and `sig` is else the signature `params` of a method.
+    fn quote_place<'s>(&self, params: &[String], sig: &'s [String]) -> Option<&'s str> {
+        if params.len() != sig.len() {
+            return None;
         }
         let here = full_name_prefix(self.u, self.meth);
-        params.iter().zip(sig).all(|(param, pickled)| {
-            let class = param.strip_prefix(&here).and_then(|class| pickled.strip_suffix(class));
-            param == pickled || class.is_some_and(|quote| quote.ends_with(TERM_OWNER))
-        })
+        let mut place = None;
+        for (param, pickled) in params.iter().zip(sig).filter(|(param, pickled)| param != pickled) {
+            let start = pickled.strip_suffix(param.strip_prefix(&here)?)?;
+            let class = start.trim_end_matches(TERM_OWNER);
+            if class == start || !class.ends_with('.') || place.is_some_and(|p| p != start) {
+                return None;
+            }
+            place = Some(start);
+        }
+        place
     }
 
     /// Determines the parameter part of the signature method `s` was pickled with: the spliced

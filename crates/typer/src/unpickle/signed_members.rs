@@ -25,7 +25,7 @@ impl Unpickler<'_> {
             .filter(|&s| target.as_ref().is_none_or(|t| self.u.symbol(s).run_name() == t))
             .collect();
         let matching: Vec<SymbolId> = match sig {
-            Some(sig) => self.signed((prefix, found), (id, target.as_deref()), &sig),
+            Some(sig) => self.signed((prefix, found), (id, target.as_deref()), &sig)?,
             None if found.len() == 1 => found,
             None => found.into_iter().filter(|&s| !self.is_method_with_params(s)).collect(),
         };
@@ -46,11 +46,11 @@ impl Unpickler<'_> {
         (prefix, found): (TypeId, Vec<SymbolId>),
         (id, target): (NodeId, Option<&str>),
         sig: &[String],
-    ) -> Vec<SymbolId> {
+    ) -> Result<Vec<SymbolId>, Refusal> {
         if self.tag(id) == TERMREF {
             let seen = self.seen_signed(prefix, found.clone(), sig);
             if !seen.is_empty() {
-                return seen;
+                return Ok(seen);
             }
             let name = self.name(id);
             for class in self.u.base_classes(prefix) {
@@ -61,12 +61,12 @@ impl Unpickler<'_> {
                 let declared = declared.collect();
                 let inherited = self.seen_signed(prefix, declared, sig);
                 if !inherited.is_empty() {
-                    return inherited;
+                    return Ok(inherited);
                 }
             }
         }
-        let declared = |&s: &SymbolId| self.u.symbol(s).kind == Kind::Def && self.is_pickled_with(s, sig);
-        found.into_iter().filter(declared).collect()
+        let methods = found.into_iter().filter(|&s| self.u.symbol(s).kind == Kind::Def).collect();
+        self.pickled_with(methods, sig)
     }
 
     /// Retains the methods of `methods` whose parameters as members of `prefix` have signature `sig`,

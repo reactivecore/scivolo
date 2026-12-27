@@ -1,7 +1,7 @@
 //! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
 //! is a program of `Mac.scala`, other files its macros need, and `Use.scala` that calls them; its
 //! `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for `quotedoverloads`
-//! (`docs/upstream-bugs.md` 181).
+//! and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 184).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -108,6 +108,51 @@ fn methods_of_quoted_classes_take_other_classes_of_the_quote() {
 #[test]
 fn overloads_on_classes_of_the_quote_are_told_apart() {
     prints_the_check("quotedoverloads");
+}
+
+/// Overloads on two classes `Item` of the quote, one of them in a method of it, are refused: the
+/// names in the signature of a call do not tell which one it takes (#1365).
+#[test]
+fn overloads_on_classes_of_one_name_in_the_quote_are_refused() {
+    let dir = root().join("tmp/jvm-test/quotedscopes/samenames");
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let program = r#"import scala.quoted.*
+object M:
+  inline def p: String = ${ pI }
+  def pI(using Quotes): Expr[String] = '{
+    class Item
+    type Outer = Item
+    def local: String =
+      class Item extends Outer
+      class Box { def add(i: Item): String = "inner"; def add(i: Outer): String = "outer" }
+      new Box().add(new Item)
+    local
+  }
+"#;
+    let (mac, caller) = (dir.join("Mac.scala"), dir.join("Use.scala"));
+    std::fs::write(&mac, program).expect("the macro");
+    std::fs::write(&caller, "object Use { def main(a: Array[String]): Unit = println(M.p) }\n")
+        .expect("its caller");
+    let mut scivolo = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let run = scivolo.arg("--no-javac").arg("-d").arg(dir.join("out")).args([mac, caller]).output();
+    let run = run.expect("running scivolo-jvm");
+    let errors = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && errors.contains("overloaded on classes of one name"), "{errors}");
+}
+
+/// The arguments of a repeated parameter `xs: O*` of an inline method in the scope of opaque type
+/// `O`, by value and inline, listed, spread and none, and an `inline if` on a constant beside
+/// arguments of type `O` (#1367).
+#[test]
+fn repeated_arguments_of_opaque_types_are_cast_as_sequences() {
+    prints_the_check("opaquevarargs");
+}
+
+/// An array spread into such a parameter is wrapped, where dotty's code fails with a
+/// `ClassCastException` (`docs/upstream-bugs.md` 184).
+#[test]
+fn arrays_of_opaque_types_spread_into_inline_methods() {
+    prints_the_check("opaquearrayspread");
 }
 
 /// Parameters of the singleton type of another parameter whose type a spliced type bounds or is
