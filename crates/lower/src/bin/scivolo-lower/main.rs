@@ -9,6 +9,10 @@ use std::path::PathBuf;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
+/// Allocates the memory of the Rust code; C code keeps the C library's `malloc` (ADR 0209).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Lowers Scala files through the Rust frontend into NIR files; several files are typed as one
 /// unit, with the options of their `//> using options` directives; other directives and options
 /// the frontend does not implement are refused. When it refuses a file, the refused files are
