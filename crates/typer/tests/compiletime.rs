@@ -1275,6 +1275,7 @@ const RETYPED_ARGS: &[(&str, bool)] = &[
     ("O.q2(x.foo(1))", true),
     ("O.q2(if true then x.foo else 1)", true),
     ("O.q2(q())", false),
+    ("O.q2({ lazy val y = O.q2(\\\"s\\\"); y })", true),
 ];
 
 #[test]
@@ -1304,6 +1305,97 @@ fn type_check_errors_of_arguments_dotty_types_twice() {
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Code with a mismatch in an argument, or a type argument out of its bounds, that dotty's result
+/// depends on more than the types we keep: the way a parameter's type is written (`T1.X` or `X`,
+/// `String` or `java.lang.String`), where a class's type argument comes from, the bounds of
+/// `Q >: Sub <: P` in its scope (`Sub <: P`), or a function value typed once. It is refused.
+const REFUSED_CODE: &[(&str, &str, &str)] = &[
+    ("typeCheckErrors", "w.x(T1.x(1))", UNLISTED),
+    ("typeCheckErrors", "T1.x(w.x(1))", UNLISTED),
+    ("typeCheckErrors", "w.s(w.js(1))", UNLISTED),
+    ("typeCheckErrors", "w.f(w.f1(1))", UNLISTED),
+    ("typeCheckErrors", "w.g(x => w.f(1), w.i(\\\"s\\\"))", UNLISTED),
+    ("typeCheckErrors", "w.i(bx.set(\\\"s\\\"))", UNLISTED),
+    ("typeChecks", "k(p)", "outside bounds with type parameters"),
+];
+
+#[test]
+fn code_dotty_decides_by_more_than_our_types_is_refused() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(intrinsic, code, refusal) in REFUSED_CODE {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "object T1 {{ class X; def x(a: X): Int = 1 }}\n\
+             class Box[A](a: A) {{ def set(a: A): Int = 1 }}\n\
+             class Num; class Sub extends Num\n\
+             class W {{ def i(a: Int): Int = 1; def x(a: T1.X): Int = 1\n\
+             def s(a: String): Int = 1; def js(a: java.lang.String): String = a\n\
+             def f(a: Int => Int): Int = 1; def g(a: Int => Int, b: Int): Int = 1; def f1(a: Function1[Int, Int]): Int = 1 }}\n\
+             object O {{ val w = new W; val bx = new Box(1)\n\
+             def a[P <: Num, Q >: Sub <: P](p: P, q: Q) = {{\n\
+             def k[A >: Sub, B >: A <: P](b: B): Int = 1\n\
+             scala.compiletime.testing.{intrinsic}(\"{code}\") }} }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if !actual.contains(refusal) {
+            failures.push(format!("{code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// A unit with a conversion to a refinement, and code whose missing member the refinement lacks
+/// (its error is listed) or declares (dotty suggests the import, which is not) (#1317).
+const TO_REFINEMENT: &str = "package pa\ntype Named = AnyRef { def name: String }\n\
+    object syntax { implicit def toNamed(x: Any): Named = null }\n";
+
+#[test]
+fn type_check_errors_beside_a_conversion_to_a_refinement() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for (member, expected) in [("d", "value d is not a member of pb.Wrap\""), ("name", UNLISTED)] {
+        let mut u = Universe::open(&jars).expect("the library");
+        dump(&mut u, &SourceFile::new("pa.scala", TO_REFINEMENT), &[], false, false);
+        let text = format!(
+            "package pb\nclass Wrap\nobject O {{ \
+             def a = scala.compiletime.testing.typeCheckErrors(\"Wrap().{member}\").map(_.message) }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if !actual.contains(expected) {
+            failures.push(format!("{member}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Code whose error comes from the completion of a definition around `typeChecks`: `sa` after its
+/// use has no type, which is an error of the file, not of the code (#1321).
+const ERROR_AROUND: &str = "import scala.compiletime.*\nimport scala.compiletime.testing.typeChecks\n\
+    trait Show[T] { def show(t: T): String }\ninline def sh[T]: Show[T] = summonInline[Show[T]]\nclass A\n\
+    object p9 {\n  def m: Boolean = typeChecks(\"sh[A]\")\n  \
+    implicit val sa = new Show[A] { def show(t: A) = \"a\" }\n}\n";
+
+#[test]
+fn an_error_of_a_definition_around_type_checks_is_reported() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut u = Universe::open(&jars).expect("the library");
+    let actual = dump(&mut u, &SourceFile::new("case.scala", ERROR_AROUND), &[], false, false);
+    assert!(actual.contains("type of implicit definition needs to be given explicitly"), "{actual}");
 }
 
 /// Units typed before the one of `typeCheckErrors`: a given, a conversion and an extension method
