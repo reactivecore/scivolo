@@ -10,7 +10,7 @@ use crate::tpd::{Mark, TNodeId, Tree as T, map_traversed};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
-use tasty::tags::INLINEPROXY;
+use tasty::tags::{INLINE, INLINEPROXY};
 use tasty::{Kind, SymbolId, Type};
 
 impl Inlining<'_> {
@@ -103,7 +103,8 @@ impl Inlining<'_> {
     }
 
     /// Quoted argument `body` as a literal if it refers to an inline proxy whose type normalizes
-    /// to a constant (dotty's `constToLiteral` of an inline parameter's binding).
+    /// to a constant (dotty's `constToLiteral` of an inline parameter's binding), not one of a
+    /// parameter that is not inline with a reduced projection (`normalize_binding`).
     pub fn constant_arg(&mut self, body: TNodeId) -> TNodeId {
         let inner = self.unwrapped(body);
         let proxy =
@@ -113,6 +114,9 @@ impl Inlining<'_> {
             return body;
         }
         let info = self.u.info(s);
+        if self.constant_of_type(info).is_some() && !self.u.symbol(s).flags.has(INLINE) {
+            return body;
+        }
         let info = self.u.try_normalize(info).unwrap_or(info);
         match self.constant_of_type(info) {
             Some(value) => self.literal(value, self.tpd.span(inner)),
@@ -190,7 +194,6 @@ impl Inlining<'_> {
     pub fn prepared_arg(&mut self, arg: MacroArg) -> Result<MacroArg, Unsupported> {
         Ok(match arg {
             MacroArg::Expr(body) => {
-                let body = self.reduced_projections(body)?;
                 let body = self.constant_arg(body);
                 MacroArg::Expr(self.outer_inlined(body))
             }

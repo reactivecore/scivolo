@@ -2795,3 +2795,74 @@ object Use:
                     false false false\nfalse true false\ntrue false false\ntrue false false\n";
     compiles_and_prints("samerunmacro-lambdas", &[("Mac.scala", mac), ("Use.scala", code)], expected);
 }
+
+const PROJECTED_MACROS: &str = r#"import scala.quoted.*
+object Mac:
+  inline def code(inline x: Any): String = ${ impl('x) }
+  inline def plain(x: Any): String = ${ impl('x) }
+  def impl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(x.asTerm.show.replaceAll("\\s+", " "))
+  inline def member(inline c: C): String = code(c.a + 1)
+  inline def quoted(inline c: C): String = ${ impl('{ c.a + 1 }) }
+  inline def twice(inline x: Int): String = code(x * 2)
+class C(val a: Int, val b: Int)
+class I(val a: Int) { println("init") }
+case class P[A](a: A)
+"#;
+
+/// Calls whose arguments select parameters of new instances: reduced where the selection is the
+/// whole inline argument or in the inline method's own code, kept inside a larger argument and for
+/// a class with initialization code, the effects of the other arguments kept in order (dotty's
+/// `normalizeBinding` and `InlineTyper.typedSelect`).
+const PROJECTED_CALLS: &str = r#"object Use:
+  def f(): Int = { println("f"); 7 }
+  def g(): Int = { println("g"); 8 }
+  def main(args: Array[String]): Unit =
+    println(Mac.code(new C(1, 2).a))
+    println(Mac.code(P(1).a))
+    println(Mac.code(new C(1, 2).a + 1))
+    println(Mac.code(P(new C(1, 2)).a.a))
+    println(Mac.code(new I(1).a))
+    println(Mac.code(new C(f(), 2).a))
+    println(Mac.code(new C(1, f()).a))
+    println(Mac.code(new C(f(), g()).a))
+    println(Mac.code(new C(f(), g()).b))
+    println(Mac.code { f(); new C(1, 2).a })
+    println(Mac.code { val z = 1; new C(z, 2).a })
+    println(Mac.member(new C(1, 2)))
+    println(Mac.member(new C(new C(3, 4).a, 2)))
+    println(Mac.member(new C(f(), g())))
+    println(Mac.quoted(new C(1, 2)))
+    println(Mac.quoted(new C(new C(3, 4).a + 1, 2)))
+    println(Mac.twice(new C(3, 4).a))
+    println(Mac.twice(new C(3, 4).a + 1))
+"#;
+
+const PROJECTED: &str = "\
+1
+1
+new C(1, 2).a.+(1)
+P.apply[C](new C(1, 2)).a.a
+new I(1).a
+Use.f()
+{ Use.f() 1 }
+{ val ev$1: scala.Int = Use.f() Use.g() ev$1 }
+{ Use.f() Use.g() }
+{ Use.f() new C(1, 2).a }
+{ val z: scala.Int = 1 z }
+2
+4
+{ val ev$2: scala.Int = Use.f() Use.g() (ev$2: scala.Int) }.+(1)
+2
+5
+6
+new C(3, 4).a.+(1).*(2)
+";
+
+/// Macros see the arguments their inline method reduced as dotty's do (#1418).
+#[test]
+fn selections_from_new_instances_in_macro_arguments_are_reduced() {
+    let sources = [("Mac.scala", PROJECTED_MACROS), ("Use.scala", PROJECTED_CALLS)];
+    compiles_and_prints("samerunmacro-projected", &sources, PROJECTED);
+}

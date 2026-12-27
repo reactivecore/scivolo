@@ -101,6 +101,11 @@ impl Inlining<'_> {
                 }
                 self.reselect(t, qualifier, self.names.text(name.name).to_owned())?;
                 self.reprefix(t, before);
+                let reduced = self.reduced_projection(t, owner)?;
+                if reduced != t {
+                    let reduced = self.const_to_literal(reduced);
+                    return self.retype(reduced, args, owner);
+                }
                 self.check_access(t, owner)?;
                 self.retyped(t, owner)
             }

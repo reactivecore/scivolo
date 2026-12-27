@@ -7,10 +7,11 @@ use super::Reducer;
 use crate::inlining::Unsupported;
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
+use names::name_kinds::TEMP_RESULT;
 use names::nme;
 use syntax::ast::TName;
 use tasty::tags::{CASE, PARAMsetter, SYNTHETIC, TRAIT};
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type};
 
 /// The class of an instance creation, its arguments, the bindings around it and whether it is
 /// evaluated before the selection.
@@ -94,9 +95,8 @@ impl Reducer<'_, '_> {
                     let args: Vec<TNodeId> = n.args[range].to_vec();
                     args.into_iter().filter(|&a| !r.i.is_elideable(a)).collect::<Vec<_>>()
                 };
-                if !impure(self, k + 1..n.args.len()).is_empty() {
-                    return Err((self.i.tpd.span(t), "projection with impure arguments after it").into());
-                }
+                let trailing = impure(self, k + 1..n.args.len());
+                let arg = self.followed_by(arg, &trailing)?;
                 let stats = [n.prefix, impure(self, 0..k)].concat();
                 let span = stats.iter().fold(self.i.tpd.span(arg), |s, &x| s.union(self.i.tpd.span(x)));
                 let tree = self.i.seq(&stats, arg)?;
@@ -109,11 +109,35 @@ impl Reducer<'_, '_> {
                     return Ok(t);
                 }
                 let e = self.reduce_projection(expr)?;
+                if e == expr {
+                    return Ok(t);
+                }
                 let (span, tpe) = (self.i.tpd.span(t), self.i.tpd.get(t).tpe);
                 Ok(self.i.tpd.node(T::Block { stats, expr: e }, span, tpe, None))
             }
             _ => Ok(t),
         }
+    }
+
+    /// The value of `arg` with the statements `trailing` evaluated after it: `{ trailing; arg }` for
+    /// a pure `arg`, else `{ val ev$1 = arg; trailing; ev$1 }` (dotty's `letBindUnless`).
+    fn followed_by(&mut self, arg: TNodeId, trailing: &[TNodeId]) -> Result<TNodeId, Unsupported> {
+        if trailing.is_empty() {
+            return Ok(arg);
+        }
+        let i = &mut *self.i;
+        let span = trailing.iter().fold(i.tpd.span(arg), |s, &x| s.union(i.tpd.span(x)));
+        if i.pure().is_pure_expr(arg) {
+            return i.block(trailing, arg, span);
+        }
+        let (at, tpe) = (i.tpd.span(arg), i.tpd.tpe(arg));
+        let info = i.u.widen(tpe);
+        let s = self.new_val(TEMP_RESULT, info);
+        let def = self.val_def(s, arg, at);
+        let path = self.i.u.intern_type(Type::Sym(None, s));
+        let value = self.i.singleton(path, at).ok_or((at, "projection with impure arguments after it"))?;
+        let body = self.i.block(trailing, value, span)?;
+        self.i.block(&[def], body, span)
     }
 
     /// The fields of class `cls` its constructor parameters define, in order: parameters of a

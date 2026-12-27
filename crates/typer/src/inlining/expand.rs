@@ -121,6 +121,9 @@ impl<'i, 'a> Expansion<'i, 'a> {
                 })
                 .or_else(|| replace_class_tparam(i, m, &this, t))
         })?;
+        for b in &mut self.bindings {
+            *b = self.i.normalized_binding(*b)?;
+        }
         let inline_args: FxHashMap<SymbolId, TNodeId> = self
             .bindings
             .iter()
