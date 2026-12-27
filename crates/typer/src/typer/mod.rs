@@ -348,6 +348,7 @@ mod type_refinements;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
+mod typed_callees;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;

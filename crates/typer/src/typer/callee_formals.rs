@@ -7,26 +7,24 @@ use super::Typer;
 use tasty::{TypeId, TypeVars};
 
 impl Typer<'_> {
-    /// Whether the callee's parameter type may give a parameter of expected type `formal` its
-    /// type: none, a wildcard without lower bound, one with a wildcard in it, or one not fully defined.
+    /// Determines whether the callee's parameter type may give a parameter of expected type
+    /// `formal` its type: no `formal`, a wildcard without lower bound, one with a wildcard in it,
+    /// or one with an open variable without a direction (dotty's `knownFormal` negated).
     pub fn wants_callee_type(&mut self, formal: Option<TypeId>) -> bool {
         formal.is_none_or(|f| {
-            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_fully_defined(f)
+            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_known_formal(f)
         })
     }
 
-    /// The type of a parameter of expected type `formal` and callee parameter type `target`
-    /// (dotty's `inferredFromTarget`): `target` fully defined, or `formal` constrained by it and fully
-    /// defined; `target` fully defined if `formal` has a wildcard in it; `None` for a known
-    /// `formal`, which the parameter takes.
+    /// Determines the type of a parameter whose expected type `formal` wants the callee's
+    /// (`wants_callee_type`), `target` (dotty's `inferredFromTarget`): `target` fully defined, or
+    /// `formal` constrained by it and fully defined; `target` fully defined if `formal` has a
+    /// wildcard in it.
     pub fn callee_formal(&mut self, formal: Option<TypeId>, target: TypeId) -> Option<TypeId> {
         let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else {
             return self.fully_defined(target).ok();
         };
         let wild = self.has_proto_wildcard(formal);
-        if !wild && self.is_known_formal(formal) {
-            return None;
-        }
         self.conforms(formal, target);
         match self.fully_defined(formal) {
             Ok(defined) if !self.has_proto_wildcard(defined) => {
