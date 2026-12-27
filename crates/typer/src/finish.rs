@@ -177,6 +177,8 @@ impl<S: SyntheticMembers> Units<S> {
             self.note(typer);
             self.refused.extend(refusals);
         }
+        let expanded = self.kept_root(typer, typed, files);
+        expanded.into_iter().for_each(|root| typer.check_type_tests(root));
         let kept = self.kept_files(typer, files);
         if let (Some(pickled), Some(kept)) = (&pickled, &kept) {
             let left_out: Vec<TNodeId> = pickled.iter().copied().filter(|f| !kept.contains(f)).collect();

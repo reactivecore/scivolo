@@ -3,22 +3,27 @@
 //! The fields of a case class as spaces (dotty's `signature`, `expandCaseClass`,
 //! `containsUninhabitedField`).
 
-use super::space::{Prod, Space};
+use super::space::{Covers, Prod, Space};
 use super::{Exhaustivity, Res, Unsupported};
 use crate::symbols::Completion;
 use crate::typer::Typer;
 use crate::typer::extractor_members::{extractor_member, product_selectors};
+use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::{ABSTRACT, CASEaccessor, LAZY, TRAIT};
 use tasty::{Kind, NOTHING, SymbolId, TypeId};
 
 impl Exhaustivity {
-    /// Product `p` with the fields of case class type `scrutinee` as its arguments and `tpe` as
-    /// its type (dotty's `signature` of a synthetic `unapply`); refuses a class whose fields do
-    /// not match the pattern's arguments.
+    /// Product `p` with the values its `unapply` gives for type `scrutinee` as its arguments, the
+    /// fields of a case class or the parts of a custom extractor's result, and `tpe` as its type
+    /// (dotty's `signature`); refuses if they do not match the pattern's arguments in number.
     pub fn expand(&mut self, t: &mut Typer<'_>, tpe: TypeId, scrutinee: TypeId, p: &Prod) -> Res<Prod> {
         self.step()?;
-        let fields = field_types(t, scrutinee, p.args.len()).ok_or(Unsupported)?;
+        let fields = match p.fun.covers {
+            Covers::Result(result) => result_parts(t, result, p.args.len()),
+            _ => field_types(t, scrutinee, p.args.len()),
+        };
+        let fields = fields.ok_or(Unsupported)?;
         let args = fields.into_iter().map(|f| Space::Typ(f, false)).collect();
         Ok(Prod { tpe, fun: p.fun, args })
     }
@@ -49,6 +54,22 @@ impl Exhaustivity {
         self.empty_fields.insert(tp, empty);
         Ok(empty)
     }
+}
+
+/// The types of the `n` values a custom extractor's result of type `result` gives its argument
+/// patterns: none for a `Boolean`, a product's `_1`, `_2`, ..., else its `get` or the parts of
+/// that; none if there are not `n`.
+fn result_parts(t: &mut Typer<'_>, result: TypeId, n: usize) -> Option<Vec<TypeId>> {
+    let boolean = t.boolean();
+    if t.u.is_subtype(result, boolean) {
+        return (n == 0).then(Vec::new);
+    }
+    let mut parts = product_selectors(t, result).ok()?;
+    if parts.is_empty() {
+        let get = extractor_member(t, result, nme::GET).ok()??;
+        parts = if n == 1 { vec![get] } else { product_selectors(t, get).ok()? };
+    }
+    (parts.len() == n).then_some(parts)
 }
 
 /// The types of the fields of case class type `tpe`, `_1`, `_2`, ... or else its case accessors

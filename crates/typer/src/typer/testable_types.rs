@@ -9,12 +9,12 @@ use syntax::source::Offset;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Reports type application `t` of `owner` if it is `x.isInstanceOf[T]` with `Singleton`,
+    /// Reports type application `t` if it is `x.isInstanceOf[T]` with `Singleton`,
     /// `Null` or `Nothing` in `T` (see `untestable_class`), and warns if `x` cannot be tested for
-    /// `T` at runtime (see `warn_unchecked_type_test`), outside inline methods, as erasure does.
+    /// `T` at runtime (see `warn_unchecked_type_test`), as erasure does.
     /// A test in code from another source is reported at `call`, the outermost inline call around
     /// it in the unit, or unpositioned (dotty's `SourcePosition.nonInlined`).
-    pub fn check_type_test_call(&mut self, t: TNodeId, owner: SymbolId, call: Span) {
+    pub fn check_type_test_call(&mut self, t: TNodeId, call: Span) {
         let T::TypeApply { fun, args } = *self.tpd.tree(t) else { return };
         let any = self.u.defn().any;
         let is_test = self.tpd.sym(fun).is_some_and(|f| {
@@ -22,7 +22,7 @@ impl Typer<'_> {
             s.name == nme::IS_INSTANCE_OF && s.owner == Some(any)
         });
         let [arg] = self.tpd.items(args)[..] else { return };
-        if !is_test || self.enclosing_inline(owner).is_some() {
+        if !is_test {
             return;
         }
         let tested = self.tpd.tpe(arg);
@@ -114,7 +114,7 @@ impl Typer<'_> {
 }
 
 /// `at`, or `call` where `at` is in another source than the unit.
-fn in_unit(at: Span, call: Span) -> Span {
+pub fn in_unit(at: Span, call: Span) -> Span {
     let at = at.without_inlined_call();
     if at.is_in_other_source() { call } else { at }
 }

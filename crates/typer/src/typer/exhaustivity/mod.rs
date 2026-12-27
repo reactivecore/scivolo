@@ -6,6 +6,7 @@
 mod checkable;
 mod decompose;
 mod display;
+mod erase;
 mod fields;
 mod intersect;
 mod minus;
