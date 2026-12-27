@@ -8,7 +8,8 @@ use names::nme;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the implicits import `i` makes visible, also under another name: implicit members by a
-/// wildcard, both by `given`, either by name; a wildcard import drops the names it renames. Recorded in `ImplicitMemos::imported` once no imported class is completing.
+/// wildcard, both by `given`, either by name; a wildcard import drops the names it renames.
+/// Recorded in `ImplicitMemos::imported` once no imported class is completing.
 pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<Candidate>, Refusal> {
     if let Some(cands) = t.implicit_memos.imported.get(&i) {
         return Ok(cands.clone());
