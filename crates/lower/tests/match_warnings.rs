@@ -17,10 +17,17 @@ fn universe() -> Option<Universe> {
 /// Asserts that compiling `text` alone gives the warnings `expected`, each as `LINE:COLUMN CODE`.
 #[track_caller]
 fn check(text: &str, expected: &[&str]) {
+    check_with(&[], text, expected);
+}
+
+/// Asserts what `check` does with the compiler options `options`.
+#[track_caller]
+fn check_with(options: &[&str], text: &str, expected: &[&str]) {
     let Some(mut u) = universe() else { return };
     let source = SourceFile::new("case.scala", text);
-    let options = lower::Options::checked(&[]).unwrap();
-    let compiled = lower::compile_with(&mut u, &source, Config::from_options(&[]), None);
+    let config = Config::from_options(options);
+    let options = lower::Options::checked(options).unwrap();
+    let compiled = lower::compile_with(&mut u, &source, config, None);
     let (_, diags) = compiled.unwrap_or_else(|r| panic!("{}", r.one_line()));
 
     let diags = options.shown_warnings(diags, std::slice::from_ref(&source));
@@ -184,7 +191,8 @@ object Main {
     );
 }
 
-/// A covariant argument given as its parameter's bound is determined (#1345).
+/// A covariant argument given as its parameter's bound is determined, also with explicit nulls, as
+/// erasure compares without them (#1345).
 #[test]
 fn covariant_arguments_at_their_bounds() {
     let text = "class Ty
@@ -198,6 +206,7 @@ object M {
 }
 ";
     check(text, &[]);
+    check_with(&["-Yexplicit-nulls"], text, &[]);
 }
 
 /// The type tests in the expansion of an inline method are checked with the types of the call, once
