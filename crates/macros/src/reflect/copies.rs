@@ -4,6 +4,7 @@
 //! `X.copy(original)(...)` of `quotes.reflect` (dotty's `tpd.cpy`): the original if its parts
 //! are unchanged, else a tree of its kind typed for the new parts.
 
+use super::copy_refusals::{of_another_kind, refused};
 use super::decode::Expr;
 use super::tree_kinds::Kind;
 use super::{Fallible, Refusal, unsupported};
@@ -47,7 +48,7 @@ impl Host {
     /// The expression number of `X.copy(e)(new)` for the `X` with kind number `asked`: as `copy` if
     /// `e` is an `X`, also with another number of arguments, elements or statements, else a new
     /// `X` in the place of `e` (dotty's `cpy.Apply(tree)(fun, args)` of an identifier `tree`).
-    /// Refused for an `X` that takes more than its parts from `e`, as `NamedArg` and `Match`.
+    /// Refused by name for an `X` that takes more than its parts from `e`, as `NamedArg` and `Match`.
     pub fn copy_as(&mut self, e: Expr, asked: i32, new: Vec<Option<TNodeId>>, text: String) -> Fallible<i32> {
         const FROM_PARTS: [Kind; 10] = [
             Kind::Typed,
@@ -72,7 +73,7 @@ impl Host {
 
         let of_parts = FROM_PARTS.into_iter().find(|&k| k as i32 == asked);
         let kind = if same { Some(kind) } else { of_parts };
-        let kind = kind.ok_or("X.copy of a tree of another kind than X")?;
+        let kind = kind.ok_or_else(|| of_another_kind(asked))?;
         let t = self.copied(e.tree, kind, &new, None)?;
         Ok(self.add_tree(t) as i32)
     }
@@ -173,23 +174,4 @@ fn node(r: &mut Reflect<'_>, tree: T, tpe: Option<TypeId>) -> TNodeId {
         _ => None,
     });
     r.tpd.node(tree, r.span, tpe, None)
-}
-
-/// The refusal of a copy of a tree of kind `kind` with other parts.
-fn refused(kind: Kind) -> Refusal {
-    Refusal::gap(match kind {
-        Kind::Ident | Kind::TypeIdent => "Ident.copy or TypeIdent.copy under another name",
-        Kind::Super => "Super.copy with other parts",
-        Kind::Closure => "Closure.copy with other parts",
-        Kind::Return => "Return.copy from another method",
-        Kind::Inlined => "Inlined.copy with another call",
-        Kind::Bind | Kind::Unapply | Kind::Alternatives => "a copy of a pattern with other parts",
-        Kind::This => "This.copy with another qualifier",
-        Kind::Import | Kind::Export | Kind::PackageClause => {
-            "Import.copy or PackageClause.copy with other parts"
-        }
-        Kind::TypeDef | Kind::ValDef | Kind::DefDef | Kind::ClassDef => "a copy of a definition of this kind",
-        k if k.is_type() => "a copy of a type tree with other parts",
-        _ => "X.copy of a tree of this kind with other parts",
-    })
 }

@@ -6,7 +6,9 @@
 use super::generic_arrays::runtime_op;
 use super::{typed, typed_qualifier};
 use crate::definitions::type_ref;
-use crate::phases::adapt::{array_op, from_start, is_synchronized, qualify_synchronized, synchronized_type};
+use crate::phases::adapt::{
+    applied_to_none, array_op, from_start, is_synchronized, qualify_synchronized, synchronized_type,
+};
 use crate::phases::casts::is_cast;
 use crate::phases::function_classes::erased_function_class;
 use crate::{Lower, Result};
@@ -25,11 +27,11 @@ pub fn typed_apply(l: &mut Lower, t: TNodeId, mut fun: TNodeId, args: List) -> R
         last = (last.2, args, inner);
     }
     l.tpd.get_mut(t).span = l.tpd.span(last.0);
-    let mut all = l.tpd.items(args).to_vec();
+    let mut all = with_called_methods(l, fun, args);
     loop {
         match *l.tpd.tree(fun) {
             Tree::Apply { fun: inner, args } => {
-                all.splice(0..0, l.tpd.items(args).iter().copied());
+                all.splice(0..0, with_called_methods(l, inner, args));
                 fun = inner;
             }
             Tree::TypeApply { fun: inner, .. } if !is_cast(l, fun) && !is_synchronized(l, fun) => fun = inner,
@@ -138,10 +140,27 @@ pub fn is_unapplied_hash_code(l: &Lower, t: TNodeId) -> bool {
     matches!(l.tpd.tree(t), Tree::Select { .. }) && l.tpd.sym(t).is_some_and(any_hash_code)
 }
 
-/// Determines whether `t` is a method with an empty parameter list in the place of a value, as a
-/// macro makes with `Apply(record, List(f))` for the `f` of `f()`; `Erasure` calls it (dotty's
-/// `TypeErasure.Boxing.adaptToType` by `appliedToNone`).
-pub fn is_unapplied_nullary(l: &mut Lower, t: TNodeId) -> bool {
+/// Lists arguments `args` of `fun`, each method `f` with an empty parameter list passed to a
+/// parameter of a method type as the call `f()`: a macro's `Apply(record, List(f))` for
+/// `record[(): Int]` or `record[s.f.type]`. dotty's `Erasure.Boxing.adaptToType` calls it (`appliedToNone`).
+fn with_called_methods(l: &mut Lower, fun: TNodeId, args: List) -> Vec<TNodeId> {
+    let mut args = l.tpd.items(args).to_vec();
+    let Some(tpe) = l.tpd.get(fun).tpe else { return args };
+    let info = l.u.widen(tpe);
+    let Some(method) = l.u.method(info) else { return args };
+    let params: Vec<_> = method.params.iter().map(|&(_, p)| p).collect();
+
+    for (arg, param) in args.iter_mut().zip(params) {
+        let param = l.u.widen(param);
+        if l.u.method(param).is_some() && is_unapplied_nullary(l, *arg) {
+            *arg = applied_to_none(l, *arg);
+        }
+    }
+    args
+}
+
+/// Determines whether `t` refers to a method with an empty parameter list without calling it.
+fn is_unapplied_nullary(l: &mut Lower, t: TNodeId) -> bool {
     let reference = match *l.tpd.tree(t) {
         Tree::Select { .. } | Tree::Ident { .. } => t,
         Tree::TypeApply { fun, .. } if !is_cast(l, t) => fun,

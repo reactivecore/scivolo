@@ -76,6 +76,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
+| 171 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).

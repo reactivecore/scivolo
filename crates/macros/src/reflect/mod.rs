@@ -9,6 +9,7 @@ mod completing;
 mod compound_members;
 mod constants;
 mod copies;
+mod copy_refusals;
 mod declarations;
 mod decode;
 mod default_args;

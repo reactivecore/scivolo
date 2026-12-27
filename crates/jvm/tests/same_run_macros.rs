@@ -1787,6 +1787,22 @@ object Rec {
         val recorded = Apply.copy(f)(rec.appliedToType(f.tpe), List(f, Literal(IntConstant(7))))
         Apply.copy(t)(recorded, Nil).asExpr
   inline def rec(inline x: Any): Any = ${ recImpl('x) }
+  def show(a: Any): String = a.toString
+  def later[T](a: => T): T = a
+  def uncalledImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val f = x.asTerm.underlyingArgument match { case Apply(f, Nil) => f }
+    Apply(fun('{ Rec.show(1) }), List(f)).asExpr
+  inline def uncalled(inline x: Any): Any = ${ uncalledImpl('x) }
+  def uncalledLaterImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    val f = x.asTerm.underlyingArgument match { case Apply(f, Nil) => f }
+    Apply(fun('{ Rec.later[Any](1) }), List(f)).asExpr
+  inline def uncalledLater(inline x: Any): Any = ${ uncalledLaterImpl('x) }
+  def matchImpl(x: Expr[Any])(using q: Quotes): Expr[Any] =
+    import q.reflect.*
+    Match.copy(x.asTerm.underlyingArgument)(Literal(IntConstant(1)), Nil).asExpr
+  inline def matched(inline x: Any): Any = ${ matchImpl('x) }
 }
 class S { def m(): String = { println(\"m\"); \"s\" }; def i(): Int = 5 }
 ";
@@ -2211,4 +2227,25 @@ true true true
 ok
 ";
     compiles_and_prints("samerunmacro-made-params", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
+}
+
+/// A macro that passes the method `f` of `f()` where a value is expected is refused, as dotty's
+/// E100; so is `Match.copy` of another kind of tree, by name (#1307).
+#[test]
+fn unapplied_methods_as_values_and_unsupported_copies_are_refused() {
+    let cases = [
+        ("Rec.uncalled(new S().m())", "Select"),
+        ("Rec.uncalledLater(new S().m())", "Select"),
+        ("Rec.matched(1 + n)", "Match.copy of another kind of tree"),
+    ];
+    for (i, (call, reason)) in cases.into_iter().enumerate() {
+        let use_ = format!(
+            "object Use {{\n  def main(args: Array[String]): Unit = {{ val n = 4; println({call}) }}\n}}\n"
+        );
+        let sources = [("U.scala", COPY_MACROS), ("Use.scala", use_.as_str())];
+        let (_, run) = compile_sources(&format!("samerunmacro-refused-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{call} is accepted");
+        assert!(stderr.contains(reason), "{call}: {stderr}");
+    }
 }
