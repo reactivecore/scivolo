@@ -2052,6 +2052,24 @@ false
     compiles_and_prints("samerunmacro-expansion-pos", &sources, expected);
 }
 
+/// `Position.ofMacroExpansion` in code checked by `typeChecks` in the code of another one, whose
+/// source is not known, is refused at each depth (#1355).
+#[test]
+fn expansion_positions_in_nested_checked_code_are_refused() {
+    let twice = r#"typeChecks(\"Macro.where\")"#;
+    let thrice = r#"typeChecks(\"typeChecks(\\\"Macro.where\\\")\")"#;
+    for (i, code) in [twice, thrice].into_iter().enumerate() {
+        let use_ = format!(
+            "import scala.compiletime.testing.*\nobject Use {{\n  def main(args: Array[String]): Unit = println(typeChecks(\"{code}\"))\n}}\n"
+        );
+        let sources = [("Macro.scala", EXPANSION_POSITION_MACROS), ("Use.scala", use_.as_str())];
+        let (_, run) = compile_sources(&format!("samerunmacro-nested-checked-{i}"), &sources);
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{code} is accepted");
+        assert!(stderr.contains("a position outside the sources of the unit"), "{code}: {stderr}");
+    }
+}
+
 /// An error or warning at `Position.ofMacroExpansion` is shown at the point of the call, as an
 /// `Expr`'s is, one at a position the macro made at its start: dotty's columns (#1355).
 #[test]

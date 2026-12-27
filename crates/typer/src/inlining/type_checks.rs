@@ -35,10 +35,12 @@ impl Inlining<'_> {
         let enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
         let at = if span.is_in_other_source() { self.outermost_span } else { span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-        let nested = self.host.checked_call().code.is_some();
+        let around = self.host.checked_call();
+        let is_nested = around.code.is_some() || around.is_nested;
         let outer_call = self.host.set_checked_call(CheckedCall {
             within: enclosing_call.filter(|&c| c != span),
-            code: (!nested).then(|| code.as_str().into()),
+            code: (!is_nested).then(|| code.as_str().into()),
+            is_nested,
         });
         let typed = self.host.typed_code(lent, &code, (ctx, at));
         let errors = match typed {
