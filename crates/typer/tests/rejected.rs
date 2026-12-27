@@ -7436,3 +7436,90 @@ fn renamed_givens_of_other_names_are_ambiguous_and_of_one_name_hidden() {
         check_codes(&[(&text, &[(172, &format!("{at}\n}}"))])]);
     }
 }
+
+/// Overloaded extension methods that type arguments and what follows them do not tell apart stay
+/// ambiguous, also those of other numbers of type parameters, as in dotty (#1364).
+#[test]
+fn extension_overloads_with_type_arguments_stay_ambiguous() {
+    let clauses = "trait P[T]\ngiven P[Int] = new P[Int] {}\nextension [F](s: F) {\n\
+                   def two[A, B](using P[A], P[B]): String = \"2\"\ndef two[A](using P[A]): String = \"1\"\n\
+                   def one[A](using P[A]): String = \"1\"\n}\n";
+    let one = format!("{clauses}def r = 1.two[Int]\n");
+    let two = format!("{clauses}def r = 1.two[Int, Int]\n");
+    let single = format!("{clauses}def r = 1.one[Int]\n");
+    let crossed = "extension [F](s: F) {\ndef f[A](x: Int, y: Any): String = \"1\"\n\
+                   def f[A](x: Any, y: Int): String = \"2\"\n}\n";
+    let ambiguous = format!("{crossed}def r = 1.f[Int](1, 2)\n");
+    let told = format!("{crossed}def r = 1.f[Int](1, \"a\") + 1.f[Int](\"a\", 1)\n");
+    let overloaded = "unsupported overloaded reference";
+    check(&[(&one, overloaded), (&two, overloaded), (&ambiguous, "Ambiguous overload")], &[&single, &told]);
+}
+
+/// A constructor proxy is no value (E195), its `apply` no function value for a generic or
+/// overloaded constructor or one with several clauses (E178), an empty clause (E100) or a leading
+/// implicit one (E195); a private constructor is inaccessible (E173) (#1388).
+#[test]
+fn constructor_proxies_that_are_no_function_values() {
+    if universe().is_none() {
+        return;
+    }
+    let classes = "class Top(val i: Int)\nclass Gen[T](val t: T)\nclass Curried(a: Int)(b: Int)\n\
+                   class Two(s: String) { def this(i: Int) = this(\"\") }\nclass Zero\n\
+                   class Use(using i: Int)(s: String)\nclass Priv private (i: Int)\n\
+                   abstract class Abs(i: Int)\ntype Alias = Top\n";
+    let rejected = [
+        ("val f = Top", 195),
+        ("def f = Top.toString", 195),
+        ("def f = (1: Any) match { case Top => 1 }", 195),
+        ("def f = { Top.apply; 1 }", 178),
+        ("val f = Gen.apply", 178),
+        ("val f: Int => Gen[Int] = Gen.apply", 178),
+        ("val f = Gen[Int]", 178),
+        ("val f = Gen.apply[Int]", 178),
+        ("val f = Curried.apply", 178),
+        ("val f: Int => Two = Two.apply", 178),
+        ("val f = Zero.apply", 100),
+        ("val f = Use.apply", 195),
+        ("val f = Priv.apply", 173),
+    ];
+    let codes = |text: &str| error_codes(text).into_iter().map(|(code, _)| code).collect::<Vec<_>>();
+    for (line, code) in rejected {
+        assert_eq!(codes(&format!("{classes}{line}\n")), [Some(code)], "{line}");
+    }
+    let abs = format!("{classes}val f = Abs.apply\n");
+    let overloaded = format!("{classes}val f = Two(_)\n");
+    let alias = format!("{classes}val f = List(1).map(Alias(_))\n");
+    let accepted = format!(
+        "{classes}val f = Top(_)\nval g = Top.apply\nval h: Int => Gen[Int] = Gen(_)\n\
+         val i = Gen.apply[Int](_)\nval j: () => Zero = Zero.apply\nval k: Int => Two = Two(_)\n"
+    );
+    check(
+        &[
+            (&abs, "unsupported constructor proxy"),
+            (&overloaded, "unsupported function parameter without a type"),
+            (&alias, "unsupported constructor proxy"),
+        ],
+        &[&accepted],
+    );
+}
+
+/// A member that only another case's type gives, or a private one, is not found through the type a
+/// case gives a type parameter (#1386).
+#[test]
+fn members_of_types_known_by_other_cases_are_not_found() {
+    let types = "enum W[T] { case WI extends W[Int]; case WB extends W[B] }\nclass B { private def p = 1; def q = 2 }\n";
+    let other =
+        format!("{types}def m[A](e: W[A], a: A): Any = e match {{ case W.WI => 1; case _ => a.toDouble }}\n");
+    let private =
+        format!("{types}def m[A](e: W[A], a: A): Any = e match {{ case W.WB => a.p; case _ => 1 }}\n");
+    let known = format!(
+        "{types}def m[A](e: W[A], a: A): Any = e match {{ case W.WI => a.toDouble; case W.WB => a.q }}\n"
+    );
+    check(
+        &[
+            (&other, "value toDouble is not a member of A"),
+            (&private, "method p cannot be accessed as a member of B"),
+        ],
+        &[&known],
+    );
+}

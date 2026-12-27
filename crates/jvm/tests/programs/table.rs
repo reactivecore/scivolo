@@ -1534,4 +1534,15 @@ pub const PROGRAMS: &[Program] = &[
         "deepenedviews",
         "ambiguous conversions told apart by what is selected or expected of their member (#1348)",
     ),
+    program(
+        "extoverloads",
+        "extoverloads",
+        "overloads called with type arguments told apart by what follows them (#1364)",
+    ),
+    program(
+        "gadtmembers",
+        "gadtmembers",
+        "members of the types that match cases give to type parameters (#1386)",
+    ),
+    program("proxyfunctions", "proxyfunctions", "constructor calls without new as function values (#1388)"),
 ];

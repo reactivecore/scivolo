@@ -67,6 +67,9 @@ const JVM_PROGRAMS: [(&str, &str); 55] = [
     ("gadtblockcasts", "gadtblockcasts"),
     ("etaresultimplicits", "etaresultimplicits"),
     ("deepenedviews", "deepenedviews"),
+    ("extoverloads", "extoverloads"),
+    ("gadtmembers", "gadtmembers"),
+    ("proxyfunctions", "proxyfunctions"),
 ];
 
 #[test]

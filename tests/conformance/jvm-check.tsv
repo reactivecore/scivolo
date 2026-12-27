@@ -107,6 +107,7 @@ jvm/extbesidenullary	same
 jvm/extensionalternatives	same		
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
+jvm/extoverloads	same		
 jvm/fboundedfromproduct	differ	FbNode$.class FbPair$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
@@ -121,6 +122,7 @@ jvm/frames	same
 jvm/gadtalternatives	same		
 jvm/gadtblockcasts	same		
 jvm/gadtmatchtypes	same		
+jvm/gadtmembers	same		
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
@@ -344,6 +346,7 @@ jvm/privateopaques	same
 jvm/privateselfnames	same		
 jvm/privatestatics	same		
 jvm/protectedselfinline	same		
+jvm/proxyfunctions	same		
 jvm/qualifiedprivate	scalac failed		compiles against its lib
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
