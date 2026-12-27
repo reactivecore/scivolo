@@ -58,7 +58,7 @@ pub fn top_level(
     let pid = p.package_ident(root, names::nme::ROOT_PKG);
     let tree = p.package_def(pid, &stats);
     let stubbed = p.stubs.map(|s| s.stubbed).unwrap_or_default();
-    super::heal::quote_tags(u, tpd, tree);
+    super::heal::quote_tags(u, tpd, names, tree);
     Ok(TopLevel { tree, stubbed })
 }
 

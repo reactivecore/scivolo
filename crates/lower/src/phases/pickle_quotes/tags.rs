@@ -7,6 +7,7 @@ use super::avoid::avoided;
 use super::heal::UNDERLYING;
 use crate::definitions::symbol;
 use crate::phases::lift_names::fresh;
+use crate::phases::stable_paths::path_tree;
 use crate::phases::walk::subtrees;
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -34,7 +35,7 @@ pub fn encode(
         (Vec::new(), Vec::new(), Vec::new(), FxHashMap::default());
     for (index, &tag) in used.iter().enumerate() {
         let Some(evidence) = l.u.sym_of(tag) else { unreachable!("a tag") };
-        refs.push(tag_ref(l, tag, at).or_else(|()| unsupported(span, TAG_PATH))?);
+        refs.push(tag_ref(l, tag, at, span)?);
         let tpe = tags.iter().find(|(_, t)| *t == tag).map(|&(tpe, _)| tpe).expect("a tag's type");
         let name = fresh(l, owner, &l.u.symbol(evidence).name.clone());
         let local = l.u.define(symbol(&name, Kind::Type, owner, Flags::default().with(SYNTHETIC)));
@@ -60,19 +61,12 @@ pub fn encode(
     Ok((block, holes, refs))
 }
 
-/// The refusal of a tag that is not a local value or a field.
-pub const TAG_PATH: &str = "quotes whose type tag is not a local value or field";
-
-/// A reference at `at` to tag `tag`, a local value or a field of an enclosing class.
-pub fn tag_ref(l: &mut Lower, tag: TypeId, at: Span) -> std::result::Result<TNodeId, ()> {
-    match l.u.sym_ref(tag) {
-        Some((None, evidence)) => Ok(l.ident(evidence, at)),
-        Some((Some(p), evidence)) if let Some(c) = l.u.this_of(p) => {
-            let class = l.u.class_symbol(c).ok_or(())?;
-            let this = l.this(class, at);
-            Ok(l.select(this, evidence, at))
-        }
-        _ => Err(()),
+/// The reference at `at` to tag `tag` of a quote at `quote` (`path_tree`), refused if `tag` is no
+/// path of terms.
+pub fn tag_ref(l: &mut Lower, tag: TypeId, at: Span, quote: Span) -> Result<TNodeId> {
+    match path_tree(l, tag, at) {
+        Some(path) => Ok(path),
+        None => unsupported(quote, "quotes whose type tag is not a stable path"),
     }
 }
 

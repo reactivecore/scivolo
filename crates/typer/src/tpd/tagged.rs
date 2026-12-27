@@ -36,25 +36,36 @@ pub fn tagged_type(u: &mut Universe, t: TypeId) -> Option<TaggedType> {
             Some(TaggedType { tpe, sym, root })
         }
         Some(p) => {
-            let root = path_root(u, p)?;
-            let tpe = u.intern_type(Type::Sym(Some(p), sym));
+            let (root, path) = path_root(u, p)?;
+            let tpe = u.intern_type(Type::Sym(Some(path), sym));
             Some(TaggedType { tpe, sym, root })
         }
     }
 }
 
-/// The local value or class of `this` that term path `p` starts at, unless a part is static
-/// (dotty's `levelInconsistentRootOfPath`).
-fn path_root(u: &mut Universe, p: TypeId) -> Option<SymbolId> {
-    match *u.ty(p) {
-        Type::Sym(_, s) if !u.symbol(s).kind.is_term() || u.is_static_symbol(s) => None,
-        Type::Sym(None, s) => Some(s),
-        Type::Sym(Some(q), _) => path_root(u, q),
-        Type::TermRef(q, _) => match u.resolve_ref(p) {
-            Some(s) if u.is_static_symbol(s) => None,
-            _ => path_root(u, q),
-        },
-        Type::This(c) => u.class_symbol(c).filter(|&c| !u.is_static_symbol(c)),
-        _ => None,
+/// The local value or class of `this` that term path `p` starts at, unless a part is a static
+/// term or the `this` of a static object (dotty's `levelInconsistentRootOfPath`), and `p` with
+/// references to symbols, the class of `this` without a prefix.
+fn path_root(u: &mut Universe, p: TypeId) -> Option<(SymbolId, TypeId)> {
+    let (q, sym) = match *u.ty(p) {
+        Type::This(c) => {
+            let class = u.class_symbol(c).filter(|&c| !u.is_static_module(c))?;
+            let class_ref = u.intern_type(Type::Sym(None, class));
+            return Some((class, u.intern_type(Type::This(class_ref))));
+        }
+        Type::Sym(q, s) => (q, Some(s)),
+        Type::TermRef(q, _) => (Some(q), u.resolve_ref(p)),
+        _ => return None,
+    };
+    if sym.is_some_and(|s| !u.symbol(s).kind.is_term() || u.is_static_symbol(s)) {
+        return None;
+    }
+    match (q, sym) {
+        (None, sym) => sym.map(|s| (s, p)),
+        (Some(q), Some(s)) => {
+            let (root, q) = path_root(u, q)?;
+            Some((root, u.intern_type(Type::Sym(Some(q), s))))
+        }
+        (Some(q), None) => path_root(u, q).map(|(root, _)| (root, p)),
     }
 }

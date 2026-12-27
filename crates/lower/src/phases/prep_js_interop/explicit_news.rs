@@ -9,6 +9,7 @@ use super::explicit_classpath::js_class_field;
 use super::explicit_locals::LocalClassValues;
 use super::is_js_type;
 use crate::definitions::type_ref;
+use crate::phases::stable_paths::path_tree;
 use crate::{Lower, Result, unsupported};
 use names::nme;
 use syntax::ast::Span;
@@ -134,36 +135,6 @@ fn prefix_of(l: &mut Lower, t: TypeId) -> Option<TypeId> {
         Type::TypeRef(prefix, _) => Some(prefix),
         Type::Applied(tycon, _) => prefix_of(l, tycon),
         _ => None,
-    }
-}
-
-/// Builds the tree of path `t` at `span`: `C.this` or a stable reference.
-fn path_tree(l: &mut Lower, t: TypeId, span: Span) -> Option<TNodeId> {
-    match *l.u.ty(t) {
-        Type::This(c) => {
-            let class = l.u.class_symbol(c)?;
-            Some(l.this(class, span))
-        }
-        Type::Sym(prefix, s) if l.u.symbol(s).kind.is_term() => {
-            let qual = prefix.filter(|&p| !is_package_prefix(l, p));
-            match qual {
-                Some(p) if !l.u.is_local(s) => {
-                    let qual = path_tree(l, p, span)?;
-                    Some(l.select(qual, s, span))
-                }
-                _ => Some(l.ident(s, span)),
-            }
-        }
-        _ => None,
-    }
-}
-
-/// Tells whether prefix `t` is none or a package, also as `p.this`.
-fn is_package_prefix(l: &Lower, t: TypeId) -> bool {
-    match *l.u.ty(t) {
-        Type::NoPrefix => true,
-        Type::This(c) => matches!(l.u.ty(c), Type::Package(_)),
-        _ => l.u.package_of(t).is_some(),
     }
 }
 

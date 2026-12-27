@@ -342,7 +342,7 @@ mod type_lambdas;
 mod type_member_completion;
 mod type_mismatch;
 mod type_ops;
-mod type_prefix;
+pub(crate) mod type_prefix;
 mod type_reductions;
 mod type_refinements;
 mod type_tests;
