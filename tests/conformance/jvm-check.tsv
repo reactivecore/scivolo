@@ -469,7 +469,8 @@ jvm/tastysamsuper	scalac failed		compiles against its lib
 jvm/tastysuper	scalac failed		compiles against its lib
 jvm/tastywildcards	scalac failed		compiles against its lib
 jvm/thiscallsearch	same		
-jvm/thissingletontests	same		
+jvm/thisintersectionvalues	same
+jvm/thissingletontests	same
 jvm/thistrees	same		
 jvm/threadinfos	same		
 jvm/topunionpatterns	same		
