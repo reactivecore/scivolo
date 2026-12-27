@@ -20,7 +20,8 @@ impl Host {
     /// for a class, the module class of an object, the class of the widened type of a value, the
     /// class a type alias, abstract type, type parameter or opaque type stands for or is bounded
     /// by, also refined or of a type lambda; none for methods with parameters and other symbols.
-    /// Refused for a type or value type that stands for no class, as `type T <: A { def g: Int }` or `val v: A & B`.
+    /// Refused for a type or value type that stands for no class, as `type T <: A & B` or
+    /// `val v: A & B`.
     pub fn lookup_class(&mut self, s: SymbolId) -> Fallible<Option<SymbolId>> {
         let kind = self.u.symbol(s).kind;
         if self.u.is_module(s) {
