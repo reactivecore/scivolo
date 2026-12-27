@@ -83,7 +83,7 @@ impl Inlining<'_> {
     /// guarded case `t`, in a macro's result as dotty's `InlineTyper` does: a constant converts,
     /// `val x: Long = 1`, a value for `Unit` is discarded; another type than the declared one is
     /// dotty's E007, as `ValDef(x, Some('{ 1 }.asTerm))` for `x: String` or `If('{ 1 }.asTerm, a, b)`.
-    /// Types that name a type member of a local class are not checked.
+    /// Types that name a type member of a local class or a parameter of a method type are not checked.
     fn check_macro_rhs(&mut self, t: TNodeId) {
         let (required, rhs) = match *self.tpd.tree(t) {
             T::ValDef { tpt, rhs: Some(rhs), .. } | T::DefDef { tpt, rhs: Some(rhs), .. } => {
@@ -98,6 +98,8 @@ impl Inlining<'_> {
         let (Some(required), Some(found)) = (required, self.tpd.get(rhs).tpe) else { return };
         let widened = self.u.widen(found);
         if self.conforms_transparently(found, required)
+            || self.is_dependent(widened)
+            || self.is_dependent(required)
             || names_local_class_member(self.u, widened)
             || names_local_class_member(self.u, required)
         {

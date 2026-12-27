@@ -13,34 +13,27 @@ use tasty::{Flags, Kind, NameId, Symbol, SymbolId, Type, TypeId};
 
 impl Reflect<'_> {
     /// New parameter definitions of method `s` by clause, from its type (the parameter symbols
-    /// of dotty's `polyDefDef`): type parameters as `TypeDef`s, their bounds and later clauses
-    /// referring to them; without spans until a tree around them is positioned.
+    /// of dotty's `polyDefDef`): type parameters as `TypeDef`s, bounds, parameter types and later
+    /// clauses referring to the parameters; without spans until a tree around them is positioned.
     pub fn method_params(&mut self, s: SymbolId) -> Result<Vec<Vec<TNodeId>>, Refusal> {
         let mut t = self.u.info(s);
         let mut clauses = Vec::new();
         loop {
             match *self.u.ty(t) {
-                Type::Method { params, result, implicit, contextual, .. } => {
+                Type::Method { binder, params, result, implicit, contextual } => {
+                    let (names, infos): (Vec<NameId>, Vec<TypeId>) =
+                        self.u.params_of(params).iter().copied().unzip();
+                    let syms: Vec<SymbolId> =
+                        names.iter().map(|&n| self.new_param(s, n, Kind::Param)).collect();
+                    let refs: Vec<TypeId> =
+                        syms.iter().map(|&p| self.u.intern_type(Type::Sym(None, p))).collect();
                     let mut clause = Vec::new();
-                    for i in 0..self.u.params_of(params).len() {
-                        let (name, info) = self.u.params_of(params)[i];
-                        let p = self.new_param(s, name, Kind::Param);
-                        self.u.set_info(p, info);
-                        let mut flags = self.u.symbol(p).flags;
-                        if self.u.is_erased_param(info) {
-                            flags = flags.with(ERASED);
-                            self.u.set_flags(p, flags);
-                        }
-                        match (contextual, implicit) {
-                            (true, _) => self.u.set_flags(p, flags.with(GIVEN)),
-                            (_, true) => self.u.set_flags(p, flags.with(IMPLICIT)),
-                            _ => {}
-                        }
-                        let tpt = self.type_tree(info);
-                        clause.push(self.build()?.val_def(p, tpt, None, Span::NONE));
+                    for (&p, info) in syms.iter().zip(infos) {
+                        let info = self.u.subst(info, binder, &names, &refs);
+                        clause.push(self.value_param_def(p, info, (implicit, contextual))?);
                     }
                     clauses.push(clause);
-                    t = result;
+                    t = self.u.subst(result, binder, &names, &refs);
                 }
                 Type::Poly { binder, params, result } => {
                     let (names, bounds): (Vec<NameId>, Vec<TypeId>) =
@@ -61,6 +54,29 @@ impl Reflect<'_> {
                 _ => return Ok(clauses),
             }
         }
+    }
+
+    /// The definition of value parameter `p` of type `info` in a clause that is `implicit` or
+    /// `contextual`.
+    fn value_param_def(
+        &mut self,
+        p: SymbolId,
+        info: TypeId,
+        (implicit, contextual): (bool, bool),
+    ) -> Result<TNodeId, Refusal> {
+        self.u.set_info(p, info);
+        let mut flags = self.u.symbol(p).flags;
+        if self.u.is_erased_param(info) {
+            flags = flags.with(ERASED);
+        }
+        match (contextual, implicit) {
+            (true, _) => flags = flags.with(GIVEN),
+            (_, true) => flags = flags.with(IMPLICIT),
+            _ => {}
+        }
+        self.u.set_flags(p, flags);
+        let tpt = self.type_tree(info);
+        Ok(self.build()?.val_def(p, tpt, None, Span::NONE))
     }
 
     fn new_param(&mut self, owner: SymbolId, name: NameId, kind: Kind) -> SymbolId {
@@ -104,13 +120,13 @@ impl Reflect<'_> {
         let mut result = self.u.info(s);
         for clause in params {
             match *self.u.ty(result) {
-                Type::Method { result: r, .. } => result = r,
-                Type::Poly { binder, params: ps, result: r } => {
+                Type::Method { binder, params: ps, result: r, .. }
+                | Type::Poly { binder, params: ps, result: r } => {
                     let names: Vec<NameId> = self.u.params_of(ps).iter().map(|&(n, _)| n).collect();
                     let refs: Vec<TypeId> = (clause.iter())
                         .map(|&p| self.tpd.sym(p).map(|p| self.u.intern_type(Type::Sym(None, p))))
                         .collect::<Option<_>>()
-                        .ok_or(Refusal::gap("a type parameter without a symbol"))?;
+                        .ok_or(Refusal::gap("a parameter without a symbol"))?;
                     result = self.u.subst(r, binder, &names, &refs);
                 }
                 _ => break,

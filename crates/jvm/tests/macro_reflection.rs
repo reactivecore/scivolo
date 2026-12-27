@@ -1364,6 +1364,87 @@ object M {
     }
 }
 
+/// Methods a macro makes whose result and parameter types name parameters of theirs, value ones and
+/// type ones, of the same or an earlier clause, also nested and with a `ValDef` of such a type
+/// inside, are compiled; `(a : Int)` was refused for the result type `a.type`.
+#[test]
+fn methods_a_macro_makes_have_types_naming_their_parameters() {
+    let lib = r#"package dm
+import scala.quoted.*
+
+class O(val i: Int) { type I = Int; class In(val s: String); val in = new In("in" + i) }
+
+object M {
+  inline def made(inline k: Int): Any = ${ impl('k) }
+  def impl(k: Expr[Int])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    val (int, list) = (TypeRepr.of[Int], TypeRepr.of[List])
+    val (one, two) = (Literal(IntConstant(1)), Literal(IntConstant(2)))
+    def meth(tpe: TypeRepr) = Symbol.newMethod(Symbol.spliceOwner, "m", tpe)
+    def bounds(n: Int) = List.fill(n)(TypeBounds.empty)
+    def listOf(t: TypeRepr, e: Term): Term = t.asType match {
+      case '[t] => '{ List[t](${ e.asExprOf[t] }) }.asTerm
+    }
+    def value(m: Symbol, t: TypeRepr, rhs: Term): Term = {
+      val v = Symbol.newVal(m, "v", t, Flags.EmptyFlags, Symbol.noSymbol)
+      Block(List(ValDef(v, Some(rhs))), Ref(v))
+    }
+    def tpe(t: Tree): TypeRepr = t match {
+      case t: TypeTree => t.tpe
+      case t: Term => t.tpe
+    }
+    def call(m: Symbol, targs: List[TypeRepr], args: List[Term]*): Term = {
+      val f = if (targs.isEmpty) Ref(m) else Ref(m).appliedToTypes(targs)
+      f.appliedToArgss(args.toList)
+    }
+    val (m, rhs, use) = k.valueOrAbort match {
+      case 1 =>
+        val m = meth(MethodType(List("a"))(_ => List(int),
+          a => MethodType(List("b"))(_ => List(a.param(0)), _ => a.param(0))))
+        (m, (ps: List[List[Tree]]) => ps(1)(0).asInstanceOf[Term], call(m, Nil, List(one), List(one)))
+      case 2 =>
+        val m = meth(MethodType(List("a"))(_ => List(int),
+          a => MethodType(List("b"))(_ => List(int), _ => list.appliedTo(a.param(0)))))
+        (m, (ps: List[List[Tree]]) => listOf(tpe(ps(0)(0)), ps(0)(0).asInstanceOf[Term]),
+          call(m, Nil, List(one), List(two)))
+      case 3 =>
+        val m = meth(PolyType(List("T"))(_ => bounds(1),
+          t => MethodType(List("x"))(_ => List(t.param(0)),
+            _ => MethodType(List("y"))(_ => List(list.appliedTo(t.param(0))), _ => t.param(0)))))
+        (m, (ps: List[List[Tree]]) => value(m, tpe(ps(0)(0)), ps(1)(0).asInstanceOf[Term]),
+          call(m, List(int), List(one), List('{ List(2) }.asTerm)))
+      case 4 =>
+        val m = meth(PolyType(List("T", "U"))(_ => bounds(2),
+          t => MethodType(List("x", "y"))(_ => List(t.param(0), t.param(1)),
+            _ => list.appliedTo(list.appliedTo(t.param(1))))))
+        (m, (ps: List[List[Tree]]) => {
+          val u = tpe(ps(0)(1))
+          value(m, list.appliedTo(list.appliedTo(u)), listOf(list.appliedTo(u), listOf(u, ps(1)(1).asInstanceOf[Term])))
+        }, call(m, List(int, int), List(one, two)))
+      case 5 =>
+        val in = TypeRepr.of[O].typeSymbol.typeMember("In")
+        val m = meth(MethodType(List("o"))(_ => List(TypeRepr.of[O]), o => o.param(0).select(in)))
+        (m, (ps: List[List[Tree]]) => {
+          val o = ps(0)(0).asInstanceOf[Term]
+          value(m, o.tpe.select(in), Select.unique(o, "in"))
+        }, Select.unique(call(m, Nil, List('{ new O(5) }.asTerm)), "s"))
+      case 6 =>
+        val m = meth(MethodType(List("a"))(_ => List(int), a => a.param(0)))
+        (m, (ps: List[List[Tree]]) => {
+          val a = ps(0)(0).asInstanceOf[Term]
+          value(m, a.tpe, a)
+        }, call(m, Nil, List(one)))
+    }
+    Block(List(DefDef(m, ps => Some(rhs(ps).changeOwner(m)))), use).asExpr
+  }
+}
+"#;
+    let call = r#"List(dm.M.made(1), dm.M.made(2), dm.M.made(3), dm.M.made(4), dm.M.made(5), dm.M.made(6)).mkString(" ")"#;
+    if let Some(out) = printed("dependent-made", &[("M.scala", lib)], call) {
+        assert_eq!(out, "1 List(1) 1 List(List(2)) in5 1\n");
+    }
+}
+
 /// Definitions in a class nested in an object of a macro's argument are not mistaken for ones of
 /// another type: `E.A` as the `MirroredMonoType` of `E.A`, an opaque type's value for the type.
 #[test]
