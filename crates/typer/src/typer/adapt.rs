@@ -117,7 +117,7 @@ impl Typer<'_> {
             if let Some(ascribed) = self.opaque_ascribed(tree, pt, lifts) {
                 return ascribed;
             }
-            return self.gadt_adapted_in(tree, pt);
+            return self.gadt_adapted_simplified(tree, pt);
         }
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);
@@ -158,7 +158,7 @@ impl Typer<'_> {
         }
         match self.converted(tree, Goal::Conform(pt), ctx) {
             Ok(Some(converted)) => converted,
-            Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_in(tree, pt),
+            Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_simplified(tree, pt),
             Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)

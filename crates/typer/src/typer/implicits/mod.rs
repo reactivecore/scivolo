@@ -16,6 +16,7 @@ mod false_deps;
 mod function_goals;
 mod history;
 mod import_suggestions;
+pub(super) mod imported;
 mod measures;
 mod member_names;
 mod memos;

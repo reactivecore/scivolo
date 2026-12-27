@@ -47,6 +47,9 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
+        if self.is_unseen_view(t, c) {
+            return Err(OF_OTHER);
+        }
         t.history.count_try()?;
         let span = t.tpd.span(tree);
         let fun = candidate_ref(t, c, span.start_pos(), ctx)?;
@@ -67,9 +70,6 @@ impl ViewSearch<'_> {
         };
         let [(name, param)] = params[..] else { return Err(NOT_CONVERSION) };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
-        if self.is_unseen_view(t, c.sym, (param, result)) {
-            return Err(OF_OTHER);
-        }
         if let Goal::Conform(pt) = goal
             && t.u.method(result).is_none()
             && t.speculatively(|t| t.conforms(result, pt)).0

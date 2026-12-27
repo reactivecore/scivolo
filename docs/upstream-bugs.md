@@ -3469,3 +3469,29 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+183. **Imported givens shadow each other by their original names, not by the names the imports give
+     them**: `import P1.x as a; import P2.x as b` leaves only `P2.x`, while `a` and `b` stay two
+     givens if their original names differ.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Renamed.scala`.
+
+       ```scala
+       // Renamed.scala
+       case class K(s: String)
+       object P1 { given x: K = K("p1") }
+       object P2 { given x: K = K("p2") }
+       @main def Test(): Unit = {
+         import P1.x as a
+         import P2.x as b
+         println(summon[K].s)
+       }
+       ```
+
+     - **Expected**: E172, ambiguous given instances: no name visible at the search hides another.
+     - **Observed**: prints `p2`.
+     - **Evidence**: the comment on `ContextualImplicits` says that a renaming import `a => b` gives
+       the reference the name `b`, and `RenamedImplicitRef.implicitName` is `alias`; but
+       `combineEligibles` asks `cand.ref.implicitName`, and `ref` is the `underlyingRef`, which
+       has the original name. No upstream report found (2026-12-27).
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: yes, copied: prints `p2` on the VM and the JVM (#1370).

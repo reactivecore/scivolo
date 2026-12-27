@@ -4,7 +4,8 @@
 //! `ContextualImplicits`: `level` and `combineEligibles`).
 
 use super::super::{Refusal, Typer};
-use super::candidates::{Candidate, implicit_members, imported_implicits, this_implicit_members};
+use super::candidates::{Candidate, implicit_members, this_implicit_members};
+use super::imported::imported_implicits;
 use super::too_late::comes_too_late;
 use crate::ctx::{Ctx, Level, LevelId};
 use names::nme;
@@ -25,24 +26,24 @@ impl Prec {
     }
 }
 
-/// The implicits of one level by the names they are visible under, how it binds them, and the
-/// owner of its context.
+/// The implicits of one level, how it binds them, and the owner of its context.
 struct Refs {
-    cands: Vec<(Candidate, String)>,
+    cands: Vec<Candidate>,
     prec: Prec,
     owner: Option<SymbolId>,
 }
 
-/// A visible implicit, its name and its nesting level.
-type Leveled = (Candidate, String, u32);
+/// A visible implicit and its nesting level.
+type Leveled = (Candidate, u32);
 
 /// Whether a candidate is eligible, asked with the typer.
 type Eligible<'e, 'a> = dyn FnMut(&mut Typer<'a>, Candidate) -> bool + 'e;
 
 impl<'a> Typer<'a> {
     /// The implicits visible in `ctx` that do not come too late (below Scala 3.4 those too),
-    /// grouped by nesting level, innermost first; an inner one hides outer ones of its name if
-    /// `eligible` accepts it, at the same level only if it binds as strongly. `Err` if seeing them
+    /// grouped by nesting level, innermost first; an inner one hides outer ones defined
+    /// with its name, however an import renames them, if `eligible` accepts it, at the same level
+    /// only if it binds as strongly. `Err` if seeing them
     /// needs a symbol whose completion is in progress (dotty's cyclic reference).
     pub fn contextual_implicits(
         &mut self,
@@ -69,13 +70,13 @@ impl<'a> Typer<'a> {
         }
         let before = seen.len();
         if self.source_version.is_at_least(SourceVersion::V3_4) {
-            seen.retain(|(c, ..)| !comes_too_late(self, c.sym, ctx));
+            seen.retain(|(c, _)| !comes_too_late(self, c.sym, ctx));
         }
         if seen.len() < before && !self.source_version.is_at_least(SourceVersion::V3_6) {
             return Err(Refusal::gap("an implicit defined after the search in Scala 3.4 or 3.5"));
         }
         let mut groups: Vec<(u32, Vec<Candidate>)> = Vec::new();
-        for (c, _, level) in seen {
+        for (c, level) in seen {
             match groups.iter_mut().find(|(l, _)| *l == level) {
                 Some((_, g)) => g.push(c),
                 None => groups.push((level, vec![c])),
@@ -87,36 +88,40 @@ impl<'a> Typer<'a> {
 }
 
 /// `own` at `level` combined with the implicits `outer` of the levels outside it (dotty's
-/// `combineEligibles`).
+/// `combineEligibles`, whose `implicitName` is the name of the symbol).
 fn combined<'a>(
     t: &mut Typer<'a>,
-    own: Vec<(Candidate, String)>,
+    own: Vec<Candidate>,
     outer: Vec<Leveled>,
     (level, beaten): (u32, bool),
     eligible: &mut Eligible<'_, 'a>,
 ) -> Vec<Leveled> {
     let mut names: Vec<String> = Vec::new();
-    for (c, n) in &own {
-        if !names.contains(n) && outer.iter().any(|(_, m, _)| m == n) && eligible(t, *c) {
-            names.push(n.clone());
+    for &c in &own {
+        let name = &t.u.symbol(c.sym).name;
+        let shadows = !names.contains(name) && outer.iter().any(|(o, _)| t.u.symbol(o.sym).name == *name);
+        if shadows && eligible(t, c) {
+            names.push(t.u.symbol(c.sym).name.clone());
         }
     }
-    let own = own.into_iter().map(|(c, n)| (c, n, level));
+    let own = own.into_iter().map(|c| (c, level));
+    let named_in = |t: &Typer<'_>, c: Candidate, names: &[String]| names.contains(&t.u.symbol(c.sym).name);
     if !beaten {
-        return own.chain(outer.into_iter().filter(|(_, n, _)| !names.contains(n))).collect();
+        return own.chain(outer.into_iter().filter(|&(c, _)| !named_in(t, c, &names))).collect();
     }
+
     let shadowed = names.clone();
     let mut kept_outer = Vec::new();
-    for (c, n, l) in outer {
-        if names.contains(&n) {
+    for (c, l) in outer {
+        if named_in(t, c, &names) {
             if l != level || !eligible(t, c) {
                 continue;
             }
-            names.retain(|m| *m != n);
+            names.retain(|m| *m != t.u.symbol(c.sym).name);
         }
-        kept_outer.push((c, n, l));
+        kept_outer.push((c, l));
     }
-    own.filter(|(_, n, _)| !shadowed.contains(n) || names.contains(n)).chain(kept_outer).collect()
+    own.filter(|&(c, _)| !named_in(t, c, &shadowed) || named_in(t, c, &names)).chain(kept_outer).collect()
 }
 
 /// The implicits level `l` makes visible, if any; the outermost level, the root package, has
@@ -132,7 +137,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
             let cands = entries
                 .into_iter()
                 .filter(|&(_, s)| t.u.symbol(s).is_implicit())
-                .map(|(n, sym)| (Candidate { sym, prefix: None }, n))
+                .map(|(_, sym)| Candidate::new(sym, None))
                 .collect();
             Refs { cands, prec: Prec::Definition, owner }
         }
@@ -140,10 +145,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
             let this = crate::defn::type_ref(t.u, owner);
             let prefix = Some(t.u.intern_type(Type::This(this)));
             let members = this_implicit_members(t, owner);
-            let cands = members
-                .into_iter()
-                .map(|sym| (Candidate { sym, prefix }, t.u.symbol(sym).name.clone()))
-                .collect();
+            let cands = members.into_iter().map(|sym| Candidate::new(sym, prefix)).collect();
             Refs { cands, prec: Prec::Definition, owner: Some(owner) }
         }
         &Level::Members(pkg) if pkg == t.u.root() && t.levels.outer(l).is_none() => return Ok(None),
@@ -158,14 +160,14 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
                 let enclosing = std::iter::successors(Some(owner), |&o| t.u.symbol(o).owner).any(|o| o == c);
                 let this = if enclosing { crate::defn::type_ref(t.u, c) } else { package };
                 let prefix = Some(t.u.intern_type(Type::This(this)));
-                cands.push((Candidate { sym, prefix }, t.u.symbol(sym).name.clone()));
+                cands.push(Candidate::new(sym, prefix));
             }
             Refs { cands, prec: Prec::Definition, owner: Some(pkg) }
         }
         Level::Members(_) => return Ok(None),
         &Level::Import(i) => {
             let mut cands = imported_implicits(t, i)?;
-            cands.retain(|(c, _)| c.prefix.is_none_or(|p| t.is_selectable(c.sym, p, ctx)));
+            cands.retain(|c| c.prefix.is_none_or(|p| t.is_selectable(c.sym, p, ctx)));
             let Some(info) = t.import_info(i) else { return Ok(None) };
             let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.name.is_empty());
             let prec = if wildcard { Prec::WildImport } else { Prec::NamedImport };

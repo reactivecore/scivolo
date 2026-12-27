@@ -117,6 +117,7 @@ jvm/foldedinlinevals	same
 jvm/forwardcompare	same		
 jvm/frames	same		
 jvm/gadtalternatives	same		
+jvm/gadtblockcasts	same		
 jvm/gadtmatchtypes	same		
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
@@ -362,6 +363,7 @@ jvm/refinementvariances	same
 jvm/reflectivemacro	same		
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
+jvm/renamedgivens	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
 jvm/reorderedtraitargs	same		
 jvm/repeatedfunctions	same		
@@ -467,6 +469,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typescopegivens	same		
 jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		
 jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)

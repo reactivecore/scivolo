@@ -3,7 +3,8 @@
 //! The context of the arguments of a self-constructor call `this(...)`: the constructor's
 //! parameters, outside its class (dotty's `thisCallArgContext`).
 
-use super::implicits::candidates::{imported_implicits, this_implicit_members};
+use super::implicits::candidates::this_implicit_members;
+use super::implicits::imported::imported_implicits;
 use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level};
 use crate::tpd::{TNodeId, Tree as T};

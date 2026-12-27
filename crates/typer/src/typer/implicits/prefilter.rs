@@ -38,10 +38,10 @@ impl ImplicitSearch {
     }
 
     /// Tells whether candidate `c`, its type parameters and the type variables taken as wildcards,
-    /// fits `pt` only by what a method body around the search knows and the scope of `c` does not
+    /// fits `pt` only by what a method body or case around the search knows and the scope of `c` does not
     /// (`fits_by_unseen_relations`).
     pub fn is_unseen_fit(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
-        t.fits_by_unseen_relations(c.sym, |t| {
+        t.fits_by_unseen_relations(c, |t| {
             t.unconstrained(|t| {
                 let tpe = alt_type(t, c);
                 let tpe = t.poly_instance(tpe, c.sym, false);

@@ -63,6 +63,17 @@ pub const PROGRAMS: &[Program] = &[
         "types a method body relates by the bounds of the type parameters around it",
     ),
     program(
+        "typescopegivens",
+        "typescopegivens",
+        "givens of a type's implicit scope do not see the bounds of cases and method bodies",
+    ),
+    program("renamedgivens", "renamedgivens", "imported givens hide each other by their original names"),
+    program(
+        "gadtblockcasts",
+        "gadtblockcasts",
+        "blocks and sequence arguments cast to types known by the bounds of cases and method bodies",
+    ),
+    program(
         "enumsinclassbodies",
         "enumsinclassbodies",
         "enums defined in arguments and blocks of class bodies",
