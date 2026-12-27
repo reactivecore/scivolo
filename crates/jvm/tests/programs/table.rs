@@ -1514,4 +1514,14 @@ pub const PROGRAMS: &[Program] = &[
         "results of methods with only type parameters are operands and converted (#1411)",
     ),
     program("objectvarargs", "objectvarargs", "sequences passed on to Java methods with `Object...` (#1396)"),
+    program(
+        "inlinejavavarargs",
+        "inlinejavavarargs",
+        "inline varargs passed on to Java make arrays of the argument's element class (#1387)",
+    ),
+    program(
+        "unionvarargs",
+        "unionvarargs",
+        "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
+    ),
 ];

@@ -156,6 +156,7 @@ jvm/inlinedmacroerrors	same
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
 jvm/inlinegivens	same		
+jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
@@ -475,6 +476,7 @@ jvm/unionargs	same
 jvm/unionclauses	same		
 jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unionprefixes	scalac failed		compiles against its lib
+jvm/unionvarargs	scalac failed		dotty crashes, upstream bug 200 (case 3)
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
 jvm/unitvalueclassfields	same		

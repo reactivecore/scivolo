@@ -24,10 +24,24 @@ pub fn repeated_array(l: &mut Lower, t: TNodeId) -> Result<Option<TNodeId>> {
     if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) || !l.u.is_class_named(tpe, tasty::defn::ARRAY) {
         return Ok(None);
     }
-    let Some((_, elems)) = l.u.applied(ascribed) else { return Ok(None) };
-    let elem = elems[0];
+    let elem = sequence_elem(l, tpe, ascribed);
     let span = l.tpd.span(t);
     wrap_array(l, expr, elem, ascribed, span).map(Some)
+}
+
+/// Determines the element type of a sequence or array of type `tpe` ascribed `<repeated>[T]`:
+/// that of `tpe`, as `String` of a `List[String]` an inline method passes on as its
+/// `CharSequence*` (dotty's `elemType`), `T` if `tpe` is not one instance of `Seq` or `Array`, as
+/// `Seq[Int] | List[String]`.
+pub fn sequence_elem(l: &mut Lower, tpe: TypeId, ascribed: TypeId) -> TypeId {
+    let own = [tasty::defn::IMMUTABLE_SEQ, tasty::defn::ARRAY].into_iter().find_map(|name| {
+        let class = l.u.class_ref(name);
+        let class = l.u.class_symbol(class)?;
+        l.u.base_type(tpe, class).filter(|&b| l.u.applied(b).is_some())
+    });
+    let (_, args) = l.u.applied(own.unwrap_or(ascribed)).expect("a sequence type");
+    let elem = args[0];
+    l.u.bounds(elem).map_or(elem, |(_, hi)| hi)
 }
 
 /// Sequence literal `t` of `elems` outside a repeated argument, of a Scala sequence type, made

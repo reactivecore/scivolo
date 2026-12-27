@@ -76,6 +76,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 152 | dotty | not reported; related: scala/scala3#26969 | no |
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
+| 200, 201 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3469,3 +3470,42 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
+     `ElimRepeated.adaptToArray`).
+     - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
+       which becomes the type argument of `seqToArray` and the class of its `classOf`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       @main def bug(): Unit =
+         val ints: Seq[Int] = List(1, 2)
+         val strings = List("x", "y")
+         println(String.format("%s-%s", (if ints.isEmpty then ints else strings)*))
+       ```
+
+     - **Expected**: `x-y`.
+     - **Observed**: compiler crash, `java.lang.AssertionError: an unexpected type representation
+       reached the compiler backend while compiling …/bug.scala: NoType`.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `x-y` (case 3, `tests/jvm/unionvarargs`).
+201. **An array of a wildcard type passed on by an inline varargs parameter is cast to `Seq`**
+     (dotty 3.9.0).
+     - The compiled method casts the `Array[? <: String]` to `Seq`, before `Arrays.asList` is called.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       inline def chars(inline b: CharSequence*): java.util.List[CharSequence] =
+         java.util.Arrays.asList[CharSequence](b*)
+
+       @main def bug(): Unit =
+         val a: Array[? <: String] = Array("a")
+         println(chars(a*))
+       ```
+
+     - **Expected**: `[a]`, as for `val a: Array[String]`.
+     - **Observed**: `java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class
+       scala.collection.immutable.Seq`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
