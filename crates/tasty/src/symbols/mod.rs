@@ -56,6 +56,7 @@ mod packages;
 mod param_args;
 mod pending;
 mod predicates;
+mod profile;
 mod refined_variances;
 mod repeated;
 mod resolve;
@@ -104,6 +105,7 @@ pub use modes::{Modes, SourceLanguage};
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
+pub use profile::{Counters, Place, Profile, ProfileRow};
 pub use symbol::{FileId, Flags, Kind, NameKind, Symbol, SymbolId};
 pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
@@ -170,6 +172,8 @@ pub struct Universe {
     dependencies: context_memo::Dependencies,
     /// The counters and refusals of the bounded computations.
     pub budgets: Budgets,
+    /// The counters of the run and, if it is profiled, the self time of its places.
+    pub profile: Profile,
     /// The roles of the JDK's, same-run and earlier-run class path entries.
     class_path: origins::ClassPathRoles,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).

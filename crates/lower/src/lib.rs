@@ -15,6 +15,7 @@ mod options;
 pub mod output;
 mod panics;
 mod phases;
+mod profiled;
 mod quirk_switches;
 mod reporting;
 pub mod script;
@@ -301,19 +302,20 @@ fn lower_with_rules<R>(
     l.options = unit_options::UnitOptions::of(cfgs);
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
-    l.record_files(root, &starts);
+    l.at("lowering", root).record_files(root, &starts);
     let prep = match backend {
-        Backend::Js => phases::prep_js_interop::check(&mut l, root),
+        Backend::Js => phases::prep_js_interop::check(l.at("prep_js_interop", root), root),
         _ => Ok(()),
     };
     let late =
         late.map_or(Ok(()), |(at, what)| Err(Unsupported { by_typer: true, ..Unsupported::new(at, what) }));
-    phases::inline_traces::transform(&mut l, root);
+    phases::inline_traces::transform(l.at("inline_traces", root), root);
     let out = prep
         .and(late)
-        .and_then(|()| codegen::annotations::check_annotations(&mut l, root))
+        .and_then(|()| codegen::annotations::check_annotations(l.at("check_annotations", root), root))
         .and_then(|()| phases::run(&mut l, root))
-        .and_then(|()| generate(&mut l, root));
+        .and_then(|()| generate(l.at("codegen", root), root));
+    l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);

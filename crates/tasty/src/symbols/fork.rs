@@ -43,6 +43,7 @@ impl Universe {
             made_companions: self.made_companions.clone(),
             dependencies: self.dependencies.fork(),
             budgets: self.budgets,
+            profile: Default::default(),
             class_path: self.class_path.clone(),
             stand_ins: self.stand_ins.clone(),
             resolving: self.resolving,

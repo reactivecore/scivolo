@@ -31,6 +31,7 @@ mod suspended_files;
 mod suspended_readers;
 mod symbols;
 pub mod timings;
+pub mod timings_json;
 pub mod tpd;
 mod typer;
 pub mod unpickle;
