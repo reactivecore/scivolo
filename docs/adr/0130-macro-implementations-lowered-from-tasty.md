@@ -55,6 +55,15 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   NIR, so an expansion that runs the class's code misses it, a `NoClassDefFoundError` that
   suspends the calling file as dotty's `Interpreter.suspendOnMissing` does. Any other file has
   no outline, and its classes stay missing.
+- **Classes compiled again** (#1389): sbt deletes the class files of the sources it compiles
+  again, so a class path macro may name a class only the run's sources define. The provider
+  records the top-level names each lowered file refers to and its universe lacks
+  (`a/B.unresolved` in the cache). An expansion that such a gap refuses suspends the calling
+  file; its outline declares the class to the next run, which lowers the files naming it again.
+  A file with an outline for the first time counts as progress, also when the run compiled
+  nothing. dotty reads the macro's class file, whose quotes name the class only in their pickle,
+  and expands in the first run. A transparent call has no outline, so one in the only file
+  defining the class stays refused.
 - **Classes of earlier runs**: a later run's typer reads the classes an earlier run compiled from
   the TASTy it wrote, with projections `C#A` to an alias of class type `C` reduced to the alias,
   as dotty's suspended run sees the symbols typed from source (`reduceProjection`); class path

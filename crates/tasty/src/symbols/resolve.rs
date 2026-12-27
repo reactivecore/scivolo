@@ -35,6 +35,9 @@ impl Universe {
         self.resolving += 1;
         let found = self.resolve_in(prefix, name, ty);
         self.resolving -= 1;
+        if found.is_none() {
+            self.note_unresolved(prefix, name);
+        }
         found
     }
 

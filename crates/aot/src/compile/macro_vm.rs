@@ -4,6 +4,7 @@ use crate::R;
 use jvmgen::macro_vm::EarlierTasty;
 use jvmgen::suspended::{LaterMacros, THIRD_RUN};
 use macros::{Macros, VmMacros};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use typer::inlining::{AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError};
 use vm::Classpath;
@@ -26,7 +27,7 @@ impl LaterMacros for MacroVm<'_> {
     fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let vm = &mut *self.macros.vm;
         vm.world.leave_library(&class_path_tops(self.jars)?);
-        self.earlier.add(dir, Some(&mut *vm))?;
+        self.earlier.add(dir, &HashSet::new(), Some(&mut *vm))?;
         if !std::mem::replace(&mut self.later, true) {
             return vm.add_classpath_first(dir).map_err(|e| format!("{}: {e}", dir.display()));
         }

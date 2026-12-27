@@ -5,7 +5,7 @@
 
 use crate::tpd::TNodeId;
 use crate::typer::Typer;
-use tasty::SymbolId;
+use tasty::{Kind, SymbolId};
 
 /// The well-known symbols the definitions of a unit replace.
 #[derive(Default)]
@@ -27,14 +27,18 @@ impl Typer<'_> {
     /// Removes the TASTy members, the Scala library's Java classes and the stand-ins of package
     /// `package` that a unit's member `name` replaces: those of that name and of its companion's
     /// (dotty's `isDefinedInCurrentRun`), not the JDK classes a name Scala Native gives them
-    /// stands for. Keeps the removed well-known symbols for `replace_well_known`.
-    pub fn unenter_classpath_members(&mut self, package: SymbolId, name: &str) {
+    /// stands for; of a package object's members only one of that name that is a type if `kind`,
+    /// the unit's member's, is one, so `type STM` stays beside the unit's `object STM`. Keeps the
+    /// removed well-known symbols for `replace_well_known`.
+    pub fn unenter_classpath_members(&mut self, package: SymbolId, name: &str, kind: Kind) {
         let base = name.strip_suffix('$').unwrap_or(name);
         let names = [base.to_owned(), format!("{base}$")];
         let found = names.each_ref().map(|n| self.u.decls_named(package, n));
         for (n, d) in names.iter().zip(found).flat_map(|(n, ds)| ds.into_iter().map(move |d| (n, d))) {
             let outside = self.u.symbol(d).tree.is_some() || self.u.is_stand_in(d);
-            if (outside || self.u.is_library_java_stub(d)) && self.u.symbol(d).name == *n {
+            let own = self.u.symbol(d).owner == Some(package);
+            let replaced = own || *n == name && self.u.is_type_symbol(d) == kind.is_type();
+            if replaced && (outside || self.u.is_library_java_stub(d)) && self.u.symbol(d).name == *n {
                 if self.defn.is_well_known(d) || self.u.defn().is_well_known(d) {
                     self.replaced.pending.push(d);
                 }

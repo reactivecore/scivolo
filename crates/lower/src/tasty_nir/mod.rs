@@ -1,6 +1,7 @@
 //! The macro VM's provider of the NIR files a library ships only as TASTy (ADR 0130, ADR 0149).
 
 mod cache;
+mod defining_files;
 mod enumeratum;
 mod files;
 mod source;
@@ -10,6 +11,7 @@ pub use files::{Declared, TastyFiles};
 
 use crate::{Compiled, MacroCalls, NirFile};
 use cache::Cached;
+use defining_files::tasty_names;
 use rustc_hash::{FxHashMap, FxHashSet};
 use source::Source;
 use std::path::PathBuf;
@@ -34,6 +36,9 @@ pub struct TastyNir {
     refused: FxHashMap<String, String>,
     /// The refusals not yet taken.
     refusals: Vec<String>,
+    /// The TASTy files lowered or refused that refer to top-level names their universe lacks, each
+    /// with those names.
+    unresolved: Vec<(String, Vec<String>)>,
 }
 
 impl TastyNir {
@@ -50,6 +55,7 @@ impl TastyNir {
             deferred: Vec::new(),
             refused: FxHashMap::default(),
             refusals: Vec::new(),
+            unresolved: Vec::new(),
         }
     }
 
@@ -57,21 +63,49 @@ impl TastyNir {
     /// file if `java`; records why not, or the file as deferred if it has a macro call.
     fn lower(&mut self, at: usize, tasty: &str, java: bool) {
         let Some(source) = self.sources.as_ref().and_then(|s| s.get(at)) else { return };
-        match source.cache().map_or(Cached::Absent, |c| c.state(tasty)) {
-            Cached::Lowered => {}
-            Cached::Refused(why) => self.refuse(tasty, why),
-            Cached::Absent => match self.files.compile(tasty, java, MacroCalls::Defer) {
-                Ok(Compiled::Deferred) => self.deferred.push((tasty.to_owned(), at)),
-                Ok(Compiled::Files(files)) => self.supplied(at, tasty, Ok(named(files))),
-                Err(why) => self.supplied(at, tasty, Err(why)),
-            },
+        let (state, unresolved) = match source.cache() {
+            Some(cache) => (cache.state(tasty), cache.unresolved(tasty)),
+            None => (Cached::Absent, Vec::new()),
+        };
+        match state {
+            Cached::Lowered => self.note_unresolved(tasty, unresolved),
+            Cached::Refused(why) => {
+                self.note_unresolved(tasty, unresolved);
+                self.refuse(tasty, why);
+            }
+            Cached::Absent => {
+                let compiled = self.files.compile(tasty, java, MacroCalls::Defer);
+                let unresolved = std::mem::take(&mut self.files.unresolved);
+                match compiled {
+                    Ok(Compiled::Deferred) => self.deferred.push((tasty.to_owned(), at)),
+                    Ok(Compiled::Files(files)) => self.supplied(at, tasty, Ok(named(files)), unresolved),
+                    Err(why) => self.supplied(at, tasty, Err(why), unresolved),
+                }
+            }
+        }
+    }
+
+    /// Records the names `unresolved` the TASTy file `tasty` refers to and its universe lacks.
+    fn note_unresolved(&mut self, tasty: &str, unresolved: Vec<String>) {
+        if !unresolved.is_empty() {
+            self.unresolved.push((tasty.to_owned(), unresolved));
         }
     }
 
     /// Records the NIR files `lowered` of the TASTy file `tasty` of the source `at`, or why not,
-    /// in the cache.
-    fn supplied(&mut self, at: usize, tasty: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
-        let cache = self.sources.as_ref().and_then(|s| s.get(at)).and_then(Source::cache);
+    /// in the cache, with the names `unresolved` it refers to and its universe lacks.
+    fn supplied(
+        &mut self,
+        at: usize,
+        tasty: &str,
+        lowered: Result<Vec<(String, Vec<u8>)>, String>,
+        unresolved: Vec<String>,
+    ) {
+        if let Some(cache) = self.cache(at) {
+            cache.note_unresolved(tasty, &unresolved);
+        }
+        self.note_unresolved(tasty, unresolved);
+        let cache = self.cache(at);
         match lowered {
             Ok(files) => {
                 if let Some(cache) = cache {
@@ -103,26 +137,6 @@ impl TastyNir {
             self.refuse(class, format!("running JDK class {class}, which Scala Native's javalib lacks"));
         }
     }
-
-    /// The source and top-level name of the TASTy file that defines NIR top-level name `top`, and
-    /// whether it is a Java class file instead: that of `top`, a top-level class without TASTy.
-    fn tasty_of(&mut self, top: &str) -> Option<(usize, String, bool)> {
-        let (paths, files) = (&self.source_paths, &self.files);
-        let sources = self.sources.get_or_insert_with(|| {
-            let key = cache::universe_key(files);
-            paths.iter().filter_map(|p| Source::open(p, key)).collect()
-        });
-        let tasty = tasty_names(top).into_iter().find_map(|name| {
-            let rel = format!("{}.tasty", name.replace('.', "/"));
-            let at = sources.iter().position(|s| s.holds(&rel))?;
-            Some((at, name.to_owned(), false))
-        });
-        tasty.or_else(|| {
-            let rel = format!("{}.class", top.replace('.', "/"));
-            let at = sources.iter().position(|s| s.holds(&rel)).filter(|_| !top.contains('$'))?;
-            Some((at, top.to_owned(), true))
-        })
-    }
 }
 
 impl vm::MissingClasses for TastyNir {
@@ -130,16 +144,16 @@ impl vm::MissingClasses for TastyNir {
         if let Some(bytes) = self.lowered.remove(top) {
             return Some(bytes);
         }
-        let Some((at, tasty, java)) = self.tasty_of(top) else {
+        let Some(file) = self.defining_file(top) else {
             self.refuse_jdk_class(top);
             return None;
         };
-        if self.done.insert(tasty.clone()) {
-            self.lower(at, &tasty, java);
-        } else if let Some(why) = self.refused.get(&tasty) {
+        if self.done.insert(file.top.clone()) {
+            self.lower(file.source, &file.top, file.java);
+        } else if let Some(why) = self.refused.get(&file.top) {
             self.refusals.push(why.clone());
         }
-        self.lowered.remove(top).or_else(|| self.sources.as_ref()?.get(at)?.cache()?.nir(top))
+        self.lowered.remove(top).or_else(|| self.cache(file.source)?.nir(top))
     }
 
     fn missed_again(&mut self, top: &str) {
@@ -160,23 +174,28 @@ impl vm::MissingClasses for TastyNir {
         self.deferred.iter().map(|(tasty, _)| tasty.clone()).collect()
     }
 
-    fn supply(&mut self, tasty: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
+    /// Records with the names of `tasty` those of the files before, whose macros its calls may have
+    /// run.
+    fn supply(
+        &mut self,
+        tasty: &str,
+        lowered: Result<Vec<(String, Vec<u8>)>, String>,
+        mut unresolved: Vec<String>,
+    ) {
         let Some(i) = self.deferred.iter().position(|(t, _)| t == tasty) else { return };
         let (tasty, at) = self.deferred.remove(i);
-        self.supplied(at, &tasty, lowered);
+        unresolved.extend(self.unresolved.iter().flat_map(|(_, names)| names.iter().cloned()));
+        unresolved.sort();
+        unresolved.dedup();
+        self.supplied(at, &tasty, lowered, unresolved);
+    }
+
+    fn unresolved(&self) -> &[(String, Vec<String>)] {
+        &self.unresolved
     }
 }
 
 /// The names and bytes of NIR files `files`.
 fn named(files: Vec<NirFile>) -> Vec<(String, Vec<u8>)> {
     files.into_iter().map(|f| (f.name, f.bytes)).collect()
-}
-
-/// The top-level names of the TASTy files that may define NIR top-level name `top`, longest
-/// first: `a.B$C$` → `a.B$C`, `a.B`.
-fn tasty_names(top: &str) -> Vec<&str> {
-    let name = top.strip_suffix('$').unwrap_or(top);
-    let start = name.rfind('.').map_or(0, |i| i + 1);
-    let cuts = name[start..].match_indices('$').rev().map(|(i, _)| &name[..start + i]);
-    std::iter::once(name).chain(cuts.filter(|n| n.len() > start)).collect()
 }

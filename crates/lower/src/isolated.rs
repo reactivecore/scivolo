@@ -82,7 +82,7 @@ pub fn compile_isolated<R>(
         let refusals = match compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings)
         {
             Ok(Attempt { out, mut diags, suspended }) => {
-                let unplaced = left.leave_out(suspended, typings);
+                let unplaced = left.leave_out((suspended, true), typings);
                 if unplaced.iter().all(|a| left.covers(&a.files)) {
                     diags.items.splice(0..0, left.warnings);
                     return Ok(Isolated { out, diags, refused: left.refused, typings, timings });
@@ -93,7 +93,7 @@ pub fn compile_isolated<R>(
         };
         let before = left.refused.len();
         let whole = cfg.needs_every_file && !left.suspends(&refusals);
-        let mut refusals = if whole { refusals } else { left.leave_out(refusals, typings) };
+        let mut refusals = if whole { refusals } else { left.leave_out((refusals, false), typings) };
         if left.refused.len() == before {
             let mut refusal = refusals.swap_remove(0).refusal;
             if let Some(first) = left.refused.first() {
@@ -118,9 +118,9 @@ struct LeftOut<'a> {
 }
 
 impl LeftOut<'_> {
-    /// Determines whether `files` are some files of several, all left out.
+    /// Determines whether `files` are some files, all left out.
     fn covers(&self, files: &[usize]) -> bool {
-        self.files.len() > 1 && !files.is_empty() && files.iter().all(|&i| self.left_out[i])
+        !files.is_empty() && files.iter().all(|&i| self.left_out[i])
     }
 
     /// Determines whether one of `refusals` or of those before suspends a file for a macro of the
@@ -132,12 +132,13 @@ impl LeftOut<'_> {
     }
 
     /// Leaves out the files `refusals` of typing `typing` lie in, with their warnings; the
-    /// refusals that lie in no file not left out already, or in the only file, stay.
-    fn leave_out(&mut self, refusals: Vec<Attributed>, typing: usize) -> Vec<Attributed> {
+    /// refusals that lie in no file not left out already, or in the only file unless `compiled`
+    /// (the unit compiled without it, suspended), stay.
+    fn leave_out(&mut self, (refusals, compiled): (Vec<Attributed>, bool), typing: usize) -> Vec<Attributed> {
         let mut stay = Vec::new();
         for Attributed { mut refusal, files } in refusals {
             let at: Vec<usize> = files.iter().copied().filter(|&i| !self.left_out[i]).collect();
-            if at.is_empty() || self.files.len() == 1 {
+            if at.is_empty() || self.files.len() == 1 && !compiled {
                 stay.push(Attributed { refusal, files });
                 continue;
             }

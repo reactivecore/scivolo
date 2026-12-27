@@ -30,10 +30,11 @@ impl<S> Units<S> {
     }
 
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
-    /// a file, there are no type errors and some file of `files` is left; with the package clause
-    /// of the files left of unit `typed`. Else `typed` and none. A file left out while it was
-    /// typed is pickled into the outlines if each of its suspended calls expands to the declared
-    /// type of the inline calls around it, so that its declarations are those of its later run.
+    /// a file, there are no type errors and some file of `files` is left or has an outline; with
+    /// the package clause of the files left of unit `typed`. Else `typed` and none. A file left out
+    /// while it was typed is pickled into the outlines if each of its suspended calls expands to
+    /// the declared type of the inline calls around it, so that its declarations are those of its
+    /// later run.
     pub fn without_suspended(
         &mut self,
         typer: &mut Typer,
@@ -44,10 +45,13 @@ impl<S> Units<S> {
         if !self.keeps_suspended || self.refused.is_empty() || !only_suspended || typer.diags.has_errors() {
             return (typed, Vec::new());
         }
-        let Some(kept) = self.kept_files(typer, files) else { return (typed, Vec::new()) };
+        let Some(kept) = self.files_left(typer, files) else { return (typed, Vec::new()) };
         let outlined: Vec<TNodeId> =
             files.iter().copied().filter(|f| self.outlines_typed(typer, f, &kept)).collect();
         self.pickle_outlines(typer, &outlined);
+        if kept.is_empty() && self.outlines.is_empty() {
+            return (typed, Vec::new());
+        }
         (root_package(typer, &kept), std::mem::take(&mut self.refused))
     }
 
