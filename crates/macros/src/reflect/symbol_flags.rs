@@ -124,7 +124,7 @@ impl Host {
     }
 
     /// Determines whether `s` is defined in a class an earlier run of the suspended files compiled.
-    fn in_earlier_run(&self, s: SymbolId) -> bool {
+    pub fn in_earlier_run(&self, s: SymbolId) -> bool {
         let mut top = s;
         while let Some(o) = self.u.symbol(top).owner.filter(|&o| self.u.symbol(o).kind != Kind::Package) {
             top = o;

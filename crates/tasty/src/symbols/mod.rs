@@ -17,6 +17,7 @@ mod classfiles;
 mod companions;
 mod context_memo;
 mod define;
+mod definition_points;
 pub mod defn;
 mod encoded_names;
 mod enter;

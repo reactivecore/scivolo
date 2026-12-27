@@ -1607,3 +1607,134 @@ fn projections_of_the_run_are_reduced_and_those_of_the_class_path_kept() {
         assert_eq!(out, "(c: lib.C#Pair[scala.Int])scala.Unit\n");
     }
 }
+
+const POSITION_MACROS: &str = "import scala.annotation.{MacroAnnotation, experimental}
+import scala.quoted.*
+object N {
+  def show(using q: Quotes)(s: q.reflect.Symbol): String =
+    s.name + s.pos.map(p => s\"@${p.sourceFile.name}:${p.startLine}:${p.startColumn}-${p.endColumn}\").getOrElse(\"@none\")
+  def impl[T: Type](using q: Quotes): Expr[String] =
+    import q.reflect.*
+    report.warning(\"sym\", TypeRepr.of[T].typeSymbol.pos.get)
+    report.warning(\"owner\", Symbol.spliceOwner.pos.get)
+    Expr(\"ok\")
+  inline def where[T]: String = ${ impl[T] }
+  def ownersImpl(using q: Quotes): Expr[String] =
+    val owners = Iterator.iterate(q.reflect.Symbol.spliceOwner.owner)(_.owner).takeWhile(s => !s.isPackageDef)
+    Expr(owners.map(show(_)).mkString(\" \"))
+  inline def owners: String = ${ ownersImpl }
+  transparent inline def ownersT: String = ${ ownersImpl }
+  def partsImpl[T: Type](using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    val members = c.declarations.sortBy(_.name)
+    val params = members.flatMap(m => if m.isDefDef then m.paramSymss.flatten else Nil)
+    Expr((List(c, c.companionClass, c.companionModule) ++ members ++ params).map(show(_)).mkString(\" \"))
+  inline def parts[T]: String = ${ partsImpl[T] }
+  def refsImpl(x: Expr[Any])(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val found = List.newBuilder[String]
+    new TreeTraverser {
+      override def traverseTree(t: Tree)(o: Symbol): Unit =
+        t match { case i: Ident => found += show(i.symbol); case s: Select => found += show(s.symbol); case _ => }
+        super.traverseTree(t)(o)
+    }.traverseTree(x.asTerm)(Symbol.spliceOwner)
+    Expr(found.result().mkString(\" \"))
+  inline def refs(inline x: Any): String = ${ refsImpl('x) }
+  def madeImpl(using q: Quotes): Expr[String] =
+    import q.reflect.*
+    val made = Symbol.newVal(Symbol.spliceOwner, \"v\", TypeRepr.of[Int], Flags.EmptyFlags, Symbol.noSymbol)
+    val quoted = '{ val quoted = 1; quoted + 1 }.asTerm match
+      case Inlined(_, _, Block(defs, _)) => defs.map(_.symbol)
+      case Block(defs, _) => defs.map(_.symbol)
+    Expr((made :: quoted).map(show(_)).mkString(\" \"))
+  inline def made: String = ${ madeImpl }
+}
+@experimental
+class at extends MacroAnnotation:
+  def transform(using Quotes)(tree: quotes.reflect.Definition, companion: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    report.warning(N.show(tree.symbol) + \" \" + N.show(Symbol.spliceOwner))
+    tree :: companion.toList
+";
+
+/// `Symbol.pos` of a class of the calling file and of `Symbol.spliceOwner`, where a macro warns:
+/// at the outermost inline call, as dotty's (#1336).
+#[test]
+fn macros_warn_at_the_definitions_of_the_calling_file() {
+    let use_ = "class Here
+object Use {
+  def f: String = N.where[Here]
+  def main(args: Array[String]): Unit = println(f)
+}
+";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_)];
+    let (dir, run) = compile_sources("samerunmacro-symbol-pos", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    for at in ["Use.scala:3:25: sym", "Use.scala:3:25: owner"] {
+        assert!(stderr.contains(at), "{stderr}");
+    }
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, "ok\n");
+    }
+}
+
+/// `Symbol.pos` is the empty position at a symbol's name, for the definitions of the calling file
+/// and of a file compiled before it, locals, parameters, pattern variables, synthetic members and
+/// constructor proxies, also while typing and in a macro annotation; at the start of the file for
+/// library symbols and those a macro makes: dotty's output (#1336).
+#[test]
+fn symbol_positions_are_those_of_the_names_as_dotty() {
+    let use_ = "// \u{e9}
+import scala.annotation.experimental
+@experimental
+object Use {
+  case class Cc[A](\u{e9}: A)
+  val lam = Some(1).map { x => N.owners }
+  lazy val typed = { def loc = N.ownersT; loc }
+  class In { val anon = new Object { override def toString = N.ownersT } }
+  println(\"body \" + N.owners)
+  @at def meth = 1
+  def main(args: Array[String]): Unit =
+    val local = List(1, 2)
+    println(lam.get)
+    println(typed)
+    println(new In().anon)
+    println(N.parts[Cc[Int]])
+    println(N.parts[Other])
+    println(local match { case hd :: (tl @ (_ :: _)) => N.refs((local.size, hd, tl)); case _ => \"\" })
+    println(N.made)
+}
+";
+    let other = "\nclass Other(val o: Int) { def e(s: Int): Int = s }\n";
+    let sources = [("U.scala", POSITION_MACROS), ("Use.scala", use_), ("Other.scala", other)];
+    let (dir, run) = compile_sources("samerunmacro-symbol-positions", &sources);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Use.scala:10:10: meth@Use.scala:9:10-10 Use$@Use.scala:3:7-7"), "{stderr}");
+    let expected = "\
+body <local Use$>@Use.scala:0:0-0 Use$@Use.scala:3:7-7\n\
+$anonfun@Use.scala:5:28-28 lam@Use.scala:5:6-6 Use$@Use.scala:3:7-7\n\
+loc@Use.scala:6:25-25 typed@Use.scala:6:11-11 Use$@Use.scala:3:7-7\n\
+toString@Use.scala:7:50-50 $anon@Use.scala:7:24-24 anon@Use.scala:7:17-17 \
+In@Use.scala:7:8-8 Use$@Use.scala:3:7-7\n\
+Cc@Use.scala:4:13-13 Cc$@Use.scala:4:13-13 Cc@Use.scala:4:13-13 <init>@Use.scala:4:15-15 \
+A@Use.scala:4:16-16 _1@Use.scala:4:22-22 canEqual@Use.scala:4:13-13 copy@Use.scala:4:2-2 \
+copy$default$1@Use.scala:4:23-23 equals@Use.scala:4:13-13 hashCode@Use.scala:4:13-13 \
+productArity@Use.scala:4:13-13 productElement@Use.scala:4:13-13 \
+productElementName@Use.scala:4:13-13 productPrefix@Use.scala:4:13-13 \
+toString@Use.scala:4:13-13 \u{e9}@Use.scala:4:19-19 A@Use.scala:4:16-16 \
+\u{e9}@Use.scala:4:19-19 that@Use.scala:4:13-13 A@Use.scala:4:16-16 \
+\u{e9}@Use.scala:4:19-19 A@Use.scala:4:16-16 x$0@Use.scala:4:13-13 n@Use.scala:4:13-13 \
+n@Use.scala:4:13-13\n\
+Other@Other.scala:1:6-6 Other$@Other.scala:1:6-6 Other@Other.scala:1:6-6 \
+<init>@Other.scala:1:11-11 e@Other.scala:1:30-30 o@Other.scala:1:16-16 \
+o@Other.scala:1:16-16 s@Other.scala:1:32-32\n\
+apply@Tuple3.scala:0:0-0 Tuple3@Tuple3.scala:0:0-0 size@Seq.scala:0:0-0 \
+local@Use.scala:11:8-8 hd@Use.scala:17:31-31 tl@Use.scala:17:38-38\n\
+v@Use.scala:0:0-0 quoted@U.scala:36:24-24\n";
+    if let Some(out) = run_use(&dir) {
+        assert_eq!(out, expected);
+    }
+}

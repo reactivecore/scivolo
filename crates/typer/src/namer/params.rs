@@ -164,6 +164,7 @@ impl Typer<'_> {
             }
         }
         self.syms.param_trees.insert(s, p);
+        self.record_definition_point(s, p);
         if kind == Kind::TypeParam {
             self.record_witness_names(s, mods);
         }

@@ -13,9 +13,14 @@ impl Host {
     }
 
     pub fn pos(&self, t: TNodeId) -> Answer {
-        match self.tpd.span(t) {
-            span if span.without_inlined_call().is_in_other_source() => self.quote_pos(t),
-            span => self.located(span),
+        self.pos_in(t, self.tpd.span(t))
+    }
+
+    /// Answers the position of `span`, a part of the span of `t`.
+    pub fn pos_in(&self, t: TNodeId, span: Span) -> Answer {
+        match span.without_inlined_call().is_in_other_source() {
+            true => self.quote_pos(t, span),
+            false => self.located(span),
         }
     }
 

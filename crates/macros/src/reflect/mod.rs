@@ -44,6 +44,7 @@ mod splice_owners;
 mod static_ref;
 mod stubs;
 mod symbol_flags;
+mod symbol_positions;
 mod symbols;
 mod term_type_refs;
 mod terms;

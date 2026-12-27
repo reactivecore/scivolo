@@ -32,6 +32,8 @@ pub struct Made {
     /// The TASTy file of each quote unpickled, by the quote's root and the root of its copy with
     /// its holes filled, and by the copy of a quote filling a hole.
     pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The TASTy files of the class path that define symbols whose position was asked for.
+    pub symbol_files: std::collections::HashSet<tasty::FileId>,
     /// The expressions of the quotes unpickled without holes and definitions, by their pickle.
     pub quote_cache: std::collections::HashMap<String, u32>,
     /// The copies of the trees filling quotes' holes.

@@ -3469,3 +3469,35 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+171. **`Symbol.spliceOwner.pos` has an offset of the macro's file in the calling file**: `Splicer`
+     makes the splice's owner with `coord = tree.span`, the span of the splice in the file of the
+     inline method, but `Symbol.source` finds the file of the owner, the calling file.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 SplicePos.scala UseSplicePos.scala`.
+
+       ```scala
+       // SplicePos.scala
+       import scala.quoted.*
+       object SplicePos {
+         def impl(using q: Quotes): Expr[String] =
+           val p = q.reflect.Symbol.spliceOwner.pos.get
+           Expr(s"${p.sourceFile.name}: offset ${p.start} of ${p.sourceFile.content.get.length}")
+         inline def at: String = ${ impl }
+       }
+       ```
+
+       ```scala
+       // UseSplicePos.scala
+       object UseSplicePos {
+         def main(args: Array[String]): Unit = println(SplicePos.at)
+       }
+       ```
+
+     - **Expected**: a position in `UseSplicePos.scala`, or the one of the splice in
+       `SplicePos.scala`.
+     - **Observed**: `UseSplicePos.scala: offset 273 of 108`: the splice's offset in
+       `SplicePos.scala`, past the end of the file named.
+     - **Evidence**: the position contradicts itself; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — `UseSplicePos.scala: offset 50 of 108`, the name of `main`, which owns
+       the splice (case 3, #1336). A warning there is reported at the call, as dotty's.

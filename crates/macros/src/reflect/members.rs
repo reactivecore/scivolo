@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //! The members, parameters, companions and children of symbols in `quotes.reflect`.
 
-use super::{Answer, Fallible, Refusal, unsupported};
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use names::nme;
 use tasty::tags::{CASE, CASEaccessor, ENUM, SEALED};
@@ -43,11 +43,6 @@ impl Host {
             return self.package_method_member(s, &name);
         }
         self.methods_of(s, (!name.is_empty()).then_some(&name))
-    }
-
-    pub fn symbol_pos(&mut self, s: SymbolId) -> Answer {
-        let span = self.def_name_span(s).ok_or("Symbol.pos of a symbol defined outside the unit")?;
-        self.located(span)
     }
 
     /// `Symbol.paramSymss`: the number of clauses, their sizes and the parameters, a method's
@@ -156,16 +151,5 @@ impl Host {
             .filter(|&(_, c)| self.u.is_class(c))
             .collect();
         Ok(typer::sealed::named_children(&mut self.u, s, &classes))
-    }
-
-    /// The span of the name in the definition of `s` in the unit's trees (dotty's `nameSpan`).
-    fn def_name_span(&self, s: SymbolId) -> Option<syntax::ast::Span> {
-        let def = (0..self.tpd.len()).map(typer::tpd::TNodeId::new).find(|&t| {
-            self.tpd.sym(t) == Some(s)
-                && matches!(self.tpd.tree(t), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. })
-        })?;
-        let span = self.tpd.span(def);
-        let name = self.u.symbol(s).name.trim_end_matches('$').len() as u32;
-        span.exists().then(|| syntax::ast::Span::new(span.point(), span.point() + name, span.point()))
     }
 }
