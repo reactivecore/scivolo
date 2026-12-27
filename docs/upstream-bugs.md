@@ -3469,3 +3469,23 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
+
+173. **An export of a Scala 2 macro crashes the compiler**: PostTyper throws a
+     `ClassCastException` on the forwarder.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ExportNat.scala`.
+
+       ```scala
+       // ExportNat.scala
+       //> using dep com.chuusai:shapeless_2.13:2.3.13
+       object ExportNat {
+         export shapeless.Nat.apply
+         def main(args: Array[String]): Unit = println("compiled")
+       }
+       ```
+
+     - **Expected**: the error of a call, `Scala 2 macro cannot be used in Dotty`, or no forwarder.
+     - **Observed**: `unhandled exception while running posttyper`, `Types$NoType$ cannot be cast to
+       class dotty.tools.dotc.core.Types$MethodType` at `PostTyper.scala:579`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — refused by name, `export of a macro` (#1314).

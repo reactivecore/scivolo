@@ -87,7 +87,7 @@ impl Typer<'_> {
 
     /// dotty's `fullNameString`: the names from the outermost package or object, the empty
     /// package and omittable owners left out.
-    fn full_name_string(&mut self, s: SymbolId) -> String {
+    pub fn full_name_string(&mut self, s: SymbolId) -> String {
         let sym = self.u.symbol(s);
         let name = match self.u.is_module_class(s) {
             true => tasty::module_name(&sym.name).unwrap_or(&sym.name).to_owned(),

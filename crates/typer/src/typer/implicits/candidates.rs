@@ -163,6 +163,7 @@ fn refined_class(t: &mut Typer<'_>, mut tpe: TypeId) -> Option<SymbolId> {
 /// selection from `this`; a misfit if `c` is inaccessible and not javalib's, or javalib's
 /// inaccessible and would need an inline accessor.
 pub fn candidate_ref(t: &mut Typer<'_>, c: Candidate, span: Span, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    t.check_scala2_macro_candidate(c.sym, super::misfits::SCALA2_MACRO)?;
     let javalib = !t.syms.is_script(c.sym) && in_jdk(t.u, c.sym);
     let accessible = t.is_accessible_from(c.sym, c.prefix, ctx);
     if !accessible && (!javalib || t.needs_inline_accessor(c.sym, ctx)) {

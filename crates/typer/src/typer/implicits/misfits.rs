@@ -29,8 +29,11 @@ pub const OUTSIDE_BOUNDS: Refusal =
 pub const OTHER_ELEMENTS: Refusal =
     Refusal::misfit("Mirror whose element types or labels mismatch the expected ones");
 
+/// The failure of a Scala 2 macro, whose call is an error.
+pub const SCALA2_MACRO: Refusal = Refusal::misfit("implicit Scala 2 macro");
+
 /// The misfits, each the failure of one candidate.
-pub const MISFITS: [Refusal; 10] = [
+pub const MISFITS: [Refusal; 11] = [
     OTHER_TYPE,
     INACCESSIBLE,
     DIVERGING,
@@ -41,4 +44,5 @@ pub const MISFITS: [Refusal; 10] = [
     CONVERSION_TO_OTHER_TYPE,
     OUTSIDE_BOUNDS,
     OTHER_ELEMENTS,
+    SCALA2_MACRO,
 ];

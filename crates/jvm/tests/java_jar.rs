@@ -120,7 +120,7 @@ fn javax_classes_of_a_jar_are_used() {
 /// traits nested in classes and traits and calling methods of type projections (`Outer#Inner`),
 /// secret.scala and memo.scala extending traits with a private `val` and a private `lazy val`,
 /// supers.scala mixing in traits calling `super` (also `abstract override`).
-const SCALA2_PROGRAMS: [(&str, &str, &str); 19] = [
+const SCALA2_PROGRAMS: [(&str, &str, &str); 22] = [
     ("tests/jvm/scala2/supers/supers.scala", "tests/jvm/scala2/supers/supers.jar", "Supers"),
     ("tests/jvm/scala2/nested/nested.scala", "tests/jvm/scala2/nested/nested.jar", "Nested"),
     ("tests/jvm/scala2/mixins/secret.scala", "tests/jvm/scala2/mixins/mixins.jar", "SecretMain"),
@@ -152,6 +152,17 @@ const SCALA2_PROGRAMS: [(&str, &str, &str); 19] = [
         "tests/jvm/scala2/extractors/extractors.jar",
         "Extractors",
     ),
+    (
+        "tests/jvm/scala2/implicitmacros/implicitmacros.scala",
+        "tests/jvm/scala2/implicitmacros/implicitmacros.jar",
+        "ImplicitMacros",
+    ),
+    (
+        "tests/jvm/scala2/implicitmacros/ignored.scala",
+        "tests/jvm/scala2/implicitmacros/implicitmacros.jar",
+        "Ignored",
+    ),
+    ("tests/jvm/scala2/paths/paths.scala", "tests/jvm/scala2/paths/paths.jar", "PathTypes"),
 ];
 
 /// scivolo-jvm compiles the `SCALA2_PROGRAMS` against their jars, read from the classes' Scala 2
@@ -200,7 +211,10 @@ fn in_parallel<T: Sync>(items: &[T], check: impl Fn(&T) + Sync) {
 /// refused/private_within.scala a member
 /// `private[refused]`, which dotty rejects; effect.scala extends a trait with a `val` of type
 /// `Unit` whose getter Scala 2 erases to `()V` (dotty's class lacks it: `NoSuchMethodError`);
-/// macros.scala calls a Scala 2 macro, which dotty rejects too; and
+/// macros.scala and implicitmacros/calls.scala call Scala 2 macros, implicitmacros/missing.scala
+/// and view.scala have only a macro as implicit, overriding.scala overrides one and
+/// paths/mixed.scala mixes the type members of two values, which dotty rejects too;
+/// implicitmacros/ignoredimplicit.scala finds an implicit macro under `-Xignore-scala2-macros`; and
 /// guard.scala and value.scala call a method and a value class's extension method whose erasure
 /// its class file lacks (`just scala2-fixture` swaps the objects' class files).
 #[test]
@@ -221,7 +235,23 @@ fn scala2_constructs_not_read_are_refused_by_name() {
             "Scala 2 member `mixins.Effect.done` of a jar: erased as `done()Lscala/runtime/BoxedUnit;`, \
              not in the class file `mixins/Effect`",
         ),
-        ("macros/macros", "Scala 2 member `macros.M$.one` of a jar: a macro"),
+        ("macros/macros", "macros.scala:2:48: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/calls", "calls.scala:5:12: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/calls", "calls.scala:6:12: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/calls", "calls.scala:7:12: Scala 2 macro cannot be used in Dotty."),
+        ("implicitmacros/calls", "calls.scala:8:24: Scala 2 macro cannot be used in Dotty."),
+        (
+            "implicitmacros/missing",
+            "missing.scala:4:65: No given instance of type implicitmacros.Only[Int] was found",
+        ),
+        ("implicitmacros/view", "view.scala:6:20: Found:    (3 : Int)"),
+        (
+            "implicitmacros/overriding",
+            "cannot be used here - only Scala-2 macros can override Scala-2 macros",
+        ),
+        ("implicitmacros/ignoredimplicit", "implicit Scala 2 macro under -Xignore-scala2-macros"),
+        ("paths/mixed", "Found:    pair.right.T\nRequired: pair.left.T"),
+        ("paths/mixed", "Found:    pair.left.T\nRequired: paths.Fixed.cell.T"),
         (
             "guard/guard",
             "Scala 2 member `guard.O$.f` of a jar: erased as `f(I)I`, not in the class file `guard/O$`",

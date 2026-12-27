@@ -47,6 +47,7 @@ pub fn member_tags(flags: u64, getter: bool) -> Vec<u8> {
         (ABSOVERRIDE, t::ABSTRACT),
         (LAZY, t::LAZY),
         (SYNTHETIC, t::SYNTHETIC),
+        (MACRO, t::MACRO),
     ];
     let mut tags: Vec<u8> = pairs.iter().filter(|&&(b, _)| flags & b != 0).map(|&(_, tag)| tag).collect();
     if getter && flags & STABLE == 0 {

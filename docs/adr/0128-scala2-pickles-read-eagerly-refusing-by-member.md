@@ -47,10 +47,18 @@ annotation arguments.
   an implicit member is refused. A pickle entered while another one was and
   that refers to a symbol of it is refused with it when that one is refused, or when the member it
   refers to is (eager entering of cyclic pickles binds symbols before their types are read).
-- **Refused by name**, until ported: super types, path-dependent types other than through a
-  method's value parameter, a structural method with parameters, a refinement referring to
-  its `this`, an existential dotty cannot eliminate (`FailureToEliminateExistential`), expanded
-  names and super accessors of classes, macros; extending a class as the next section says.
+- **Macros** are entered as members with dotty's `Macro` flag. Overload resolution sees them; a
+  call is dotty's error, under `-Xignore-scala2-macros` a warning and a `throw`. An implicit
+  macro is a candidate that fails, as its call is an error, so the next candidate is tried
+  (dotty's `typedImplicit`): it neither wins nor makes a search ambiguous. Under
+  `-Xignore-scala2-macros`, where dotty accepts it, the search is refused.
+- **Paths**: a type is selected from a method's value parameter or a stable value (`poly.Case`).
+  A value of a pickle being entered may have no type yet; an alias selected from it is kept
+  instead of followed.
+- **Refused by name**, until ported: super types, a structural method with parameters, a
+  refinement referring to its `this`, an existential dotty cannot eliminate
+  (`FailureToEliminateExistential`), expanded names and super accessors of classes; extending a
+  class as the next section says.
 
 ## Differences from dotty
 - An unapplied class type constructor (`Functor[List]`) stays the class reference; dotty
@@ -58,6 +66,8 @@ annotation arguments.
   TASTy holds (case 2).
 - A repeated parameter type `<repeated>[T]` is read as `Seq[T] @Repeated`, the form of TASTy and
   of the typer's other repeated parameters (case 2).
+- A class mixing in a trait with a macro gets no forwarder to it; dotty's calls a method the
+  trait's class file lacks, which only reflection reaches (case 2).
 - Annotation arguments are left out, and parameters are not annotated: the arguments give
   dotty's warnings and messages (`@deprecated`, `@implicitNotFound`), which the typer emits for no
   class, and `@deprecatedName`, whose old names are not found, a refusal (case 1). The children
@@ -84,6 +94,8 @@ annotation arguments.
 - Lazy completers as dotty: rejected, `Universe` has no completer machinery and components run
   eagerly (ADR 0113).
 - Refusing the whole class on any member not read: rejected, too coarse for real jars.
+- Leaving macros out, or poisoning their names: rejected, the first gives other overloads and
+  hides dotty's error, the second refuses every class with an implicit macro (shapeless' `HList`).
 - Dropping members not read: rejected, it changes overload resolution and implicit search
   silently.
 - Refusing every pickle entered while a refused one was: rejected, cyclic libraries (cats) lose

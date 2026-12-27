@@ -418,6 +418,8 @@ pub struct Typer<'a> {
     pub features: Features,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
+    /// `Config::ignore_scala2_macros`.
+    pub ignore_scala2_macros: bool,
     /// `Config::max_inlines`.
     pub max_inlines: u32,
     pub nullables: nullables::Nullables,
@@ -613,6 +615,7 @@ impl<'a> Typer<'a> {
             pattern: Default::default(),
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
+            ignore_scala2_macros: cfg.ignore_scala2_macros,
             max_inlines: cfg.max_inlines,
             nullables: Default::default(),
             experimental: cfg.experimental,

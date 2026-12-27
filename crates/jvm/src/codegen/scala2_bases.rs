@@ -4,11 +4,11 @@ use super::descriptors::method_descriptor;
 use super::{Gen, method_name, unsupported};
 use lower::Result;
 use syntax::ast::Span;
-use tasty::tags::PRIVATE;
+use tasty::tags::{MACRO, PRIVATE};
 use tasty::{Kind, SymbolId};
 
 impl Gen<'_, '_> {
-    /// Checks that each method and getter of the Scala 2 base classes of class `c` of a jar
+    /// Checks that each method but macros and getter of the Scala 2 base classes of class `c` of a jar
     /// erases as its class file declares it, so that overriding and bridges in `c` follow the
     /// erasure Scala 2 gave it; refuses `c` at `span` otherwise.
     pub fn check_scala2_bases(&mut self, c: SymbolId, span: Span) -> Result<()> {
@@ -21,6 +21,7 @@ impl Gen<'_, '_> {
                 let s = self.l.u.symbol(m);
                 if !matches!(s.kind, Kind::Def | Kind::Val)
                     || s.flags.has(PRIVATE)
+                    || s.flags.has(MACRO)
                     || self.l.u.is_constructor(m)
                 {
                     continue;
