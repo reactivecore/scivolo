@@ -161,7 +161,6 @@ crates/typer/src/constraint/avoid/mod.rs	fn-lines	avoided
 crates/typer/src/finish.rs	fn-lines	finish
 crates/typer/src/inlining/code_of.rs	fn-lines	code
 crates/typer/src/inlining/copy.rs	fn-lines	copy
-crates/typer/src/inlining/expand.rs	fn-lines	bind_clause
 crates/typer/src/inlining/expand.rs	fn-lines	inlined
 crates/typer/src/inlining/macro_impls.rs	fn-lines	macro_call
 crates/typer/src/inlining/opaque_proxies.rs	fn-lines	bind_opaque_this
