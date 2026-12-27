@@ -47,8 +47,8 @@ impl Host {
 
     /// `Symbol.paramSymss`: the number of clauses, their sizes and the parameters, a method's
     /// clauses of type and value parameters, none for other symbols; a secondary constructor
-    /// shares the type parameters of the primary one; a class-file method's are new on each call.
-    /// Refused as `completed` refuses.
+    /// shares the type parameters of the primary one; a class-file method's are new on each call,
+    /// those of a method the macro made the ones its `DefDef` gets. Refused as `completed` refuses.
     pub fn param_symss(&mut self, s: SymbolId) -> Fallible<Vec<i32>> {
         self.completed(s)?;
         if self.u.symbol(s).kind != Kind::Def {
@@ -66,6 +66,9 @@ impl Host {
         params.retain(|&p| is_param(&self.u, p));
         if params.is_empty() && self.u.is_java_defined(s) {
             params = self.u.classfile_params(s);
+        }
+        if let Some(made) = self.made_params.get(&s).filter(|_| params.is_empty()) {
+            params = made.iter().flatten().filter_map(|&p| self.tpd.sym(p)).collect();
         }
         let constructor = self.u.symbol(s).name == nme::CONSTRUCTOR;
         let primary =
