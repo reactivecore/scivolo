@@ -26,9 +26,9 @@ impl Typer<'_> {
         let b = self.bindings(ctx)?;
         let all = self.candidates(ctx)?;
         let placed = |n: &String| b.found.iter().any(|(f, ..)| f == n) || b.left_out.contains(n);
-        let unplaced = all.iter().filter(|n| !placed(n));
+        let unplaced = all.iter().filter(|n| near(n) && !placed(n));
         let mut doubtful: Vec<String> =
-            b.unknown.iter().chain(unplaced).filter(|n| near(n)).cloned().collect();
+            b.unknown.iter().filter(|n| near(n)).chain(unplaced).cloned().collect();
         let (mut wrong, mut module) = (false, false);
         for &(ref name, sym, _) in &b.found {
             let shown = if self.u.is_module_class(sym) { name.trim_end_matches('$') } else { name.as_str() };
