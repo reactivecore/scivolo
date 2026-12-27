@@ -354,6 +354,7 @@ jvm/refinedprimitives	differ	Test$.class	#954
 jvm/refinedselfbounds	same		
 jvm/refinedselves	same		
 jvm/refinedunrelated	differ	Test$.class	#954
+jvm/refinedvalueclass	same		
 jvm/refinedviews	same		
 jvm/refinementaliases	scalac failed		compiles against its lib
 jvm/refinementprojections	same		
