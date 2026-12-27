@@ -15,6 +15,7 @@ mod class_access;
 mod classes;
 mod classfiles;
 mod companions;
+mod completed_bases;
 mod context_memo;
 mod define;
 pub mod defn;
@@ -139,6 +140,8 @@ pub struct Universe {
     gadt: GadtConstraint,
     parents: SharedMap<SymbolId, Vec<TypeId>>,
     linearizations: SharedMap<SymbolId, Vec<SymbolId>>,
+    /// The classes the typer has nothing left to complete for the base classes of.
+    bases_completed: SharedSet<SymbolId>,
     /// The type of `this` of each class `this_type` was asked for.
     this_types: SharedMap<SymbolId, TypeId>,
     /// The base types found, by type and base class.

@@ -95,6 +95,9 @@ pub struct Syms {
     pub param_trees: FxHashMap<SymbolId, NodeId>,
     /// The definition tree of each member and local of the unit.
     pub def_trees: FxHashMap<SymbolId, NodeId>,
+    /// The classes among `def_trees` with their trees, by the index of their file, in the order
+    /// they were entered.
+    pub class_trees: FxHashMap<usize, Vec<(SymbolId, NodeId)>>,
     /// The original of each symbol an inlined call copied.
     pub copy_origins: FxHashMap<SymbolId, SymbolId>,
     /// The copied sealed classes of sum mirrors, each with the span of its mirror.
@@ -207,6 +210,7 @@ impl Syms {
         self.pending_selves.clear();
         self.pending_types.clear();
         self.def_trees.clear();
+        self.class_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
         self.static_members.clear();

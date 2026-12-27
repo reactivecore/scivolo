@@ -29,6 +29,7 @@ impl Universe {
             gadt: self.gadt.clone(),
             parents: self.parents.clone(),
             linearizations: self.linearizations.clone(),
+            bases_completed: self.bases_completed.clone(),
             this_types: self.this_types.clone(),
             base_types: self.base_types.clone(),
             member_infos: self.member_infos.clone(),

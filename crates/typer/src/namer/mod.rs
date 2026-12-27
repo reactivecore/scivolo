@@ -202,6 +202,10 @@ impl Typer<'_> {
             self.unsupported(tree, "definition tree shared by two definitions");
         }
         self.syms.def_trees.insert(sym, tree);
+        if kind == Kind::Class {
+            let file = self.file_of(self.ast.span(tree));
+            self.syms.class_trees.entry(file).or_default().push((sym, tree));
+        }
         if !kind.is_term() {
             self.record_witness_names(sym, mods);
         }
