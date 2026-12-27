@@ -7,7 +7,7 @@ mod annotation_placement;
 mod annotation_trees;
 mod annotations;
 mod base_types;
-mod block_companions;
+pub(crate) mod block_companions;
 mod check_static;
 mod checked_refs;
 pub(crate) mod checks;

@@ -12,32 +12,71 @@ use syntax::ast::constant::Constant as C;
 use tasty::{Type, TypeId};
 
 impl Inlining<'_> {
-    /// The constant type `t` normalizes to.
+    /// The constant `c` with `t <: c.type`: that of a union's equal members, of a member of an
+    /// intersection and of the upper bound of an abstract type too.
     pub fn const_value(&mut self, t: TypeId) -> Option<C> {
+        if let Some(c) = self.normalized_constant(t) {
+            return Some(c);
+        }
+        let dealiased = self.u.dealias(t);
+        match *self.u.ty(dealiased) {
+            Type::Or(a, b, _) => {
+                let (a, b) = (self.const_value(a)?, self.const_value(b)?);
+                (a == b).then_some(a)
+            }
+            Type::And(a, b) => self.const_value(a).or_else(|| self.const_value(b)),
+            _ => {
+                let upper = self.u.abstract_upper(dealiased)?;
+                self.const_value(upper)
+            }
+        }
+    }
+
+    /// The constant type `t` normalizes to.
+    fn normalized_constant(&mut self, t: TypeId) -> Option<C> {
         if let Some(c) = self.constant_of_type(t) {
             return Some(c);
         }
         let d = self.u.dealias(t);
         if d != t {
-            return self.const_value(d);
+            return self.normalized_constant(d);
         }
         if let Some(n) = self.u.try_normalize(t).filter(|&n| n != t) {
-            return self.const_value(n);
+            return self.normalized_constant(n);
         }
         if let Type::And(a, b) = *self.u.ty(t) {
             return match (self.u.is_subtype(a, b), self.u.is_subtype(b, a)) {
-                (true, _) => self.const_value(a),
-                (_, true) => self.const_value(b),
+                (true, _) => self.normalized_constant(a),
+                (_, true) => self.normalized_constant(b),
                 _ => None,
             };
         }
+        let (module, name, args) = self.constant_op(t)?;
+        fold_type_op(&module, &name, &args)
+    }
+
+    /// The object of `scala.compiletime.ops`, the name and the arguments of type `t` if it is an
+    /// operation of `scala.compiletime.ops` on constants.
+    fn constant_op(&mut self, t: TypeId) -> Option<(String, String, Vec<C>)> {
         let (tycon, args) = self.u.applied(t).map(|(c, a)| (c, a.to_vec()))?;
         let op = self.u.sym_of(tycon)?;
         let owner = self.u.full_name(self.u.symbol(op).owner?);
         let module = owner.strip_prefix("scala.compiletime.ops.")?.strip_suffix('$')?.to_owned();
         let name = self.u.symbol(op).name.clone();
-        let args: Vec<C> = args.into_iter().map(|a| self.const_value(a)).collect::<Option<_>>()?;
-        fold_type_op(&module, &name, &args)
+        let args = args.into_iter().map(|a| self.normalized_constant(a)).collect::<Option<_>>()?;
+        Some((module, name, args))
+    }
+
+    /// Whether `t` has an operation of `scala.compiletime.ops` on constants without a value here.
+    pub fn has_unevaluated_op(&mut self, t: TypeId) -> bool {
+        if self
+            .constant_op(t)
+            .is_some_and(|(module, name, args)| fold_type_op(&module, &name, &args).is_none())
+        {
+            return true;
+        }
+        let args = self.u.applied(t).map(|(_, args)| args.to_vec()).unwrap_or_default();
+        args.into_iter().any(|a| self.has_unevaluated_op(a))
     }
 }
 

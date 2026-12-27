@@ -18,6 +18,7 @@ mod code_errors;
 mod code_of;
 mod code_of_refs;
 mod compiletime;
+mod compiletime_errors;
 mod const_fold;
 mod constants;
 mod copied_quote_tags;
@@ -28,6 +29,7 @@ mod error_sources;
 mod escaped_variables;
 mod expand;
 mod expanded_classes;
+mod expansion_errors;
 mod healed_quotes;
 mod host;
 mod implicit_args;
@@ -74,6 +76,7 @@ mod reselect;
 mod result_args;
 mod retype;
 mod retyped;
+mod retyped_if;
 mod skolems;
 mod splice;
 mod spliced_types;
@@ -142,9 +145,10 @@ pub struct Inlining<'a> {
     pub ctx: Option<Ctx>,
     /// The span of the outermost call being expanded.
     pub outermost_span: Span,
-    /// Whether the expansion of the outermost call reported a missing `summonInline` or a
-    /// `compiletime.error`.
-    pub reported: bool,
+    /// Where the innermost expansion counts its errors.
+    errors: expansion_errors::ErrorScope,
+    /// The span of the first call whose expansion reported an error.
+    failed_at: Option<Span>,
     /// Whether the code being expanded is the code of `typeChecks`.
     pub checked: bool,
     /// The span of the outermost inline call around the code of `typeChecks` being expanded, if
@@ -213,6 +217,7 @@ impl<'a> Inlining<'a> {
         host: &'a mut dyn Host,
         transparent_only: bool,
     ) -> Self {
+        let errors = expansion_errors::ErrorScope::outside(host.error_count().0);
         Inlining {
             u,
             tpd,
@@ -230,7 +235,8 @@ impl<'a> Inlining<'a> {
             host,
             ctx: None,
             outermost_span: Span::NONE,
-            reported: false,
+            errors,
+            failed_at: None,
             checked: false,
             enclosing_call: None,
             after_typer: false,

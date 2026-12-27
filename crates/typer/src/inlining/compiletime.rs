@@ -1,19 +1,15 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/inlines/Inliner.scala
 //   compiler/src/dotty/tools/dotc/inlines/Inlines.scala
-//! The operations of `scala.compiletime` that reduce without their bodies, and `error` (dotty's
-//! `InlineCall.expand` intrinsics, `Inliner.issueError`).
+//! The operations of `scala.compiletime` that reduce without their bodies (dotty's
+//! `InlineCall.expand` intrinsics).
 
-use super::unsupported::SECOND_ERROR;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, constant_type_of};
 use names::nme;
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{Span, TName};
 use tasty::{Kind, SymbolId, Type};
-
-/// The error of `requireConst` of a value that is not constant, before the value shown.
-const NOT_CONSTANT: &str = "expected a constant value but found: ";
 
 impl Inlining<'_> {
     /// The name of the `scala.compiletime` operation `call` calls, if it calls one.
@@ -66,15 +62,16 @@ impl Inlining<'_> {
             },
             ("constValue", _, Some(t)) => {
                 let tpe = self.tpd.tpe(t);
-                let value =
-                    self.const_value(tpe).ok_or((span, "constValue of a type that is not constant"))?;
-                self.literal(value, span)
+                match self.const_value(tpe) {
+                    Some(value) => self.literal(value, span),
+                    None => self.not_constant_type(tpe, self.tpd.span(t))?,
+                }
             }
             ("constValueOpt", _, Some(t)) => self.const_value_opt(t, span)?,
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
                 match self.summon_open(tpe, at)? {
-                    Some(found) => self.transform(found, owner)?,
+                    Some(found) => self.outside_expansion(|i| i.transform(found, owner))?,
                     None => self.missing_summoned(tpe, at, span)?,
                 }
             }
@@ -85,7 +82,7 @@ impl Inlining<'_> {
     }
 
     /// The type arguments of `call` and its value arguments, clause by clause.
-    fn call_args(&self, call: TNodeId) -> (Vec<TNodeId>, Vec<Vec<TNodeId>>) {
+    pub fn call_args(&self, call: TNodeId) -> (Vec<TNodeId>, Vec<Vec<TNodeId>>) {
         let (mut t, mut targs, mut vargss) = (call, Vec::new(), Vec::new());
         loop {
             match *self.tpd.tree(t) {
@@ -117,17 +114,6 @@ impl Inlining<'_> {
         [t, inner]
             .iter()
             .any(|&x| self.tpd.get(x).tpe.is_some_and(|tpe| self.constant_of_type(tpe).is_some()))
-    }
-
-    /// Reports that argument `arg` of `requireConst` is not constant, at the outermost call if the
-    /// call was inlined; refused for an argument it does not show.
-    fn not_constant(&mut self, arg: TNodeId) -> Result<(), Unsupported> {
-        let span = self.tpd.span(arg);
-        let shown = self.code(arg, false).ok_or((span, "requireConst of a value it does not show"))?;
-        let at = if self.depth == 0 { span } else { self.outermost_span };
-        self.count_speculative_error();
-        self.host.inlined_error(at, span, format!("{NOT_CONSTANT}{shown}").into());
-        Ok(())
     }
 
     pub fn literal(&mut self, value: C, span: Span) -> TNodeId {
@@ -176,24 +162,5 @@ impl Inlining<'_> {
 
     pub fn term_name(&mut self, s: SymbolId) -> TName {
         TName { name: self.names.intern(&self.u.symbol(s).name.clone()), is_type: false }
-    }
-
-    /// Reports the message of `call` of `error` at the outermost call.
-    pub fn issue_error(&mut self, call: TNodeId) -> Result<(), Unsupported> {
-        let (_, vargss) = self.call_args(call);
-        let [args] = vargss.as_slice() else { return Ok(()) };
-        let [msg] = args.as_slice() else { return Ok(()) };
-        let tpe = self.tpd.tpe(*msg);
-        let Some(C::String(text)) = self.constant_of_type(tpe) else {
-            return Err(
-                (self.tpd.span(*msg), "compiletime.error with a message that is not a literal").into()
-            );
-        };
-        if std::mem::replace(&mut self.reported, true) {
-            return Err((self.tpd.span(call), SECOND_ERROR).into());
-        }
-        let text = String::from_utf16_lossy(&text);
-        self.error(self.outermost_span, text);
-        Ok(())
     }
 }

@@ -2,7 +2,6 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::unsupported::SECOND_ERROR;
 use super::{
     AnnotationCall, Answer, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Question, Reports,
     Unsupported,
@@ -10,11 +9,10 @@ use super::{
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark};
-use names::nme;
-use syntax::ast::{Span, TName};
+use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 const ABORTED: &str = "Macro expansion was aborted by the macro without any errors reported. Macros should issue \
                        errors to end-users when aborting a macro expansion with StopMacroExpansion.";
@@ -129,6 +127,8 @@ pub trait Host {
     fn source_line(&self, at: Span) -> Option<(String, usize)>;
     /// How many diagnostics and errors of expansions have been reported (for `typeChecks`).
     fn error_count(&self) -> (usize, usize);
+    /// Counts the errors among the diagnostics reported after the first `from`.
+    fn errors_reported(&self, from: usize) -> usize;
     /// Reports the errors since `mark` again, in their order.
     fn repeat_errors(&mut self, _mark: (usize, usize)) {}
     /// The errors reported since `mark`, which it takes back.
@@ -257,27 +257,21 @@ impl Inlining<'_> {
     }
 
     /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, and returns an
-    /// error tree; refused with local implicits of the expansion, after an error of the same
-    /// expansion, or where the host reports nothing (`Host::missing_summoned`).
+    /// error tree; refused with local implicits of the expansion or where the host reports nothing
+    /// (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {
             return Err((span.focus(), NOT_FOUND).into());
-        }
-        if self.reported {
-            return Err((span, SECOND_ERROR).into());
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
             return Err((span.focus(), NOT_FOUND).into());
         }
-        self.reported = true;
         self.count_speculative_error();
         self.note_error_source(span);
-        let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
-        let tpe = self.u.intern_type(Type::Error);
-        Ok(self.tpd.node(T::Ident { name }, span, Some(tpe), None))
+        Ok(self.error_tree(span))
     }
 
     /// The context of a search of `pt` at `at` in the outermost call, with the scopes of the
