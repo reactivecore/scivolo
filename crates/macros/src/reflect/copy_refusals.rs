@@ -27,7 +27,6 @@ pub fn refused(kind: Kind) -> Refusal {
         Kind::Super => "Super.copy with other parts",
         Kind::Closure => "Closure.copy with other parts",
         Kind::Return => "Return.copy from another method",
-        Kind::Inlined => "Inlined.copy with another call",
         Kind::Bind | Kind::Unapply | Kind::Alternatives => "a copy of a pattern with other parts",
         Kind::This => "This.copy with another qualifier",
         Kind::Import | Kind::Export | Kind::PackageClause => {

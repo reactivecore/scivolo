@@ -113,6 +113,12 @@ fn macros_pass_any_value_to_object_parameters_of_jdk_methods() {
     prints_the_check("javaobjectargs");
 }
 
+/// `Inlined.apply` was refused (#1409).
+#[test]
+fn macros_build_inlined_calls_again() {
+    prints_the_check("rebuiltinlined");
+}
+
 /// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
 #[test]
 fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {

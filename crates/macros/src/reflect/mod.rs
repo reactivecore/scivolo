@@ -20,6 +20,7 @@ mod filled_holes;
 mod from_symbol;
 mod implicits;
 mod imports;
+mod inlined;
 mod java_flags;
 mod known_flags;
 mod lambda_types;

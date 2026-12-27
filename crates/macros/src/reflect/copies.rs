@@ -147,13 +147,7 @@ impl Host {
             (Kind::Return, T::Return { from, .. }) if new[1] == Some(from) => {
                 node(&mut r, T::Return { expr: part(0)?, from }, Some(NOTHING))
             }
-            (Kind::Inlined, T::Inlined { call, .. }) if new[0] == call => {
-                let (expansion, bindings) = (part(1)?, rest(2)?);
-                let avoided = r.block(&bindings, expansion)?;
-                let tpe = r.tpd.tpe(avoided);
-                let bindings = r.tpd.list(&bindings);
-                node(&mut r, T::Inlined { call, bindings, expansion }, Some(tpe))
-            }
+            (Kind::Inlined, _) => super::inlined::copied(&mut r, original, new[0], &rest(2)?, part(1)?)?,
             (Kind::CaseDef, _) => {
                 let typed = r.tpd.get(original).tpe.is_some();
                 let (pat, guard, body) = (part(0)?, new[1], part(2)?);
@@ -168,9 +162,7 @@ impl Host {
 /// A node `tree` at the reflection's span, of type `tpe` or else of its last part's.
 fn node(r: &mut Reflect<'_>, tree: T, tpe: Option<TypeId>) -> TNodeId {
     let tpe = tpe.or_else(|| match tree {
-        T::NamedArg { arg: last, .. } | T::New { tpt: last } | T::Inlined { expansion: last, .. } => {
-            r.tpd.get(last).tpe
-        }
+        T::NamedArg { arg: last, .. } | T::New { tpt: last } => r.tpd.get(last).tpe,
         _ => None,
     });
     r.tpd.node(tree, r.span, tpe, None)
