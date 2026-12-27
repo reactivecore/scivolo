@@ -439,6 +439,30 @@ object U:
     check(text, &["16:9 E030", "41:9 E030", "53:9 E030", "58:9 E030", "64:9 E030", "69:9 E030", "71:9 E030"]);
 }
 
+/// The cases of `summonFrom` and an inline match in a local inline method do not warn, its other
+/// type tests once where a call expands them (#1371).
+#[test]
+fn tests_in_local_inline_methods() {
+    let text = "import scala.compiletime.summonFrom
+
+object M {
+  case class K[T](s: String)
+  given K[Int] = K(\"a\")
+  def summoned: String = { inline def f = summonFrom { case _: K[Int] => \"yes\"; case _ => \"no\" }; f }
+  def matched: String = {
+    inline def f(inline x: Any): String = inline x match { case _: K[Int] => \"yes\"; case _ => \"no\" }
+    f(K[Int](\"a\")) + f(1)
+  }
+  def runtime(a: Any): Int = {
+    inline def f(x: Any): Int = x match { case _: K[Int] => 1; case _ => 2 }
+    inline def unused(x: Any): Int = x match { case _: K[Int] => 1; case _ => 2 }
+    f(a) + f(K[Int](\"a\"))
+  }
+}
+";
+    check(text, &["12:47 E092"]);
+}
+
 /// Reachable cases whose earlier cases or class arguments the spaces know only as wildcards do not
 /// warn: a trait without children, a contravariant argument, children of an unsolved type (#1338).
 #[test]

@@ -4,7 +4,7 @@
 
 use super::irrefutable::UNCHECKED;
 use super::{Pt, Typer};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use std::borrow::Cow;
 use syntax::ast::Span;
@@ -15,9 +15,11 @@ const ABSTRACT: &str = "it refers to an abstract type member or type parameter";
 
 impl Typer<'_> {
     /// Warns as `warn_unchecked_type_test` about a pattern typed in context `ctx`, unless it is in
-    /// a quote.
+    /// a quote, a case of `summonFrom` or an inline match, or an inline method, also a local one,
+    /// whose expansions `check_type_tests` checks.
     pub fn warn_unchecked_pattern(&mut self, pt: Pt, tpe: TypeId, span: Span, ctx: Ctx) {
-        if ctx.staging <= 0 {
+        let inline = ctx.mode.is(Mode::INLINE_CASE) || self.enclosing_inline(ctx.owner).is_some();
+        if ctx.staging <= 0 && !inline {
             self.warn_unchecked_type_test(pt, tpe, span);
         }
     }
