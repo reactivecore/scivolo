@@ -30,8 +30,8 @@ object Proxies {
     import quotes.reflect.*
     val tpe = TypeRepr.of[A]
     val base = tpe.typeSymbol
-    val methods = base.methodMembers.filter(_.flags.is(Flags.Deferred))
-    val fields = base.fieldMembers.filter(_.flags.is(Flags.Deferred))
+    val methods = base.methodMembers.filter(_.flags.is(Flags.Deferred)).sortBy(m => m.name + m.signature)
+    val fields = base.fieldMembers.filter(_.flags.is(Flags.Deferred)).sortBy(_.name)
     def decls(cls: Symbol) =
       methods.map(m => Symbol.newMethod(cls, m.name, tpe.memberType(m), Flags.Override, Symbol.noSymbol)) :::
         fields.map(f => Symbol.newVal(cls, f.name, tpe.memberType(f), Flags.Override, Symbol.noSymbol))
