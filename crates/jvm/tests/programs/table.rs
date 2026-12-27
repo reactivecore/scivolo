@@ -1109,6 +1109,7 @@ pub const PROGRAMS: &[Program] = &[
         "macros that select a member of a subclass they make on a value of the parent",
     ),
     program("rebuiltinlined", "rebuiltinlined", "macros that build inlined calls again"),
+    program("polyliteralquotes", "polyliteralquotes", "quotes that apply polymorphic function literals"),
     program(
         "javaobjectargs",
         "javaobjectargs",

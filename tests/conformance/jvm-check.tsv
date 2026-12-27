@@ -330,6 +330,7 @@ jvm/patterntypecases	same
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
 jvm/polyinlineaccessors	same		
+jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/prefixvalueclass	same		

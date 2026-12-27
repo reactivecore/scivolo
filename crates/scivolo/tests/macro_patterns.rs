@@ -119,6 +119,12 @@ fn macros_build_inlined_calls_again() {
     prints_the_check("rebuiltinlined");
 }
 
+/// `([V] => (v: V) => v).apply[Int](2)` in a quote was an E007 (#1410).
+#[test]
+fn quotes_apply_polymorphic_function_literals() {
+    prints_the_check("polyliteralquotes");
+}
+
 /// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
 #[test]
 fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {

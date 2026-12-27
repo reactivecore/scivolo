@@ -16,6 +16,12 @@ pub fn accessor_info(u: &mut Universe, member: SymbolId, class: SymbolId, info: 
         Some(owner) => with_this(u, info, owner, class_this),
         None => info,
     };
+    with_own_params(u, member, info)
+}
+
+/// Replaces references to the type and value parameter symbols of method `member` in its type
+/// `info` with references to the parameters of `info`, as `V` in the type `[V](v: V): List[V]`.
+pub fn with_own_params(u: &mut Universe, member: SymbolId, info: TypeId) -> TypeId {
     let info = with_own_value_params(u, member, info);
     bind_super_type_params(u, member, info)
 }
