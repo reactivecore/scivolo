@@ -1,8 +1,9 @@
-//! The Java release whose API the sources see (`-java-output-version`), in javalib's TASTy.
+//! The Java release whose API the sources see (`-java-output-version`), and what of javalib it lacks.
 
 use super::super::{Kind, SymbolId, Universe};
 use super::descriptor_erasure;
 use super::newer_api::{NEWER_API, NEWER_PARENTS, NewerApi};
+use crate::tags::{PRIVATE, PRIVATEqualified};
 use crate::types::{NameId, TypeId};
 
 impl Universe {
@@ -27,6 +28,20 @@ impl Universe {
         let owner = self.symbol(s).owner.filter(|&o| self.is_class(o));
         let Some(owner) = owner.filter(|_| self.is_api_term(s)) else { return false };
         self.is_newer_class(owner, release) || self.is_newer_member(owner, s, release)
+    }
+
+    /// Determines whether `c` is a public top-level `java.*` or `javax.*` class (or object's class)
+    /// of the library the JDK lacks, as JDK 17 `SequencedCollection`; without a readable JDK, whether
+    /// it is newer than the Java release given, if one is (`is_newer_api`).
+    pub fn jdk_lacks_class(&mut self, c: SymbolId) -> bool {
+        if self.is_newer_api(c) {
+            return true;
+        }
+        let s = self.symbol(c);
+        let public = !s.flags.has(PRIVATE) && !s.flags.has(PRIVATEqualified);
+        let top_level = public && s.owner.is_some_and(|o| self.symbol(o).kind == Kind::Package);
+        let Some(name) = self.jdk_internal_name(c).filter(|_| top_level) else { return false };
+        self.with_jdk(|jdk| jdk.is_readable() && !jdk.has_class(&name)).unwrap_or_default()
     }
 
     /// Removes the declarations of class `owner` named `name` that `is_newer_api` finds, each
