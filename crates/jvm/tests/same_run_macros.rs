@@ -2762,3 +2762,36 @@ object Use:
     let expected = format!("{}D\nB\n{}", overloaded("f"), overloaded("h"));
     compiles_and_prints("samerunmacro-unique", &[("Mac.scala", mac), ("Use.scala", code)], &expected);
 }
+
+/// Type checks of type lambdas and types with them as arguments are decided as dotty decides
+/// them (#1419).
+#[test]
+fn type_checks_of_type_lambdas_are_decided() {
+    let mac = "import scala.quoted.*
+object Mac:
+  inline def sub[A <: AnyKind, B <: AnyKind]: String = ${ impl[A, B] }
+  def impl[A <: AnyKind: Type, B <: AnyKind: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val (a, b) = (TypeRepr.of[A], TypeRepr.of[B])
+    Expr(s\"${a <:< b} ${b <:< a} ${a =:= b}\")
+";
+    let code = "trait Cache[F[_], K]
+trait Co[+F[_]]
+trait P2[F[_, _]]
+trait HK[F[_[_]]]
+class Inv[A]
+object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.sub[Cache[({ type Out[In] = Option[Double] })#Out, Int], Cache[Option, Int]])
+    println(Mac.sub[Cache[[X] =>> Option[X], Int], Cache[Option, Int]])
+    println(Mac.sub[Co[[X] =>> Some[X]], Co[Option]])
+    println(Mac.sub[P2[[A, B] =>> Either[A, B]], P2[[A, B] =>> Either[B, A]]])
+    println(Mac.sub[HK[[F[_]] =>> F[Int]], HK[[F[_]] =>> F[String]]])
+    println(Mac.sub[[X <: String] =>> Option[X], [X] =>> Option[X]])
+    println(Mac.sub[[X] =>> X & Int, [X] =>> X])
+    println(Mac.sub[[X] => X => X, [Y] => Y => Any])
+";
+    let expected = "false false false\ntrue true true\ntrue false false\nfalse false false\n\
+                    false false false\nfalse true false\ntrue false false\ntrue false false\n";
+    compiles_and_prints("samerunmacro-lambdas", &[("Mac.scala", mac), ("Use.scala", code)], expected);
+}

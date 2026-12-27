@@ -189,15 +189,26 @@ impl Host {
     }
 
     /// `holds` of a type check of `types`; a `false` is refused if a type has a part the universe
-    /// may not decide: a type variable, a wildcard, an unresolved reference, a match type, a
-    /// lambda's type parameter or a type not represented.
+    /// may not decide: a type variable, a wildcard, an unresolved reference other than to a
+    /// refinement's member, a match type, a type parameter of a lambda or method not in the type
+    /// or a type not represented.
     pub fn decided(&mut self, holds: bool, types: [TypeId; 2]) -> Fallible<bool> {
         let undecided = types.into_iter().any(|t| {
+            let mut binders = Vec::new();
             self.u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
-                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
+                Type::Lambda { binder, .. } | Type::Poly { binder, .. } | Type::Rec(binder, _) => {
+                    binders.push(binder);
+                    false
+                }
+                Type::Local(binder, _) => !binders.contains(&binder),
+                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } => true,
                 Type::Other(_) => true,
                 Type::PackageName(name) => u.package_or_jdk(name).is_none(),
-                Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
+                Type::TypeRef(p, n) => {
+                    let bound = matches!(*u.ty(p), Type::RecThis(b) if binders.contains(&b));
+                    !bound && u.resolve_ref(part).is_none() && u.refinement_named(p, n).is_none()
+                }
+                Type::TermRef(..) => u.resolve_ref(part).is_none(),
                 _ => false,
             })
         });
