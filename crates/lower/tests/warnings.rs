@@ -762,6 +762,7 @@ object UWarn:
     assert_eq!(
         warnings(&mut u, text),
         [
+            (7, "Unreachable case".to_owned()),
             (5, format!("{never} type Unit is not a subclass of class Int")),
             (9, format!("{never} type M and class K are unrelated")),
             (10, format!("{never} type M | F is not a subclass of class K")),

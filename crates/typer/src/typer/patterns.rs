@@ -56,9 +56,9 @@ impl Typer<'_> {
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
-        } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) && ctx.staging <= 0 {
+        } else if pattern && !self.is_error(tpt) {
             let span = self.typed_pattern_span(id);
-            self.warn_unchecked_type_test(pt, tpe, span);
+            self.warn_unchecked_pattern(pt, tpe, span, ctx);
             self.check_reachable_type_test(pt, tpe, span.start(), ctx);
         }
         if !pattern && crate::defn::referenced_class(self.u, tpe) == Some(self.defn.unit) {

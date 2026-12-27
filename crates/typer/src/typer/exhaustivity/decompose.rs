@@ -22,9 +22,10 @@ impl Exhaustivity {
     /// its operands, `Boolean` into `true` and `false`, `Unit` into `()`, a sealed abstract class
     /// or trait into its children (sealed abstract children by theirs), an object by its value,
     /// a class with type arguments as they fit `tp`, as `Some[Int]` of `Option[Int]`; an abstract
-    /// type by its upper bound. `None` for a type without parts. Leaves out the children that do
+    /// type by its upper bound; for the reachability check, an intersection as `intersection_parts`.
+    /// `None` for a type without parts. Leaves out the children that do
     /// not fit `tp`, as `BoolE` of `Expr[Int]`, and those with a field of type `Nothing`. Refuses
-    /// an intersection, a Java enum, `Tuple` and `NonEmptyTuple`, a sealed class nested in a class
+    /// another intersection, a Java enum, `Tuple` and `NonEmptyTuple`, a sealed class nested in a class
     /// or with local children, and children that do not fit a `tp` with type parameters or
     /// abstract types.
     pub fn decompose(&mut self, t: &mut Typer<'_>, tp: TypeId) -> Res<Option<Vec<Space>>> {
@@ -47,6 +48,7 @@ impl Exhaustivity {
         let tp = t.dealiased(tp);
         let constant = |t: &mut Typer<'_>, tag| t.u.intern_type(Type::Constant(tag, 0));
         match *t.u.ty(tp) {
+            Type::And(a, b) if self.reachability => return self.intersection_parts(t, a, b),
             Type::And(..) | Type::Flexible(_) => return Err(Unsupported),
             Type::Or(a, b, _) => return Ok(Some(vec![a, b])),
             Type::Constant(..) | Type::Str(_) | Type::TermRef(..) => return Ok(None),
@@ -71,6 +73,29 @@ impl Exhaustivity {
             return Ok(None);
         }
         self.children(t, cls, tp)
+    }
+
+    /// The parts of `a & b`: those of `a`, or of `b` if `a` has none, that fit the other type,
+    /// each as the narrower type or as their intersection.
+    fn intersection_parts(&mut self, t: &mut Typer<'_>, a: TypeId, b: TypeId) -> Res<Option<Vec<TypeId>>> {
+        let (parts, other) = match self.parts(t, a)? {
+            Some(parts) => (parts, b),
+            None => match self.parts(t, b)? {
+                Some(parts) => (parts, a),
+                None => return Ok(None),
+            },
+        };
+        let mut fitting = Vec::new();
+        for part in parts {
+            if t.u.is_subtype(part, other) {
+                fitting.push(part);
+            } else if t.u.is_subtype(other, part) {
+                fitting.push(other);
+            } else if !t.u.provably_disjoint(part, other) {
+                fitting.push(t.u.intern_type(Type::And(part, other)));
+            }
+        }
+        Ok(Some(fitting))
     }
 
     /// The parts of abstract type or type parameter `s`: those of its upper bound.

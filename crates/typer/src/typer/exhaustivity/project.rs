@@ -2,7 +2,8 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! The space of the values a pattern matches (dotty's `project`).
 
-use super::space::{Extractor, Prod, Space};
+use super::erase::{erased_extractor_type, wildcard_type};
+use super::space::{Covers, Extractor, Prod, Space};
 use super::{Exhaustivity, Res, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::Typer;
@@ -22,8 +23,8 @@ impl Exhaustivity {
     /// to all values, a literal (`null` among them) or a stable identifier to its singleton type, a
     /// typed pattern `x: T` to `T` with wildcard type arguments, alternatives to their union and
     /// an extractor pattern to a product of its arguments; for the reachability check, `null` to
-    /// its constant type. Refuses other patterns, `unapplySeq` ones among them, an extractor whose
-    /// `unapply` is irrefutable but not a case class's and, for the reachability check, an
+    /// its constant type. Refuses other patterns, `unapplySeq` ones among them, a custom extractor
+    /// that `covers` refuses and, if its `unapply` always matches or for the reachability check, an
     /// extension `unapply` or one of an unstable prefix.
     pub fn project(&mut self, t: &mut Typer<'_>, pat: TNodeId) -> Res<Space> {
         self.step()?;
@@ -47,7 +48,7 @@ impl Exhaustivity {
                 if is_raw_class(t, stripped) {
                     return Err(Unsupported);
                 }
-                Space::Typ(t.erased_pattern_type(stripped), false)
+                Space::Typ(t.erased_pattern_type(stripped, self.wildcard()), false)
             }
             T::Ident { .. } | T::Select { .. } => {
                 let tpe = t.tpd.tpe(pat);
@@ -64,6 +65,13 @@ impl Exhaustivity {
         })
     }
 
+    /// The type arguments of erased pattern types: for the reachability check dotty's
+    /// `WildcardType`, which conforms to every type and every type to it, so that `Pure[?]` is
+    /// below `F[A]`, else `?`.
+    fn wildcard(&self) -> Type {
+        if self.reachability { Type::Wildcard(None) } else { Type::Bounds(NOTHING, ANY) }
+    }
+
     /// Projects extractor pattern `unapply`, typed as `pat`, to a product of its arguments.
     fn project_unapply(&mut self, t: &mut Typer<'_>, unapply: TNodeId, pat: TNodeId) -> Res<Space> {
         let T::UnApply { fun, patterns, .. } = *t.tpd.tree(unapply) else { return Err(Unsupported) };
@@ -74,19 +82,17 @@ impl Exhaustivity {
             return Err(Unsupported);
         }
         let pats = t.tpd.items(patterns).to_vec();
-        let irrefutable = is_case_class_unapply(t, sym);
-        if !irrefutable && (is_irrefutable_extractor(t, fun, pats.len()) || !is_refutable_result(t, fun)) {
-            return Err(Unsupported);
-        }
-        let reference = if self.reachability { Some(stable_reference(t, fun, sym)?) } else { None };
+        let covers = covers(t, (fun, sym), pats.len())?;
+        let compared = self.reachability || matches!(covers, Covers::Result(_));
+        let reference = if compared { Some(stable_reference(t, fun, sym)?) } else { None };
         let stripped = t.stripped(t.tpd.tpe(pat));
         let tpe = if self.reachability {
             erased_extractor_type(t, stripped, false)
         } else {
-            t.erased_pattern_type(stripped)
+            t.erased_pattern_type(stripped, self.wildcard())
         };
         let args = pats.into_iter().map(|a| self.project(t, a)).collect::<Res<_>>()?;
-        Ok(Space::Prod(Prod { tpe, fun: Extractor { sym, irrefutable, reference }, args }))
+        Ok(Space::Prod(Prod { tpe, fun: Extractor { sym, covers, reference }, args }))
     }
 }
 
@@ -106,44 +112,23 @@ fn stable_reference(t: &mut Typer<'_>, fun: TNodeId, sym: tasty::SymbolId) -> Re
     Ok(t.tpd.tpe(fun))
 }
 
-/// The type of wildcard pattern `pat`, the type of the value it matches (dotty's `project` of an
-/// `Ident`); `Any` if it refers to a type a pattern binds.
-fn wildcard_type(t: &mut Typer<'_>, pat: TNodeId) -> TypeId {
-    let tpe = t.tpd.tpe(pat);
-    let tpe = t.stripped(tpe);
-    if erased_extractor_type(t, tpe, false) == tpe { tpe } else { ANY }
-}
-
-/// Extractor pattern type `tp` with the types the pattern binds as wildcards, inside an array
-/// (`in_array`) as their bounds, and refinements as their parents (dotty's `erase` of a `Prod`'s
-/// type), as `Some[Boolean]` of `case Some(true)` but `C[?]` of `case C(v)` binding `C[T$1]`.
-fn erased_extractor_type(t: &mut Typer<'_>, tp: TypeId, in_array: bool) -> TypeId {
-    let wildcard = |t: &mut Typer<'_>| t.u.intern_type(Type::Bounds(NOTHING, ANY));
-    let ty = *t.u.ty(tp);
-    match ty {
-        Type::Applied(tycon, _) if t.is_pattern_bound_ref(tycon) => wildcard(t),
-        Type::Applied(tycon, args) => {
-            let inner = t.is_array_or_opaque_array(tycon);
-            let args = t.u.types_of(args).to_vec();
-            let args: Vec<TypeId> = args.into_iter().map(|a| erased_extractor_type(t, a, inner)).collect();
-            let args = t.u.intern_types(&args);
-            t.u.intern_type(Type::Applied(tycon, args))
-        }
-        Type::Or(a, b, soft) => {
-            let (a, b) = (erased_extractor_type(t, a, in_array), erased_extractor_type(t, b, in_array));
-            t.u.intern_type(Type::Or(a, b, soft))
-        }
-        Type::And(a, b) => {
-            let (a, b) = (erased_extractor_type(t, a, in_array), erased_extractor_type(t, b, in_array));
-            t.u.intern_type(Type::And(a, b))
-        }
-        Type::Refined(parent, ..) => erased_extractor_type(t, parent, in_array),
-        _ if t.is_pattern_bound_ref(tp) => match t.u.sym_ref(tp) {
-            Some((_, s)) if in_array => t.u.info(s),
-            _ => wildcard(t),
-        },
-        _ => tp,
+/// Determines whether extractor `fun` with `unapply` method `sym` and `n` argument patterns matches
+/// every value of its pattern's type. Refuses one that does if its result type depends on the
+/// value matched, as `Some[T]` of `def unapply[T](x: T): Some[T]`, and one whose result is
+/// neither irrefutable nor an `Option` or a `Boolean`.
+fn covers(t: &mut Typer<'_>, (fun, sym): (TNodeId, tasty::SymbolId), n: usize) -> Res<Covers> {
+    if is_case_class_unapply(t, sym) {
+        return Ok(Covers::CaseClass);
     }
+    if !is_irrefutable_extractor(t, fun, n) {
+        return if is_refutable_result(t, fun) { Ok(Covers::Partly) } else { Err(Unsupported) };
+    }
+    let result = extractor_result(t, fun);
+    let method = t.tpd.meth_part(fun);
+    let info = t.method_info(t.tpd.tpe(method));
+    let generic = info.is_none_or(|i| t.u.poly(i).is_some());
+    let dependent = t.u.any_part(result, &mut |u, part| u.param_ref(part).is_some());
+    if generic || dependent { Err(Unsupported) } else { Ok(Covers::Result(result)) }
 }
 
 /// Whether extractor `fun` returns an `Option` or a `Boolean`, which match no value for sure.

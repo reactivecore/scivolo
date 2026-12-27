@@ -3,6 +3,7 @@
 //! The unreachable-case warnings of patterns (dotty's `SpaceEngine.checkReachability`).
 
 mod by_types;
+mod fitting;
 mod products;
 mod projection;
 mod spaces;
@@ -71,8 +72,9 @@ impl Typer<'_> {
     /// `unapplySeq` one among them, is not checked and counts as matching nothing, but a
     /// wildcard or variable as matching all. A selector naming an object or enum case keeps its
     /// singleton type, nullable as its class is. A case matching no value is reported once a
-    /// later case is reachable. Matches on an `@unchecked` selector and inline matches are not
-    /// checked.
+    /// later case is reachable, one only the spaces found once they decide a later case; a later
+    /// one they refuse whose type does not fit the selector's (`may_fit`) counts for neither.
+    /// Matches on an `@unchecked` selector and inline matches are not checked.
     pub fn check_reachability(&mut self, sel: TNodeId, sel_tpe: TypeId, cases: &[TNodeId], kind: MatchKind) {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
@@ -85,7 +87,7 @@ impl Typer<'_> {
         let nullable = self.is_nullable_selector(widened);
         let mut prev = Prev { types: Vec::new(), prods: Vec::new(), null: false, had_null_only: false };
         let mut spaces = Spaces::new(self, target, nullable);
-        let mut deferred: Vec<TNodeId> = Vec::new();
+        let mut deferred: Vec<(TNodeId, Verdict)> = Vec::new();
         for &c in cases {
             let T::CaseDef { pat, guard, body } = *self.tpd.tree(c) else { continue };
             let partial =
@@ -94,12 +96,16 @@ impl Typer<'_> {
             let wildcard = matches!(projected, Projected::Wildcard);
             let had_null_only = prev.had_null_only;
             let by_spaces = spaces.verdict(self, pat, wildcard, partial, had_null_only);
+            let decided = by_spaces.is_ok() || self.may_fit(&projected, target);
             let by_types = self.type_verdict(projected, target, nullable, partial, &mut prev);
+            let refused = by_spaces.is_err();
             match by_types.max(by_spaces.unwrap_or(Verdict::Unknown)) {
                 Verdict::Unknown => {}
-                Verdict::Defer => deferred.push(pat),
+                Verdict::Defer => deferred.push((pat, by_types)),
+                verdict if !decided && verdict != Verdict::Unreachable => {}
                 verdict => {
-                    deferred.drain(..).for_each(|d| self.warn_unreachable(d, unreachable_case()));
+                    let reported = deferred.extract_if(.., |d| !refused || d.1 == Verdict::Defer);
+                    reported.for_each(|(d, _)| self.warn_unreachable(d, unreachable_case()));
                     if verdict == Verdict::Unreachable {
                         self.warn_unreachable(pat, unreachable_case());
                     } else if verdict == Verdict::OnlyNull {

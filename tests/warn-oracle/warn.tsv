@@ -295,8 +295,8 @@ i9266.scala	all	2	0	0			-:3
 i9408a.scala	refused	6	6	0		18,23,28,33,37,61		the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i9408a.scala:3:0
 i9740.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9740b.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
-i9740c.scala	all	1	0	0	-Wimplausible-patterns		E030:1	
-i9740d.scala	some	2	1	0	-Wimplausible-patterns	11	E030:1	
+i9740c.scala	none	1	1	0	-Wimplausible-patterns	15		
+i9740d.scala	all	2	0	0	-Wimplausible-patterns		E030:2	
 i9751.scala	all	2	0	0			E129:2	
 i9776.scala	none	2	2	0		15,40		
 i9880.scala	all	2	0	0			-:2	
@@ -328,7 +328,7 @@ refinements-this.scala	all	1	0	0			-:1
 rewrite-messages.scala	all	2	0	0	-source:future-migration -deprecation		-:2	
 strict-pattern-bindings-3.2.scala	all	16	0	0			-:17	
 sub-cases-exhaustivity.scala	all	3	0	0			E029:2 E030:1	
-supertraits-b.scala	some	5	1	0		19	E030:4	
+supertraits-b.scala	all	5	0	0			E030:5	
 suppressed-type-test-warnings.scala	all	3	0	0			E092:3	
 switches.scala	none	6	6	0		41,49,72,77,85,95		
 symbolic-packages.scala	all	3	0	0	-Wconf:id=E222:w		E222:4	

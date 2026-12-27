@@ -2,8 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! The difference of two spaces (dotty's `minus`).
 
-use super::intersect::is_sub;
-use super::space::{Prod, Space};
+use super::space::{Covers, Prod, Space};
 use super::{Exhaustivity, Res};
 use crate::typer::Typer;
 
@@ -18,7 +17,7 @@ impl Exhaustivity {
             (Space::Or(ss), _) => Space::Or(ss.iter().map(|s| self.minus(t, s, b)).collect::<Res<_>>()?),
             (_, Space::Or(ss)) => ss.iter().try_fold(a.clone(), |acc, s| self.minus(t, &acc, s))?,
             (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => {
-                if is_sub(t, tp1, tp2)? {
+                if self.is_sub(t, tp1, tp2)? {
                     Space::Empty
                 } else if let Some(parts) = self.decompose(t, tp1)? {
                     self.minus(t, &Space::Or(parts), b)?
@@ -29,7 +28,7 @@ impl Exhaustivity {
                 }
             }
             (&Space::Typ(tp1, _), Space::Prod(p)) => {
-                if p.fun.irrefutable && is_sub(t, tp1, p.tpe)? {
+                if p.fun.covers != Covers::Partly && self.is_sub(t, tp1, p.tpe)? {
                     let expanded = Space::Prod(self.expand(t, tp1, tp1, p)?);
                     self.minus(t, &expanded, b)?
                 } else if let Some(parts) = self.decompose(t, tp1)? {
@@ -39,7 +38,7 @@ impl Exhaustivity {
                 }
             }
             (Space::Prod(p), &Space::Typ(tp2, _)) => {
-                if is_sub(t, p.tpe, tp2)? || self.simplify(t, a)? == Space::Empty {
+                if self.is_sub(t, p.tpe, tp2)? || self.simplify(t, a)? == Space::Empty {
                     Space::Empty
                 } else if let Some(parts) = self.decompose(t, tp2)? {
                     self.minus(t, a, &Space::Or(parts))?

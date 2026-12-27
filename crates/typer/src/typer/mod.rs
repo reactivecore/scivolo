@@ -347,6 +347,7 @@ mod type_ops;
 pub(crate) mod type_prefix;
 mod type_reductions;
 mod type_refinements;
+mod type_test_checks;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
