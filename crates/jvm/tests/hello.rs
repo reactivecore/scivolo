@@ -802,6 +802,13 @@ fn synchronized_returns_value_classes() {
     runs_on_the_jvm("syncvalue", "syncvalue");
 }
 
+/// A cast to a refinement of a value class unboxes the class: `new K(s).asInstanceOf[K { type V = Int }]`
+/// threw a `ClassCastException` (found by jsoniter-scala's tests).
+#[test]
+fn refined_value_classes_are_unboxed_by_casts() {
+    runs_on_the_jvm("refinedvalueclass", "Test");
+}
+
 /// Boxed value classes under a `try`, at the end of a block or ascribed among them (#1114).
 #[test]
 fn boxed_value_classes_wait_under_a_try() {

@@ -1297,3 +1297,32 @@ Ident("User") 42
         );
     }
 }
+
+/// A definition a macro makes with a right-hand side of another type is an error, as dotty's
+/// retyping of the expansion finds: `val x: String = 1` (found by jsoniter-scala's tests).
+#[test]
+fn definitions_a_macro_makes_have_right_hand_sides_of_their_type() {
+    let lib = r#"package il
+import scala.quoted.*
+
+object M {
+  inline def first[T]: String = ${ impl[T] }
+  def impl[T: Type](using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[T]
+    val m = tpe.typeSymbol.companionModule
+    val method = m.moduleClass.declaredMethod("$lessinit$greater$default$1").head
+    val default = TypeApply(Select(Ref(m), method), tpe.typeArgs.map(Inferred(_)))
+    val sym = Symbol.newVal(Symbol.spliceOwner, "x", tpe.typeArgs.head, Flags.EmptyFlags, Symbol.noSymbol)
+    val v = ValDef(sym, Some(default))
+    Block(List(v), '{ "made" }.asTerm).asExprOf[String]
+  }
+}
+"#;
+    let defs = "case class Poly[A, B](i: A = 1, cs: List[B] = Nil)\n";
+    let call = r#"List(il.M.first[Poly[Int, String]], il.M.first[Poly[Any, String]]).mkString(" ") + "\n"
+      + scala.compiletime.testing.typeCheckErrors("il.M.first[Poly[String, Int]]").map(_.message).mkString"#;
+    if let Some(out) = printed_beside("ill-typed-definition", &[("M.scala", lib)], defs, call) {
+        assert_eq!(out, "made made\nFound:    Int\nRequired: String\n");
+    }
+}

@@ -88,9 +88,9 @@ impl Universe {
         }
     }
 
-    /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's
-    /// `erasedGlb` ranks value classes first); of a union with `Nothing`, that of the other side
-    /// (dotty's `erasedLub`).
+    /// The value class `t` refers to, if any; of a refinement, that of its parent; of an
+    /// intersection, that of either side (dotty's `erasedGlb` ranks value classes first); of a
+    /// union with `Nothing`, that of the other side (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
         self.value_class_seen(t, Universe::dealias)
     }
@@ -112,6 +112,9 @@ impl Universe {
             Type::And(a, b) => {
                 let left = self.value_class_seen(a, dealias);
                 return left.or_else(|| self.value_class_seen(b, dealias));
+            }
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+                return self.value_class_seen(parent, dealias);
             }
             Type::Or(a, b, _) => {
                 return match (self.erases_to_nothing(a), self.erases_to_nothing(b)) {

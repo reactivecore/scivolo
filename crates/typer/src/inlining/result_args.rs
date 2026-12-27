@@ -1,10 +1,17 @@
-//! Checks and adaptations of the arguments of applications in a macro's result.
+//! Checks and adaptations of the arguments and right-hand sides in a macro's result.
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId, Universe};
 
 impl Inlining<'_> {
+    /// Retypes the arguments of application `t` or the right-hand side of definition or assignment
+    /// `t`, a node of a macro's result.
+    pub fn check_macro_node(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+        self.check_macro_rhs(t);
+        self.check_macro_args(t)
+    }
+
     /// Retypes the arguments of application `t` in a macro's result as dotty's retyping of an
     /// expansion in `Inliner` does:
     /// - a polymorphic argument is applied to inferred type arguments, `Lib.take(Lib.pick)` to
@@ -18,7 +25,7 @@ impl Inlining<'_> {
     /// By-name parameters, ones whose types depend on others and arguments that conform with
     /// opaque types seen as their right-hand sides are not checked. Refused where a polymorphic
     /// argument stays a method.
-    pub fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
+    fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(method) = self.u.method(info) else { return Ok(()) };
@@ -68,6 +75,37 @@ impl Inlining<'_> {
             self.tpd.get_mut(t).tree = T::Apply { fun, args };
         }
         Ok(())
+    }
+
+    /// Retypes the right-hand side of definition or assignment `t` in a macro's result as dotty's
+    /// `InlineTyper` does: a constant converts, `val x: Long = 1`; another type than the declared
+    /// one is dotty's E007, as `ValDef(x, Some('{ 1 }.asTerm))` for `x: String`. Right-hand sides
+    /// for `Unit` are not checked.
+    fn check_macro_rhs(&mut self, t: TNodeId) {
+        let (required, rhs) = match *self.tpd.tree(t) {
+            T::ValDef { tpt, rhs: Some(rhs), .. } | T::DefDef { tpt, rhs: Some(rhs), .. } => (tpt, rhs),
+            T::Assign { lhs, rhs } => (lhs, rhs),
+            _ => return,
+        };
+        let (Some(required), Some(found)) = (self.tpd.get(required).tpe, self.tpd.get(rhs).tpe) else {
+            return;
+        };
+        let assigned = matches!(self.tpd.tree(t), T::Assign { .. });
+        let required = if assigned { self.u.widen(required) } else { required };
+        if self.u.is_class_named(required, crate::defn::UNIT) || self.conforms_transparently(found, required)
+        {
+            return;
+        }
+
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        let Some(converted) = self.host.conformed_arg(lent, rhs, required) else {
+            return self.count_speculative_error();
+        };
+        match &mut self.tpd.get_mut(t).tree {
+            T::ValDef { rhs, .. } | T::DefDef { rhs, .. } => *rhs = Some(converted),
+            T::Assign { rhs, .. } => *rhs = converted,
+            _ => {}
+        }
     }
 
     /// Gives the element type of repeated parameter type `p`, by-name or not.
