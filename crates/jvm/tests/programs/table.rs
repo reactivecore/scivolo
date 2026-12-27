@@ -428,6 +428,11 @@ pub const PROGRAMS: &[Program] = &[
         "a class of a block has no companion of another block, derived or not (#1360)",
     ),
     program(
+        "constvaluebounds",
+        "constvaluebounds",
+        "constValue of unions, intersections and bounded types is the constant above them (#1359)",
+    ),
+    program(
         "severalinlineerrors",
         "severalinlineerrors",
         "typeCheckErrors lists the errors of inline expansions as often as dotty (#1359)",

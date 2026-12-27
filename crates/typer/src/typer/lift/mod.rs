@@ -96,10 +96,14 @@ impl Typer<'_> {
     }
 
     /// Makes `to` the owner of the definitions in `tree` that `from` owns, as for an expression
-    /// moved into the right-hand side of a new value (dotty's `changeNonLocalOwners`).
+    /// moved into the right-hand side of a new value (dotty's `changeNonLocalOwners`), and of the
+    /// contexts its inline calls expand in.
     pub fn change_owners(&mut self, tree: TNodeId, from: SymbolId, to: SymbolId) {
         let mut todo = vec![tree];
         while let Some(t) = todo.pop() {
+            if let Some(ctx) = self.inline_ctxs.get_mut(&t).filter(|ctx| ctx.owner == from) {
+                ctx.owner = to;
+            }
             let definition = matches!(
                 self.tpd.tree(t),
                 T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }
@@ -108,7 +112,7 @@ impl Typer<'_> {
                 && let Some(s) = self.tpd.sym(t)
                 && self.u.symbol(s).owner == Some(from)
             {
-                self.u.set_owner(s, to);
+                self.u.move_with_block(s, to);
             }
             todo.extend(self.tpd.children(t));
         }

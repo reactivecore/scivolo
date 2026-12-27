@@ -4,7 +4,11 @@
 //! The errors of an expansion, after which dotty's `InlineTyper` leaves its inline calls and
 //! splices as they are.
 
-use super::Inlining;
+use super::{Inlining, Unsupported};
+use syntax::ast::Span;
+
+/// The refusal of a unit with a failed expansion and no error.
+const UNREPORTED: &str = "a failed inline expansion whose error is not reported";
 
 /// Where an expansion counts its errors.
 #[derive(Clone, Copy)]
@@ -39,6 +43,23 @@ impl Inlining<'_> {
         let from = self.errors.from;
         let initial = Some(self.host.errors_reported(from));
         std::mem::replace(&mut self.errors, ErrorScope { from, initial })
+    }
+
+    /// Ends the count of the errors of the expansion of the call at `span`, going on with `outer`;
+    /// returns whether it reported one, noted for `unreported_failure`.
+    pub fn leave_expansion_errors(&mut self, outer: ErrorScope, span: Span) -> bool {
+        let failed = self.has_inlining_errors();
+        if failed && !self.speculating() {
+            self.failed_at.get_or_insert(span);
+        }
+        self.errors = outer;
+        failed
+    }
+
+    /// The refusal of a unit with an expansion that failed, whose inline calls stay in the tree,
+    /// but without an error.
+    pub fn unreported_failure(&self) -> Option<Unsupported> {
+        self.failed_at.filter(|_| !self.host.has_errors()).map(|at| (at, UNREPORTED).into())
     }
 
     /// Starts to count the errors of the arguments of an application, typed in a `TyperState` of

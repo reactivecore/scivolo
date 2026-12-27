@@ -24,11 +24,15 @@ impl Inlining<'_> {
     }
 
     /// Reports dotty's `NotConstant` (E182) for `constValue` of type `t`, written at `span`, and
-    /// returns an error tree; refused for a match type, whose message has a note.
+    /// returns an error tree; refused for a match type, whose message has a note, and for an
+    /// operation on constants we do not evaluate.
     pub fn not_constant_type(&mut self, t: TypeId, span: Span) -> Result<TNodeId, Unsupported> {
         let dealiased = self.u.dealias(t);
         if matches!(self.u.ty(dealiased), Type::Match { .. }) {
             return Err((span, "constValue of a match type that is not constant").into());
+        }
+        if self.has_unevaluated_op(dealiased) {
+            return Err((span, "constValue of an operation on constants it does not evaluate").into());
         }
         let shown = self.u.show_user(t);
         self.note_error_source(span);
@@ -59,7 +63,7 @@ impl Inlining<'_> {
     }
 
     /// Reports error `msg` about the code at `span`, at the outermost call if that was inlined.
-    fn report_inlined(&mut self, span: Span, msg: syntax::diag::Message) {
+    pub fn report_inlined(&mut self, span: Span, msg: syntax::diag::Message) {
         let at = if self.depth == 0 { span } else { self.outermost_span };
         self.count_speculative_error();
         self.host.inlined_error(at, span, msg);

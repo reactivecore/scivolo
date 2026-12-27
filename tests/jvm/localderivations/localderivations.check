@@ -8,5 +8,7 @@ Top(V)#0
 Top(M)#0
 Top(N,O)#1
 Top(I)#0
+noneinner b foundnone
+Top(x)#Top(1) Top(E,F)#1 c
 copy 1 1
 copy 2 2

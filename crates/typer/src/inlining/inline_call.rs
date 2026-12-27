@@ -128,8 +128,7 @@ impl Inlining<'_> {
         let expanding = self.enter_library_body(def);
         let outer_errors = self.enter_expansion_errors();
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
-        let failed = self.has_inlining_errors();
-        self.errors = outer_errors;
+        let failed = self.leave_expansion_errors(outer_errors, span);
         self.expanding.truncate(expanding);
         self.calls.pop();
         (self.local_implicits, self.in_macro_result, self.after_typer) =

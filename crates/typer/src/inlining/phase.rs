@@ -20,7 +20,7 @@ impl Inlining<'_> {
         let owner = self.u.root();
         let new_root = self.transform(root, owner)?;
         debug_assert_eq!(new_root, root);
-        Ok(())
+        self.unreported_failure().map_or(Ok(()), Err)
     }
 
     /// Expands the inline calls of unit `root` in place; gives the refusal of each definition in

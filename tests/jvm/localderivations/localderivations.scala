@@ -1,4 +1,4 @@
-import scala.compiletime.{constValue, constValueTuple, summonInline}
+import scala.compiletime.{constValue, constValueTuple, summonFrom, summonInline}
 import scala.deriving.Mirror
 
 trait Names[A] { def show(a: A): String }
@@ -70,6 +70,27 @@ object localderivations {
     summonInline[Names[Top]].show(new Top(n))
   }
 
+  inline def found[A]: String = summonFrom { case names: Names[A] => names.show(null.asInstanceOf[A]); case _ => "none" }
+
+  def args(a: Any, b: Any = "b", c: Any = "c"): Unit = println(s"$a $b $c")
+
+  /** Arguments out of order, which become values, and the blocks in them. */
+  def moved(): Unit = {
+    args(
+      c = {
+        class Top
+        object Top { given Names[Top] = new Names[Top] { def show(t: Top): String = "found" } }
+        val inner = { class Top; found[Top] }
+        found[Top] + inner
+      },
+      a = {
+        class Top
+        found[Top] + { class Top; object Top { given Names[Top] = new Names[Top] { def show(t: Top): String = "inner" } }; found[Top] }
+      }
+    )
+    args(b = { enum Top { case E, F }; Names.derived[Top].show(Top.F) }, a = { case class Top(x: Int); Names.derived[Top].show(Top(1)) })
+  }
+
   def inMethod(): Unit = {
     {
       sealed trait Top
@@ -87,6 +108,7 @@ object localderivations {
         println(Names.derived[Top].show(I(1)))
       }
     }
+    moved()
     println(copied(1))
     println(copied(2))
   }

@@ -74,6 +74,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
@@ -220,6 +221,7 @@ jvm/lazysuperargs	differ	SuperVarargs.class ThisMatch.class ThisVarargs.class la
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/libraryrefinements	scalac failed		compiles against its lib
+jvm/libraryblocks	scalac failed		compiles against its lib
 jvm/librarystatics	scalac failed		compiles against its lib
 jvm/librarytopoverride	scalac failed		compiles against its lib
 jvm/liftedanonouter	same		

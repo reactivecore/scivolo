@@ -287,3 +287,10 @@ fn alias_refinements_of_tasty_parameters_keep_siblings_and_wildcards() {
 fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
     runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
 }
+
+/// A class of a block in an inline method or a quote read from TASTy has no companion for an
+/// implicit search in the expansion, as with dotty; the classes of the arguments keep theirs (#1360).
+#[test]
+fn classes_of_library_blocks_have_no_companions_in_their_expansions() {
+    runs_against_tasty("libraryblocks", "libraryblocks");
+}

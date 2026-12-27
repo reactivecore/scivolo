@@ -147,6 +147,8 @@ pub struct Inlining<'a> {
     pub outermost_span: Span,
     /// Where the innermost expansion counts its errors.
     errors: expansion_errors::ErrorScope,
+    /// The span of the first call whose expansion reported an error.
+    failed_at: Option<Span>,
     /// Whether the code being expanded is the code of `typeChecks`.
     pub checked: bool,
     /// The span of the outermost inline call around the code of `typeChecks` being expanded, if
@@ -234,6 +236,7 @@ impl<'a> Inlining<'a> {
             ctx: None,
             outermost_span: Span::NONE,
             errors,
+            failed_at: None,
             checked: false,
             enclosing_call: None,
             after_typer: false,

@@ -37,9 +37,8 @@ impl Inlining<'_> {
         if inline {
             let unknown = (span, "inline if whose condition is not a constant value");
             let shown = self.code(cond, false).ok_or(unknown)?;
-            self.count_speculative_error();
             self.note_error_source(span);
-            self.host.inlined_error(self.outermost_span, span, format!("{NOT_CONSTANT}{shown}").into());
+            self.report_inlined(span, format!("{NOT_CONSTANT}{shown}").into());
             self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Error));
             return Ok(t);
         }
