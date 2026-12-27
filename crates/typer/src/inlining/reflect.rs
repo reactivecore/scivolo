@@ -3,7 +3,7 @@
 //! The members of `quotes.reflect` macros may use, over the typer's trees, types and symbols
 //! (dotty's `QuotesImpl.reflect`).
 
-use super::reflect_type_shapes::Lambdas;
+use super::reflect_type_shapes::{Lambdas, MATCH_CASE};
 use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd};
 use crate::typer::Refusal;
@@ -63,14 +63,17 @@ impl Reflect<'_> {
                 t = bounds;
                 continue;
             }
+            if let Some(package) = self.package_named(t) {
+                return Some(package);
+            }
             t = match *self.u.ty(t) {
                 Type::Sym(_, s) if !self.u.symbol(s).kind.is_term() => return Some(s),
-                Type::Package(s) => return Some(s),
                 Type::TypeRef(..) => return self.u.resolve_ref(t),
                 Type::Lambda { binder, params, result } => {
                     lambdas.push((binder, params));
                     result
                 }
+                Type::MatchCase(..) => self.u.class_ref(MATCH_CASE),
                 Type::Applied(u, _)
                 | Type::Match { bound: u, .. }
                 | Type::Alias(u)

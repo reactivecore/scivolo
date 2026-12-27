@@ -97,3 +97,7 @@ object Use:
     println("Refined " + T.typeMembers[Refined])
     println("RefinedMember " + T.typeMembers[RefinedMember])
     println("RefinedBoth " + T.typeMembers[RefinedBoth])
+    println("prefix " + T.prefix[Int])
+    println("java prefix " + T.prefix[java.lang.Integer])
+    println("nested prefix " + T.prefix[scala.collection.mutable.StringBuilder])
+    println("cases " + T.cases[[X] =>> X match { case Int => String; case List[t] => t }])

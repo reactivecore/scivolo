@@ -37,3 +37,15 @@ object T:
     val s = TypeRepr.of[X].typeSymbol
     Expr(s"${s.typeMembers.map(m => s"${m.name} of ${m.owner.name}")} ${s.declaredTypes.map(_.name)}")
   inline def typeMembers[X]: String = ${ types[X] }
+
+  def ofPrefix[X: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val TypeRef(p, _) = TypeRepr.of[X]: @unchecked
+    Expr(s"${p.classSymbol.map(_.fullName)} ${p.typeSymbol.fullName} ${p.baseClasses.map(_.name)}")
+  inline def prefix[X]: String = ${ ofPrefix[X] }
+
+  def ofCases[X <: AnyKind: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val TypeLambda(_, _, MatchType(_, _, cases)) = TypeRepr.of[X]: @unchecked
+    Expr(cases.map(c => s"${c.classSymbol.map(_.fullName)} ${c.typeSymbol.name} ${c.baseClasses.size}").toString)
+  inline def cases[X <: AnyKind]: String = ${ ofCases[X] }

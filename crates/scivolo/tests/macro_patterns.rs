@@ -106,3 +106,9 @@ fn macros_see_the_types_spliced_into_quotes() {
 fn inline_methods_that_match_quote_patterns_expand_in_macros() {
     prints_the_check("inlinequotepatterns");
 }
+
+/// Inside the object of an opaque type its class is that of its right-hand side (#1404).
+#[test]
+fn macros_see_the_class_of_an_opaque_type_in_its_object() {
+    prints_the_check("opaqueclasssymbol");
+}

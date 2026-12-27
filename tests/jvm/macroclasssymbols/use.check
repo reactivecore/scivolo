@@ -59,3 +59,7 @@ h: Some(A) A A,Object; Some(A) <none> Object,Matchable; Some(A) <none> A,Object
 Refined List(E of Keyed, K of Keyed) List(K, E)
 RefinedMember List(E of Keyed, K of Keyed) List(K, E)
 RefinedBoth List(K of Keys, Z of Keys, E of Keyed) List()
+prefix Some(scala) scala List(scala)
+java prefix Some(java.lang) java.lang List(lang)
+nested prefix Some(scala.collection.mutable) scala.collection.mutable List(mutable)
+cases List(Some(scala.runtime.MatchCase) MatchCase 4, Some(scala.runtime.MatchCase) MatchCase 4)
