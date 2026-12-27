@@ -7,35 +7,15 @@
 
 use super::Fallible;
 use crate::host::Host;
-use tasty::tags::TRAIT;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
-/// How many aliases `stood_for` follows at most.
-const DEALIAS_STEPS: u32 = 100;
-
 impl Host {
-    /// `t` without the aliases, lambdas and upper bounds around the type it stands for.
-    fn stood_for(&mut self, mut t: TypeId) -> TypeId {
-        for _ in 0..DEALIAS_STEPS {
-            t = match *self.u.ty(t) {
-                Type::Alias(a) => a,
-                Type::Lambda { result, .. } => result,
-                Type::Bounds(_, hi) => hi,
-                _ => match self.u.dealias_step(t) {
-                    next if next == t => return t,
-                    next => next,
-                },
-            };
-        }
-        t
-    }
-
     /// The type members of type `t`: those of the classes it stands for, of two members of a
     /// name the one dotty's `Denotation.meet` keeps.
     pub fn members_of_type(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
-        let pre = self.type_base_classes(t);
+        let pre = self.reflect().base_classes(t)?;
         let mut found: Vec<SymbolId> = Vec::new();
-        for c in self.classes_of(t) {
+        for c in self.classes_of(t)? {
             for x in self.class_members(c, |k| k.is_type(), None)? {
                 let name = &self.u.symbol(x).name;
                 match found.iter().position(|&f| self.u.symbol(f).name == *name) {
@@ -50,60 +30,33 @@ impl Host {
 
     /// The classes whose intersection `t` stands for, a union by its join (dotty's
     /// `orDominator`).
-    fn classes_of(&mut self, t: TypeId) -> Vec<SymbolId> {
-        let t = self.stood_for(t);
-        match *self.u.ty(t) {
+    fn classes_of(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
+        let t = self.reflect().without_proxies(t);
+        Ok(match *self.u.ty(t) {
             Type::And(a, b) => {
-                let mut out = self.classes_of(a);
-                out.extend(self.classes_of(b));
+                let mut out = self.classes_of(a)?;
+                out.extend(self.classes_of(b)?);
                 out
             }
             Type::Or(..) => {
                 let mut dominators: Vec<SymbolId> = Vec::new();
-                for c in self.or_base_classes(t) {
+                for c in self.or_base_classes(t)? {
                     if !dominators.iter().any(|&d| self.u.derives_from(d, c)) {
                         dominators.insert(0, c);
                     }
                 }
                 dominators
             }
-            _ => self.u.class_symbol(t).filter(|&c| self.u.is_class(c)).into_iter().collect(),
-        }
+            _ => self.reflect().sole_class(t).into_iter().collect(),
+        })
     }
 
     /// The base classes both sides of union `t` share, in the order of its left side's.
-    fn or_base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
-        let t = self.stood_for(t);
-        let Type::Or(a, b, _) = *self.u.ty(t) else { return self.type_base_classes(t) };
-        let right = self.or_base_classes(b);
-        self.or_base_classes(a).into_iter().filter(|c| right.contains(c)).collect()
-    }
-
-    /// dotty's `baseClasses` of `t`: of an intersection its right side's not in its left side's
-    /// first, of a union its right side's in its left side's.
-    fn type_base_classes(&mut self, t: TypeId) -> Vec<SymbolId> {
-        let t = self.stood_for(t);
-        let (and, l, r) = match *self.u.ty(t) {
-            Type::And(l, r) => (true, l, r),
-            Type::Or(l, r, _) => (false, l, r),
-            _ => {
-                let c = self.u.class_symbol(t).filter(|&c| self.u.is_class(c));
-                return c.map(|c| self.u.linearization(c)).unwrap_or_default();
-            }
-        };
-        let (left, right) = (self.type_base_classes(l), self.type_base_classes(r));
-        let mut out = Vec::new();
-        for (i, &c) in right.iter().enumerate() {
-            match (left.contains(&c), self.u.symbol(c).flags.has(TRAIT)) {
-                (false, _) if and => out.push(c),
-                (false, _) => {}
-                (true, true) if !and => out.push(c),
-                (true, true) => {}
-                (true, false) if and => return [out, left].concat(),
-                (true, false) => return [out, right[i..].to_vec()].concat(),
-            }
-        }
-        if and { [out, left].concat() } else { out }
+    fn or_base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
+        let t = self.reflect().without_proxies(t);
+        let Type::Or(a, b, _) = *self.u.ty(t) else { return Ok(self.reflect().base_classes(t)?) };
+        let right = self.or_base_classes(b)?;
+        Ok(self.or_base_classes(a)?.into_iter().filter(|c| right.contains(c)).collect())
     }
 
     /// Scores members `a` and `b` of a name, positive to keep `a`, negative to keep `b` (dotty's
@@ -138,7 +91,7 @@ impl Host {
     /// The classes of type `t` and their parents in the order of dotty's `sortedParents`: of an
     /// intersection those of either side, of a union those of both.
     pub fn type_sorted_parents(&mut self, t: TypeId, order: &mut Vec<SymbolId>) {
-        let t = self.stood_for(t);
+        let t = self.reflect().without_proxies(t);
         match *self.u.ty(t) {
             Type::And(a, b) => {
                 self.type_sorted_parents(a, order);
@@ -155,7 +108,7 @@ impl Host {
                 }
             }
             _ => {
-                if let Some(c) = self.u.class_symbol(t).filter(|&c| self.u.is_class(c)) {
+                if let Some(c) = self.reflect().sole_class(t) {
                     self.sorted_parents(c, order);
                 }
             }

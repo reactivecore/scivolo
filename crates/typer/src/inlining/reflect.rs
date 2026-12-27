@@ -51,45 +51,40 @@ impl Reflect<'_> {
         }
     }
 
-    /// `TypeRepr.typeSymbol`: the symbol a type reference names, an alias's own, a package's
-    /// class for the reference to a package; through the
-    /// underlying type of other proxies (a refinement's parent, `PrefKind` of
-    /// `PrefKind { type ValueType = V }`); none for other types.
-    pub fn type_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
-        match *self.u.ty(t) {
-            Type::Sym(_, s) if self.u.symbol(s).kind.is_term() => {
-                let widened = self.u.widen_once(t)?;
-                self.type_symbol(widened)
+    /// `TypeRepr.typeSymbol` (dotty's `Type.typeSymbol`): the symbol a type reference names, an
+    /// alias's or opaque type's own, a package's class for the reference to a package; of other
+    /// proxies that of the type they stand for: a singleton's type (`Int` for `1`, a class's self
+    /// type for its `this`), a refinement's parent, a type lambda's result and its parameter's
+    /// bound, a match type's bound; none for other types.
+    pub fn type_symbol(&mut self, mut t: TypeId) -> Option<SymbolId> {
+        let mut lambdas = Vec::new();
+        for _ in 0..tasty::MAX_STEPS {
+            if let Some(bounds) = self.lambda_param_bounds(t, &lambdas) {
+                t = bounds;
+                continue;
             }
-            Type::TermRef(..) => {
-                let widened = self.u.widen_once(t)?;
-                self.type_symbol(widened)
-            }
-            Type::Sym(_, s) | Type::Package(s) => Some(s),
-            Type::TypeRef(..) => self.u.resolve_ref(t),
-            Type::Applied(tycon, _) => self.type_symbol(tycon),
-            Type::Lambda { binder, params, result } => {
-                let types = self.u.types();
-                let eta = match *types.get(result) {
-                    Type::Applied(tycon, args)
-                        if types.types_of(args).len() == types.params_of(params).len() =>
-                    {
-                        let own = (types.types_of(args))
-                            .iter()
-                            .enumerate()
-                            .all(|(i, &a)| *types.get(a) == Type::Param(binder, i as u32));
-                        own.then_some(tycon)
-                    }
-                    _ => None,
-                };
-                eta.and_then(|tycon| self.type_symbol(tycon))
-            }
-            Type::Annotated(inner, _) | Type::Refined(inner, ..) | Type::Rec(_, inner) => {
-                self.type_symbol(inner)
-            }
-            Type::This(c) => self.u.class_symbol(c),
-            _ => None,
+            t = match *self.u.ty(t) {
+                Type::Sym(_, s) if !self.u.symbol(s).kind.is_term() => return Some(s),
+                Type::Package(s) => return Some(s),
+                Type::TypeRef(..) => return self.u.resolve_ref(t),
+                Type::Lambda { binder, params, result } => {
+                    lambdas.push((binder, params));
+                    result
+                }
+                Type::Applied(u, _)
+                | Type::Match { bound: u, .. }
+                | Type::Alias(u)
+                | Type::Bounds(_, u)
+                | Type::Wildcard(Some(u))
+                | Type::Annotated(u, _)
+                | Type::Refined(u, ..)
+                | Type::Rec(_, u)
+                | Type::ByName(u)
+                | Type::Flexible(u) => u,
+                _ => self.u.widen_once(t)?,
+            };
         }
+        None
     }
 
     /// `TypeRepr.typeArgs`: the arguments of an applied type, none for other types.

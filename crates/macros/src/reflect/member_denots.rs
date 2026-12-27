@@ -31,7 +31,7 @@ impl Host {
         let mut info = self.u.info(s);
         if kind.is_term() {
             let widened = self.u.widen(info);
-            if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
+            if let Some(c) = self.reflect().sole_class(widened) {
                 return Ok(Some(c));
             }
             return match self.u.ty(widened) {
@@ -45,8 +45,7 @@ impl Host {
         if self.u.symbol(s).flags.has(OPAQUE) {
             info = self.u.opaque_rhs(s).unwrap_or(info);
         }
-        let class = self.u.class_symbol(info).filter(|&c| self.u.is_class(c));
-        class.map(Some).ok_or("a member of a type that stands for no class".into())
+        self.reflect().sole_class(info).map(Some).ok_or("a member of a type that stands for no class".into())
     }
 
     /// Finds the term or type members named `name` of class `c` that `c.this.member(name)`

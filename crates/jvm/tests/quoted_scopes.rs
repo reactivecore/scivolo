@@ -90,6 +90,20 @@ fn macros_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
         .for_each(prints_the_check);
 }
 
+/// The questions a macro asks about an opaque type see its alias in its scope, by its simple name
+/// and through a `this`, and its upper bound through its path and outside (#1404).
+#[test]
+fn macro_questions_see_the_alias_of_an_opaque_type_in_its_scope() {
+    prints_the_check("opaquetypequestions");
+}
+
+/// `classSymbol`, `typeSymbol` and `baseClasses` of intersections, unions, refinements, type
+/// lambdas, singletons and match types, and the members of symbols of opaque types (#1404).
+#[test]
+fn macros_find_the_class_of_every_kind_of_type() {
+    prints_the_check("macroclasssymbols");
+}
+
 /// A macro selects a member of the alias from an argument of such a type, where dotty reports the
 /// member undefined (`docs/upstream-bugs.md` 193).
 #[test]

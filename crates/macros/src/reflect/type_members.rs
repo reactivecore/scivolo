@@ -7,7 +7,8 @@ use super::Fallible;
 use super::package_values::Seen;
 use super::static_ref::Required;
 use crate::host::Host;
-use tasty::{Kind, SymbolId};
+use tasty::tags::OPAQUE;
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Host {
     /// `Symbol.typeMembers`: those of class `s`, else those of the type `s` stands for.
@@ -15,11 +16,30 @@ impl Host {
         if self.u.is_class(s) || !self.u.symbol(s).kind.is_type() {
             return self.members(s, |k| k.is_type(), None);
         }
-        let info = self.u.info(s);
+        let info = self.declaring_info(s, "types");
         let found = self.members_of_type(info)?;
         let mut order = Vec::new();
         self.type_sorted_parents(info, &mut order);
         Ok(self.sorted_members(found, &order))
+    }
+
+    /// Determines the info whose declarations of kind `what` those of type or value `s` are: its
+    /// own, of an opaque type its right-hand side, for its fields its bounds (dotty's
+    /// `unforcedDecls`, which has no prefix to see through).
+    pub fn declaring_info(&mut self, s: SymbolId, what: &str) -> TypeId {
+        let info = self.u.info(s);
+        if !self.u.symbol(s).flags.has(OPAQUE) {
+            return info;
+        }
+        if what != "fields" {
+            return self.u.opaque_rhs(s).unwrap_or(info);
+        }
+        let any = self.u.defn().any;
+        match self.u.opaque_bounds(s) {
+            Some((_, hi)) => hi,
+            None if self.u.symbol(s).tree.is_some() => self.u.intern_type(Type::Sym(None, any)),
+            None => info,
+        }
     }
 
     /// The fields of `s`, named `name` if it is not empty; of a package `package_field_member`'s

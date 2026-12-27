@@ -79,7 +79,7 @@ impl Host {
         self.reflect().companion_module(s)
     }
 
-    /// `Symbol.declaredMethod`: none of a package, whose methods are those of its package
+    /// `Symbol.declaredMethod`, of a type or value those of the class it stands for; none of a package, whose methods are those of its package
     /// objects; refused as `completed` refuses.
     pub fn declared_method(&mut self, s: Option<SymbolId>, name: String) -> Fallible<Vec<SymbolId>> {
         let Some(s) = s else { return Ok(Vec::new()) };
@@ -87,7 +87,14 @@ impl Host {
         if self.u.symbol(s).kind == Kind::Package {
             return Ok(Vec::new());
         }
-        Ok(self.reflect().declared_methods(s, &name))
+        let class = match self.u.is_class(s) || self.u.is_module(s) {
+            true => Some(s),
+            false => {
+                let info = self.declaring_info(s, "methods");
+                self.reflect().declaring_class(info)
+            }
+        };
+        Ok(class.map(|c| self.reflect().declared_methods(c, &name)).unwrap_or_default())
     }
 
     pub fn root(&self) -> SymbolId {
