@@ -192,9 +192,10 @@ fn numbers_the_patterns_another_file_asks_for_first_alike_in_every_process() {
 #[test]
 fn numbers_other_names_of_bodies_another_file_asks_for_first_alike_in_every_process() {
     let late = "package p\nobject Inl:\n  transparent inline def twice(x: Int): Int = x + x\n  \
+                transparent inline def same(inline x: Int, inline y: Int): Int = x + y + x\n  \
                 def ctx[T](f: Int ?=> T): T = f(using 1)\nobject Late:\n  def one: Int = 1\n  \
-                def f: Int =\n    Inl.twice(one + 1) + Inl.ctx(summon[Int])\n  \
-                def g =\n    List(Inl.twice(one + 3) + Inl.ctx(summon[Int]))\n";
+                def f: Int =\n    Inl.same(one, one + 2) + Inl.twice(one + 1) + Inl.ctx(summon[Int])\n  \
+                def g =\n    List(Inl.same(one + 4, 2) + Inl.twice(one + 3) + Inl.ctx(summon[Int]))\n";
     let files = [
         ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
         ("Second.scala", "package p\nobject Second:\n  def s: Int = First.h\n"),
@@ -202,6 +203,19 @@ fn numbers_other_names_of_bodies_another_file_asks_for_first_alike_in_every_proc
         ("Third.scala", "package p\nclass Third:\n  def t: Int = Late.f\n"),
     ];
     assert_same_output_in("other-names", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn keeps_the_output_where_only_names_of_inline_parameters_change_their_order() {
+    let late = "package p\nobject Inl:\n  transparent inline def check(inline cond: Boolean): Unit = if !cond then throw new Error(\"no\")\n\
+                object Late:\n  def one: Int = 1\n  def f: Int =\n    Inl.check(one > 0)\n    1\n  \
+                def g =\n    Inl.check(one > 1)\n    List(one)\n";
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
+        ("Late.scala", late),
+        ("Third.scala", "package p\nclass Third:\n  def t: Int = Late.f\n"),
+    ];
+    assert_same_output_in("inline-params", &files, [1, 2, 3], &[]);
 }
 
 #[test]

@@ -8,15 +8,15 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 use syntax::ast::Span;
 use syntax::config::{FileGroup, NamesExchange};
-use syntax::names::Name;
+use syntax::names::{Name, PrefixHash};
 
 /// A `$N$` name or the one of a passing inline accessor as every process knows it: its file, then
 /// the number parsing gave it, or for one the typer made its offset and its index among the names
 /// of the file made there, for an accessor followed by its counter (`Met::counter`).
 type Key = (usize, String);
 
-/// What starts, in place of a name, the hash of the other fresh names made in a file while another
-/// one was typed.
+/// What starts, in place of a name, the hash of a prefix of other fresh names and that of the names
+/// of it made in a file while another one was typed.
 const FORCED: char = '=';
 
 impl Typer<'_> {
@@ -62,14 +62,17 @@ impl Typer<'_> {
 
     /// Suspends each file of this process's group whose fresh names other than `$N$`, as `x$proxy1`,
     /// were made in another order than in one process: a body of it was typed for a file whose
-    /// bodies are left out here, which `forced`, told by that file's process, shows.
+    /// bodies are left out here, which `forced`, told by that file's process, shows. Names of a
+    /// prefix no output reads in the file may differ.
     fn suspend_reordered_files(&mut self, forced: &[Told]) {
         let own = |file: &usize| self.files.stubbed.binary_search(file).is_err();
         let mine: BTreeSet<Told> = (self.fresh.forced_hashes().into_iter())
-            .map(|((slot, file), hash)| Told { slot, key: (file, format!("{FORCED}{hash:x}")) })
+            .map(|((slot, file, prefix), hash)| Told { slot, key: (file, forced_word(prefix, hash)) })
             .collect();
         let all: BTreeSet<Told> = forced.iter().cloned().collect();
-        let files: BTreeSet<usize> = mine.symmetric_difference(&all).map(|t| t.key.0).filter(own).collect();
+        let read = |t: &Told| forced_prefix(&t.key.1).is_none_or(|p| self.fresh.is_read(t.key.0, p));
+        let files: BTreeSet<usize> =
+            mine.symmetric_difference(&all).filter(|t| read(t)).map(|t| t.key.0).filter(own).collect();
         for file in files {
             self.unsupported_at(Span::at(self.files.start(file)), SUSPENDED);
         }
@@ -95,7 +98,8 @@ impl Typer<'_> {
 
     /// Writes, separated by spaces, `SLOT:FILE:NAME` for each name of `keys` met while the file
     /// `SLOT` of this process's group was typed, and for those of its files met after all files;
-    /// and `SLOT:FILE:=HASH` for the other names made in `FILE` while its file `SLOT` was typed.
+    /// and `SLOT:FILE:=PREFIX.HASH` for the other names of each prefix made in `FILE` while its file
+    /// `SLOT` was typed.
     fn told_names(&self, keys: &[Key]) -> String {
         let order = &self.syms.uniques;
         let owned = |file: usize| self.files.stubbed.binary_search(&file).is_err();
@@ -109,9 +113,9 @@ impl Typer<'_> {
                 }
             }
         }
-        for ((slot, file), hash) in self.fresh.forced_hashes() {
+        for ((slot, file, prefix), hash) in self.fresh.forced_hashes() {
             if owned(slot) {
-                write!(told, " {slot}:{file}:{FORCED}{hash:x}").expect("writing to a string");
+                write!(told, " {slot}:{file}:{}", forced_word(prefix, hash)).expect("writing to a string");
             }
         }
         told
@@ -123,6 +127,17 @@ impl Typer<'_> {
 struct Told {
     slot: usize,
     key: Key,
+}
+
+/// Writes `FORCED`, the hash `prefix` of a prefix and the hash `names` of the names made of it.
+fn forced_word(prefix: PrefixHash, names: u64) -> String {
+    format!("{FORCED}{prefix:x}.{names:x}")
+}
+
+/// Reads the hash of the prefix out of `word`, made by `forced_word`.
+fn forced_prefix(word: &str) -> Option<PrefixHash> {
+    let (prefix, _) = word.strip_prefix(FORCED)?.split_once('.')?;
+    PrefixHash::from_str_radix(prefix, 16).ok()
 }
 
 /// Reads a word of `Typer::told_names`.
