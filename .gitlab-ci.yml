@@ -575,7 +575,7 @@ sbt-plugin:linux:
     - just sbt-plugin-test
 
 # The distribution and the sbt plugin in the local Ivy repository for projects:linux, built once: where
-# projects:linux runs, also where its jobs are manual.
+# projects:linux runs, also where its jobs are manual. Counts the CPU instructions of its scivolo-jvm.
 projects-dist:linux:
   stage: test
   interruptible: true
@@ -606,6 +606,7 @@ projects-dist:linux:
   script:
     - java -version && sbt --script-version
     - just dist sbt-plugin-publish-local
+    - just instructions
   artifacts:
     paths: [tmp/dist/*.tar.gz, .cache/ivy2/local/net.reactivecore/]
     expire_in: 1 week
