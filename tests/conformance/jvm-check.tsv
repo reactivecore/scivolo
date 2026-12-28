@@ -331,6 +331,7 @@ jvm/opaquepathinlines	same
 jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
 jvm/opaquepathviews	same		
+jvm/opaqueproxyclasses	same		
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)

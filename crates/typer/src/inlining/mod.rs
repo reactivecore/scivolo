@@ -44,6 +44,7 @@ mod macro_runs;
 mod macro_trees;
 mod macros;
 mod no_inits;
+mod opaque_paths;
 mod opaque_proxies;
 mod opaque_results;
 pub mod outer_this;

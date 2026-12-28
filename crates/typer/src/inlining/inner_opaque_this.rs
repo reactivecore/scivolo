@@ -5,9 +5,10 @@
 
 use super::Unsupported;
 use super::expand::Expansion;
+use super::static_opaque_this::static_object_path;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
-use tasty::{SymbolId, Type};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl Expansion<'_, '_> {
     /// Whether the prefix of call reference `fun` of method `meth` is the `this` of `module`:
@@ -19,31 +20,46 @@ impl Expansion<'_, '_> {
     }
 
     /// Whether the expansion keeps references to static members through static prefixes: among
-    /// the proxies `this`, one of a static object's `this` of that `this` type, and no `$proxyN`
-    /// (dotty's `StopAt.Static` when `opaqueProxies` is empty).
-    pub fn stops_at_static(&mut self, this: &[(SymbolId, SymbolId)]) -> bool {
-        let static_this = this.iter().any(|&(cls, p)| {
-            let info = self.i.u.info(p);
-            self.i.u.is_static_owner(cls) && self.i.u.this_of(info).is_some()
-        });
-        static_this && self.opaque_refs.is_empty()
+    /// the proxies `this`, one of a static object's, and no `$proxyN` (dotty's `StopAt.Static` when
+    /// `opaqueProxies` is empty).
+    pub fn stops_at_static(&self, this: &[(SymbolId, SymbolId)]) -> bool {
+        self.opaque_refs.is_empty() && this.iter().any(|&(cls, _)| self.i.u.is_static_owner(cls))
     }
 
-    /// The proxy `C$_this` of the `this` of static object class `module`, of that `this` type
-    /// and bound to the object `source`, for a call inside `module` through another prefix:
-    /// `MajorVersion.reset` inside `object Test { opaque type V = Int; object MajorVersion }`.
+    /// Binds the proxies `C$_this` of the `this` of static object class `module` and of the objects
+    /// in it around the method of the call that body `body` refers to, innermost first, for a call
+    /// inside `module` through another prefix: `Ids$_this` and `Test$_this` for `Ids.one` inside
+    /// `object Test { opaque type V = Int; object Ids }`.
     pub fn bind_inner_opaque_this(
         &mut self,
-        module: SymbolId,
-        source: SymbolId,
-    ) -> Result<(SymbolId, SymbolId), Unsupported> {
+        (module, meth): (SymbolId, SymbolId),
+        body: TNodeId,
+    ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let point = Span::at(self.i.tpd.span(self.call).point());
-        let class = self.i.u.intern_type(Type::Sym(None, module));
-        let this = self.i.u.intern_type(Type::This(class));
-        let proxy = self.this_proxy_symbol(module, this);
-        let module_ref = crate::defn::type_ref(self.i.u, source);
-        let rhs = self.i.singleton(module_ref, point).ok_or(self.err("object reference"))?;
-        self.bind_proxy(proxy, rhs, point, self.opaque_refs.len());
-        Ok((module, proxy))
+        let mut proxies = Vec::new();
+        let mut object = self.i.u.symbol(meth).owner;
+        while let Some(c) = object {
+            if self.i.refers_to_this(body, c) {
+                let refused = self.err("object reference");
+                let path = static_object_path(self.i.u, c).ok_or(refused)?;
+                let seen = object_inside(self.i.u, module, c).ok_or(refused)?;
+                let proxy = self.object_this(c, (path, seen), (point, proxies.len())).ok_or(refused)?;
+                proxies.push((c, proxy));
+            }
+            object = self.i.u.symbol(c).owner.filter(|_| c != module);
+        }
+        Ok(proxies)
     }
+}
+
+/// Gives the path of the object of class `cls` from the `this` of class `module` around it.
+fn object_inside(u: &mut Universe, module: SymbolId, cls: SymbolId) -> Option<TypeId> {
+    if cls == module {
+        let class = u.intern_type(Type::Sym(None, module));
+        return Some(u.intern_type(Type::This(class)));
+    }
+    let outer = u.symbol(cls).owner?;
+    let prefix = object_inside(u, module, outer)?;
+    let source = u.source_module(cls)?;
+    Some(u.intern_type(Type::Sym(Some(prefix), source)))
 }

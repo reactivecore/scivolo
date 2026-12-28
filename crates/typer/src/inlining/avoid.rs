@@ -3,6 +3,7 @@
 //! Types of inlined trees widened to avoid their bindings (dotty's `TypeOps.avoid`).
 
 use super::Inlining;
+use super::opaque_paths::is_opaque_path;
 use tasty::tags::INLINEPROXY;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -68,8 +69,8 @@ impl Inlining<'_> {
     }
 
     /// `tpe` with its parts that refer to `locals` replaced: a type selected from a path through
-    /// one by its alias, a local value or a value selected from one by its type; `tpe` itself if
-    /// a local value is misplaced.
+    /// one by its alias, a local value or a value selected from one by its type, but the proxy of
+    /// an opaque path in place; `tpe` itself if a local value is misplaced.
     fn avoid_parts(&mut self, tpe: TypeId, locals: &[SymbolId]) -> TypeId {
         if self.misplaced_local(tpe, locals, 1, 16) {
             return tpe;
@@ -84,7 +85,7 @@ impl Inlining<'_> {
                 return None;
             }
             if !u.is_type_symbol(x) {
-                return widened_value(u, part);
+                return if is_opaque_path(u, part, locals) { None } else { widened_value(u, part) };
             }
             u.referenced_alias(part).filter(|&d| d != part)
         })
@@ -92,28 +93,15 @@ impl Inlining<'_> {
 
     /// Whether a local value of `locals` occurs in `t`, at a position of variance `variance`
     /// (1 covariant, 0 invariant, -1 contravariant), where its type cannot stand for it: other
-    /// than covariantly, or contravariantly for an inline proxy; a type selected from a path
-    /// through one counts by its alias, a value by its type if that is a singleton or the
-    /// position covariant, else as misplaced.
+    /// than covariantly, or contravariantly for an inline proxy, never for an opaque one; a type
+    /// selected from a path through one counts by its alias, a value by its type if that is a
+    /// singleton or the position covariant, else as misplaced.
     fn misplaced_local(&mut self, t: TypeId, locals: &[SymbolId], variance: i8, depth: u32) -> bool {
         if depth == 0 {
             return mentions_any(self.u, t, locals);
         }
         match *self.u.ty(t) {
-            Type::Sym(p, x) if !self.u.is_type_symbol(x) => {
-                if locals.contains(&x) {
-                    let proxy = self.u.symbol(x).flags.has(INLINEPROXY);
-                    return if proxy { variance < 0 } else { variance < 1 };
-                }
-                let Some(p) = p.filter(|&p| mentions_any(self.u, p, locals)) else { return false };
-                match widened_value(self.u, t) {
-                    Some(w) if variance > 0 || self.u.is_singleton(w) => {
-                        self.misplaced_local(w, locals, variance, depth - 1)
-                    }
-                    Some(_) => true,
-                    None => self.misplaced_local(p, locals, 0, depth - 1),
-                }
-            }
+            Type::Sym(_, x) if !self.u.is_type_symbol(x) => self.misplaced_value(t, locals, variance, depth),
             Type::Sym(..) | Type::TypeRef(..) => {
                 let d = self.u.dealias(t);
                 if d != t {
@@ -137,15 +125,38 @@ impl Inlining<'_> {
                 }
                 found
             }
+            Type::Alias(x) => self.misplaced_local(x, locals, 0, depth - 1),
             Type::Bounds(lo, hi) => {
                 self.misplaced_local(lo, locals, -variance, depth - 1)
                     || self.misplaced_local(hi, locals, variance, depth - 1)
             }
-            Type::Or(a, b, _) | Type::And(a, b) => {
+            Type::Or(a, b, _) | Type::And(a, b) | Type::Refined(a, _, b) => {
                 self.misplaced_local(a, locals, variance, depth - 1)
                     || self.misplaced_local(b, locals, variance, depth - 1)
             }
             _ => mentions_any(self.u, t, locals),
+        }
+    }
+
+    /// Whether `misplaced_local` finds a local value in value reference `t`.
+    fn misplaced_value(&mut self, t: TypeId, locals: &[SymbolId], variance: i8, depth: u32) -> bool {
+        let Some((p, x)) = self.u.sym_ref(t) else { return false };
+        if locals.contains(&x) {
+            return match self.u.symbol(x).flags.has(INLINEPROXY) {
+                true => variance < 0,
+                false => variance < 1 && !is_opaque_path(self.u, t, locals),
+            };
+        }
+        let Some(p) = p.filter(|&p| mentions_any(self.u, p, locals)) else { return false };
+        if is_opaque_path(self.u, t, locals) {
+            return false;
+        }
+        match widened_value(self.u, t) {
+            Some(w) if variance > 0 || self.u.is_singleton(w) => {
+                self.misplaced_local(w, locals, variance, depth - 1)
+            }
+            Some(_) => true,
+            None => self.misplaced_local(p, locals, 0, depth - 1),
         }
     }
 
@@ -174,6 +185,6 @@ fn singleton_local(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]) -> O
 }
 
 /// Whether type `t` refers to one of `syms`.
-fn mentions_any(u: &tasty::Universe, t: TypeId, syms: &[SymbolId]) -> bool {
+pub fn mentions_any(u: &tasty::Universe, t: TypeId, syms: &[SymbolId]) -> bool {
     u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|x| syms.contains(&x)))
 }

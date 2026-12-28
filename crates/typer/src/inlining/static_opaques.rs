@@ -7,6 +7,7 @@
 
 use super::Unsupported;
 use super::expand::Expansion;
+use super::static_opaque_this::proxy_of;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, OPAQUE, SYNTHETIC};
@@ -100,16 +101,10 @@ impl Expansion<'_, '_> {
         self.i.this_refs(body, cls, &mut uses, &mut outers);
         let mut proxies = Vec::new();
         if uses {
-            proxies.push((cls, self.static_opaque_this(cls, Some(qt))?));
+            proxies.push((cls, self.static_opaque_this(cls, Some(qt), 0)?));
         }
-        let mut outer = self.i.u.symbol(cls).owner;
-        while let Some(c) = outer.filter(|&c| self.i.u.is_static_module(c)) {
-            let mut uses = false;
-            self.i.this_refs(body, c, &mut uses, &mut outers);
-            if uses && self.contains_tasty_opaques(c) {
-                proxies.push((c, self.static_opaque_this(c, None)?));
-            }
-            outer = self.i.u.symbol(c).owner;
+        if let Some(outer) = self.i.u.symbol(cls).owner {
+            proxies.extend(self.bind_seen_static_objects(outer, body, proxies.len())?);
         }
         Ok(proxies)
     }
@@ -117,7 +112,7 @@ impl Expansion<'_, '_> {
     /// The `$proxyN` of path `r` if it refers to an object with opaque types, one enclosing
     /// `within` if given, bound after the others at `span`.
     pub fn opaque_proxy(&mut self, r: TypeId, within: Option<SymbolId>, span: Span) -> Option<SymbolId> {
-        if let Some(&(_, p)) = self.opaque_refs.iter().find(|&&(x, _)| x == r) {
+        if let Some(p) = proxy_of(self.i.u, &self.opaque_refs, r) {
             return Some(p);
         }
         let cls = self.opaque_base(r, within)?;
@@ -161,7 +156,7 @@ impl Expansion<'_, '_> {
     }
 
     /// Whether class `c` declares opaque types, read from TASTy (dotty's `containsOpaques`).
-    fn contains_tasty_opaques(&self, c: SymbolId) -> bool {
+    pub fn contains_tasty_opaques(&self, c: SymbolId) -> bool {
         let s = self.i.u.symbol(c);
         s.kind == Kind::Class && s.flags.has(OPAQUE) && !self.i.u.has_opaques(c)
     }

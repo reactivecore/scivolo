@@ -263,3 +263,11 @@ fn methods_of_quoted_classes_take_singleton_types_of_their_parameters() {
 fn quotes_find_the_type_a_given_member_of_a_value_gives_its_type_member() {
     prints_the_check("pathtypetags");
 }
+
+/// The type of a transparent inline call that creates an instance of a class of an object with
+/// opaque types names the class through the object, not through the proxy of the expansion: also
+/// in functions, type arguments and objects nested in it, whose initialisers run (#1463).
+#[test]
+fn transparent_inline_methods_create_classes_of_objects_with_opaque_types() {
+    prints_the_check("opaqueproxyclasses");
+}
