@@ -85,8 +85,8 @@ impl Typer<'_> {
     /// Reports in the code of `typeChecks` that call `id` of method `f` lacks an argument for the
     /// first of `params` that it has none for in `aligned`, if one of the arguments `typed` before
     /// it is erroneous, as `f("s")` of `def f(a: Int, b: Int = 1)`: dotty then takes no default
-    /// argument and no argument after it (`tryDefault`). Where dotty may word it otherwise, or an
-    /// argument after it is erroneous too, the messages are not listed.
+    /// argument and no argument after it (`tryDefault`). Where an
+    /// argument after it is erroneous too, the errors are not listed.
     pub fn missing_after_error(
         &mut self,
         id: NodeId,
@@ -100,12 +100,14 @@ impl Typer<'_> {
         if !self.in_checked_code(id) || !typed[..missing].iter().any(|&a| self.is_error(a)) {
             return;
         }
+        if typed[missing..].iter().any(|&a| self.is_error(a)) {
+            return self.unlisted_messages();
+        }
         let meth = self.tpd.sym(self.tpd.meth_part(f));
         let text = meth.and_then(|m| self.missing_param_text(f, m, params[missing].0));
-        match text.filter(|_| !typed[missing..].iter().any(|&a| self.is_error(a))) {
-            Some(text) => _ = self.error(id, message(MissingArgument, "Type", false, text)),
-            None => self.unlisted_messages(),
-        }
+        let plain = || format!("missing argument for parameter {}", self.u.name(params[missing].0));
+        let text = text.unwrap_or_else(plain);
+        self.error(id, message(MissingArgument, "Type", false, text));
     }
 
     /// Words that a call of method `meth`, applied as `f`, lacks an argument for its parameter

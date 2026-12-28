@@ -518,6 +518,54 @@ fn searches_of_code_checked_in_inline_methods_expand_givens_in_their_scope() {
     prints_in_one_run_and_two("searched", SEARCHED, SEARCHED_USE, expected);
 }
 
+/// Defines a class with an `implicitNotFound` message whose inline given fails for a type with a
+/// member `qux`, as ZIO's `IsReloadable`, and an inline method that lists the errors of code.
+const SERVICE: &str = r#"import scala.quoted.*
+import scala.annotation.implicitNotFound
+import scala.compiletime.testing.typeCheckErrors
+@implicitNotFound("No service for ${S}.")
+trait Service[S] { def of(s: S): S }
+object Service:
+  inline given derived[S]: Service[S] = ${ impl[S] }
+  def impl[S: Type](using Quotes): Expr[Service[S]] =
+    import quotes.reflect.*
+    if TypeRepr.of[S].typeSymbol.methodMember("qux").nonEmpty then report.errorAndAbort("qux")
+    '{ new Service[S] { def of(s: S): S = s } }
+def service[S](using s: Service[S]): Service[S] = s
+def like[S](s: S)(using Service[S]): S = s
+@implicitNotFound("None for ${S}.") trait None[S]
+def none[S](using n: None[S]): None[S] = n
+class Ref[A](val a: A) { def map[B](f: A => B): Ref[B] = new Ref(f(a)) }
+object Lib:
+  inline def errors(inline code: String): String =
+    typeCheckErrors(code).map(e => s"${e.kind} ${e.column}").mkString(", ")
+"#;
+
+/// Lists the errors of code whose text we may word otherwise than dotty.
+const SERVICE_USE: &str = r#"object Outer { val total = 1 }
+@main def run(): Unit =
+  println(Lib.errors("trait Foo { def qux: Int }\nval s: Foo = null\nfor { ref <- new Ref(s) } yield service[Foo].of(ref)"))
+  println(Lib.errors("trait Foo { def qux: Int }; val s: Foo = null; new Ref(s).map(like(_)); 1"))
+  println(Lib.errors("trait Foo; service[Foo]; none[Foo]; none[List[Foo]]"))
+  println(Lib.errors("class A { class B }; val a = new A; none[a.B]"))
+  println(Lib.errors("prntln(1); Outer.totl; \"a\".lenght"))
+  println(Lib.errors("trait Foo { def qux: Int }; val s: Foo = null; for { r <- new Ref(s); f = 1 } yield service[Foo].of(r)"))
+"#;
+
+/// The errors of checked code are listed with dotty's number, kinds and places also where their
+/// text is our own, as for a missing given of a class local to that code (#1469).
+#[test]
+fn errors_of_checked_code_are_listed_where_their_text_is_ours() {
+    let expected = "Typer 44
+Typer 69
+Typer 51, Typer 34
+Typer 45
+Typer 27, Typer 17, Typer 0
+Typer 96
+";
+    prints_in_one_run_and_two("listed", SERVICE, SERVICE_USE, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]
