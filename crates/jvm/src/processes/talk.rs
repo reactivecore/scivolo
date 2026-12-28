@@ -23,12 +23,13 @@ pub struct Talk {
     pub told: Receiver<Told>,
 }
 
-/// Lets the processes of `talks` agree on their names; if all accept their files, makes the line that
-/// tells each so, with the Java enums all seal.
+/// Lets the processes of `talks` agree on their names and waits for the verdicts of all; if all
+/// accept their files, makes the line that tells each so, with the Java enums all seal.
 pub fn outcome(talks: &mut [Talk]) -> Option<String> {
     let verdicts = share_names(talks);
-    let verdicts = verdicts.into_iter().zip(talks).map(|(v, talk)| v.unwrap_or_else(|| verdict(talk)));
-    let sealed = verdicts.collect::<Option<Vec<String>>>()?.join(" ");
+    let told: Vec<Verdict> =
+        verdicts.into_iter().zip(talks).map(|(v, talk)| v.unwrap_or_else(|| verdict(talk))).collect();
+    let sealed = told.into_iter().collect::<Option<Vec<String>>>()?.join(" ");
     let sealed: BTreeSet<&str> = sealed.split_whitespace().collect();
     Some(format!("{ACCEPTED} {}", sealed.into_iter().collect::<Vec<_>>().join(" ")))
 }

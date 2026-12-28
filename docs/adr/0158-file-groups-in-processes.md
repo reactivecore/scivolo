@@ -88,7 +88,9 @@ from the universe, many MRs of work.
   run through its own group, and the parent refuses the whole run.
 - A run that defines macros it calls gains nothing: each process types all bodies.
 - Messages come in one process's order where it reports them by pass and file; where it does
-  not, the order differs: warnings of the lowering at inlined code of another file. A refused
+  not, the order differs: warnings of the lowering at inlined code of another file, and those of
+  files compiled in a later run as they call macros of the run, and of an anonymous class in an
+  inline method against those of the lowering in earlier files. A refused
   run's refusals come by file, a refusal of another group's file left out where that file's
   group refuses it; one process names several files in one refusal where they fail together,
   several processes may name them apart. A lowering warning at inlined code positioned in
