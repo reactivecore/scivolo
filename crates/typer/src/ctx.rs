@@ -62,6 +62,12 @@ impl Mode {
     /// The constructor call of an applied constructor type `C(x)`, which only gives its type and
     /// is gone before erasure checks its references.
     pub const CONSTRUCTOR_TYPE: Mode = Mode(1048576);
+    /// The typing of an implicit candidate, which converts nothing by another implicit (dotty's
+    /// `ImplicitsEnabled` retracted by `tryImplicit`).
+    pub const NO_VIEWS: Mode = Mode(2097152);
+    /// The adapting of an implicit candidate's application, whose misfit only rejects the candidate:
+    /// recorded without the message of a type mismatch.
+    pub const CANDIDATE: Mode = Mode(4194304);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0
@@ -200,6 +206,12 @@ impl Ctx {
 
     pub fn with_owner(self, owner: SymbolId) -> Ctx {
         Ctx { owner, ..self }
+    }
+
+    /// Determines the context of code expanded in an implicit candidate but typed after the search,
+    /// as the expansion of an inline conversion: with views and with messages for its misfits.
+    pub fn outside_candidate(self) -> Self {
+        self.with_mode(self.mode.without(Mode::NO_VIEWS).without(Mode::CANDIDATE))
     }
 
     pub fn with_mode(self, mode: Mode) -> Ctx {

@@ -756,6 +756,15 @@ neg-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
 warn-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
     python3 scripts/warn_oracle.py {{ filter }}
 
+# Compile and run the first COUNT (default 300) generated programs with givens, conversions and
+# extension methods of each SEED (default 1) with dotty and scivolo-jvm, and compare what they print;
+# rows in tmp/implicit-oracle/results.tsv. Fails on a difference tests/implicit-oracle/known.tsv does not
+# list; `--record` updates that file, `--jvm FILE` compares another scivolo-jvm. About a minute, dotty's
+# outcomes kept for the next run; for a change of the implicit search, `700 1 2 3`.
+[group('dotty tests'), doc("Generated programs with implicits through dotty and scivolo-jvm")]
+implicit-oracle *args: fetch-libs (_build "jvm")
+    python3 scripts/implicit_oracle.py {{ args }}
+
 # Record dotty's warnings on tests/warn into tmp/warn-oracle/dotty.tsv, which `warn-oracle` reads
 # to count dotty's codes on the lines we miss (scala-cli, ~6 min).
 [group('dotty tests'), doc("Record dotty's warnings on tests/warn")]

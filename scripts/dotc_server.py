@@ -20,10 +20,11 @@ def kill(p):
 
 
 class Server:
-    """A JVM running DottyCompile on class path `cp` and `launcher`, the directory of DottyCompile."""
+    """A JVM with `options` running DottyCompile on class path `cp` and `launcher`, the directory of
+    DottyCompile."""
 
-    def __init__(self, cp, launcher):
-        self.cmd = ["java", "-Xverify:all", "-Xss8m", "-Duser.language=en", "-cp",
+    def __init__(self, cp, launcher, options=()):
+        self.cmd = ["java", "-Xverify:all", "-Xss8m", "-Duser.language=en", *options, "-cp",
                     os.pathsep.join([*map(str, cp), str(launcher)]), "DottyCompile"]
         self.p = None
 

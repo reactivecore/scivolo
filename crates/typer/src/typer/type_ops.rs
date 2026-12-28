@@ -232,6 +232,10 @@ impl Typer<'_> {
         self.types().context_function_parts(t)
     }
 
+    pub fn context_result(&mut self, t: TypeId) -> TypeId {
+        self.types().context_result(t)
+    }
+
     pub fn has_proto_wildcard(&mut self, t: TypeId) -> bool {
         self.types().has_proto_wildcard(t)
     }

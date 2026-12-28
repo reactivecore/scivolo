@@ -4,6 +4,7 @@
 //! Function types `A => B` and `A ?=> B` (dotty's `typedFunctionType`) and the parts of function
 //! types.
 
+use super::context_functions::MAX_NESTING;
 use super::dependent_params::mentions_params;
 use super::type_ops::{CONTEXT_FUNCTION, FUNCTION, TypeOps};
 use super::{Pt, Typer};
@@ -167,6 +168,22 @@ impl TypeOps<'_> {
             return self.applied_function(parent, CONTEXT_FUNCTION);
         }
         self.applied_function(t, CONTEXT_FUNCTION)
+    }
+
+    /// `t` with context function types replaced by their results, repeatedly (dotty's
+    /// `normalize` of a value type).
+    pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..MAX_NESTING {
+            let class = self.u.class_symbol(t).map(|c| self.u.symbol(c));
+            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION)) {
+                break;
+            }
+            match self.context_function_parts(t) {
+                Some((_, result)) => t = result,
+                None => break,
+            }
+        }
+        t
     }
 
     /// Checks whether `t` has a part left open by an expected type (dotty's `WildcardType`).

@@ -4,7 +4,7 @@
 //! Fitting a typed tree to what its context expects (dotty's `adapt`), as far as the subset
 //! goes: a tree that fits as it is, a numeric constant converted, a value discarded for `Unit`.
 
-use super::implicits::Goal;
+use super::implicits::{Goal, OTHER_TYPE};
 use super::literals::lossy_widening;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -28,6 +28,8 @@ impl Typer<'_> {
         if matches!(self.u.ty(tpe), Type::Error) || matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
             return tree;
         }
+        let no_views = ctx.mode.is(Mode::NO_VIEWS);
+        let candidate = ctx.mode.is(Mode::CANDIDATE);
         let span = self.tpd.span(tree);
         let parent = ctx.mode.is(Mode::PARENT_TYPE);
         let type_member = self.u.sym_of(tpe).is_some_and(|s| {
@@ -53,7 +55,11 @@ impl Typer<'_> {
             }
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
-            let _ = self.constrain_applied_result(meth, info, pt);
+            let fits = self.constrain_applied_result(meth, info, pt);
+            if candidate && matches!(fits, Ok(false)) {
+                self.unsupported_at(span, OTHER_TYPE);
+                return tree;
+            }
             let applied = self
                 .refinement_result(info, meth, pt)
                 .and_then(|()| self.implicit_clause_applied(tree, Pt::Any, ctx));
@@ -132,10 +138,10 @@ impl Typer<'_> {
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);
         }
-        if let Some(widened) = self.numeric_view(tree, pt) {
+        if !no_views && let Some(widened) = self.numeric_view(tree, pt) {
             return widened;
         }
-        match self.captured_cast(tree, pt) {
+        match self.captured_cast(tree, pt, ctx) {
             Some(Ok(cast)) => return self.adapt(cast, Pt::Type(pt), ctx),
             Some(Err(what)) => self.unsupported_at(span, what),
             None => {}
@@ -163,15 +169,24 @@ impl Typer<'_> {
         if let Some(cast) = self.matchable_cast(tree, pt).or_else(|| self.java_null_stripped(tree)) {
             return self.adapt(cast, Pt::Type(pt), ctx);
         }
-        if let Some(values) = self.named_tuple_values(tree, pt, ctx) {
+        if !no_views && let Some(values) = self.named_tuple_values(tree, pt, ctx) {
             return self.adapt(values, Pt::Type(pt), ctx);
         }
-        match self.converted(tree, Goal::Conform(pt), ctx) {
+        let converted = if no_views { Ok(None) } else { self.converted(tree, Goal::Conform(pt), ctx) };
+        match converted {
             Ok(Some(converted)) => converted,
+            Ok(None) if candidate && !self.may_be_defined_further(tpe, pt) => {
+                self.unsupported_at(span, OTHER_TYPE);
+                tree
+            }
             Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_simplified(tree, pt),
             Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)
+            }
+            Ok(None) if candidate => {
+                self.unsupported_at(span, OTHER_TYPE);
+                tree
             }
             Ok(None) => self.type_mismatch(tree, pt).unwrap_or_else(|| {
                 let what = match self.mismatch_uncertain(tree, pt) {

@@ -7,6 +7,7 @@ use super::super::super::Typer;
 use super::super::alt_types::alt_type;
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
+use super::called_members::offered_members;
 use super::conversions::selectable_after_view;
 use super::member_fits::lacks_member;
 use super::view_kinds::{ViewKind, candidate_value, extension_members, view_kind};
@@ -61,7 +62,7 @@ impl ViewSearch<'_> {
         }
 
         let value = t.wildcard_result(conversion.result, Some(c.sym));
-        let value = after_context_functions(t, value);
+        let value = t.context_result(value);
         let Goal::Conform(pt) = self.goal else { return self.may_select(t, value) };
         let value = captured(t, value);
         let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(pt));
@@ -74,7 +75,7 @@ impl ViewSearch<'_> {
         if lacks_member(t, value, self.goal) {
             return false;
         }
-        let members = self.goal.member().map(|name| t.type_members(value, name)).unwrap_or_default();
+        let members = self.goal.member().map(|name| offered_members(t, value, name)).unwrap_or_default();
         members.is_empty() || members.into_iter().any(|m| selectable_after_view(t, m, value, self.ctx))
     }
 
@@ -144,13 +145,4 @@ fn captured(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
     };
     let captured_args: Vec<TypeId> = args.iter().map(|&a| captured(t, a)).collect();
     if captured_args == args { tpe } else { t.u.intern_applied(tycon, &captured_args) }
-}
-
-/// Determines the result of `value` after the context functions it gives, as `M` for
-/// `DummyImplicit ?=> M` (dotty's `normalize`).
-fn after_context_functions(t: &mut Typer<'_>, mut value: TypeId) -> TypeId {
-    while let Some((_, result)) = t.context_function_parts(value) {
-        value = result;
-    }
-    value
 }

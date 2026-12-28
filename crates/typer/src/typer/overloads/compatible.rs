@@ -74,7 +74,7 @@ pub fn wildcard_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId) -> bool {
 /// named tuple whose values conform to `param`, a `Tuple`, never in code typed after the typer (a
 /// `typeChecks` in an inline method), as dotty's `viewExists`: `None` if the search is outside the
 /// subset.
-fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bool> {
+pub fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bool> {
     if ctx.after_typer {
         return Some(false);
     }

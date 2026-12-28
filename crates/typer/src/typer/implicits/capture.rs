@@ -5,9 +5,14 @@
 //! Wildcard capture of the type of a view's argument, an adapted tree or an overloaded
 //! method's argument (dotty's `Inferencing.captureWildcards`).
 
+use super::super::overloads::view_exists;
 use super::super::{Refusal, Typer};
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Type, TypeId};
+
+/// The class whose member `CAP` a captured wildcard is.
+const TYPE_BOX: &str = "scala.runtime.TypeBox";
 
 impl Typer<'_> {
     /// Captures the wildcards of `t`: `List[? <: Number]` becomes `List[x.CAP]` for a fresh
@@ -30,30 +35,34 @@ impl Typer<'_> {
         captured(self, t, false)
     }
 
-    /// `tree` cast to its type with wildcards captured if that conforms to `pt` (dotty's
-    /// `captureWildcardsCompat` in `adapt`); `None` for a stable path, as `captured_args`.
-    pub fn captured_cast(&mut self, tree: TNodeId, pt: TypeId) -> Option<Result<TNodeId, Refusal>> {
+    /// `tree` cast to its type with wildcards captured if that conforms to `pt`, but for a stable
+    /// path, as `captured_args`, or if an implicit converts that type to `pt`, as
+    /// `[T] => Conversion[Inv[T], M]` an `Inv[?]` (dotty's `captureWildcardsCompat` in `adapt`).
+    pub fn captured_cast(&mut self, tree: TNodeId, pt: TypeId, ctx: Ctx) -> Option<Result<TNodeId, Refusal>> {
         let t = self.zonk(self.tpd.tpe(tree));
-        if self.u.sym_of(t).is_some() && super::super::stability::is_stable_path(self.u, t) {
-            return None;
-        }
         let captured = captured(self, t, true)?;
-        self.conforms(captured, pt).then(|| self.cast_to_captured(tree, captured))
+        let path = self.u.sym_of(t).is_some() && super::super::stability::is_stable_path(self.u, t);
+        let fits = !path && self.conforms(captured, pt)
+            || !ctx.mode.is(Mode::NO_VIEWS) && view_exists(self, captured, pt, ctx) == Some(true);
+        fits.then(|| self.cast_to_captured(tree, captured))
+    }
+
+    /// Tells whether type `t` has a captured wildcard as a type argument (dotty's
+    /// `hasCaptureConversionArg`).
+    pub fn has_captured_arg(&mut self, t: TypeId) -> bool {
+        let Some(args) = self.u.applied(t).map(|(_, args)| args.to_vec()) else { return false };
+        if !args.iter().any(|&a| self.u.sym_of(a).is_some()) {
+            return false;
+        }
+        let cap = self.resolve_full_name(TYPE_BOX, true).and_then(|b| self.u.decl(b, "CAP").ok());
+        let cap = cap.unwrap_or_default();
+        args.iter().any(|&a| self.u.sym_of(a).is_some_and(|s| cap.contains(&s)))
     }
 
     /// Argument `arg` of a by-name parameter, an error if its wildcards were captured (dotty's
     /// `checkNoWildcardCaptureForCBN`).
     pub fn by_name_uncaptured(&mut self, arg: TNodeId) -> TNodeId {
-        let tpe = self.tpd.tpe(arg);
-        let Some(args) = self.u.applied(tpe).map(|(_, args)| args.to_vec()) else { return arg };
-        if !args.iter().any(|&a| self.u.sym_of(a).is_some()) {
-            return arg;
-        }
-        let cap =
-            self.resolve_full_name("scala.runtime.TypeBox", true).and_then(|b| self.u.decl(b, "CAP").ok());
-        let is_cap =
-            |t: &Self, a: TypeId| t.u.sym_of(a).is_some_and(|s| cap.as_ref().is_some_and(|c| c.contains(&s)));
-        if !args.iter().any(|&a| is_cap(self, a)) {
+        if !self.has_captured_arg(self.tpd.tpe(arg)) {
             return arg;
         }
         let uncast = match *self.tpd.tree(arg) {
@@ -122,7 +131,7 @@ fn captured(t: &mut Typer<'_>, tpe: TypeId, java_unbounded: bool) -> Option<Type
     if params.len() != args.len() {
         return None;
     }
-    let type_box = t.resolve_full_name("scala.runtime.TypeBox", true)?;
+    let type_box = t.resolve_full_name(TYPE_BOX, true)?;
     t.complete(type_box);
     let cap = t.u.decl(type_box, "CAP").ok()?.first().copied()?;
     t.complete(cap);

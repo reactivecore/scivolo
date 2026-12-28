@@ -505,8 +505,8 @@ pub struct Typer<'a> {
     /// scope while the resolution of `f[Int]` runs.
     pub mapped_targs: Option<(Vec<SymbolId>, Vec<tasty::TypeId>)>,
     /// The copies of alternatives resolved by a later clause: the original and how many clauses
-    /// the copy skips.
-    pub mapped_alts: FxHashMap<SymbolId, (SymbolId, usize)>,
+    /// the copy skips, `None` for a copy without default arguments.
+    pub mapped_alts: FxHashMap<SymbolId, (SymbolId, Option<usize>)>,
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
     /// The first construct outside the subset of the latest implicit attempt undone for it.

@@ -14,8 +14,8 @@ use tasty::{SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// Types `call` of `f`; if `f` is a value whose `apply` the call selects and the call fails,
     /// as `fn(1)` of `fn: (Int, String) => String`, the call is undone and typed again on `f`
-    /// converted by a view to a type whose `apply` takes the arguments, if one applies; a call
-    /// refused is kept.
+    /// converted by a view to a type whose `apply` takes the arguments, or by the extension method
+    /// `apply` of an implicit value, if one applies; a call refused is kept.
     pub fn call_of_value(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(value) = self.applied_value(f) else { return self.typed_call(call, f) };
         if self.late_views.failed.contains(&call.fun) {
@@ -50,6 +50,10 @@ impl Typer<'_> {
         let pt = Pt::Fun(call.proto);
         match self.qualifier_view(f, (site, &syms), nme::APPLY, pt, call.fun_ctx) {
             Some(QualifierView::Converted(converted)) => self.typed_call(call, converted),
+            Some(QualifierView::Implicit(c)) => self.call_or_first_errors(call, f, |t| {
+                let apply = t.implicit_apply(f, c, pt, call.fun_ctx);
+                t.typed_call(call, apply)
+            }),
             _ => self.typed_call(call, f),
         }
     }

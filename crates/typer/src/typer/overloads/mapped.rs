@@ -165,7 +165,16 @@ pub fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: u
     });
     t.u.unenter(copy);
     t.u.set_info(copy, info);
-    let (original, before) = t.mapped_alts.get(&alt).copied().unwrap_or((alt, 0));
-    t.mapped_alts.insert(copy, (original, before + skipped));
+    let (original, before) = t.mapped_alts.get(&alt).copied().unwrap_or((alt, Some(0)));
+    t.mapped_alts.insert(copy, (original, before.map(|b| b + skipped)));
+    copy
+}
+
+/// Makes a copy of alternative `alt` of type `info`, entered nowhere, that has no default arguments.
+pub fn undefaulted_alternative(t: &mut Typer, alt: SymbolId, info: TypeId) -> SymbolId {
+    let copy = mapped_alternative(t, alt, info, 0);
+    if let Some((_, skipped)) = t.mapped_alts.get_mut(&copy) {
+        *skipped = None;
+    }
     copy
 }

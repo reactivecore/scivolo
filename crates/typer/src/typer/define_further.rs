@@ -14,6 +14,13 @@ impl Typer<'_> {
         defined.is_some()
     }
 
+    /// Tells whether `tpe` may conform to `pt` for some instances of its type variables, as
+    /// `ArrowAssoc[?A]` never does to `?B & Short`.
+    pub fn may_be_defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
+        let assumed = self.types().vars_assumed(tpe);
+        self.conforms_or_undo(assumed, pt)
+    }
+
     /// Tells whether `tpe` conforms to `pt` once the type variables in `tpe` are instantiated or, if
     /// that cannot be done or does not do, then those in `pt`; the constraint is kept only if it
     /// does. `[A >: Int] => N[A]` does not fit `N[?p.St]` for `St = Int | Boolean`: `A` is `Int`

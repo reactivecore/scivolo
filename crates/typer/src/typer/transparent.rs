@@ -57,7 +57,7 @@ impl Typer<'_> {
         match self.expand_transparent(tree, meth, pt, ctx) {
             Ok(inlined) => {
                 if let T::Inlined { call: Some(call), .. } = *self.tpd.tree(inlined) {
-                    self.inline_ctxs.insert(call, ctx);
+                    self.inline_ctxs.insert(call, ctx.outside_candidate());
                 }
                 Some(inlined)
             }

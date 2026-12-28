@@ -1690,6 +1690,16 @@ pub const PROGRAMS: &[Program] = &[
         "class tags of applied class type parameters and abstract types (#1438)",
     ),
     program(
+        "adaptedviews",
+        "adaptedviews",
+        "conversions to context functions and wildcard types, and of wildcard types (#1460, #1461, #1462)",
+    ),
+    program(
+        "givenextensionargs",
+        "givenextensionargs",
+        "extension methods of givens where the arguments do not fit the member (#1454)",
+    ),
+    program(
         "functionparamgivens",
         "functionparamgivens",
         "givens for type members of arguments not settled before the search (#1453)",

@@ -36,8 +36,9 @@ impl Typer<'_> {
         result.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    /// Records `ctx` as the context of `tree` if it is a call of an inline method with all its
-    /// arguments, outside an inline method; of a block's result only if it has no context yet.
+    /// Records `ctx`, views tried again in it, as the context of `tree` if it is a call of an inline
+    /// method with all its arguments, outside an inline method; of a block's result only if it has no
+    /// context yet.
     pub fn record_inline_call(&mut self, tree: TNodeId, ctx: Ctx) {
         if let T::Block { expr, .. } = *self.tpd.tree(tree) {
             if self.inline_ctxs.contains_key(&expr) {
@@ -55,7 +56,7 @@ impl Typer<'_> {
         if !matches!(self.u.ty(widened), Type::Method { .. } | Type::Poly { .. })
             && self.enclosing_inline(ctx.owner).is_none()
         {
-            self.inline_ctxs.insert(tree, ctx);
+            self.inline_ctxs.insert(tree, ctx.outside_candidate());
         }
     }
 

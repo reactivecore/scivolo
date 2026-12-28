@@ -5,6 +5,7 @@
 
 mod call_arg_views;
 mod call_views;
+mod called_members;
 mod closed_targets;
 mod conversions;
 mod deepened;
@@ -42,7 +43,7 @@ use super::super::{Refusal, Typer};
 use super::candidates::Candidate;
 use super::rank::fitting;
 use super::ranking::{compare, most_specific};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use widened::{beats_widened, best_widened};
 
@@ -86,8 +87,12 @@ impl Typer<'_> {
     }
 
     /// Converts `tree` to fit `goal` by the implicit conversion the search selects, or finds the
-    /// implicit value with the extension method a member goal names; `None` if neither applies.
+    /// implicit value with the extension method a member goal names; `None` if neither applies or `ctx` has no views (dotty's
+    /// `inferView`).
     pub fn viewed(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<Viewed>, Refusal> {
+        if ctx.mode.is(Mode::NO_VIEWS) {
+            return Ok(None);
+        }
         ViewSearch::new(tree, goal, ctx).run(self)
     }
 }
