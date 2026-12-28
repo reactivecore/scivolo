@@ -33,7 +33,7 @@ object ScivoloPlugin extends AutoPlugin {
       "The number of threads of a Scivolo compile, at least 1; its output is the same for any number (default: 4)"
     )
     val scivoloProcesses = settingKey[Int](
-      "Experimental: the number of processes of a Scivolo compile, at least 1, each writing the classes of a group of the sources; with more than one, TASTy UUIDs and Zinc name hashes depend on the groups; a Scala Native compile is one process (default: 1)"
+      "Experimental: the number of processes of a Scivolo compile, at least 1, each writing the classes of a group of the sources; a Scala Native compile is one process (default: 1)"
     )
     @transient
     val scivoloBridge = taskKey[File]("The compiler bridge jar through which Zinc runs Scivolo")

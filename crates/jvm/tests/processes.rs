@@ -421,3 +421,40 @@ fn records_the_hash_of_an_inline_method_of_another_group_alike() {
     let outer = "package p\nobject Outer:\n  inline def g: Int = Inner.f\n";
     assert_same_output("inline-hash", &[("Inner.scala", inner), ("Outer.scala", outer)]);
 }
+
+#[test]
+fn marks_the_java_enums_another_group_matches_on_alike_in_every_process() {
+    let files = [
+        ("A.scala", "package p\nclass A { def s: Thread.State = null }\n"),
+        (
+            "B.scala",
+            "package p\nclass B { def f(x: Thread.State): Int = x match { case Thread.State.NEW => 1; case _ => 2 } }\n",
+        ),
+        (
+            "C.scala",
+            "package p\nimport java.util.Map.Entry\nclass C { def e(x: Entry[Int, Int]): Int = x.getKey }\n",
+        ),
+        (
+            "D.scala",
+            "package p\nclass D { def l = java.util.Locale.Category.DISPLAY; def s: Thread.State = Thread.State.NEW }\n",
+        ),
+    ];
+    assert_same_output_in("java-enums", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn orders_the_constants_of_a_jdk_enum_by_the_references_of_all_files() {
+    let files = [
+        (
+            "A.scala",
+            "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n",
+        ),
+        (
+            "B.scala",
+            "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+             inline def labels(using m: Mirror.SumOf[DayOfWeek]) = compiletime.constValueTuple[m.MirroredElemLabels]\n  \
+             def all = labels\n  def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n",
+        ),
+    ];
+    assert_same_output_in("jdk-enum-order", &files, [1, 2, 2], &[]);
+}

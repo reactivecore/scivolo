@@ -55,6 +55,7 @@ mod traits;
 mod tries;
 
 pub use class_bytes::ClassBytes;
+pub use classfile_class_flags::sealed_java_enums;
 pub use discovery::{ApiKind, ClassApi, DefApi, MAIN_DESCRIPTOR, NonLocal, non_local, scala_name};
 
 use lower::output::Pickles;
@@ -86,6 +87,15 @@ pub struct Gen<'l, 'a> {
     tops: HashMap<SymbolId, Offset>,
 }
 
+impl<'l, 'a> Gen<'l, 'a> {
+    /// Makes a generator for the lowered trees of `l`, no class generated.
+    fn new(l: &'l mut Lower<'a>) -> Self {
+        let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
+        let jdk = classfile::Jdk::default();
+        Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None, tops: HashMap::new() }
+    }
+}
+
 /// The class files of lowered unit `root`, `pickles` the TASTy of its top-level classes.
 pub fn unit(l: &mut Lower, root: TNodeId, pickles: Pickles) -> Result<Vec<ClassBytes>> {
     unit_with(l, root, pickles, false)
@@ -110,8 +120,7 @@ pub fn tasty_only(l: &mut Lower, _: TNodeId, pickles: Pickles) -> Result<Vec<Cla
 fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Result<Vec<ClassBytes>> {
     let accessors: Vec<_> = pickles.classes.iter().flat_map(|p| p.super_accessors.clone()).collect();
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();
-    let (out, lambdas, classes, jdk) = (Vec::new(), Vec::new(), HashMap::new(), classfile::Jdk::default());
-    let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc, enum_uses: None, tops: HashMap::new() };
+    let mut g = Gen { tasty, zinc, ..Gen::new(l) };
     g.collect_classes(root);
     g.check_super_accessors(&accessors)?;
     let mut todo = vec![root];
@@ -135,10 +144,7 @@ fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Resu
 /// members of their names, sorted by source name and descriptor, its bridges forwarded to
 /// themselves (dotty's `addForwarders` as Scala.js's `genStaticForwardersFromModuleClass`).
 pub fn forwarded_methods(l: &mut Lower, module: SymbolId) -> Vec<SymbolId> {
-    let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
-    let jdk = classfile::Jdk::default();
-    let mut g =
-        Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None, tops: HashMap::new() };
+    let mut g = Gen::new(l);
     g.forwarded_as(module, None, true).into_iter().map(|f| f.method).collect()
 }
 

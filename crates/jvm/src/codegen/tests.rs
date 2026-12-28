@@ -5,7 +5,6 @@ use super::body::Body;
 use super::descriptors::method_descriptor;
 use classfile::Pool;
 use lower::{Backend, Lower};
-use std::collections::HashMap;
 use std::path::Path;
 use syntax::config::Config;
 use syntax::source::SourceFile;
@@ -42,10 +41,7 @@ fn with_gen_classfiles<R>(
         u.use_java_classfiles(read).expect("the library's class files");
     }
     let generate = |l: &mut Lower, root, _| {
-        let (out, lambdas, classes, tasty) = (Vec::new(), Vec::new(), HashMap::new(), HashMap::new());
-        let jdk = classfile::Jdk::default();
-        let mut g =
-            Gen { l, out, lambdas, classes, tasty, jdk, zinc: false, enum_uses: None, tops: HashMap::new() };
+        let mut g = Gen::new(l);
         g.collect_classes(root);
         Ok(f(&mut g, root))
     };

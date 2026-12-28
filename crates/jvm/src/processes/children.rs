@@ -1,8 +1,8 @@
 //! The process that starts the processes of a run and merges what they report.
 
-use super::group::{ACCEPTED, REFUSED};
+use super::group::REFUSED;
 use super::messages;
-use super::talk::{Talk, all_accepted, answer, forward};
+use super::talk::{Talk, answer, forward, outcome};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::io::Read;
@@ -62,14 +62,14 @@ pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result
         }
     }
 
-    let accepted = all_accepted(&mut talks);
-    talks.iter_mut().for_each(|talk| answer(talk, if accepted { ACCEPTED } else { REFUSED }));
+    let accepted = outcome(&mut talks);
+    talks.iter_mut().for_each(|talk| answer(talk, accepted.as_deref().unwrap_or(REFUSED)));
     drop(talks);
     let failed = finish(started)?;
     if let Some(report) = report {
         merge(report, count)?;
     }
-    Ok(failed || !accepted)
+    Ok(failed || accepted.is_none())
 }
 
 /// Determines the number of processes of a run of `scala_files` Scala files for which `asked`

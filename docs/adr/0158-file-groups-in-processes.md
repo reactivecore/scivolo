@@ -31,6 +31,12 @@ from the universe, many MRs of work.
     bodies are left out: the group starts over with all bodies without asking.
 
   Names made after typing are numbered per file in tree order, from the file's own bodies.
+- **Other facts of the whole run come from what the processes tell**, not from the trees, as those
+  are incomplete: with its verdict each process tells the Java enums its trees seal (a match on
+  `Thread.State` in one file makes dotty mark it abstract in the `InnerClasses` of all class files),
+  and marks those of all in its class files before it writes them. The sum mirror of a JDK enum has
+  its constants in the order the bodies of all files refer to them: a group that asks for it starts
+  over with all bodies if a file it left the bodies out of names one of the constants.
 - **Every process parses and indexes all files** and types its group's files whole. In the other
   files it replaces each member body by `_root_.scala.Predef.???` and a template's statements by
   one `???` before typing, so macros and inlining run only for its own bodies. Kept are what
@@ -91,5 +97,8 @@ from the universe, many MRs of work.
   once where one process prints it twice. The output of a macro of the run comes from each
   process that types the bodies calling it. The stage timings of `--timings` come per group,
   unlabelled.
+- The processes' stdin carries the parent's answers, so a macro that reads stdin waits for ever in
+  a run of several processes; a process a macro leaves running keeps the run open until it closes
+  its stdout.
 - Classes whose names differ only in case, from different groups, are written by different
   processes, so which one a case-insensitive file system keeps is not fixed.

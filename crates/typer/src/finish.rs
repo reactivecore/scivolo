@@ -93,6 +93,7 @@ impl<S: SyntheticMembers> Units<S> {
         for refusal in typer.take_exhausted_budgets(true) {
             typer.unsupported_at(Span::NONE, refusal);
         }
+        typer.suspend_left_out_references();
         self.note(&mut typer);
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
