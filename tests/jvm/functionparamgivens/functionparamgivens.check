@@ -26,3 +26,4 @@
 31 Boolean
 32 Boolean
 33 above Int, low, low, low
+34 low, low, below Number
