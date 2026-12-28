@@ -9,7 +9,7 @@ use crate::host::Host;
 use std::collections::HashSet;
 use syntax::source::SourceFile;
 use tasty::tags::{GIVEN, IMPLICIT};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{FileId, Kind, SymbolId, Type, TypeId};
 use typer::inlining::{Annotations, Answer, Question, Search};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -24,6 +24,8 @@ pub struct FromTyper {
     pub completing: Vec<SymbolId>,
     /// The types whose definitions `known_parts` has found typed.
     pub known: HashSet<TypeId>,
+    /// The TASTy file whose source `Host::expansion` is in: that of a quote of another macro.
+    pub expansion_file: Option<FileId>,
     /// The code of `typeChecks` that a `Host::expansion` in another source is in.
     pub checked_code: Option<SourceFile>,
     /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.

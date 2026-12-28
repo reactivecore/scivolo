@@ -24,6 +24,7 @@ mod constants;
 mod copied_quote_tags;
 mod copy;
 mod copy_classes;
+mod enclosing_calls;
 mod erased;
 mod error_sources;
 mod escaped_variables;
@@ -95,6 +96,7 @@ mod unused;
 
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
 pub use code_errors::{CHECKED_SOURCE, CheckedCall, CodeError, ErrorKind, code_errors};
+pub use enclosing_calls::EscapedExpansion;
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
@@ -167,6 +169,11 @@ pub struct Inlining<'a> {
     /// first (dotty's `enclosingInlineds`): each tree's span, and the context of its call if the
     /// typer recorded one, with the tree.
     typer_calls: Vec<(Span, Option<(Ctx, TNodeId)>)>,
+    /// The inline calls and quotes around the code being expanded, outermost first, without those
+    /// that code inlined from outside a call has left (dotty's `enclosingInlineds`).
+    enclosing: Vec<enclosing_calls::EnclosingCall>,
+    /// Whether the code being expanded is in code inlined from outside a call.
+    outside_call: bool,
     /// The implicits that tree defines, while a call inside it without a context of its own
     /// expands in its context and is not found in it.
     pub outer_implicits: Vec<SymbolId>,
@@ -244,6 +251,8 @@ impl<'a> Inlining<'a> {
             in_transparent: false,
             speculative_errors: None,
             typer_calls: Vec::new(),
+            enclosing: Vec::new(),
+            outside_call: false,
             outer_implicits: Vec::new(),
             outer_scopes: Vec::new(),
             local_implicits: false,

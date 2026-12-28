@@ -54,6 +54,7 @@ impl Inlining<'_> {
         let tpe = crate::defn::type_ref(self.u, cls);
         let span = self.tpd.span(call);
         let trace = self.tpd.node(T::Ident { name }, span, Some(tpe), Some(cls));
+        self.tpd.copy_quote_source(self.tpd.meth_part(call), trace);
         self.tpd.get_mut(t).tree = T::Inlined { call: Some(trace), bindings, expansion };
         for b in self.tpd.items(bindings).to_vec() {
             self.type_this_qualifiers(b);

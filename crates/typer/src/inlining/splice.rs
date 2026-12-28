@@ -122,7 +122,11 @@ impl Inlining<'_> {
         }
         let info = self.u.try_normalize(info).unwrap_or(info);
         match self.constant_of_type(info) {
-            Some(value) => self.literal(value, self.tpd.span(inner)),
+            Some(value) => {
+                let literal = self.literal(value, self.tpd.span(inner));
+                self.tpd.copy_quote_source(inner, literal);
+                literal
+            }
             None => body,
         }
     }
@@ -133,7 +137,13 @@ impl Inlining<'_> {
         let body = self.without_outer_inlined(body);
         let (span, tpe) = (self.tpd.span(body), self.tpd.get(body).tpe);
         let bindings = self.tpd.list(&[]);
-        self.tpd.node(T::Inlined { call: None, bindings, expansion: body }, span, tpe, None)
+        let inlined = self.tpd.node(T::Inlined { call: None, bindings, expansion: body }, span, tpe, None);
+        if let Some(file) =
+            self.escaped_expansion().and_then(|e| e.file).filter(|_| span.is_in_other_source())
+        {
+            self.tpd.set_quote_source(inlined, file);
+        }
+        inlined
     }
 
     /// `t` with the arguments inlined from the outer scope in it unwrapped, as in dotty's quotes.

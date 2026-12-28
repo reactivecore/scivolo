@@ -93,6 +93,79 @@ fn code_of_inline_methods_in_macro_arguments_keeps_its_source() {
     prints_in_one_run_and_two("positions", POSITION, code, "Lib.scala 80 125\n");
 }
 
+/// Defines location macros and macros that put a quoted call of them in an `Inlined` tree of their
+/// argument.
+const REPLACED: &str = r#"import scala.quoted.*
+object Loc:
+  def show(using Quotes)(p: quotes.reflect.Position) =
+    s"${p.sourceFile.name}:${p.startLine}:${p.startColumn}:${p.start}-${p.end}"
+  inline def at: String = ${ atImpl }
+  def atImpl(using Quotes): Expr[String] = Expr(show(quotes.reflect.Position.ofMacroExpansion))
+  inline def via: String = "via " + at
+  inline def arg(inline x: Any): String = ${ argImpl('x) }
+  def argImpl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(show(x.asTerm.pos) + " in " + show(Position.ofMacroExpansion))
+case class Line(file: String, line: Int)
+object Line:
+  inline given here: Line = ${ hereImpl }
+  def hereImpl(using Quotes): Expr[Line] =
+    val p = quotes.reflect.Position.ofMacroExpansion
+    '{ Line(${ Expr(p.sourceFile.name) }, ${ Expr(p.startLine + 1) }) }
+def line(using l: Line): Line = l
+object In:
+  def replaced(using Quotes)(x: Expr[Any], by: Expr[String]): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(call, defs, _) => Inlined(call, defs, by.asTerm).asExprOf[String] }
+  inline def call(inline x: Int): String = ${ callImpl('x) }
+  def callImpl(x: Expr[Int])(using Quotes): Expr[String] = replaced(x, '{ Loc.at })
+  inline def method(inline x: Int): String = ${ methodImpl('x) }
+  def methodImpl(x: Expr[Int])(using Quotes): Expr[String] = replaced(x, '{ Loc.via + " " + Loc.at })
+  inline def outer(inline x: Int): String = "outer " + call(x)
+  transparent inline def early(inline x: Int): String = ${ callImpl('x) }
+  inline def stripped(inline x: Int): String = ${ strippedImpl('x) }
+  def strippedImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val at = '{ Loc.at }.asTerm match { case Inlined(_, _, t) => t }
+    replaced(x, at.asExprOf[String])
+  inline def both(inline x: String): String = ${ bothImpl('x) }
+  def bothImpl(x: Expr[String])(using Quotes): Expr[String] =
+    '{ $x + " " + Loc.at + " " + ${ replaced(x, '{ Loc.at }) } }
+  inline def filled(inline x: Int): String = ${ filledImpl('x) }
+  def filledImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(_, _, t) => replaced(x, '{ Loc.arg(${ t.asExpr }) }) }
+  inline def lines(inline x: Int): String = ${ linesImpl('x) }
+  def linesImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    '{ ${ replaced(x, '{ line.toString }) } + line }
+"#;
+
+/// A macro called in a quote that another macro puts in an `Inlined` tree of its argument has the
+/// quote's position, elsewhere in the quote that of the outermost call, as with dotty (#1468).
+#[test]
+fn macro_calls_in_a_replaced_argument_have_the_position_of_their_quote() {
+    let code = "@main def run(): Unit =
+  println(In.call(1))
+  println(In.method(1))
+  println(In.outer(1))
+  println(In.early(1))
+  println(In.stripped(1))
+  println(In.both(Loc.at))
+  println(In.filled(1))
+  println(In.lines(1))
+";
+    let expected = "Lib.scala:23:74:1210-1216
+via Lib.scala:25:76:1361-1383 Lib.scala:25:76:1361-1383
+outer Use.scala:3:10:80-91
+Lib.scala:23:74:1210-1216
+Lib.scala:31:16:1700-1706
+Use.scala:6:18:160-166 Use.scala:6:10:152-167 Lib.scala:35:51:1967-1973
+Lib.scala:39:72:2207-2215 in Lib.scala:39:61:2196-2218
+Line(Lib.scala,43)Line(Use.scala,9)
+";
+    prints_in_one_run_and_two("replaced", REPLACED, code, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]

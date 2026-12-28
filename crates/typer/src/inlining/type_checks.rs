@@ -47,8 +47,10 @@ impl Inlining<'_> {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
+                let enclosing = self.enclosing.clone();
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
+                inlining.enclosing = enclosing;
                 inlining.checked = true;
                 inlining.enclosing_call = enclosing_call;
                 let calling = self.outermost_span;

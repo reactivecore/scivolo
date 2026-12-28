@@ -16,6 +16,7 @@ mod mark;
 mod mirror_methods;
 pub mod print;
 mod queries;
+mod quote_sources;
 mod slots;
 mod tagged;
 mod tree;
@@ -73,6 +74,7 @@ pub struct Tpd {
     inlined_copies: inlined_copies::InlinedCopies,
     copies: FxHashMap<TNodeId, TNodeId>,
     read_from: FxHashMap<TNodeId, SymbolId>,
+    quote_sources: quote_sources::QuoteSources,
     /// The annotation tree of each type tree an annotated expression gave.
     tpt_annotations: FxHashMap<TNodeId, TNodeId>,
     /// The span of the annotation of each type tree whose annotated type has no annotation tree.
