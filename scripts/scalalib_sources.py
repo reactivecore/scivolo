@@ -97,7 +97,7 @@ def libs(jars):
     lazyvals = LIBS / "lazyvals/scala/runtime/LazyVals.tasty"
     LIBS.mkdir(parents=True, exist_ok=True)
     if not lazyvals.exists():
-        cmd = ["scala-cli", "--power", "compile", "--server=false", "--offline", "-S", SCALA, "-O", "-experimental",
+        cmd = ["scala-cli", "--power", "compile", "--server=false", "-S", SCALA, "-O", "-experimental",
                "--jar", jars / f"nativelib_native0.5_3-{NATIVE}.jar", "--compile-output", LIBS / "lazyvals",
                SRC / "scala/runtime/LazyVals.scala"]
         code, _, err = run(cmd)
