@@ -66,12 +66,13 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     if super::get_class::fold(l, t, inits) {
         return;
     }
-    if is_constant_op(l, t, inits)
-        && let Some(lit) = literal(l.u, l.tpd.tpe(t))
-    {
-        l.tpd.get_mut(t).tree = lit;
-        l.tpd.get_mut(t).sym = None;
-        return;
+    if is_constant_op(l, t, inits) {
+        super::fold_operation::fold(l, t);
+        if let Some(lit) = literal(l.u, l.tpd.tpe(t)) {
+            l.tpd.get_mut(t).tree = lit;
+            l.tpd.get_mut(t).sym = None;
+            return;
+        }
     }
     if is_constant_block(l, t) {
         let tpe = match *l.u.ty(l.tpd.tpe(t)) {
@@ -98,7 +99,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
 
 /// `t` with references to terms and by-name types replaced by their underlying types, as seen
 /// from their prefixes (dotty's `widenTermRefExpr`).
-fn term_ref_underlying(l: &mut Lower, mut t: TypeId) -> TypeId {
+pub fn term_ref_underlying(l: &mut Lower, mut t: TypeId) -> TypeId {
     for _ in 0..MAX_REFS {
         let next = match *l.u.ty(t) {
             Type::ByName(r) => Some(r),
@@ -208,7 +209,7 @@ pub fn literal(u: &Universe, t: TypeId) -> Option<Tree> {
 }
 
 /// The constant of constant type `t`, if the syntax has one for it.
-fn constant(u: &Universe, t: TypeId) -> Option<Constant> {
+pub fn constant(u: &Universe, t: TypeId) -> Option<Constant> {
     Some(match *u.ty(t) {
         Type::Constant(TRUEconst, _) => Constant::Boolean(true),
         Type::Constant(FALSEconst, _) => Constant::Boolean(false),

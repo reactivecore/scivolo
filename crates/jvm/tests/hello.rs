@@ -1512,6 +1512,24 @@ fn type_check_errors_lists_errors_of_macros_in_arguments_as_often_as_dotty() {
     }
 }
 
+/// An operation on expanded inline calls that is constant is folded before code generation, as by
+/// dotty's `FirstTransform`: a condition on it leaves one branch (#1442).
+#[test]
+fn operations_on_constant_inline_calls_leave_no_code() {
+    let code = "object I { inline def two(x: Int): Int = x + x }\n\
+        object U {\n  \
+          def branch: String = if I.two(1) == 2 then \"taken\" else \"dropped\"\n  \
+          def negated: String = if -I.two(1) < 0 then \"taken\" else \"dropped\"\n  \
+          def check(): Unit = assert(I.two(1) + 1 == 3)\n\
+        }\n";
+    let sources = written("foldedinlinecalls-src", &[("U.scala", code)]);
+    let (out, compiled) = compile("foldedinlinecalls", &sources[0]);
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    let class = std::fs::read(out.join("U$.class")).expect("the class file of object U");
+    let mentions = |text: &[u8]| class.windows(text.len()).any(|w| w == text);
+    assert!(mentions(b"taken") && !mentions(b"dropped") && !mentions(b"assertFailed"));
+}
+
 /// Compiles macro library `lib`, then `use_` against it, and runs its `object U` on the JVM: its
 /// output, or `None` without java.
 fn macro_output(name: &str, lib: &str, use_: &str) -> Option<String> {
