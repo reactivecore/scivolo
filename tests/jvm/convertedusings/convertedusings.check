@@ -36,8 +36,8 @@ Found:    ("a" : String)
 Found:    ("a" : String)
 false
 false
-No given instance of type Sh[Double] was found for parameter s of method missing in class A1
-No given instance of type Sh[Double] was found for parameter s of method missing in class A1
+No given instance of type
+No given instance of type
 false
 false
 Found:    ("a" : String)
