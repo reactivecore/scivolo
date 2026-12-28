@@ -12,7 +12,7 @@ use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::Tree;
+use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -70,13 +70,29 @@ impl Typer<'_> {
     /// Checks whether `syms` is one member that takes, where `proto` passes a lambda
     /// `x$1 => x$1 match { case (a1, …, aN) => e }`, a function of N parameters, as
     /// `for (a, b) <- xs.lazyZip(ys) do f(a, b)` calls `LazyZip2.foreach(f: (A, B) => U)` (dotty's
-    /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing).
+    /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing), or that
+    /// takes a function of one tuple where it passes `(a, b) => e`, as `PartialFunction[(A, B), C]`.
     fn untupled_case_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize) -> bool {
         let &[sym] = syms else { return false };
         let args = self.protos[proto].args.clone();
         args.iter().enumerate().any(|(i, &a)| {
             let f = unblocked_all(self.ast, a);
-            formal_at(self, sym, i, Some(prefix)).is_some_and(|p| self.untuples_to(f, p))
+            formal_at(self, sym, i, Some(prefix))
+                .is_some_and(|p| self.untuples_to(f, p) || takes_tupled(self, f, p))
         })
     }
+}
+
+/// Checks whether `f` is a function of N > 1 parameters and `p` a single abstract method type
+/// whose method takes a tuple of N elements (dotty's `ptIsCorrectProduct`).
+fn takes_tupled(t: &mut Typer, f: NodeId, p: TypeId) -> bool {
+    let Tree::Function { args, .. } = *t.ast.tree(f) else { return false };
+    let n = t.ast.items(args).len();
+    let Ok(Some(sam)) = t.sam_shape(p, 1) else { return false };
+    let param = t.zonk(sam.params[0]);
+    let param = t.u.dealias(param);
+    n > 1
+        && t.u.applied(param).map(|(c, elems)| (c, elems.len())).is_some_and(|(tycon, elems)| {
+            elems == n && t.u.is_class_named(tycon, &format!("{}{n}", crate::defn::TUPLE))
+        })
 }

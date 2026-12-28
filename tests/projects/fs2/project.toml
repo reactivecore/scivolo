@@ -5,5 +5,5 @@ commit = "8f0832b075f67dbc255d71207c276e4bda74782a"
 jdk = 17
 # Tests about 11 min with dotty.
 compile-only = true
-# The sbt projects on Scala 3 and the JVM. Tests fail or are aborted by a `VerifyError` (#1330).
+# The sbt projects on Scala 3 and the JVM.
 modules = ["coreJVM", "ioJVM", "scodecJVM", "protocolsJVM", "reactiveStreams", "integration"]
