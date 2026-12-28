@@ -101,7 +101,7 @@ fn programs_against_a_library_jar_lower_as_scala_native_compiles_them() {
 }
 
 /// The programs against a library jar lowered without the tree checker: `traitlib` (#669, #671).
-const UNCHECKED_LIBRARY_PROGRAMS: [&str; 1] = ["traitlib"];
+const UNCHECKED_LIBRARY_PROGRAMS: &[&str] = &["traitlib"];
 
 /// Lowers `program`.scala in `dir`, seeing the TASTy of `jars`, with the options of its directives
 /// and, if `checked`, the tree checker (`Config::check_trees`).

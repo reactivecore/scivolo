@@ -10,7 +10,7 @@ use repl::Session;
 use transcript::{check, run_all, session_with};
 
 /// Inputs that check their own results, each answering `true`.
-const PROGRAMS: [&str; 10] = [
+const PROGRAMS: &[&str] = &[
     "object Slow { var s = 0; var i = 0; while i < 100 do { s += new Array[Int](10).length; i += 1 } }
      |def two(a: String, b: Int) = a.length + b
      |two(new String(\"abc\") + \"x\", Slow.s) == 1004",

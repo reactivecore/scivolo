@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 /// Programs dotty rejects, each with the error or refusal that names why.
-const REFUSED: [(&str, &str); 19] = [
+const REFUSED: &[(&str, &str)] = &[
     ("val x = O.mkF != null", "compar"),
     ("val x = VF.op != null", "compar"),
     ("val x: V.OI[String] = Nil", "Found type does not conform to the required type"),

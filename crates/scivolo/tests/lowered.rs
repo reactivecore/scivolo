@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 84] = [
+const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("localderivations", "localderivations"),
     ("matchrefusals", "Test"),
     ("guardclasses", "guardclasses"),
@@ -148,7 +148,7 @@ fn discovered_programs(dir: &Path) -> (Vec<String>, Vec<String>) {
 #[test]
 fn programs_scala_native_fails_on_print_what_the_jvm_prints() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    prints_the_checks(&root.join("tests/jvm"), "jvm-programs-cache", &JVM_PROGRAMS);
+    prints_the_checks(&root.join("tests/jvm"), "jvm-programs-cache", JVM_PROGRAMS);
 }
 
 #[test]
