@@ -169,6 +169,9 @@ pub struct Inlining<'a> {
     /// first (dotty's `enclosingInlineds`): each tree's span, and the context of its call if the
     /// typer recorded one, with the tree.
     typer_calls: Vec<(Span, Option<(Ctx, TNodeId)>)>,
+    /// The context of the outermost tree of `typer_calls` that the code being expanded, inlined from
+    /// outside its call, has left, with the tree.
+    left_call: Option<(Ctx, TNodeId)>,
     /// The inline calls and quotes around the code being expanded, outermost first, without those
     /// that code inlined from outside a call has left (dotty's `enclosingInlineds`).
     enclosing: Vec<enclosing_calls::EnclosingCall>,
@@ -251,6 +254,7 @@ impl<'a> Inlining<'a> {
             in_transparent: false,
             speculative_errors: None,
             typer_calls: Vec::new(),
+            left_call: None,
             enclosing: Vec::new(),
             outside_call: false,
             outer_implicits: Vec::new(),

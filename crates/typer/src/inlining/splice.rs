@@ -6,7 +6,7 @@
 
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
-use crate::tpd::{Mark, TNodeId, Tree as T, map_traversed};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
@@ -146,15 +146,14 @@ impl Inlining<'_> {
         inlined
     }
 
-    /// `t` with the arguments inlined from the outer scope in it unwrapped, as in dotty's quotes.
-    fn without_outer_inlined(&mut self, t: TNodeId) -> TNodeId {
-        if let T::Inlined { call: None, bindings, expansion } = *self.tpd.tree(t)
-            && bindings.is_empty()
-        {
-            return self.without_outer_inlined(expansion);
+    /// `t` without the `Inlined` trees around it that mark an argument inlined from the outer scope.
+    fn without_outer_inlined(&self, t: TNodeId) -> TNodeId {
+        match *self.tpd.tree(t) {
+            T::Inlined { call: None, bindings, expansion } if bindings.is_empty() => {
+                self.without_outer_inlined(expansion)
+            }
+            _ => t,
         }
-        map_traversed(self, t, &mut |i, c| i.without_outer_inlined(c));
-        t
     }
 
     /// `t` without the typed, inlined and empty block trees around it.

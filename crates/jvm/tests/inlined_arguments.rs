@@ -166,6 +166,70 @@ Line(Lib.scala,43)Line(Use.scala,9)
     prints_in_one_run_and_two("replaced", REPLACED, code, expected);
 }
 
+/// Defines macros, transparent and not, that put a quote with a macro call and a call of
+/// `summonInline` in an `Inlined` tree of their argument.
+const REPLACED_EARLY: &str = r#"import scala.quoted.*
+import scala.compiletime.*
+trait Name[A] { def name: String }
+object Name { given i: Name[Int] = new Name[Int] { def name = "int" }; given s: Name[String] = new Name[String] { def name = "string" } }
+object Loc {
+  inline def at: String = ${ atImpl }
+  def atImpl(using Quotes): Expr[String] = { val p = quotes.reflect.Position.ofMacroExpansion; Expr(p.sourceFile.name + ":" + p.startLine) }
+}
+object In {
+  inline def named[A]: String = summonInline[Name[A]].name
+  transparent inline def early(inline x: Any): Any = ${ earlyImpl('x) }
+  def earlyImpl(x: Expr[Any])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(a, b, e) => Inlined(a, b, '{ In.named[Int] + ${ e.asExpr } + Loc.at }.asTerm).asExpr }
+  }
+  inline def late(inline x: Any): Any = ${ earlyImpl('x) }
+  transparent inline def vals(inline x: Any): Any = ${ valsImpl('x) }
+  def valsImpl(x: Expr[Any])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(a, b, Block(ss, e)) => Inlined(a, b, Block(ss, '{ In.named[Int] + ${ e.asExpr } }.asTerm)).asExpr }
+  }
+}
+"#;
+
+/// Calls the macros of [`REPLACED_EARLY`], also on their own results and near local givens.
+const REPLACED_EARLY_USE: &str = r#"transparent inline def id(inline a: Any): Any = a
+inline def both(inline x: Any): String = "both " + In.early(x) + In.named[String]
+class C { given n: Name[Int] = new Name[Int] { def name = "class" }; val v = In.early(2) }
+@main def run(): Unit =
+  println(In.early(1))
+  println(In.late(1))
+  println(In.early(
+    id(
+      Loc.at)))
+  println(In.early(
+    In.early(1)))
+  println(In.early(In.named[String]))
+  println(In.vals { val a = 1; In.named[String] + a })
+  println(both(In.named[Int]))
+  println(new C().v)
+  given Name[Int] = new Name[Int] { def name = "local" }
+  println(In.early(In.named[Int]))
+"#;
+
+/// Calls in a quote that a transparent macro puts in an `Inlined` tree of its argument keep their
+/// position there and search givens at the macro's call, and those in an argument that an inline
+/// method gave keep the argument's, as with dotty (#1468).
+#[test]
+fn calls_in_an_argument_replaced_by_a_transparent_macro_expand_at_their_place() {
+    let expected = "local1Lib.scala:13
+local1Lib.scala:13
+localUse.scala:8Lib.scala:13
+locallocal1Lib.scala:13Lib.scala:13
+localstringLib.scala:13
+localstring1
+both locallocalUse.scala:13string
+class2Lib.scala:13
+locallocalLib.scala:13
+";
+    prints_in_one_run_and_two("replaced-early", REPLACED_EARLY, REPLACED_EARLY_USE, expected);
+}
+
 /// Defines a macro that applies `Select.overloaded` to the parts of its argument, and one that names
 /// the arguments of a call.
 const OVERLOADED: &str = r#"import scala.quoted.*

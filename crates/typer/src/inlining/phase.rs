@@ -119,8 +119,11 @@ impl Inlining<'_> {
         outside: bool,
     ) -> Result<TNodeId, Unsupported> {
         let left = if outside { self.typer_calls.pop() } else { None };
+        let outer_left = self.left_call;
+        self.left_call = outer_left.or(left.and_then(|(_, c)| c));
         let transformed = self.within_child(t, c, |i| i.transform(c, owner));
         self.typer_calls.extend(left);
+        self.left_call = outer_left;
         transformed
     }
 
