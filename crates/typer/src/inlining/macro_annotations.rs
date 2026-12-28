@@ -9,7 +9,7 @@
 
 use super::macro_definitions::is_definition;
 use super::macros::{AnnotationCall, Expanded, MacroError};
-use super::{Inlining, Unsupported};
+use super::{Asked, Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::RefusalKind;
 use names::nme;
@@ -78,10 +78,11 @@ impl Inlining<'_> {
         for &annotation in annotations {
             let at =
                 defs.iter().position(|&d| self.tpd.sym(d) == Some(sym)).expect("the annotated definition");
-            let call = AnnotationCall { annotation, definition: defs[at], companion, owner, span };
+            let definition = defs[at];
+            let asked = Asked::default();
+            let mut call = AnnotationCall { annotation, definition, companion, owner, span, asked };
             let fresh = self.u.next_symbol();
-            let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-            let expanded = self.host.expand_annotation(lent, &call);
+            let expanded = self.run_annotation(&mut call)?;
             let Some(expanded) = self.expanded_or_reported(expanded, span)? else {
                 return Ok((defs, companion));
             };

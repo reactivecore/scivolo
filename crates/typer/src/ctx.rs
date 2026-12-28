@@ -62,6 +62,9 @@ impl Mode {
     /// The constructor call of an applied constructor type `C(x)`, which only gives its type and
     /// is gone before erasure checks its references.
     pub const CONSTRUCTOR_TYPE: Mode = Mode(1048576);
+    /// An overloaded call without implicit conversions of its arguments, as a macro's
+    /// `Select.overloaded` (dotty's `ImplicitsEnabled` retracted).
+    pub const NO_VIEWS: Mode = Mode(2097152);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0

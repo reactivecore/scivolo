@@ -4,7 +4,7 @@
 //! and how many context functions of the `Quotes` the splice applies to its result.
 
 use super::macros::{MacroArg, MacroCall};
-use super::{Inlining, Unsupported};
+use super::{Asked, Inlining, Unsupported};
 use crate::tpd::{List, TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::Span;
@@ -104,11 +104,9 @@ impl Inlining<'_> {
             checked_code: checked.code,
             checked_args,
             in_checked_code: self.outermost_span.is_in_other_source(),
-            searched: Vec::new(),
+            asked: Asked::default(),
             while_typing,
             fixed_type,
-            parked: None,
-            abandon: false,
             completing: self.host.completing(),
         })
     }

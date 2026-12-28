@@ -8,7 +8,7 @@ use super::by_result::ParamRefs;
 use super::named::applicable_to_proto;
 use super::specific::compare_owner;
 use super::{AMBIGUOUS, ArgMatch, NO_APPLICABLE, Resolution, UNDECIDED, Unchosen, applicability};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Pt, Refusal, Typer};
 use std::cmp::Ordering;
@@ -60,7 +60,8 @@ impl Resolution {
         ctx: Ctx,
     ) -> Result<(Vec<SymbolId>, bool), Refusal> {
         let mut views = false;
-        for phase in [false, true] {
+        let phases: &[bool] = if ctx.mode.is(Mode::NO_VIEWS) { &[false] } else { &[false, true] };
+        for &phase in phases {
             views = phase;
             let narrowed = self.narrow_by_shapes(t, &self.members(alts), proto, views)?;
             let narrowed: Vec<SymbolId> = narrowed.into_iter().map(|(alt, _)| alt).collect();

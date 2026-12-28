@@ -347,6 +347,15 @@ b in a a 2 2 1
     prints_in_one_run_and_two("overloaded", OVERLOADED, OVERLOADED_USE, expected);
 }
 
+/// `Select.overloaded` takes the alternative dotty's typer chooses for varargs, wider numbers,
+/// defaults, by-name, polymorphic and curried methods, function values and an expected type.
+#[test]
+fn overloaded_calls_choose_as_the_typer() {
+    let lib = include_str!("overloaded_calls/Lib.scala");
+    let code = include_str!("overloaded_calls/Use.scala");
+    prints_in_one_run_and_two("overloaded-calls", lib, code, include_str!("overloaded_calls/Use.check"));
+}
+
 /// Defines inline givens whose expansions report errors and inline methods that check code.
 const CHECKED: &str = r#"import scala.quoted.*
 import scala.compiletime.error
