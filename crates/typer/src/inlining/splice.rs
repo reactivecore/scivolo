@@ -20,9 +20,6 @@ impl Inlining<'_> {
         let Some(closure) = self.runtime_call(t, "splice") else { return Ok(None) };
         let span = self.tpd.span(t);
         let mut call = self.macro_call(closure, owner, span)?;
-        for arg in MacroArg::exprs(&call.args) {
-            self.reown(arg, owner);
-        }
         let fresh = self.u.next_symbol();
         let expanded = match self.run_macro(&mut call)? {
             Ok(mut expanded) => {

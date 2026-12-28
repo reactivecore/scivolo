@@ -1,7 +1,7 @@
 //! The runs of a macro expansion: each question the macro asks is answered by the typer and the
 //! run parked in it resumed, or, where a run cannot park, run again (ADR 0156).
 
-use super::macros::{AnnotationCall, Expanded, MacroCall, MacroError};
+use super::macros::{AnnotationCall, Expanded, MacroArg, MacroCall, MacroError};
 use super::{Asked, Host, Inlining, Lent, Unsupported};
 use tasty::{OpaqueView, SymbolId};
 
@@ -41,9 +41,12 @@ impl Inlining<'_> {
     /// refuses the expansion, its parked run given up. The types the macro compares are compared in
     /// the owner of `call`, which sees the opaque types of the objects around it through their paths
     /// (dotty's `Splicer.splice`), and from anywhere those named through the `this` of their owner,
-    /// as `typeSymbol.typeRef` does.
+    /// as `typeSymbol.typeRef` does. The definitions in the arguments get the owner of `call` first.
     pub fn run_macro(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
         let owner = call.owner;
+        for arg in MacroArg::exprs(&call.args) {
+            self.reown(arg, owner);
+        }
         self.run_asking(call, owner)
     }
 
