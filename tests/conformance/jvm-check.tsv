@@ -191,6 +191,7 @@ jvm/innerextensions	same
 jvm/inscopeextensionfallback	same		
 jvm/intersectiongivens	same		
 jvm/invariantintersection	same		
+jvm/inversemaplambdas	same		
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
 jvm/javaenums	same		

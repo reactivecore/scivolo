@@ -1706,6 +1706,11 @@ pub const PROGRAMS: &[Program] = &[
         "lambdas of several parameters over collections of named and plain tuples (#1499)",
     ),
     program(
+        "inversemaplambdas",
+        "inversemaplambdas",
+        "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
+    ),
+    program(
         "convertedtupledargs",
         "convertedtupledargs",
         "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",
