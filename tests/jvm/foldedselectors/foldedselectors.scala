@@ -20,9 +20,9 @@ object foldedselectors {
 
   def same(x: => 1): Int = x
   def plus(x: => 1): Int = x + 1
-  def ascribed(x: => 1): Int = -(x: Int)
+  def ascribed(x: => 1): Int = (x: Int) + 1
   def both(x: => 1, y: => 2): Int = x * y
-  def not(b: => true): Boolean = !b
+  def not(b: => true): Boolean = b == false
   class Kept(x: => 1) { def value: Int = x + 1 }
 
   def show(x: Any): Unit = { println(s"$x ${evaluated.reverse.mkString(" ")}"); evaluated = Nil }

@@ -119,6 +119,7 @@ jvm/flexiblemembers	same
 jvm/flexiblesignatures	same		
 jvm/flippedlambdas	same		
 jvm/foldedinlinevals	same		
+jvm/foldedselectors	same		
 jvm/forwardcompare	same		
 jvm/frames	same		
 jvm/gadtalternatives	same		
