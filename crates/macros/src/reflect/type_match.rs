@@ -18,6 +18,7 @@ impl Host {
     /// Matches `scrutinee` against type pattern or type number `pattern`: the number of types
     /// bound, `-1` if it does not match.
     pub fn match_type(&mut self, scrutinee: TypeId, pattern: i32) -> Fallible<i32> {
+        self.known_parts(scrutinee)?;
         let pattern = pattern as u32;
         let (hole, binds) = match pattern & PATTERN != 0 {
             true => {
@@ -46,6 +47,7 @@ impl Host {
         let pattern = self.pattern(pattern).ok_or("a quote pattern the frontend did not unpickle")?;
         let lent = (&mut self.u, &mut self.tpd, &mut self.names);
         let Some((types, exprs)) = quote_match(lent, s, &pattern, self.owner)? else {
+            self.known_types_in(s)?;
             return Ok(u32::MAX);
         };
         self.matched = types.into_iter().map(|t| Err(self.add_type(t))).collect();

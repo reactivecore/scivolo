@@ -4,7 +4,7 @@
 
 use super::{Refusal, Typer};
 use names::{name_kinds, nme};
-use tasty::tags::{FINAL, INLINE, PRIVATE, SEALED, TRAIT};
+use tasty::tags::{INLINE, PRIVATE, SEALED, TRAIT};
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
 /// The refusal of a single abstract method type outside the subset.
@@ -110,8 +110,7 @@ impl Typer<'_> {
     /// The single abstract method of class `c`, neither final nor sealed, also of a concrete class
     /// that leaves it unimplemented (dotty's `samClass`); `apply` of `PartialFunction`.
     pub fn sam_method(&mut self, c: SymbolId) -> Option<SymbolId> {
-        let flags = self.u.symbol(c).flags;
-        if flags.has(FINAL) || flags.has(SEALED) {
+        if self.u.is_class_final_as_in_jdk(c) || self.u.symbol(c).flags.has(SEALED) {
             return None;
         }
         if self.is_partial_function_class(c) {

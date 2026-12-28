@@ -3,14 +3,15 @@
 
 use super::deferred_errors::NotedText;
 use super::implicits::{
-    OTHER_ELEMENTS, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
+    OTHER_ELEMENTS, search_explanation, summoned_expansion_failure_text, summoned_not_found_text,
+    summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector, Inlining, Lent,
-    MacroCall, MacroError,
+    AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
+    Inlining, Lent, MacroCall, MacroError,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -94,11 +95,11 @@ impl Host for Typer<'_> {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
 
-    fn checked_call(&self) -> Option<Span> {
-        self.checked_call
+    fn checked_call(&self) -> CheckedCall {
+        self.checked_call.clone()
     }
 
-    fn set_checked_call(&mut self, call: Option<Span>) -> Option<Span> {
+    fn set_checked_call(&mut self, call: CheckedCall) -> CheckedCall {
         std::mem::replace(&mut self.checked_call, call)
     }
 
@@ -158,6 +159,10 @@ impl Host for Typer<'_> {
         found.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
+    fn search_explanation(&mut self, lent: Lent<'_>, pt: TypeId, ambiguous: bool) -> String {
+        self.on_lent(lent, |t| search_explanation(t, pt, ambiguous))
+    }
+
     fn missing_summoned(&mut self, lent: Lent<'_>, pt: TypeId, (at, inner): (Span, Span), ctx: Ctx) -> bool {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
@@ -207,6 +212,9 @@ impl Host for Typer<'_> {
         let conformed = catch_unwind(AssertUnwindSafe(|| {
             if let Some(converted) = self.converted_constant(arg, required) {
                 return Ok(converted);
+            }
+            if self.u.is_class_named(required, crate::defn::UNIT) {
+                return Ok(self.discarded(arg, at));
             }
             let found = self.tpd.tpe(arg);
             let widened = self.u.widen(found);
@@ -286,14 +294,20 @@ impl Host for Typer<'_> {
         (self.diags.items.len(), self.late.expansions.len())
     }
 
+    fn errors_reported(&self, from: usize) -> usize {
+        let since = self.diags.items.get(from..).unwrap_or_default();
+        since.iter().filter(|d| d.level == syntax::diag::Level::Error).count()
+    }
+
     fn repeat_errors(&mut self, (diags, expansions): (usize, usize)) {
         self.diags.items.extend_from_within(diags..);
         self.late.expansions.extend_from_within(expansions..);
     }
 
     fn errors_since(&mut self, (diags, expansions): (usize, usize)) -> CheckedErrors {
-        let errors = self.diags.items.drain(diags..).filter(|d| d.level == syntax::diag::Level::Error);
-        let errors = errors.count();
+        let all = self.errors_reported(diags);
+        self.retract_checked_code_diags(diags);
+        let errors = all - self.errors_reported(diags);
         let reported = self.late.expansions.split_off(expansions).into_iter();
         let reported = reported.map(|e| CodeError { at: e.at, message: e.text, kind: ErrorKind::Typer });
         (reported.len() == errors).then(|| reported.collect())
@@ -327,6 +341,10 @@ impl Host for Typer<'_> {
 
     fn macro_children(&mut self, lent: Lent<'_>, s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
         self.on_lent(lent, |t| t.mirror_children(s))
+    }
+
+    fn complete_for_macro(&mut self, lent: Lent<'_>, s: SymbolId) {
+        self.on_lent(lent, |t| t.complete(s));
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {

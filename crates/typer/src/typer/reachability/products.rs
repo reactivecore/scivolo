@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::Prev;
+use super::literals::CoveredType;
 use super::projection::{Prod, Projected};
 use tasty::tags::{FALSEconst, TRUEconst};
 use tasty::{Type, TypeId};
@@ -30,7 +31,7 @@ impl Typer<'_> {
         match space {
             Projected::Typed(k) => self.is_covered_by(*k, &prev.types),
             Projected::Prod(p) => {
-                prev.types.iter().any(|&t| self.u.is_subtype(p.tpe, t))
+                prev.types.iter().any(|t| self.u.is_subtype(p.tpe, t.tpe))
                     || prev.prods.iter().any(|q| self.is_product_covered(p, q))
             }
             _ => false,
@@ -48,7 +49,10 @@ impl Typer<'_> {
     fn is_arg_covered(&mut self, a: &Projected, b: &Projected) -> bool {
         match (a, b) {
             (_, Projected::Wildcard) | (Projected::Null, Projected::Null) => true,
-            (Projected::Typed(x), Projected::Typed(y)) => self.is_covered_by(*x, &[*y]),
+            (Projected::Typed(x), Projected::Typed(y)) => {
+                let covered = CoveredType::new(self, *y);
+                self.is_covered_by(*x, &[covered])
+            }
             (Projected::Prod(p), Projected::Typed(y)) => self.u.is_subtype(p.tpe, *y),
             (Projected::Prod(p), Projected::Prod(q)) => self.is_product_covered(p, q),
             _ => false,
@@ -56,7 +60,7 @@ impl Typer<'_> {
     }
 
     /// Whether `k` is `Boolean` and `prevs` cover both `true` and `false` (dotty's `decompose`).
-    pub fn is_boolean_covered(&mut self, k: TypeId, prevs: &[TypeId]) -> bool {
+    pub fn is_boolean_covered(&mut self, k: TypeId, prevs: &[CoveredType]) -> bool {
         let boolean = self.boolean();
         if matches!(self.u.ty(k), Type::Constant(..)) || !self.u.is_subtype(k, boolean) {
             return false;
@@ -66,7 +70,7 @@ impl Typer<'_> {
         }
         [TRUEconst, FALSEconst].into_iter().all(|tag| {
             let constant = self.u.intern_type(Type::Constant(tag, 0));
-            prevs.iter().any(|&p| self.u.is_subtype(constant, p))
+            prevs.iter().any(|p| self.u.is_subtype(constant, p.tpe))
         })
     }
 }

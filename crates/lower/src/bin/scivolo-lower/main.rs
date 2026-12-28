@@ -9,6 +9,10 @@ use std::path::PathBuf;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
+/// Allocates the memory of the Rust code; C code keeps the C library's `malloc` (ADR 0209).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// Lowers Scala files through the Rust frontend into NIR files; several files are typed as one
 /// unit, with the options of their `//> using options` directives; other directives and options
 /// the frontend does not implement are refused. When it refuses a file, the refused files are
@@ -97,7 +101,7 @@ fn main() {
         true => ([&jars[..], &jdk_tasty].concat(), jars.len()..jars.len() + jdk_tasty.len()),
         false => ([&jdk_tasty[..], &jars].concat(), 0..jdk_tasty.len()),
     };
-    let mut open = || {
+    let open = || {
         let mut u = Universe::open(&all).expect("opening the library");
         u.set_jdk_jars(jdk.clone());
         if javalib {
@@ -127,9 +131,11 @@ fn main() {
     let mut checked = lower::driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
     let Options { config: cfg, java_output_version, .. } = checked;
     let settings = std::mem::take(&mut checked.macros);
-    if java_output_version.is_some() {
-        fail(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION);
-    }
+    let mut open = || {
+        let mut u = open();
+        u.set_java_release(java_output_version);
+        u
+    };
     let copies = || sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = vm.as_mut().map(|vm| VmMacros { vm, sources: copies(), settings });
     let macros = runner.as_mut().map(|r| r as &mut dyn Macros);

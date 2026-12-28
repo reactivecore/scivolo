@@ -63,13 +63,14 @@ pub fn compile_program(
     if let Some((_, dep)) = found.deps.first() {
         return Err(refused(format!("dependency {dep}: no libraries can be fetched here")));
     }
-    let checked = Options::checked_to_run(&found.options).map_err(|o| refused(format!("option `{o}`")))?;
+    let checked = Options::checked(&found.options).map_err(|o| refused(format!("option `{o}`")))?;
     let cfg = checked.config;
 
     let text = without_header(text);
     let source = SourceFile::new(name, text.clone());
     let mut runner = VmMacros { vm, sources: Vec::new(), settings: checked.macros.clone() };
-    let mut lowered = lower(&source, &mut runner, image, cfg);
+    let release = checked.java_output_version;
+    let mut lowered = lower(&source, &mut runner, image, (cfg, release));
     let is_script = match &lowered {
         Ok(Err(r)) => has_statements(&r.diags),
         Ok(Ok((files, _))) => files.is_empty(),
@@ -78,7 +79,7 @@ pub fn compile_program(
     if is_script {
         let script_name = format!("{}.sc", name.strip_suffix(".scala").unwrap_or(name));
         let script = Script::wrap(&script_name, &script_name, &text);
-        lowered = lower(&script.source, &mut runner, image, cfg);
+        lowered = lower(&script.source, &mut runner, image, (cfg, release));
         let diags = match &mut lowered {
             Ok(Ok((_, warnings))) => Some(warnings),
             Ok(Err(r)) => Some(&mut r.diags),
@@ -118,12 +119,20 @@ fn has_statements(diags: &Diagnostics) -> bool {
         .any(|d| d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::IllegalStartOfStatement))
 }
 
-/// Compiles `source` against the library TASTy of `image`, its macros run in `runner`.
-fn lower(source: &SourceFile, runner: &mut VmMacros<'_>, image: &'static Image, cfg: Config) -> Lowered {
+/// Compiles `source` against the library TASTy of `image` and the JDK API of Java release `release`,
+/// if one is given, its macros run in `runner`.
+fn lower(
+    source: &SourceFile,
+    runner: &mut VmMacros<'_>,
+    image: &'static Image,
+    (cfg, release): (Config, Option<u16>),
+) -> Lowered {
     runner.sources = vec![source.clone()];
     catch_unwind(AssertUnwindSafe(|| {
         let macros = Some(runner as &mut dyn Macros);
-        lower::compile_with(&mut Universe::open_image(image), source, cfg, macros)
+        let mut u = Universe::open_image(image);
+        u.set_java_release(release);
+        lower::compile_with(&mut u, source, cfg, macros)
     }))
 }
 

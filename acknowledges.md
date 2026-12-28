@@ -59,6 +59,12 @@ colors (fansi).
 Apache-2.0. The POM reader, dependency resolution and version order of `scivolo-fetch`, in
 `crates/fetch`.
 
+### [mimalloc](https://github.com/microsoft/mimalloc) 3.3 by Daan Leijen, Microsoft
+
+MIT, `licenses/mimalloc.txt`. The allocator of `scivolo-jvm`, `scivolo-lower` and `scivolo-js`,
+used through the crate [mimalloc](https://github.com/purpleprotocol/mimalloc_rust)
+([ADR 0209](docs/adr/0209-compiler-programs-allocate-with-mimalloc.md)).
+
 ## Designs we follow
 
 - **Scala Native NIR and its lowering** (`nir/`, `tools/.../codegen/Lower.scala`,

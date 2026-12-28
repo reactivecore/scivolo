@@ -7,6 +7,7 @@ use super::super::Typer;
 use super::OverrideChecks;
 use crate::symbols::{Completion, Syms};
 use names::nme;
+use rustc_hash::FxHashSet;
 use syntax::ast::{Ast, Tree};
 use tasty::tags::{ERASED, INLINE, MACRO, PRIVATE};
 use tasty::{Erased, Kind, SymbolId, Type, Universe};
@@ -44,13 +45,14 @@ impl OverrideChecks {
                 }
             }
         }
+        let own_names: FxHashSet<String> = own.iter().map(|&d| t.u.symbol(d).run_name().to_owned()).collect();
         for &b in &self.bases {
             let inherited = t.u.symbol(b).decls.clone();
             for m in inherited {
                 if has_pending_annotations(&t.syms, t.ast, m) {
                     t.complete(m);
                 }
-                if !at_run_time(t.u, m) {
+                if !own_names.contains(t.u.symbol(m).run_name()) || !at_run_time(t.u, m) {
                     continue;
                 }
                 for &d in &own {

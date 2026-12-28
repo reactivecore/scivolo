@@ -51,7 +51,7 @@ impl Typer<'_> {
             T::Typed { tpt, .. } => {
                 let tpe = self.tpd.tpe(tpt);
                 let stripped = self.stripped(tpe);
-                Projected::Typed(self.erased_pattern_type(stripped))
+                Projected::Typed(self.erased_pattern_type(stripped, Type::Bounds(NOTHING, ANY)))
             }
             T::Ident { .. } | T::Select { .. } => {
                 let tpe = self.tpd.tpe(pat);
@@ -82,7 +82,7 @@ impl Typer<'_> {
         let extension = self.u.symbol(sym).flags.has(EXTENSION);
         let fun = (stable && !extension).then(|| self.tpd.tpe(fun));
         let stripped = self.stripped(self.tpd.tpe(pat));
-        let tpe = self.erased_pattern_type(stripped);
+        let tpe = self.erased_pattern_type(stripped, Type::Bounds(NOTHING, ANY));
         let args = self.tpd.items(patterns).to_vec().into_iter().map(|a| self.case_projection(a)).collect();
         Projected::Prod(Prod { tpe, fun, args })
     }
@@ -121,33 +121,33 @@ impl Typer<'_> {
         sym.kind.is_term() && (sym.flags.has(OBJECT) || sym.flags.has(ENUM) && sym.flags.has(CASE))
     }
 
-    /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as wildcards,
+    /// Pattern type `t` with the type arguments of classes but arrays and `IArray` as `wildcard`,
     /// refinements as their parents and pattern-bound types as their upper bounds (dotty's `erase`
     /// of a typed pattern).
-    pub fn erased_pattern_type(&mut self, t: TypeId) -> TypeId {
+    pub fn erased_pattern_type(&mut self, t: TypeId, wildcard: Type) -> TypeId {
         let ty = *self.u.ty(t);
         match ty {
             Type::Applied(tycon, _) if self.is_pattern_bound_ref(tycon) => ANY,
             Type::Applied(tycon, args) if !self.is_array_or_opaque_array(tycon) => {
-                let wild = self.u.intern_type(Type::Bounds(NOTHING, ANY));
+                let wild = self.u.intern_type(wildcard);
                 let n = self.u.types_of(args).len();
                 let args = self.u.intern_types(&vec![wild; n]);
                 self.u.intern_type(Type::Applied(tycon, args))
             }
             Type::Or(a, b, soft) => {
-                let (a, b) = (self.erased_pattern_type(a), self.erased_pattern_type(b));
+                let (a, b) = (self.erased_pattern_type(a, wildcard), self.erased_pattern_type(b, wildcard));
                 self.u.intern_type(Type::Or(a, b, soft))
             }
             Type::And(a, b) => {
-                let (a, b) = (self.erased_pattern_type(a), self.erased_pattern_type(b));
+                let (a, b) = (self.erased_pattern_type(a, wildcard), self.erased_pattern_type(b, wildcard));
                 self.u.intern_type(Type::And(a, b))
             }
-            Type::Refined(parent, ..) => self.erased_pattern_type(parent),
+            Type::Refined(parent, ..) => self.erased_pattern_type(parent, wildcard),
             _ if self.is_pattern_bound_ref(t) => {
                 let Some((_, s)) = self.u.sym_ref(t) else { return ANY };
                 let info = self.u.info(s);
                 let hi = self.u.bounds(info).map_or(ANY, |(_, hi)| hi);
-                self.erased_pattern_type(hi)
+                self.erased_pattern_type(hi, wildcard)
             }
             _ => t,
         }

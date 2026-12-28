@@ -8,14 +8,14 @@ use super::super::defn::{IMMUTABLE_SEQ, PSEUDO_UNION, REPEATED_ANNOT};
 use super::super::{Kind, SymbolId, Universe};
 use super::classes::is_inner;
 use super::format::*;
+use super::paths::{is_read, path_is_read};
 use super::{Sym, Unpickler};
 use crate::tags::{MUTABLE, OBJECT};
 use crate::types::{Type, TypeId};
 
 impl Unpickler {
-    /// Reads type entry `i`; refuses super types, the singleton type of a variable or method, a
-    /// type selected from a path other than a value parameter, and a type constructor applied to
-    /// fewer or more arguments than it takes.
+    /// Reads type entry `i`; refuses super types, the singleton type of a variable or method, and a
+    /// type constructor applied to fewer or more arguments than it takes.
     pub fn ty(&mut self, u: &mut Universe, i: usize) -> Result<TypeId, String> {
         let saved = self.buf.at;
         let (tag, end) = self.seek(i)?;
@@ -65,13 +65,13 @@ impl Unpickler {
     }
 
     /// Reads the symbol the buffer refers to next, one of the universe.
-    fn known(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
+    pub fn known(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
         let r = self.buf.nat()?;
         self.known_at(u, r)
     }
 
     /// Reads the symbol of entry `r`, one of the universe.
-    fn known_at(&mut self, u: &mut Universe, r: usize) -> Result<SymbolId, String> {
+    pub fn known_at(&mut self, u: &mut Universe, r: usize) -> Result<SymbolId, String> {
         match self.sym(u, r)? {
             Sym::Known(s) => Ok(s),
             Sym::Param => Err("a dependent method type".into()),
@@ -80,8 +80,8 @@ impl Unpickler {
     }
 
     /// Reads a `TYPEREFtpe` body ending at `end`: a type parameter of a method in scope, or a
-    /// class, alias or class type parameter, applied to the arguments that follow; an alias is
-    /// followed.
+    /// class, alias or class type parameter, applied to the arguments that follow (`applied_ref`),
+    /// or a member of a refinement.
     fn type_ref(&mut self, u: &mut Universe, end: usize) -> Result<TypeId, String> {
         let pre = self.buf.nat()?;
         let sym = self.buf.nat()?;
@@ -102,7 +102,7 @@ impl Unpickler {
             (Sym::ByName | Sym::Repeated, _) => return Err("a parameter class without its argument".into()),
             _ => {}
         }
-        if self.tag(pre)? == REFINEDtpe {
+        if self.tag(pre)? == REFINEDtpe || self.tag(pre)? == SINGLEtpe && self.is_refinement_member(sym)? {
             return self.refinement_select(u, pre, sym, &args);
         }
         let this = self.check_prefix(u, pre)?;
@@ -116,18 +116,36 @@ impl Unpickler {
         {
             return Ok(u.types.intern(Type::Or(a, b, false)));
         }
+        self.applied_ref(u, this, s, &args)
+    }
+
+    /// Builds the reference to class, type member or type parameter `s` selected from prefix
+    /// `this`, applied to `args`; an alias is followed, but not before it and the values it is
+    /// selected from have their types. Refuses a class that is no inner one selected from a value
+    /// parameter, a class applied to a wrong number of arguments and a wildcard argument of an
+    /// alias not followed.
+    fn applied_ref(
+        &mut self,
+        u: &mut Universe,
+        this: Option<TypeId>,
+        s: SymbolId,
+        args: &[TypeId],
+    ) -> Result<TypeId, String> {
         let from_param = this.is_some_and(|p| matches!(u.types.get(p), Type::Param(..)));
         if from_param && u.symbol(s).kind != Kind::Type && !is_inner(u, s) {
             return Err("a dependent method type".into());
         }
         let prefix = this.filter(|_| u.symbol(s).kind == Kind::Type || is_inner(u, s));
         let tycon = u.types.intern(Type::Sym(prefix, s));
-        let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, &args) };
+        let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, args) };
         if u.symbol(s).kind == Kind::Type {
-            if args.iter().any(|&a| u.bounds(a).is_some()) {
-                return self.wildcard_alias(u, tycon, &args);
-            }
-            return Ok(u.dealias(t));
+            let read = is_read(u, s) && this.is_none_or(|p| path_is_read(u, p));
+            return match args.iter().any(|&a| u.bounds(a).is_some()) {
+                true if !read => Err("a path-dependent type".into()),
+                true => self.wildcard_alias(u, tycon, args),
+                false if !read => Ok(t),
+                false => Ok(u.dealias(t)),
+            };
         }
         let arity = u.type_params(s).len();
         if u.symbol(s).kind == Kind::TypeParam || args.is_empty() {
@@ -148,7 +166,7 @@ impl Unpickler {
         let s = match self.sym(u, i)? {
             Sym::Known(s) => s,
             Sym::Param => return Err("a dependent method type".into()),
-            _ => return Err("a reference to a symbol not read".into()),
+            _ => return Err(format!("a reference to `{}`, a symbol not read", self.header(i)?.name)),
         };
         if !matches!(u.symbol(s).kind, Kind::Class | Kind::Type | Kind::TypeParam) {
             return Err(format!("a type reference to term `{}`", u.full_name(s)));
@@ -163,42 +181,5 @@ impl Unpickler {
             refs.push(self.buf.nat()?);
         }
         Ok(refs)
-    }
-
-    /// Refuses prefix entry `pre` unless it is static, a value parameter or a type: none, a
-    /// package's or class's `this`, an object, a parameter of a method type being read, or the
-    /// type of a projection `T#X`; the `this` type of a class that is no object's, the
-    /// parameter's reference, the type.
-    fn check_prefix(&mut self, u: &mut Universe, pre: usize) -> Result<Option<TypeId>, String> {
-        let saved = self.buf.at;
-        let (tag, _) = self.seek(pre)?;
-        let known = match tag {
-            NOPREFIXtpe => None,
-            THIStpe => Some(self.known(u)?),
-            SINGLEtpe => {
-                let (_, r) = (self.buf.nat()?, self.buf.nat()?);
-                if let Some(&param) = self.value_param_refs.get(&r) {
-                    self.buf.at = saved;
-                    return Ok(Some(param));
-                }
-                Some(self.known_at(u, r)?)
-            }
-            TYPEREFtpe => {
-                self.buf.at = saved;
-                return self.ty(u, pre).map(Some);
-            }
-            _ => return Err(format!("a type selected from {}", refused_type(tag))),
-        };
-        self.buf.at = saved;
-        let Some(s) = known else { return Ok(None) };
-        let (kind, object) = (u.symbol(s).kind, u.symbol(s).flags.has(OBJECT));
-        match tag {
-            SINGLEtpe if !object && kind != Kind::Package => Err("a path-dependent type".into()),
-            THIStpe if kind == Kind::Class && !object => {
-                let class = u.types.intern(Type::Sym(None, s));
-                Ok(Some(u.types.intern(Type::This(class))))
-            }
-            _ => Ok(None),
-        }
     }
 }

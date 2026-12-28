@@ -20,7 +20,7 @@ pub fn never_instance(l: &mut Lower, tpe: TypeId, test: &Erased, unboxed: &Erase
     let found = found_classes(l, tpe);
     let mut first = None;
     for f in found.into_iter().rev() {
-        let why = check(l, f, test, unboxed)?;
+        let why = check(l, f?, test, unboxed)?;
         first.get_or_insert(why);
     }
     let why = first?;
@@ -101,30 +101,39 @@ pub fn might_be_subtype_at_runtime(l: &Lower, c: &str, sup: &str) -> bool {
         && PrimitiveClass::is_numeric_or_boxed(sup)
 }
 
-/// The classes of the values of type `tpe`, `AnyVal` as `Any` and `*:` as its erasure's; none
-/// if unknown (dotty's `effectiveClass`).
-fn found_classes(l: &mut Lower, tpe: TypeId) -> Vec<SymbolId> {
+/// The classes a value of type `tpe` may have, `None` for a type without one class: those of each
+/// operand of a union, each combination of those of an intersection's operands (dotty's
+/// `foundClasses`).
+fn found_classes(l: &mut Lower, tpe: TypeId) -> Vec<Option<SymbolId>> {
     let tpe = l.u.widen(tpe);
     let tpe = l.u.dealias(tpe);
     match *l.u.ty(tpe) {
-        Type::Or(a, b, _) => {
-            let mut out = found_classes(l, a);
-            out.extend(found_classes(l, b));
-            out
+        Type::Or(a, b, _) => [found_classes(l, a), found_classes(l, b)].concat(),
+        Type::And(a, b) => {
+            let (left, right) = (found_classes(l, a), found_classes(l, b));
+            let pairs = left.iter().flat_map(|&a| right.iter().map(move |&b| a.zip(b)));
+            pairs.map(|pair| pair.and_then(|(a, b)| common_class(l, a, b))).collect()
         }
-        Type::And(..) => Vec::new(),
-        _ => {
-            let mut class = l.u.class_symbol(tpe);
-            if class.is_some_and(|c| l.is_known(c, crate::definitions::Known::Pair)) {
-                class = match l.u.erase(tpe) {
-                    Erased::Class(name) => class_named(l, &name),
-                    _ => None,
-                };
-            }
-            let any_val = l.u.defn().any_val;
-            class.map(|c| if Some(c) == any_val { l.u.defn().any } else { c }).into_iter().collect()
-        }
+        _ => vec![effective_class(l, tpe)],
     }
+}
+
+/// The class of the values of both classes `a` and `b`: the one deriving from the other, if any.
+fn common_class(l: &mut Lower, a: SymbolId, b: SymbolId) -> Option<SymbolId> {
+    if l.u.derives_from(a, b) { Some(a) } else { l.u.derives_from(b, a).then_some(b) }
+}
+
+/// The class of type `tpe`, of a refinement its parent's, `AnyVal` as `Any` and `*:` as its
+/// erasure's (dotty's `effectiveClass`).
+fn effective_class(l: &mut Lower, tpe: TypeId) -> Option<SymbolId> {
+    let mut class = l.u.class_symbol(tpe).or_else(|| l.u.least_class(tpe))?;
+    if l.is_known(class, crate::definitions::Known::Pair) {
+        class = match l.u.erase(tpe) {
+            Erased::Class(name) => class_named(l, &name)?,
+            _ => return None,
+        };
+    }
+    Some(if Some(class) == l.u.defn().any_val { l.u.defn().any } else { class })
 }
 
 fn class_of(l: &mut Lower, e: &Erased) -> Option<SymbolId> {

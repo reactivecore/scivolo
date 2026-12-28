@@ -1,5 +1,5 @@
-//! The answers of the typer to the implicit searches and questions of sealed children of earlier
-//! runs of an expansion, reused in the next run.
+//! The answers of the typer to the implicit searches, questions of sealed children and definitions
+//! to complete of earlier runs of an expansion, reused in the next run.
 
 use super::implicits::SEARCH;
 use super::{Fallible, Refusal};
@@ -10,10 +10,13 @@ use typer::tpd::{TNodeId, Tree as T};
 
 /// The refusal that stops a run asking the typer for the children of a sealed class.
 const CHILDREN: Refusal = Refusal::search("the children of a sealed class the typer answers");
+/// The refusal that stops a run asking the typer to complete a definition.
+const COMPLETE: Refusal = Refusal::search("a definition the typer completes");
 
 impl Host {
     /// Answers `search` as an earlier run's answer of the same search: `[1, tree]` for the one
-    /// found, `[0]` for none, `[2]` for several; `SEARCH` asking the typer if no run asked it.
+    /// found, `[0, k]` for none, `[2, k]` for several, `k` the number of the answer
+    /// (`search_explanation`); `SEARCH` asking the typer if no run asked it.
     pub fn answered(&mut self, search: Search) -> Fallible<Vec<i32>> {
         let at = self.typer.searched.iter().position(|(s, _)| self.same_search(s, &search));
         let answered = match at.map(|k| self.typer.searched[k].clone()) {
@@ -25,13 +28,24 @@ impl Host {
             answered => answered.map(|(_, a)| a),
         };
         match answered {
-            Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
-            Some(Answer::Missing) => Ok(vec![0]),
-            Some(Answer::Ambiguous) => Ok(vec![2]),
-            Some(Answer::Children(_)) | None => {
+            Some(Answer::Found(t)) => {
+                self.note_found(t);
+                Ok(vec![1, self.add_tree(t) as i32])
+            }
+            Some(Answer::Missing(_)) => Ok(vec![0, at.expect("found") as i32]),
+            Some(Answer::Ambiguous(_)) => Ok(vec![2, at.expect("found") as i32]),
+            Some(Answer::Children(_) | Answer::Completed) | None => {
                 self.typer.wanted.get_or_insert(Question::Implicit(search));
                 Err(SEARCH)
             }
+        }
+    }
+
+    /// Gets the explanation of the failed search that the typer's answer number `k` is about.
+    pub fn search_explanation(&self, k: i32) -> Fallible<String> {
+        match self.typer.searched.get(k as usize) {
+            Some((_, Answer::Missing(why) | Answer::Ambiguous(why))) => Ok(why.clone()),
+            _ => Err(Refusal::internal("the explanation of a search that did not fail")),
         }
     }
 
@@ -44,6 +58,18 @@ impl Host {
             _ => {
                 self.typer.wanted.get_or_insert(asked);
                 Err(CHILDREN)
+            }
+        }
+    }
+
+    /// Asks the typer to complete `s`; refused with `COMPLETE` until it has.
+    pub fn answered_completion(&mut self, s: SymbolId) -> Fallible<()> {
+        let asked = Question::Complete(s);
+        match self.typer.searched.iter().any(|(q, _)| *q == asked) {
+            true => Ok(()),
+            false => {
+                self.typer.wanted.get_or_insert(asked);
+                Err(COMPLETE)
             }
         }
     }

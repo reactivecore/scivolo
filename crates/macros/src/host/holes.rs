@@ -22,6 +22,7 @@ impl Host {
             let fillings = self.fillings(expr);
             let annotated = q.annotated.clone();
             let (filled, mut copies) = self.reflect().fill_holes(root, &fillings)?;
+            self.note_filled_definitions(filled, &copies);
             self.note_filled(root, filled, std::mem::take(&mut copies.fillings));
             self.note_copies(copies);
             for s in annotated {
@@ -77,11 +78,12 @@ impl Host {
 
     /// The roots of the quotes with an open hole, and the first open one, which the macro runs in.
     pub fn running_holes(&self) -> Vec<(TNodeId, TNodeId)> {
-        let open = |e: &Expr| match e {
-            Expr::Quote(q) => q.holes.iter().find(|h| h.filled.is_none()).map(|h| (q.root, h.placeholder)),
-            _ => None,
-        };
-        self.exprs.iter().filter_map(open).collect()
+        self.exprs.iter().filter_map(open_hole).collect()
+    }
+
+    /// The root of the last quote with an open hole, and that hole.
+    pub fn innermost_hole(&self) -> Option<(TNodeId, TNodeId)> {
+        self.exprs.iter().rev().find_map(open_hole)
     }
 
     /// The root of quote `quote` and the placeholder of its hole `hole`.
@@ -92,4 +94,10 @@ impl Host {
         };
         found.ok_or(Refusal::internal("an implicit search in a hole the frontend did not make"))
     }
+}
+
+/// The root of `e` and its first open hole, if it is a quote with one.
+fn open_hole(e: &Expr) -> Option<(TNodeId, TNodeId)> {
+    let Expr::Quote(q) = e else { return None };
+    q.holes.iter().find(|h| h.filled.is_none()).map(|h| (q.root, h.placeholder))
 }

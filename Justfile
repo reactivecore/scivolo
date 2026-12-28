@@ -1359,6 +1359,18 @@ legacy331-fixture:
         --workspace tmp/macro-fixture/ws331 -d tmp/macro-fixture/out331 tests/macros/lib/Legacy331.scala
     (cd tmp/macro-fixture/out331 && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy331.jar . -i '*/' '*.tasty' '*.class')
 
+# Compile tests/macros/lib/Legacy31.scala for the JVM with Scala 3.1.3, whose calls of constructors
+# with only using clauses have a leading `()` (as verify 1.0.0's), into tests/macros/lib/legacy31.jar.
+[group('golden files'), doc("Rebuild tests/macros/lib/legacy31.jar with Scala 3.1.3")]
+legacy31-fixture:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf tmp/macro-fixture/ws31-jvm tmp/macro-fixture/out31-jvm tests/macros/lib/legacy31.jar
+    scala-cli --power compile --quiet --scala 3.1.3 --jvm 17 --server=false \
+        --scalac-option -sourceroot --scalac-option {{ justfile_directory() }} \
+        --workspace tmp/macro-fixture/ws31-jvm -d tmp/macro-fixture/out31-jvm tests/macros/lib/Legacy31.scala
+    (cd tmp/macro-fixture/out31-jvm && zip -q -X -r {{ justfile_directory() }}/tests/macros/lib/legacy31.jar . -i '*/' '*.tasty' '*.class')
+
 # Rebuild the checked-in libs/javalib-tasty-NATIVE.jar with `lib-jar javalib`, the TASTy we
 # pickle from javalib's sources.
 [group('native library'), doc("Rebuild the checked-in javalib TASTy jar with lib-jar")]

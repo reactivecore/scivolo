@@ -2,5 +2,5 @@ title = "scopt"
 repository = "https://github.com/scopt/scopt"
 tag = "v4.2.0"
 commit = "57ed00100c4a1dd085288be17441b5b9f9571183"
-# Refused: the tests of `scoptJVM` (#1307), `scoptJS` and `scoptNative` (#1308).
+# Refused: the tests of `scoptNative` (#1369).
 modules = ["scoptJVM", "scoptJS", "scoptNative"]

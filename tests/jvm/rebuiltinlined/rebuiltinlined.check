@@ -1,0 +1,32 @@
+20
+20
+90
+20
+60
+404
+1010
+24
+6
+original: call Some(Local.inc(1) at 31:23-31:35), List(), type scala.Int, body scala.Int at 1:33-1:44, at 31:23-31:35
+applied: call Some(Local.inc(1) at 31:23-31:35), List(), type scala.Int, body scala.Int at 1:33-1:44, at 31:10-31:36
+outer: call None, List(), type scala.Int, body scala.Int at 1:33-1:44, at 31:10-31:36
+nested: call Some(Local.inc(1) at 31:23-31:35), List(), type scala.Int, body scala.Int at 31:10-31:36, at 31:10-31:36
+copied: call None, List(), type scala.Int, body scala.Int at 1:33-1:44, at 31:23-31:35
+literal: call Some(Local.inc(1) at 31:23-31:35), List(), type 1, body 1 at 31:10-31:36, at 31:23-31:35
+same: true
+original: call Some(Local.twice(next()) at 32:23-32:42), List(x), type scala.Int, body scala.Int at 2:28-2:39, at 32:23-32:42
+applied: call Some(Local.twice(next()) at 32:23-32:42), List(x), type scala.Int, body scala.Int at 2:28-2:39, at 32:10-32:43
+outer: call None, List(), type scala.Int, body scala.Int at 2:28-2:39, at 32:10-32:43
+nested: call Some(Local.twice(next()) at 32:23-32:42), List(), type scala.Int, body scala.Int at 32:10-32:43, at 32:10-32:43
+copied: call None, List(x), type scala.Int, body scala.Int at 2:28-2:39, at 32:23-32:42
+literal: call Some(Local.twice(next()) at 32:23-32:42), List(), type 1, body 1 at 32:10-32:43, at 32:23-32:42
+same: true
+original: call Some(Local.pair(next(), "a") at 33:23-33:46), List(a), type scala.Tuple2[scala.Int, scala.Predef.String], body scala.Tuple2[scala.Int, scala.Predef.String] at 3:38-3:60, at 33:23-33:46
+applied: call Some(Local.pair(next(), "a") at 33:23-33:46), List(a), type scala.Tuple2[scala.Int, scala.Predef.String], body scala.Tuple2[scala.Int, scala.Predef.String] at 3:38-3:60, at 33:10-33:47
+outer: call None, List(), type scala.Tuple2[scala.Int, scala.Predef.String], body scala.Tuple2[scala.Int, scala.Predef.String] at 3:38-3:60, at 33:10-33:47
+nested: call Some(Local.pair(next(), "a") at 33:23-33:46), List(), type scala.Tuple2[scala.Int, scala.Predef.String], body scala.Tuple2[scala.Int, scala.Predef.String] at 33:10-33:47, at 33:10-33:47
+copied: call None, List(a), type scala.Tuple2[scala.Int, scala.Predef.String], body scala.Tuple2[scala.Int, scala.Predef.String] at 3:38-3:60, at 33:23-33:46
+literal: call Some(Local.pair(next(), "a") at 33:23-33:46), List(), type 1, body 1 at 33:10-33:47, at 33:23-33:46
+same: true
+39
+46

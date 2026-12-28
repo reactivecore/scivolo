@@ -116,6 +116,8 @@ fn scripts_run_or_fail_with_their_errors() {
     let directive = format!("//> using resourceDir res\n{GOOD}");
     let three = GOOD.replace("using scala 3.9.0", "using scala 3");
     let old = GOOD.replace("using scala 3.9.0", "using scala 3.3");
+    let release = GOOD.replace("3.9.0\n", "3.9.0\n//> using options -release:17 -explain-types\n");
+    let clamp = "@main def clamp(): Unit = println(Math.clamp(5L, 1, 3))\n";
     let files = [
         ("good.scala", GOOD),
         ("bad.scala", BAD),
@@ -126,6 +128,8 @@ fn scripts_run_or_fail_with_their_errors() {
         ("directive.scala", &directive),
         ("three.scala", &three),
         ("old.scala", &old),
+        ("release.scala", &release),
+        ("clamp.scala", clamp),
         ("my-script.sc", SCRIPT),
         ("bad.sc", "println(1)\nval n: Int = \"no\"\n"),
         ("refused.sc", "nope.x\n@main def m() = ()\n"),
@@ -139,7 +143,7 @@ fn scripts_run_or_fail_with_their_errors() {
         assert!(r.stderr.contains(error), "{file}: {}", r.stderr);
     };
 
-    for file in ["good.scala", "three.scala"] {
+    for file in ["good.scala", "three.scala", "release.scala"] {
         let r = scivolo(&dir, file);
         assert!(r.out.status.success(), "{file}: {}", r.stderr);
         assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("hi\n", ""), "{file}");
@@ -161,6 +165,10 @@ fn scripts_run_or_fail_with_their_errors() {
     fails(&[], "refused.scala", " at 1:");
     fails(&[], "directive.scala", "directive.scala: the typer does not support `//> using resourceDir`\n");
     fails(&[], "old.scala", "old.scala: the typer does not support `//> using scala 3.3`\n");
+
+    let r = scivolo_with(&dir, &["-release:21"], "clamp.scala", &[]);
+    assert_eq!((r.stdout.as_str(), r.stderr.as_str()), ("3\n", ""));
+    fails(&["-release:20"], "clamp.scala", "value clamp is not a member of object Math");
 
     let r = scivolo(&dir, "warn.scala");
     assert!(r.out.status.success(), "{}", r.stderr);

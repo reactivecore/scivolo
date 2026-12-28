@@ -128,6 +128,11 @@ impl Host {
         let decls = self.u.decls_named(cls, &name);
         if decls.iter().any(|&d| self.u.symbol(d).kind.is_term()) {
             self.completed(m)?;
+            for &d in [m].iter().chain(&decls) {
+                self.known(d)?;
+                let info = self.u.info(d);
+                self.known_erasure(info)?;
+            }
         }
         let sig = self.u.method_signature(m);
         Ok(decls.into_iter().find(|&d| d != m && sig.is_some() && self.u.method_signature(d) == sig))
@@ -144,6 +149,7 @@ impl Host {
         if self.u.is_constructor(m) || self.u.symbol(m).flags.has(PRIVATE) {
             return Ok(Vec::new());
         }
+        self.known(owner)?;
         let site = self.u.this_type(owner);
         let name = self.u.symbol(m).name.clone();
         let is_type = self.u.is_type_symbol(m);
@@ -156,6 +162,7 @@ impl Host {
                 .collect();
             if !is_type && !candidates.is_empty() {
                 self.completed(m)?;
+                self.known_all(&candidates)?;
             }
             found.extend(candidates.into_iter().find(|&d| is_type || self.u.info_matches(site, m, d)));
         }

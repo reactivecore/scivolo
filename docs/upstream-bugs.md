@@ -77,12 +77,16 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 154 | dotty | not reported | no |
 | 155 | dotty | not reported | no |
 | 169 | dotty | not reported | no |
+| 171 | dotty | not reported | no |
+| 173 | dotty | not reported | no |
+| 174 | dotty | not reported | no |
 | 181 | dotty | not reported | no |
 | 182 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
-| 193 | dotty | not reported | no |
-| 204 | dotty | not reported | no |
+| 187, 188, 193, 194 | dotty | not reported | no |
+| 200, 201 | dotty | not reported | no |
+| 204–207 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3508,6 +3512,81 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `Base` on the VM and the JVM (case 3, #1352).
 
+171. **`Symbol.spliceOwner.pos` has an offset of the macro's file in the calling file**: `Splicer`
+     makes the splice's owner with `coord = tree.span`, the span of the splice in the file of the
+     inline method, but `Symbol.source` finds the file of the owner, the calling file.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 SplicePos.scala UseSplicePos.scala`.
+
+       ```scala
+       // SplicePos.scala
+       import scala.quoted.*
+       object SplicePos {
+         def impl(using q: Quotes): Expr[String] =
+           val p = q.reflect.Symbol.spliceOwner.pos.get
+           Expr(s"${p.sourceFile.name}: offset ${p.start} of ${p.sourceFile.content.get.length}")
+         inline def at: String = ${ impl }
+       }
+       ```
+
+       ```scala
+       // UseSplicePos.scala
+       object UseSplicePos {
+         def main(args: Array[String]): Unit = println(SplicePos.at)
+       }
+       ```
+
+     - **Expected**: a position in `UseSplicePos.scala`, or the one of the splice in
+       `SplicePos.scala`.
+     - **Observed**: `UseSplicePos.scala: offset 273 of 108`: the splice's offset in
+       `SplicePos.scala`, past the end of the file named.
+     - **Evidence**: the position contradicts itself; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — `UseSplicePos.scala: offset 50 of 108`, the name of `main`, which owns
+       the splice (case 3, #1336). A warning there is reported at the call, as dotty's.
+
+173. **An export of a Scala 2 macro crashes the compiler**: PostTyper throws a
+     `ClassCastException` on the forwarder.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ExportNat.scala`.
+
+       ```scala
+       // ExportNat.scala
+       //> using dep com.chuusai:shapeless_2.13:2.3.13
+       object ExportNat {
+         export shapeless.Nat.apply
+         def main(args: Array[String]): Unit = println("compiled")
+       }
+       ```
+
+     - **Expected**: the error of a call, `Scala 2 macro cannot be used in Dotty`, or no forwarder.
+     - **Observed**: `unhandled exception while running posttyper`, `Types$NoType$ cannot be cast to
+       class dotty.tools.dotc.core.Types$MethodType` at `PostTyper.scala:579`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — refused by name, `export of a macro` (#1314).
+
+174. **A Scala 2 method whose signature intersects its own type parameter is called with a
+     descriptor its class file lacks**: `Scala2Erasure.pseudoSymbol` replaces a method's type
+     parameter, a `TypeParamRef` in its signature, by its bound; in Scala 2 it is an abstract type,
+     which no class shadows. A type parameter of a class, a `TypeRef`, is right.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 FieldApply.scala`.
+
+       ```scala
+       // FieldApply.scala
+       //> using dep com.chuusai:shapeless_2.13:2.3.13
+       object FieldApply {
+         def main(args: Array[String]): Unit = println(shapeless.labelled.field[Int]("a"): String)
+       }
+       ```
+
+     - **Expected**: `a`; `apply[V](v: V): V with KeyTag[K, V]` is `(Object)Object` in the class
+       file.
+     - **Observed**: `java.lang.NoSuchMethodError: 'shapeless.labelled$KeyTag
+       shapeless.labelled$FieldBuilder.apply(java.lang.Object)'`.
+     - **Evidence**: a program dotty accepts that fails at runtime; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — prints `a`; test `scala2_class_files_are_read`,
+       `tests/jvm/scala2/intersections` (#1314).
+
 181. **Overloads on classes of a quote are undefined at the macro's call**: a pickled call names
      the method by its signature, in which a class of the quote has the name of the place of the
      quote (`M$._$Item`); at the macro's call the class is `Use$._$Item`, so no signature
@@ -3612,6 +3691,54 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no: prints `a,b` on the VM and the JVM.
 
+187. **The cases of a refined sealed type are called unreachable, and are taken**: a child of the
+     sealed trait without the refined member does not fit the refinement (`refineUsingParent`), so
+     the type decomposes into no parts, though a subclass of the child has the member.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 RefinedSealed.scala`.
+
+       ```scala
+       // RefinedSealed.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       class D extends CB(1) { def y = 1 }
+       object RefinedSealed:
+         def f(x: T1 { def y: Int }) = x match
+           case CB(_) => "CB"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(f(D()))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `CB`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E121 at 8:9 alone, `CB` (#1384).
+
+188. **`case null` after a case of a child is called unreachable for `(T & M) | Null`, and is
+     taken**: the space of the earlier type pattern covers `null` when the sealed type is an
+     operand of an intersection.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 NullCase.scala`.
+
+       ```scala
+       // NullCase.scala
+       sealed trait T1
+       case class CB(x: Int) extends T1
+       trait M
+       object NullCase:
+         def g(x: (T1 & M) | Null) = x match
+           case _: CB => "CB"
+           case null => "null"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g(null))
+       ```
+
+     - **Expected**: no E030 at 8:9, since the case is taken (the E030 at 9:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 8:9 and 9:9, then the run prints
+       `null`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
+
 193. **A macro cannot select a member of an argument whose opaque type is named by its path**: inside
      the object, `Ids.Id` conforms to `Int` only through `liftToThis`, so the pattern `'{ $y: Int }`
      matches, but the expansion selects `+` from the argument itself, whose type `Ids.Id` has no
@@ -3643,6 +3770,69 @@ the release binaries, run from the repository root:
      - **Evidence**: a program refused for valid code of a macro; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `5` (case 3, #1393).
+
+194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
+     `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
+     (`approximateParent`), which `List[Int]` is not.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 HkCase.scala`.
+
+       ```scala
+       // HkCase.scala
+       sealed trait Exp[T]
+       case class Lit(i: Int) extends Exp[Int]
+       case class Lst(i: List[Int]) extends Exp[List[Int]]
+       object HkCase:
+         def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
+           case Lst(_) => "Lst"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g[List, Int](Lst(Nil)))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `Lst`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
+
+200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
+     `ElimRepeated.adaptToArray`).
+     - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
+       which becomes the type argument of `seqToArray` and the class of its `classOf`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       @main def bug(): Unit =
+         val ints: Seq[Int] = List(1, 2)
+         val strings = List("x", "y")
+         println(String.format("%s-%s", (if ints.isEmpty then ints else strings)*))
+       ```
+
+     - **Expected**: `x-y`.
+     - **Observed**: compiler crash, `java.lang.AssertionError: an unexpected type representation
+       reached the compiler backend while compiling …/bug.scala: NoType`.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `x-y` (case 3, `tests/jvm/unionvarargs`).
+
+201. **An array of a wildcard type passed on by an inline varargs parameter is cast to `Seq`**
+     (dotty 3.9.0).
+     - The compiled method casts the `Array[? <: String]` to `Seq`, before `Arrays.asList` is called.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       inline def chars(inline b: CharSequence*): java.util.List[CharSequence] =
+         java.util.Arrays.asList[CharSequence](b*)
+
+       @main def bug(): Unit =
+         val a: Array[? <: String] = Array("a")
+         println(chars(a*))
+       ```
+
+     - **Expected**: `[a]`, as for `val a: Array[String]`.
+     - **Observed**: `java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class
+       scala.collection.immutable.Seq`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
 
 204. **A search for a type member of a call without type arguments overflows the stack, and the
      candidate is dropped without an error**: the type variable of `of` ends up in its own bound, as
@@ -3678,3 +3868,87 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no: prints `Boolean Boolean` on the VM and the JVM, and `Boolean` for the
        variant with `if`.
+
+205. **An inline argument `new C(x).a` becomes an argument of another parameter**: the inliner takes
+     the arguments of the call by the positions of the class's fields, also for a secondary
+     constructor and for several parameter clauses (`InlineReducer.reduceProjection`).
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Fields.scala`.
+
+       ```scala
+       // Fields.scala
+       class Sec(val a: Int, val b: Int) { def this(x: Int) = this(x * 10, 9) }
+       class Name(val a: Int) { def this(s: String) = this(s.length) }
+       case class Two(a: Int)(val b: Int)
+       object Fields:
+         inline def id(inline x: Any): Any = x
+         def main(args: Array[String]): Unit =
+           println(id(new Sec(1).a))
+           println(id(new Name("abc").a))
+           println(id(Two(1)(2).a))
+       ```
+
+     - **Expected**: `10`, `3`, `1`, as without `id`.
+     - **Observed**: `1`, `abc`, `2`.
+     - **Evidence**: the value of an expression changes by passing it to `id`; an `Int` is a
+       `String`. No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `10`, `3`, `1` (#1418).
+
+206. **A macro argument in code of `typeCheckErrors` has a position of the calling file**: where an
+     inline method calls `typeCheckErrors`, the offsets in the checked code are read in the file of
+     the call.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Checked.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def at(inline x: Any): Int = ${ impl('x) }
+         def impl(x: Expr[Any])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           report.errorAndAbort("at " + x.asTerm.pos.sourceCode, x.asTerm.pos)
+       ```
+
+       ```scala
+       // Checked.scala
+       import scala.compiletime.testing.*
+       object Checked:
+         inline def errors(inline code: String): List[Error] = typeCheckErrors(code)
+         def show(es: List[Error]) = println(es.map(e => (e.message, e.lineContent)))
+         def main(args: Array[String]): Unit =
+           show(typeCheckErrors("Mac.at(1 + 2)"))
+           show(errors("Mac.at(1 + 2)"))
+       ```
+
+     - **Expected**: `List((at Some(1 + 2),Mac.at(1 + 2)))` twice.
+     - **Observed**: the second line is `List((at Some(ked.s),// Checked.scala))`.
+     - **Evidence**: the text is no part of the checked code; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — the same line twice (#1381).
+
+207. **`Term.underlying` of a quote with a filled hole puts the empty hole back**: the symbol of a
+     value in the quote keeps the definition read before the holes are filled.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def m(inline v: Int): Int = ${ impl('v) }
+         def impl(v: Expr[Int])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           '{ val r = $v; r + 1 }.asTerm.underlying.asExprOf[Int]
+       ```
+
+       ```scala
+       // Use.scala
+       @main def run(): Unit = println(Mac.m("ab".length))
+       ```
+
+     - **Expected**: `3`.
+     - **Observed**: the compiler crashes: `java.lang.AssertionError: Unexpected tree in genLoad:
+       Hole(true,0,List(),EmptyTree)`.
+     - **Evidence**: a crash; the same tree without a hole, `'{ val r = "ab".length; r + 1 }`, gives
+       `3`; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `3` (#1441).

@@ -17,13 +17,14 @@ pub struct EarlierTasty(pub HashSet<String>);
 impl EarlierTasty {
     /// Adds the TASTy files of directory `dir` of the earlier runs; `vm`, if it has started, loads
     /// the classes of the new ones from there, also where it has loaded the class path's version.
-    /// Refuses where the VM does.
-    pub fn add(&mut self, dir: &Path, vm: Option<&mut Vm>) -> Result<(), String> {
+    /// The VM also loads the classes of the TASTy files `outdated` anew (`LazyVm::wanting`). Refuses
+    /// where the VM does.
+    pub fn add(&mut self, dir: &Path, outdated: &HashSet<String>, vm: Option<&mut Vm>) -> Result<(), String> {
         let added = tasty_tops(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let added: HashSet<String> = added.difference(&self.0).cloned().collect();
         let tops = vm.iter().flat_map(|vm| vm.world.loaded_class_path_tops());
-        let mut stale: Vec<String> =
-            tops.filter(|top| is_defined_in(top, &added)).map(str::to_owned).collect();
+        let anew = |top: &&str| is_defined_in(top, &added) || is_defined_in(top, outdated);
+        let mut stale: Vec<String> = tops.filter(anew).map(str::to_owned).collect();
         stale.sort();
         self.0.extend(added);
         match vm {

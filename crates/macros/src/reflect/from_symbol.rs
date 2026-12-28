@@ -20,6 +20,13 @@ pub struct Args {
     defined: Option<HashSet<SymbolId>>,
 }
 
+impl Args {
+    /// Whether `s` is among the symbols collected as defined in an argument.
+    pub fn defines(&self, s: SymbolId) -> bool {
+        self.defined.as_ref().is_some_and(|d| d.contains(&s))
+    }
+}
+
 impl Host {
     /// The value `macro` of type `Any` that owns the splice (dotty's `Splicer.splice`).
     pub fn macro_owner(&mut self) -> SymbolId {
@@ -36,6 +43,7 @@ impl Host {
     /// Expression `t` numbered as an argument of the macro.
     pub fn add_arg(&mut self, t: TNodeId) -> u32 {
         self.made.args.roots.push(t);
+        self.note_inlined(t);
         self.add_tree(t)
     }
 
@@ -54,7 +62,7 @@ impl Host {
             }
             self.made.args.defined = Some(defined);
         }
-        self.made.args.defined.as_ref().is_some_and(|d| d.contains(&s))
+        self.made.args.defines(s)
     }
 
     /// Finds owner `o` of `s` as dotty's macros see it: the macro owner if `s` is an outermost
@@ -70,6 +78,7 @@ impl Host {
     /// `definitionFromSym` of a symbol without a tree); none for a package. It and those in it are
     /// marked `MadeFromSymbol`, but those of symbols made with them, which have no other.
     pub fn definition_from_symbol(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
+        self.known_declarations(s)?;
         let (first_tree, first_symbol) = (self.tpd.len(), self.u.next_symbol());
         let made = self.unmarked_from_symbol(s);
         for t in (first_tree..self.tpd.len()).map(TNodeId::new) {

@@ -83,10 +83,10 @@ pub fn compile_attributed<R>(
     let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(refused(e)))?;
     let errors_in = (&with_java, files.len());
     let (mut names, mut ast) = (Names::default(), Ast::default());
-    let mut fresh = FreshNames::default();
+    let (mut fresh, mut parsed) = (FreshNames::default(), Diagnostics::default());
     let (mut units, mut syntax_errors) = (Vec::new(), Vec::new());
-    let mut parsed = Diagnostics::default();
     for (i, &(base, source)) in sources.files().iter().enumerate() {
+        u.profile_at(tasty::Place::file("parse", i));
         let mark = ast.mark();
         let mut p = Parser::new(source, &mut names, cfg);
         p.ast = std::mem::take(&mut ast);

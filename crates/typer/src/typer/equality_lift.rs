@@ -3,87 +3,143 @@
 
 use super::Typer;
 use tasty::tags::OPAQUE;
-use tasty::{Kind, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// `t` with abstract types replaced by their upper bounds, singletons widened and refinements
-    /// dropped, in covariant positions and under annotations (dotty's `lift` in `assumedCanEqual`).
-    pub fn lifted(&mut self, t: TypeId, depth: u32) -> TypeId {
-        let Some(depth) = depth.checked_sub(1) else { return t };
-        let node = *self.u.ty(t);
+    /// Replaces the types in `t` by the widest ones a comparison may see (dotty's `lift` in
+    /// `assumedCanEqual`): an abstract type, not opaque, by its upper bound, a literal or another
+    /// singleton by the type it widens to, a refinement by its parent, as `Int | String` of
+    /// `1 | "a"`. Looks into type arguments, unions, intersections, wildcards and annotated types
+    /// in covariant positions only, so `Array[T]` becomes `Array[Any]` but `Array[List[T]]` stays.
+    pub fn lifted(&mut self, t: TypeId) -> TypeId {
+        EqualityLift { open: Vec::new() }.lift(self, t, 1)
+    }
+}
+
+/// The map that lifts a type for a comparison.
+struct EqualityLift {
+    /// The abstract types whose bounds the map is in; one met again stays, as `T` in the bound of
+    /// `T <: Seq[T]`.
+    open: Vec<SymbolId>,
+}
+
+impl EqualityLift {
+    /// Lifts `t` at a position of `variance`.
+    fn lift(&mut self, t: &mut Typer<'_>, tpe: TypeId, variance: i8) -> TypeId {
+        let node = *t.u.ty(tpe);
         match node {
-            Type::Sym(prefix, s) if matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
-                self.complete(s);
-                if let Some(arg) = prefix.and_then(|p| self.u.arg_for_param(p, s)) {
-                    let hi = self.u.bounds(arg).map_or(arg, |(_, hi)| hi);
-                    let lifted = self.lifted(hi, depth);
-                    let open =
-                        self.u.sym_of(lifted).is_some_and(|l| self.u.symbol(l).kind == Kind::TypeParam);
-                    if lifted != tasty::ANY && !open {
-                        return lifted;
-                    }
+            Type::Sym(prefix, s) if matches!(t.u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
+                if self.open.contains(&s) {
+                    return tpe;
                 }
-                let info = self.u.info(s);
-                match self.u.bounds(info) {
-                    Some((lo, hi)) if lo != hi && !self.u.symbol(s).flags.has(OPAQUE) => {
-                        self.lifted(hi, depth)
-                    }
-                    _ => t,
-                }
+                self.open.push(s);
+                let lifted = self.lift_abstract(t, tpe, (prefix, s), variance);
+                self.open.pop();
+                lifted
             }
             Type::Sym(..) | Type::TermRef(..) | Type::Constant(..) | Type::Str(_) | Type::This(_)
-                if self.u.widen(t) != t =>
+                if t.u.widen(tpe) != tpe =>
             {
-                let widened = self.u.widen(t);
-                self.lifted(widened, depth)
+                let widened = t.u.widen(tpe);
+                self.lift(t, widened, variance)
             }
-            Type::Refined(parent, ..) => self.lifted(parent, depth),
-            Type::Annotated(inner, _) => {
-                let inner = self.lifted(inner, depth);
-                self.u.derived_annotated(t, inner)
-            }
-            Type::Applied(tycon, args) => {
-                let variances = self.u.class_symbol(tycon).map(|c| self.u.variances(c)).unwrap_or_default();
-                let args: Vec<_> = (0..self.u.types_of(args).len())
-                    .map(|i| {
-                        let a = self.u.types_of(args)[i];
-                        if variances.get(i) == Some(&1) { self.lifted(a, depth) } else { a }
-                    })
-                    .collect();
-                let lifted = self.lifted_constructor(tycon, depth);
-                let applied = self.u.intern_applied(lifted, &args);
-                match lifted == tycon {
-                    true => applied,
-                    false => self.u.beta_reduced(applied),
-                }
-            }
-            _ => t,
+            Type::Refined(parent, ..) => self.lift(t, parent, variance),
+            _ if variance > 0 => self.lift_parts(t, tpe, variance),
+            _ => tpe,
         }
     }
 
-    /// Type constructor `tycon` lifted as `lifted` lifts a type: an abstract higher-kinded type
+    /// Lifts type `tpe`, a type parameter or type member `s` of `prefix`: the argument its prefix
+    /// gives a parameter, else its upper bound; an alias or opaque type stays.
+    fn lift_abstract(
+        &mut self,
+        t: &mut Typer<'_>,
+        tpe: TypeId,
+        (prefix, s): (Option<TypeId>, SymbolId),
+        variance: i8,
+    ) -> TypeId {
+        t.complete(s);
+        if let Some(arg) = prefix.and_then(|p| t.u.arg_for_param(p, s)) {
+            let hi = t.u.bounds(arg).map_or(arg, |(_, hi)| hi);
+            let lifted = self.lift(t, hi, variance);
+            let open = t.u.sym_of(lifted).is_some_and(|l| t.u.symbol(l).kind == Kind::TypeParam);
+            if lifted != tasty::ANY && !open {
+                return lifted;
+            }
+        }
+        let info = t.u.info(s);
+        match t.u.bounds(info) {
+            Some((lo, hi)) if lo != hi && !t.u.symbol(s).flags.has(OPAQUE) => self.lift(t, hi, variance),
+            _ => tpe,
+        }
+    }
+
+    /// Lifts the parts of type `tpe` at a position of `variance`.
+    fn lift_parts(&mut self, t: &mut Typer<'_>, tpe: TypeId, variance: i8) -> TypeId {
+        match *t.u.ty(tpe) {
+            Type::Annotated(inner, _) => {
+                let inner = self.lift(t, inner, variance);
+                t.u.derived_annotated(tpe, inner)
+            }
+            Type::Or(a, b, soft) => match (self.lift(t, a, variance), self.lift(t, b, variance)) {
+                (a, b) if a == b => a,
+                (a, b) => t.u.intern_type(Type::Or(a, b, soft)),
+            },
+            Type::And(a, b) => match (self.lift(t, a, variance), self.lift(t, b, variance)) {
+                (a, b) if a == b => a,
+                (a, b) => t.u.intern_type(Type::And(a, b)),
+            },
+            Type::Bounds(lo, hi) => {
+                let (lo, hi) = (self.lift(t, lo, -variance), self.lift(t, hi, variance));
+                t.u.intern_type(Type::Bounds(lo, hi))
+            }
+            Type::ByName(inner) => {
+                let inner = self.lift(t, inner, variance);
+                t.u.intern_type(Type::ByName(inner))
+            }
+            Type::Rec(_, parent) => match self.lift(t, parent, variance) {
+                lifted if lifted == parent => tpe,
+                lifted => lifted,
+            },
+            Type::Applied(tycon, args) => {
+                let variances = t.u.class_symbol(tycon).map(|c| t.u.variances(c)).unwrap_or_default();
+                let args = t.u.types_of(args).to_vec();
+                let args: Vec<_> = args
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, a)| self.lift(t, a, variance * variances.get(i).copied().unwrap_or(0)))
+                    .collect();
+                let lifted = self.lift_constructor(t, tycon, variance);
+                let applied = t.u.intern_applied(lifted, &args);
+                if lifted == tycon { applied } else { t.u.beta_reduced(applied) }
+            }
+            _ => tpe,
+        }
+    }
+
+    /// Lifts type constructor `tycon` as `lift` lifts a type: an abstract higher-kinded type
     /// member, parameter or refinement member, not opaque, by the type lambda of its upper bound,
     /// as `[X] =>> Any` for `type G[+X]`.
-    fn lifted_constructor(&mut self, tycon: TypeId, depth: u32) -> TypeId {
-        let node = *self.u.ty(tycon);
+    fn lift_constructor(&mut self, t: &mut Typer<'_>, tycon: TypeId, variance: i8) -> TypeId {
+        let node = *t.u.ty(tycon);
         let info = match node {
             Type::Sym(_, s)
-                if matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
-                    && !self.u.symbol(s).flags.has(OPAQUE) =>
+                if matches!(t.u.symbol(s).kind, Kind::Type | Kind::TypeParam)
+                    && !t.u.symbol(s).flags.has(OPAQUE) =>
             {
-                self.complete(s);
-                self.u.info(s)
+                t.complete(s);
+                t.u.info(s)
             }
-            Type::TypeRef(p, n) if self.u.resolve_ref(tycon).is_none() => {
-                let Some(info) = self.u.refinement_named(p, n) else { return tycon };
+            Type::TypeRef(p, n) if t.u.resolve_ref(tycon).is_none() => {
+                let Some(info) = t.u.refinement_named(p, n) else { return tycon };
                 info
             }
             _ => return tycon,
         };
-        let info = self.u.lambda_bounds(info);
-        match self.u.bounds(info) {
-            Some((lo, hi)) if lo != hi && matches!(self.u.ty(hi), Type::Lambda { .. }) => {
-                self.lifted(hi, depth)
+        let info = t.u.lambda_bounds(info);
+        match t.u.bounds(info) {
+            Some((lo, hi)) if lo != hi && matches!(t.u.ty(hi), Type::Lambda { .. }) => {
+                self.lift(t, hi, variance)
             }
             _ => tycon,
         }

@@ -6,6 +6,8 @@
 use super::decode::symbol;
 use super::{Fallible, Refusal};
 use crate::host::Host;
+use std::collections::HashSet;
+use syntax::source::SourceFile;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::inlining::{Annotations, Answer, Question, Search};
@@ -20,6 +22,14 @@ pub struct FromTyper {
     pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
+    /// The types whose definitions `known_parts` has found typed.
+    pub known: HashSet<TypeId>,
+    /// The code of `typeChecks` that a `Host::expansion` in another source is in.
+    pub checked_code: Option<SourceFile>,
+    /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.
+    pub in_checked_code: bool,
+    /// The arguments written in `checked_code`.
+    pub checked_args: Vec<TNodeId>,
     pub wanted: Option<Question>,
 }
 
@@ -40,8 +50,7 @@ impl Host {
         self.settings.retain_trees
     }
 
-    /// Answers a search of an implicit argument of type `pt`: `[1, tree]` for the one found, `[0]`
-    /// for none, `[2]` for several none ranks above; searched by the
+    /// Answers a search of an implicit argument of type `pt` as `answered` does; searched by the
     /// `asQuotes` of symbol `owner` or its holes' (`-1` for none). `rest` is `n`, then `n` pairs
     /// of a quote and its hole the searching `Quotes` fill, outermost first (`n` is `-1` for
     /// `Quotes` not known to fill any), then the candidates left out (`Implicits.searchIgnoring`).

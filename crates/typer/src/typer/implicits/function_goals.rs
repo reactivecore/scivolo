@@ -5,8 +5,8 @@
 //! values of a function type (dotty's `candidateKind` for a `FunctionN` goal).
 
 use super::super::{Pt, Refusal, Typer};
-use super::candidates::{Candidate, candidate_ref};
-use super::misfits::{NOT_IMPLICIT, OTHER_TYPE};
+use super::candidates::{Candidate, macro_candidate_ref};
+use super::misfits::{NOT_IMPLICIT, OTHER_TYPE, SCALA2_MACRO};
 use super::search::{AMBIGUOUS, ImplicitSearch};
 use crate::tpd::TNodeId;
 use syntax::diag::Level;
@@ -65,7 +65,7 @@ impl ImplicitSearch {
     pub fn try_implicit(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
         let (pt, at, ctx) = (self.pt, self.at, self.ctx);
         let from = t.constraint.count();
-        let tree = candidate_ref(t, c, at, ctx)?;
+        let tree = macro_candidate_ref(t, c, at, ctx)?;
         let tree = t.with_type_vars(tree)?;
         let tpe = t.tpd.tpe(tree);
         let info = match t.u.sym_of(tpe) {
@@ -83,9 +83,11 @@ impl ImplicitSearch {
             return Ok(tree);
         }
         if contextual {
+            t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
             return self.contextual_implicit(t, tree);
         }
         let applied = t.with_implicit_args(tree, (at, at), ctx, self.depth + 1)?;
+        t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
         if applied != tree {
             t.interpolate_zonked(applied, Pt::Type(pt), from)?;
         }

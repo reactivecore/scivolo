@@ -125,6 +125,7 @@ fn this_path(l: &mut Lower, class: SymbolId, of: SymbolId, span: Span) -> Result
 fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId> {
     let refused = "creating an inner class through this prefix";
     match *l.u.ty(p) {
+        Type::Annotated(p, _) => path(l, class, p, span),
         Type::This(c) => {
             let Some(c) = l.u.class_symbol(c) else { return unsupported(span, refused) };
             let module = l.u.is_module_class(c).then(|| l.u.source_module(c)).flatten();

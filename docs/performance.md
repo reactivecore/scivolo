@@ -64,6 +64,10 @@ Scala Native leaves out thread support in programs that start no system threads,
 
 ## Compile speed against scalac
 
+`scivolo-jvm --timings-json FILE` writes where a run's time goes: the wall time per stage, the self
+time of each phase per source file and class (a definition completed on demand is charged to its
+own class), and counters of subtype checks, implicit searches, completions and inline expansions.
+
 `just bench-compile [CODEBASE] [RUNS]` compiles each codebase as one unit, with the same sources
 and classpath, by `scivolo-jvm`, `scivolo-lower` and scalac 3.9.0 on a fresh JVM (cold) and in
 one JVM after three compilations (warm, as a compile server). Minima of 3 runs, M4 Pro, release,

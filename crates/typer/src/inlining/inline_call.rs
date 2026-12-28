@@ -4,10 +4,10 @@
 //! other call by an `Inlined` tree of its body (dotty's `Inlines.inlineCall`, `InlineCall.expand`).
 
 use super::{Inlining, Unsupported, expand};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
-use tasty::{Kind, OpaqueView, SymbolId, Type};
+use tasty::{Kind, OpaqueView, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
@@ -34,6 +34,7 @@ impl Inlining<'_> {
         owner: SymbolId,
     ) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
+        self.u.profile.counters.inline_expansions += 1;
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
         let made_from = self.tpd.len();
@@ -119,7 +120,6 @@ impl Inlining<'_> {
         }
         if self.depth == 0 {
             self.outermost_span = self.typer_calls.first().map_or(span, |&(s, _)| s);
-            self.reported = false;
             self.after_typer = false;
             self.enter_outermost_call(call);
         }
@@ -142,7 +142,9 @@ impl Inlining<'_> {
         self.local_implicits |= self.defines_implicit(def);
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
         let expanding = self.enter_library_body(def);
+        let outer_errors = self.enter_expansion_errors();
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
+        let failed = self.leave_expansion_errors(outer_errors, span);
         self.expanding.truncate(expanding);
         self.calls.pop();
         (self.local_implicits, self.in_macro_result, self.after_typer) =
@@ -153,7 +155,7 @@ impl Inlining<'_> {
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
             self.issue_error(call)?;
         }
-        self.finish(expansion)?;
+        self.finish(expansion, failed)?;
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);
         let declared = Some(self.tpd.tpe(call))
@@ -165,16 +167,33 @@ impl Inlining<'_> {
         let tpe = super::prefix_seen::class_params_seen(self.u, tpe);
         let expanded = if this_proxied { self.tpd.tpe(expansion) } else { tpe };
         let expansion = self.sealed(&locals, expansion, tpe)?;
-        let bindings = self.tpd.list(&bindings);
-        let inlined =
-            self.tpd.node(T::Inlined { call: Some(call), bindings, expansion }, span, Some(tpe), None);
+        let inlined = self.inlined_node(call, &bindings, expansion, tpe);
         self.sealed_opaques(inlined, call, &locals, expanded)
     }
 
-    /// Refuses `expansion` if an inline call is left in it, else heals its quotes if it is the
-    /// expansion of the outermost call (`heal_quotes`).
-    fn finish(&mut self, expansion: TNodeId) -> Result<(), Unsupported> {
-        if let Some(inner) = self.inline_ref_in(expansion, 0) {
+    /// Makes the `Inlined` tree of `call`, marked `InlinedAfterTyper` for an outermost call the
+    /// inliner expands after typing.
+    fn inlined_node(
+        &mut self,
+        call: TNodeId,
+        bindings: &[TNodeId],
+        expansion: TNodeId,
+        tpe: TypeId,
+    ) -> TNodeId {
+        let bindings = self.tpd.list(bindings);
+        let span = self.tpd.span(call);
+        let tree = T::Inlined { call: Some(call), bindings, expansion };
+        let inlined = self.tpd.node(tree, span, Some(tpe), None);
+        if self.depth == 0 && !self.transparent_only {
+            self.tpd.mark(inlined, Mark::InlinedAfterTyper);
+        }
+        inlined
+    }
+
+    /// Refuses `expansion` if an inline call is left in it, unless it `failed` with an error, else
+    /// heals its quotes if it is the expansion of the outermost call (`heal_quotes`).
+    fn finish(&mut self, expansion: TNodeId, failed: bool) -> Result<(), Unsupported> {
+        if let Some(inner) = self.inline_ref_in(expansion, 0).filter(|_| !failed) {
             return Err((self.tpd.span(inner), "inline call in an inline expansion").into());
         }
         if self.depth == 0 {

@@ -3,7 +3,7 @@ repository = "https://github.com/circe/circe"
 tag = "v0.14.17"
 commit = "8071847fc6df6917ba8a965af7ede2938cea5c5b"
 jdk = 17
-# The sbt projects on Scala 3 and the JVM. Refused: `testsJVM` and the tests that depend on it (#1314).
+# The sbt projects on Scala 3 and the JVM.
 modules = [
     "numbersTestingJVM", "numbersJVM", "coreJVM", "jawnJVM", "parserJVM", "testingJVM", "testsJVM", "genericJVM",
     "literalJVM", "scodecJVM", "pointerJVM", "pointerLiteralJVM", "hygieneJVM", "extrasJVM",

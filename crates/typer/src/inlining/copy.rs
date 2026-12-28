@@ -6,6 +6,7 @@
 //! (dotty's `TreeTypeMap`).
 
 use super::{Inlining, Unsupported};
+use crate::namer::block_companions;
 use crate::tpd::{TNodeId, Tree as T, TreeTypeMap, try_map_children};
 use tasty::tags::CLASSconst;
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -77,6 +78,8 @@ impl<'a> Inlining<'a> {
                 let defs = self.tpd.items(stats).iter().filter(|&&s| is_def(self.tpd.tree(s)));
                 let defs: Vec<SymbolId> = defs.filter_map(|&s| self.tpd.sym(s)).collect();
                 self.fresh_symbols(m, &defs, hook)?;
+                let copies = defs.iter().filter_map(|&d| Some((d, *m.syms.get(&d)?)));
+                block_companions::pair_copies(self.u, &copies.collect::<Vec<_>>());
             }
             T::CaseDef { pat, .. } => self.fresh_pattern_vars(m, pat, hook)?,
             T::TypeDef { .. } if sym.is_some_and(|s| self.u.symbol(s).kind == Kind::TypeParam) => {
@@ -117,7 +120,8 @@ impl<'a> Inlining<'a> {
             self.note_inits(copy);
         }
         self.retype_copy(t, copy);
-        self.fold_constants(copy);
+        let operands = self.operand_types(t);
+        self.fold_retyped(copy, operands);
         self.tpd.mark_if_unchanged(t, copy);
         Ok(copy)
     }

@@ -866,6 +866,25 @@ fn overrides_with_incompatible_types() {
 }
 
 #[test]
+fn annotated_class_prefixes_are_paths_or_refused() {
+    let Some(_) = universe() else { return };
+    let inner = "class T { class C }\nval t = new T\nvar v = t\ndef d = t\n";
+    for path in ["new (t.type @unchecked)#C", "null: (t.type @unchecked)#C", "null: (T @unchecked)#C"] {
+        let text = format!("{inner}val x = {path}\n");
+        assert_eq!(errors_first(&text), Ok(()), "{text}");
+    }
+    let refused = [
+        ("new (v.type @unchecked)#C", "singleton type of an unstable reference"),
+        ("new (d.type @unchecked)#C", "singleton type of an unstable reference"),
+        ("new (T @unchecked)#C", "new with an unstable prefix"),
+    ];
+    for (path, what) in refused {
+        let text = format!("{inner}val x = {path}\n");
+        assert_eq!(errors_first(&text), Err(format!("unsupported {what}")), "{text}");
+    }
+}
+
+#[test]
 fn no_false_errors_behind_unsupported_constructs() {
     let Some(_) = universe() else { return };
     let cases = [

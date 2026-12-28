@@ -139,6 +139,19 @@ fn a_corrupt_file_is_reported_each_time_and_others_still_load() {
 }
 
 #[test]
+fn a_reference_through_an_annotated_path_resolves_in_the_path() {
+    let Some(mut u) = stdlib() else { return };
+    let scala = u.package("scala").unwrap();
+    let predef = one(&mut u, scala, "Predef", Kind::Val);
+    let path = u.intern_type(tasty::Type::Sym(None, predef));
+    let annot = u.class_ref("scala.unchecked");
+    let prefix = u.intern_type(tasty::Type::Annotated(path, annot));
+    let ensuring = u.intern_name("Ensuring");
+    let resolved = u.resolve(path, ensuring, true).expect("Predef.Ensuring");
+    assert_eq!(u.resolve(prefix, ensuring, true), Some(resolved));
+}
+
+#[test]
 fn a_reference_through_a_package_read_by_name_resolves_in_the_package_entered_since() {
     let Some(mut u) = stdlib() else { return };
     let package = u.intern_name("scala.collection");

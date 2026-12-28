@@ -16,13 +16,14 @@ impl LazyVm {
     /// where `Vm::reload_class_path` refuses. Of a class of `dir` that the VM has loaded from the
     /// class path in an older version, the one of `dir` takes its place (`EarlierTasty`), also
     /// where a `--macro-cp` or `--cp` entry has NIR of the older one, while
-    /// dotty's kept class loader runs the older one on.
+    /// dotty's kept class loader runs the older one on. The classes of the TASTy files in `wanting`
+    /// are lowered again, with the outlines.
     pub fn add_earlier(&mut self, dir: &Path) -> Result<(), String> {
         let later = self.cp.iter().any(|p| p == dir);
         if !later {
             self.cp.insert(0, dir.to_owned());
         }
-        self.earlier.add(dir, self.vm.as_mut())?;
+        self.earlier.add(dir, &std::mem::take(&mut self.wanting), self.vm.as_mut())?;
         let declared = self.declared();
         let Some(vm) = self.vm.as_mut() else { return Ok(()) };
         vm.world.supersede(&self.earlier.0);

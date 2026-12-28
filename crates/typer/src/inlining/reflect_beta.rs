@@ -99,6 +99,10 @@ impl Host for NoHost {
         (0, 0)
     }
 
+    fn errors_reported(&self, _: usize) -> usize {
+        0
+    }
+
     fn errors_since(&mut self, _: (usize, usize)) -> CheckedErrors {
         Some(Vec::new())
     }

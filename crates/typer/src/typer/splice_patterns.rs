@@ -3,6 +3,7 @@
 //! Splices in quote patterns (dotty's `typedSplicePattern` and `typedAppliedSplice`): `$x`,
 //! the pattern of the matched expression, and `$f(args)`, a higher-order pattern.
 
+use super::pattern_state::TestedValue;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -65,6 +66,7 @@ impl Typer<'_> {
         let expr_pt = self.simplified(expr_pt);
         let mode = outer.mode.without(Mode::QUOTED_PATTERN).with(Mode::PATTERN);
         let pctx = Ctx { mode, staging: ctx.staging - 1, ..outer };
+        self.set_component(body, Some(TestedValue::Own));
         let body = self.typed(body, Pt::Type(expr_pt), pctx);
         let typeargs = self.tpd.list(&[]);
         let args = self.tpd.list(&typed_args);

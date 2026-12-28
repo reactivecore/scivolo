@@ -32,11 +32,13 @@ impl Universe {
         id
     }
 
-    /// Determines the package `t` refers to: a package, or a path selecting an entered package
-    /// from its owner or the owner's `this`, as TASTy refers to `scala.collection`.
+    /// Determines the package `t` refers to: a package, the path `_root_`, or a path selecting an
+    /// entered package from its owner or the owner's `this`, as TASTy refers to
+    /// `scala.collection`.
     pub fn package_of(&self, t: TypeId) -> Option<SymbolId> {
         match *self.types.get(t) {
             Type::Package(p) => Some(p),
+            Type::TermRef(prefix, name) if self.is_root_path(prefix, name) => Some(self.root()),
             Type::TermRef(prefix, name) => {
                 let owner = match *self.types.get(prefix) {
                     Type::This(o) => self.package_of(o)?,
@@ -50,6 +52,12 @@ impl Universe {
             }
             _ => None,
         }
+    }
+
+    /// Determines whether term `name` of `prefix` is the path `_root_` as written in source
+    /// (dotty's `RootPackage`).
+    pub fn is_root_path(&self, prefix: TypeId, name: NameId) -> bool {
+        *self.types.get(prefix) == Type::NoPrefix && self.name(name) == nme::ROOT_PKG
     }
 
     /// Determines the package of qualified name `name`, a JDK package not entered yet entered with

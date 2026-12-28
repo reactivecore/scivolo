@@ -5,13 +5,14 @@
 //! (its `missingArg`).
 
 use super::errors::message;
+use super::reordered_args::Aligned;
 use super::report::MISSING_ARGUMENT;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
 use syntax::diag::ErrorMessageId::MissingArgument;
-use tasty::{NameId, Type, TypeId};
+use tasty::{NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Reports method reference `tree`, no function value, as `MissingEmptyArgumentList`, as `f`
@@ -78,7 +79,39 @@ impl Typer<'_> {
         }
         let meth = self.tpd.sym(self.tpd.meth_part(f))?;
         let missing = (args.len()..params.len()).find(|&i| !self.may_default(f, meth, i))?;
-        let param = self.u.name(params[missing].0).to_owned();
+        self.missing_param_text(f, meth, params[missing].0)
+    }
+
+    /// Reports in the code of `typeChecks` that call `id` of method `f` lacks an argument for the
+    /// first of `params` that it has none for in `aligned`, if one of the arguments `typed` before
+    /// it is erroneous, as `f("s")` of `def f(a: Int, b: Int = 1)`: dotty then takes no default
+    /// argument and no argument after it (`tryDefault`). Where dotty may word it otherwise, or an
+    /// argument after it is erroneous too, the messages are not listed.
+    pub fn missing_after_error(
+        &mut self,
+        id: NodeId,
+        f: TNodeId,
+        params: &[(NameId, TypeId)],
+        (aligned, typed): (&Aligned, &[TNodeId]),
+    ) {
+        let Some(missing) = aligned.iter().position(Option::is_none).filter(|&i| i < typed.len()) else {
+            return;
+        };
+        if !self.in_checked_code(id) || !typed[..missing].iter().any(|&a| self.is_error(a)) {
+            return;
+        }
+        let meth = self.tpd.sym(self.tpd.meth_part(f));
+        let text = meth.and_then(|m| self.missing_param_text(f, m, params[missing].0));
+        match text.filter(|_| !typed[missing..].iter().any(|&a| self.is_error(a))) {
+            Some(text) => _ = self.error(id, message(MissingArgument, "Type", false, text)),
+            None => self.unlisted_messages(),
+        }
+    }
+
+    /// Words that a call of method `meth`, applied as `f`, lacks an argument for its parameter
+    /// `param`; `None` where dotty may word it otherwise.
+    fn missing_param_text(&mut self, f: TNodeId, meth: SymbolId, param: NameId) -> Option<String> {
+        let param = self.u.name(param).to_owned();
         let tpe = self.tpd.tpe(f);
         let info = self.method_info(tpe).unwrap_or(tpe);
         let info = self.zonk(info);

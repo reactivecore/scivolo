@@ -1,21 +1,21 @@
-//! Macro runs parked in an implicit search: resumed with the typer's answer or given up
+//! Macro runs parked in a question to the typer: resumed with its answer or given up
 //! (ADR 0156).
 
 use crate::VmMacros;
 use crate::host::Host;
-use typer::inlining::{Expanded, Lent, MacroCall, MacroError, ParkedRun};
+use typer::inlining::{Annotations, Expanded, Lent, MacroCall, MacroError, ParkedRun, Question};
 use vm::QuoteHost;
 
 impl VmMacros<'_> {
-    /// Resumes run `run` of `call`, parked in the search `call.searched` answers last, with the
-    /// tables of `lent`, and answers as `expand` does; with `call.abandon` gives it up, and the
-    /// runs parked inside it, and answers `Aborted` without reports, so that the refusal of the
-    /// search is the one reported. `None` where `run` is not parked or the answer is not new: the
-    /// call then runs from its start.
+    /// Resumes run `run` of `call`, parked in the question `call.searched` answers last, with the
+    /// tables of `lent` and, once a definition is completed, `annotations`, and answers as
+    /// `expand` does; with `call.abandon` gives it up, and the runs parked inside it, and answers
+    /// `Aborted` without reports, so that the refusal of the question is the one reported. `None`
+    /// where `run` is not parked or the answer is not new: the call then runs from its start.
     pub fn resume(
         &mut self,
         lent: &mut Lent<'_>,
-        call: &MacroCall,
+        (call, annotations): (&MacroCall, &Annotations),
         run: ParkedRun,
     ) -> Option<Result<Expanded, MacroError>> {
         let given_up = || call.abandon.then(|| Err(MacroError::Aborted(Vec::new())));
@@ -28,6 +28,9 @@ impl VmMacros<'_> {
             let new = target && !call.abandon && host.typer.searched.len() + 1 == call.searched.len();
             if new {
                 host.typer.searched.extend(call.searched.last().cloned());
+            }
+            if new && !matches!(call.searched.last(), Some((Question::Implicit(_), _))) {
+                host.typer.annotations = annotations.clone();
             }
             let (host, result) = self.vm.resume_macro(host, parked, !new);
             let lent = (&mut *lent.0, &mut *lent.1, &mut *lent.2, &mut *lent.3);

@@ -4,10 +4,10 @@
 //! view).
 
 use super::super::super::{Pt, Refusal, Typer};
-use super::super::candidates::{Candidate, candidate_ref};
+use super::super::candidates::{Candidate, macro_candidate_ref};
 use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
-    CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION,
+    CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
 use super::member_fits::{lacks_member, refines_member};
 use super::param_classes::takes_other_class;
@@ -54,7 +54,7 @@ impl ViewSearch<'_> {
         }
         t.history.count_try()?;
         let span = t.tpd.span(tree);
-        let fun = candidate_ref(t, c, span.start_pos(), ctx)?;
+        let fun = macro_candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
         let fun_tpe = t.tpd.tpe(fun);
@@ -120,6 +120,7 @@ impl ViewSearch<'_> {
         }
         let spans = (span.end_pos(), span.to_synthetic());
         let converted = t.viewing(c, goal, |t| t.with_implicit_args(converted, spans, ctx, 1))?;
+        t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
         let converted = t.viewing(c, goal, |t| self.adapted_to_goal(t, converted, from))?;
         let result = t.tpd.tpe(converted);
         if let Some(name) = goal.member()

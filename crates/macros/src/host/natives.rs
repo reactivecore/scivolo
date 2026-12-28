@@ -44,10 +44,8 @@ impl vm::QuoteHost for Host {
         {
             h.filled = Some(expr);
             let (root, placeholder) = (q.root, h.placeholder);
-            if let Some(tpe) = fill_tpe {
-                self.retype_around(root, placeholder, tpe);
-            }
-            return self.as_native(Ok(()));
+            let retyped = fill_tpe.map(|tpe| self.retype_around(root, placeholder, tpe));
+            return self.as_native(retyped.transpose().map(|_| ()));
         }
         self.as_native(Err(Refusal::gap("a quote hole filled with an unknown expression")))
     }
@@ -109,8 +107,9 @@ impl Host {
         let SplicedQuote { root, holes, copies, annotations } = self.reflect().splice_types(unpickled)?;
         let annotated = annotations.iter().map(|&(s, _)| s).collect();
         self.made.quote_annotations.extend(annotations);
+        self.note_quote_definitions(pickled, root, &copies);
         self.note_copies(copies);
-        self.made.quote_files.insert(root, file);
+        self.note_quote(root, file);
         let holes: Vec<_> = holes
             .into_iter()
             .map(|h| {

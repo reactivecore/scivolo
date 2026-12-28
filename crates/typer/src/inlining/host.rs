@@ -2,18 +2,14 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::unsupported::SECOND_ERROR;
-use super::{
-    AnnotationCall, Answer, Expanded, Inlining, MacroCall, MacroError, Question, Reports, Unsupported,
-};
+use super::{AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{AMBIGUOUS, FailedInlines, NOT_FOUND, Refusal, RefusalMark};
-use names::nme;
-use syntax::ast::{Span, TName};
+use crate::typer::{FailedInlines, NOT_FOUND, Refusal, RefusalMark};
+use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use tasty::{Kind, SymbolId, TypeId, Universe};
 
 const ABORTED: &str = "Macro expansion was aborted by the macro without any errors reported. Macros should issue \
                        errors to end-users when aborting a macro expansion with StopMacroExpansion.";
@@ -43,15 +39,13 @@ pub trait Host {
     fn completing(&self) -> Vec<SymbolId> {
         Vec::new()
     }
-    /// The outermost inline call around the `typeChecks` code the typer is typing, if it is
-    /// typing such code in an expansion.
-    fn checked_call(&self) -> Option<Span> {
-        None
+    /// Gets the call of `typeChecks` whose code is typed or expanded, empty for none.
+    fn checked_call(&self) -> CheckedCall {
+        CheckedCall::default()
     }
-    /// Sets `checked_call` to `call` for the `typeChecks` code typed next, and returns the one
-    /// before.
-    fn set_checked_call(&mut self, _call: Option<Span>) -> Option<Span> {
-        None
+    /// Sets `checked_call` to `call` and returns the one before.
+    fn set_checked_call(&mut self, call: CheckedCall) -> CheckedCall {
+        call
     }
     /// The context of inline call `call`, outside an inline method, as the typer recorded it.
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
@@ -79,6 +73,11 @@ pub trait Host {
         at: Span,
         in_ctx: (Ctx, bool),
     ) -> Result<Option<TNodeId>, Refusal>;
+    /// Explains why the last `summon`, of type `_pt`, failed, `_ambiguous` or finding nothing
+    /// (dotty's `SearchFailureType.explanation`); empty for a host that finds nothing.
+    fn search_explanation(&mut self, _lent: Lent<'_>, _pt: TypeId, _ambiguous: bool) -> String {
+        String::new()
+    }
     /// Reports dotty's `MissingImplicitArgument` (E172) for `summonInline[pt]` that found nothing
     /// in `ctx`, at `at` about inlined code at `inner`: dotty's text where it is known, else
     /// plain words that `typeCheckErrors` does not list; false, reporting nothing, where a
@@ -99,8 +98,9 @@ pub trait Host {
     ) -> Result<(), Refusal>;
     /// Reports error `msg` at `at`.
     fn error(&mut self, at: Span, msg: String);
-    /// Converts argument `arg` of a macro's result to `required` if it is a constant that
-    /// converts (`1` to `1L`), else reports dotty's `TypeMismatch` (E007) at it.
+    /// Converts argument, right-hand side or condition `arg` of a macro's result to `required`: a
+    /// constant that converts (`1` to `1L`), any value for `Unit` to `{ arg; () }`; else reports
+    /// dotty's `TypeMismatch` (E007) at it.
     fn conformed_arg(&mut self, lent: Lent<'_>, arg: TNodeId, required: TypeId) -> Option<TNodeId>;
     /// Applies each polymorphic argument of application `apply` in a macro's result to type
     /// arguments inferred from its formal type in `formals` (dotty's `adaptNoArgs` of a
@@ -130,6 +130,8 @@ pub trait Host {
     fn source_line(&self, at: Span) -> Option<(String, usize)>;
     /// How many diagnostics and errors of expansions have been reported (for `typeChecks`).
     fn error_count(&self) -> (usize, usize);
+    /// Counts the errors among the diagnostics reported after the first `from`.
+    fn errors_reported(&self, from: usize) -> usize;
     /// Reports the errors since `mark` again, in their order.
     fn repeat_errors(&mut self, _mark: (usize, usize)) {}
     /// The errors reported since `mark`, which it takes back.
@@ -152,6 +154,9 @@ pub trait Host {
     fn macro_children(&mut self, _lent: Lent<'_>, _s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
         Err(Refusal::gap("Symbol.children of a sealed class outside the typer"))
     }
+    /// Completes `s`, a definition of the run a macro reads before it is typed (dotty's
+    /// `SymDenotation.info`).
+    fn complete_for_macro(&mut self, _lent: Lent<'_>, _s: SymbolId) {}
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
@@ -213,34 +218,10 @@ impl Inlining<'_> {
         self.summon_ignoring(pt, at, (&[], &[]), false)
     }
 
-    /// Answers question `asked` of a macro: an implicit search, an argument found placed at the
-    /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), or the children
-    /// of a sealed class.
-    pub fn answer(&mut self, asked: &Question) -> Result<Answer, Unsupported> {
-        let at = self.outermost_span;
-        let search = match asked {
-            Question::Implicit(search) => search,
-            &Question::Children(s) => {
-                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
-                let children = self.host.macro_children(lent, s).map_err(|r| Unsupported::from((at, r)))?;
-                return Ok(Answer::Children(children));
-            }
-        };
-        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
-            Ok(Some(f)) => {
-                self.tpd.get_mut(f).span = Span::at(at.start());
-                Ok(Answer::Found(f))
-            }
-            Ok(None) => Ok(Answer::Missing),
-            Err(e) if e.refusal == AMBIGUOUS => Ok(Answer::Ambiguous),
-            Err(refused) => Err(refused),
-        }
-    }
-
     /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
     /// the givens and implicits `defined` inside the expansion, its type variables instantiated if
     /// `force`.
-    fn summon_ignoring(
+    pub fn summon_ignoring(
         &mut self,
         pt: TypeId,
         at: Span,
@@ -258,27 +239,21 @@ impl Inlining<'_> {
     }
 
     /// Reports that `summon` of `pt` at `at` found nothing, for a call at `span`, and returns an
-    /// error tree; refused with local implicits of the expansion, after an error of the same
-    /// expansion, or where the host reports nothing (`Host::missing_summoned`).
+    /// error tree; refused with local implicits of the expansion or where the host reports nothing
+    /// (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
         let ctx = self.search_ctx(pt, at, &[])?;
         if !self.outer_implicits.is_empty() {
             return Err((span.focus(), NOT_FOUND).into());
-        }
-        if self.reported {
-            return Err((span, SECOND_ERROR).into());
         }
         let reported_at = if self.depth == 0 { span } else { self.outermost_span };
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         if !self.host.missing_summoned(lent, pt, (reported_at, span), ctx) {
             return Err((span.focus(), NOT_FOUND).into());
         }
-        self.reported = true;
         self.count_speculative_error();
         self.note_error_source(span);
-        let name = TName { name: self.names.intern(nme::ERROR), is_type: false };
-        let tpe = self.u.intern_type(Type::Error);
-        Ok(self.tpd.node(T::Ident { name }, span, Some(tpe), None))
+        Ok(self.error_tree(span))
     }
 
     /// The context of a search of `pt` at `at` in the outermost call, with the scopes of the

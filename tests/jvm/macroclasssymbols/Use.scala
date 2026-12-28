@@ -6,6 +6,9 @@ class S(val i: Int):
 trait Self { self: B => def in() = println("self " + T.m[this.type]) }
 class P[A](val x: A) { type In = A; val y = 1; def head: A = x }
 
+trait Evidence[T]
+class Bounded[T: Evidence](val a: T)
+
 trait Keyed { type K; type E <: Int }
 trait Keys extends Keyed { type K = Int; type Z }
 type Refined = Keyed { def zz: Int }
@@ -101,3 +104,4 @@ object Use:
     println("java prefix " + T.prefix[java.lang.Integer])
     println("nested prefix " + T.prefix[scala.collection.mutable.StringBuilder])
     println("cases " + T.cases[[X] =>> X match { case Int => String; case List[t] => t }])
+    println("applied methods " + T.appliedMethods[Bounded[Int]])

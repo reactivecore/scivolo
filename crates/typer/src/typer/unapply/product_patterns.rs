@@ -5,6 +5,7 @@
 
 use super::super::extractor_members::{SEQ, get_match, product_selectors};
 use super::super::named_tuple_patterns::adapt_pattern_args;
+use super::super::pattern_state::TestedValue;
 use super::super::refusal::Refusal;
 use super::super::unapply_args::UnapplyArgs;
 use super::super::{Pt, Typer};
@@ -27,13 +28,14 @@ const NO_PRODUCT: Refusal = Refusal::gap("named patterns of an extractor without
 const NO_CASE_CLASS: Refusal = Refusal::gap("named pattern of a type that is no case class");
 
 impl UnapplyPattern {
-    /// Types the argument patterns of an `unapply` with result type `result` against the types it
-    /// gives them; named patterns `C(x = p)` first placed at the elements they name, the others
-    /// wildcards. Refuses names of no element and a number of patterns the result has no types
-    /// for.
+    /// Types the argument patterns of extractor `fun`, an `unapply` with result type `result`
+    /// called on a value of type `value`, against the types it gives them; named patterns
+    /// `C(x = p)` first placed at the elements they name, the others wildcards. Refuses names of
+    /// no element and a number of patterns the result has no types for.
     pub fn typed_product_patterns(
         &mut self,
         t: &mut Typer<'_>,
+        (fun, value): (TNodeId, TypeId),
         result: TypeId,
     ) -> Result<Vec<TNodeId>, Refusal> {
         let mut values = None;
@@ -54,9 +56,14 @@ impl UnapplyPattern {
         if arg_types.len() < self.args.len() {
             self.args = vec![auto_tupled_patterns(t, &self.args)];
         }
-        Ok((self.args.iter().zip(arg_types))
-            .map(|(&a, tpe)| typed_pattern_arg(t, a, tpe, self.ctx))
-            .collect())
+        let components = t.component_types(fun, value, self.args.len()).unwrap_or_default();
+        let mut patterns = Vec::new();
+        for (i, (&a, tpe)) in self.args.iter().zip(arg_types).enumerate() {
+            t.set_component(a, components.get(i).copied().map(TestedValue::Of));
+            patterns.push(typed_pattern_arg(t, a, tpe, self.ctx));
+        }
+        t.pattern.component = None;
+        Ok(patterns)
     }
 }
 

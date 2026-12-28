@@ -1,0 +1,17 @@
+8
+plain
+fallback fallback
+low
+103 104
+default given
+fallback
+true
+1 2
+false
+false
+false
+false
+true
+false
+List(Scala 2 macro cannot be used in Dotty. See https://docs.scala-lang.org/scala3/reference/dropped-features/macros.html
+To turn this error into a warning, pass -Xignore-scala2-macros to the compiler)

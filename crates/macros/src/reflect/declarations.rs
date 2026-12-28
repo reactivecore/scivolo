@@ -35,6 +35,11 @@ impl Host {
         };
         let mut decls = class.map(|c| self.in_run_order(c)).unwrap_or_default();
         if let Some(c) = class {
+            self.known(c)?;
+            if let Some(proxied) = self.proxied_class(c) {
+                let constructors = self.u.decls_named(proxied, nme::CONSTRUCTOR);
+                self.known_all(&constructors)?;
+            }
             decls.extend(self.constructor_companions(c));
             decls.extend(self.proxy_applies(c));
         }
@@ -115,16 +120,27 @@ impl Host {
 
     /// Determines whether `s` is a constructor proxy object, its class or an `apply` of it.
     pub fn is_constructor_proxy(&mut self, s: SymbolId) -> bool {
+        self.proxied(s).is_some()
+    }
+
+    /// Finds the class that constructor proxy object or object class `s` stands for, or the
+    /// constructor that its `apply` method `s` does.
+    pub fn proxied(&mut self, s: SymbolId) -> Option<SymbolId> {
         let class = match self.u.symbol(s).kind {
             Kind::Class => Some(s),
             Kind::Val => self.u.module_class(s),
             _ => self.u.symbol(s).owner,
-        };
-        class.is_some_and(|c| self.proxied_class(c).is_some())
+        }?;
+        let proxied = self.proxied_class(class)?;
+        if self.u.symbol(s).kind != Kind::Def {
+            return Some(proxied);
+        }
+        let apply = self.proxy_applies(class).iter().position(|&a| a == s)?;
+        self.u.decls_named(proxied, nme::CONSTRUCTOR).get(apply).copied()
     }
 
     /// Finds the class whose constructor proxy object has class `c`.
-    fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
+    pub fn proxied_class(&mut self, c: SymbolId) -> Option<SymbolId> {
         let sym = self.u.symbol(c);
         if !self.u.is_module_class(c) || !sym.flags.has(SYNTHETIC) {
             return None;
