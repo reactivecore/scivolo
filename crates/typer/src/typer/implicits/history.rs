@@ -7,7 +7,7 @@ use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::candidates::Candidate;
 use super::dictionary::Dictionary;
-use super::failed_inlines::{FailedInlines, unless_failed};
+use super::failed_inlines::FailedInlines;
 use super::measures::Measure;
 use super::memos::cannot_fit_memoized;
 use super::misfits::{DIVERGING, NOT_IMPLICIT, OTHER_TYPE};
@@ -139,7 +139,7 @@ impl ImplicitSearch {
         t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure });
         let tried = self.try_implicit(t, c, shallow);
         t.history.open.pop();
-        let tree = tried.and_then(|tree| unless_failed(t, tree))?;
+        let tree = tried?;
         if shallow {
             return Ok(tree);
         }

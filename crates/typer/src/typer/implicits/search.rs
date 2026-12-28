@@ -163,14 +163,14 @@ impl ImplicitSearch {
             let ordered = in_eligible_order(t, &group);
             return self.first_fitting(t, &ordered);
         }
-        let group = match group[..] {
+        let mut group = match group[..] {
             [_] => group,
             _ => fitting(t, &group, |t, c| self.tried(t, c, true))?,
         };
         match self.best_first(t, &group)? {
             BestFirst::Found(tree) => return Ok(Some(tree)),
-            BestFirst::Failed if group.len() == 1 => return Ok(None),
-            _ => {}
+            BestFirst::Failed(best) => group.retain(|&c| c != best),
+            BestFirst::Skipped => {}
         }
         let ranked = self.ranked(t, &group)?;
         let Some(winner) = ranked.winner else { return Ok(None) };

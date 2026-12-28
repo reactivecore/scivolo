@@ -71,7 +71,7 @@ impl Inlining<'_> {
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
                 match self.summon_open(tpe, at)? {
-                    Some(found) => self.outside_expansion(|i| i.transform(found, owner))?,
+                    Some(found) => self.placed_argument(found, owner)?,
                     None => self.missing_summoned(tpe, at, span)?,
                 }
             }

@@ -6,6 +6,7 @@
 //! `Inlines.inlineCall`).
 
 mod access;
+mod around_search;
 mod array_spreads;
 mod avoid;
 mod beta;
@@ -98,6 +99,7 @@ mod underlying;
 mod unsupported;
 mod unused;
 
+pub use around_search::AroundSearch;
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
 pub use code_errors::{CHECKED_SOURCE, CheckedCall, CodeError, ErrorKind, code_errors};
 pub use enclosing_calls::EscapedExpansion;
