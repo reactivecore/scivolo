@@ -91,3 +91,5 @@
 3/c674	accepted	#1457
 3/c684	refused	#1542
 3/c688	refused	unfiled: type quote of a parameter whose only given `Type` is the one being defined
+113/c115	wrong	unfiled: dependent argument with an open type variable: dotty keeps the argument a type variable in the goal, so its member is abstract
+113/c448	wrong	unfiled: dependent argument with an open type variable: dotty keeps the argument a type variable in the goal, so its member is abstract
