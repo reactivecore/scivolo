@@ -13,8 +13,8 @@ testRefinedJVM	ok	0	0	0
 testScalaCheckJVM	ok	0	0	0	
 testJunitRunner	ok	0	0	0	
 coreTestsJVM	tests refused	0	0	0	
-streamsTestsJVM	tests refused	0	0	0	
-managedTestsJVM	tests refused	0	0	0	
+streamsTestsJVM	ok	1138	0	2	
+managedTestsJVM	ok	209	0	15	
 macrosTestsJVM	ok	2	0	0	
 testTestsJVM	tests refused	0	0	0	
 testMagnoliaTestsJVM	tests refused	0	0	0	
