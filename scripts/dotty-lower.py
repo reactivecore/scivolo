@@ -18,7 +18,7 @@ import sys
 
 import dotty_sources
 from dotty_sources import TIMEOUT, earlier, run_test, split, unique_tests, using_options
-from harness import RELEASE, ROOT, each, first_line, load, outcome_table, run, top_reasons, update
+from harness import RELEASE, ROOT, each, load, outcome_table, refusal_line, run, top_reasons, update
 from versions import NATIVE, SCALA
 
 WORK = ROOT / "tmp/dotty" / f"{SCALA}-{NATIVE}"
@@ -66,7 +66,7 @@ def refusal(err):
     """The outcome and detail of a lowering that printed `err`."""
     if m := re.search(r"Failed to evaluate macro\..*?unsupported: no method (\S+)", err):
         return "macro refused", m[1].removeprefix("scala.quoted.runtime.impl.")
-    message = first_line(err)
+    message = refusal_line(err)
     if m := re.match(r"(?:.*?: )?the (typer|lowering) does not support (.*?)( at (\S+:)?\d+:\d+)?$", message):
         return f"{m[1]} refused", m[2]
     return "parser refused" if "syntax error" in message else "frontend crashed", message
