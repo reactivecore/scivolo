@@ -16,13 +16,13 @@ use tasty::{ANY, NOTHING, SymbolId, TypeId};
 impl Resolution {
     /// Narrows `alts`, each with the type it is a member of, to those that apply to the shapes of
     /// the arguments of `proto` if one is a function without parameter types, as `x => x` has the
-    /// shape `Any => Nothing`, else keeps them all (dotty's `narrowByShapes`).
+    /// shape `Any => Nothing`, by `arg_match`, else keeps them all (dotty's `narrowByShapes`).
     pub fn narrow_by_shapes(
         self,
         t: &mut Typer,
         alts: &[Member],
         proto: usize,
-        views: bool,
+        (views, arg_match): (bool, ArgMatch),
     ) -> Result<Vec<Member>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         if !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
@@ -41,8 +41,7 @@ impl Resolution {
 
         let mut narrowed = Vec::new();
         for &(alt, prefix) in alts {
-            let fits =
-                applicable_to_proto(t, alt, prefix, (proto, &shapes), views, ArgMatch::CompatibleCap, ctx);
+            let fits = applicable_to_proto(t, alt, prefix, (proto, &shapes), views, arg_match, ctx);
             if fits.ok_or(UNDECIDED)? {
                 narrowed.push((alt, prefix));
             }
@@ -53,14 +52,16 @@ impl Resolution {
     /// Checks whether the shapes of the arguments of `proto` exclude all methods `alts`, as
     /// `_ + 1` excludes `def w[T](x: String)`, leaving only the `apply` members of parameterless
     /// alternatives' results (dotty's `narrowByShapes` over the alternatives `applyMembers`
-    /// expands), leading implicit clauses not compared (`applied_members`).
+    /// expands), leading implicit clauses not compared (`applied_members`). `x => x` does not
+    /// exclude a member that takes a `PartialFunction`.
     pub fn shapes_exclude(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Result<bool, Refusal> {
         let args = t.protos[proto].args.clone();
         if alts.is_empty() || !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(false);
         }
         let members = self.applied_members(t, alts, proto);
-        Ok(!members.is_empty() && self.narrow_by_shapes(t, &members, proto, false)?.is_empty())
+        let callable = (false, ArgMatch::Callable);
+        Ok(!members.is_empty() && self.narrow_by_shapes(t, &members, proto, callable)?.is_empty())
     }
 
     /// Checks whether function argument `arg` at position `i` takes its parameters as one tuple:

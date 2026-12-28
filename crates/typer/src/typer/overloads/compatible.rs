@@ -97,15 +97,24 @@ fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bo
     }
 }
 
-/// Checks whether an argument of function type `arg` fits single abstract method type `param`:
-/// `arg` conforms to the function type of the method (dotty's `SAMargOK`); `None` if `arg` is no
-/// function type or `param` no such type, or a `PartialFunction` unless `views`.
+/// Checks `sam_takes`; `None` too if `param` is a `PartialFunction` unless `views` (dotty's
+/// `argOK`, whose `SAMargOK` takes a `PartialFunction` only with `ImplicitsEnabled`).
 fn sam_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId, views: bool) -> Result<Option<bool>, Refusal> {
+    if !views && t.is_partial_function(param) {
+        return Ok(None);
+    }
+    sam_takes(t, arg, param)
+}
+
+/// Checks whether an argument of function type `arg` fits single abstract method type `param`,
+/// also a `PartialFunction`: `arg` conforms to the function type of the method (dotty's
+/// `SAMargOK`); `None` if `arg` is no function type or `param` no such type.
+pub fn sam_takes(t: &mut Typer, arg: TypeId, param: TypeId) -> Result<Option<bool>, Refusal> {
     let arg = t.u.widen(arg);
     let Some(n) = (0..=MAX_IMPLEMENTED_ARITY).find(|&n| t.function_parts(arg, n).is_some()) else {
         return Ok(None);
     };
-    if t.function_parts(param, n).is_some() || !views && t.is_partial_function(param) {
+    if t.function_parts(param, n).is_some() {
         return Ok(None);
     }
     let Some(sam) = t.sam_shape(param, n)? else { return Ok(None) };

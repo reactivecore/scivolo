@@ -365,6 +365,8 @@ jvm/paramsetters	same
 jvm/paramsintraitargs	same		
 jvm/parentrefinements	same		
 jvm/partialapply	same		
+jvm/partialhandlers	same		
+jvm/partialmembers	same		
 jvm/partialouters	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib

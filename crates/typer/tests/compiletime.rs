@@ -52,12 +52,6 @@ const CASES: &[(&str, &str)] = &[
         "cyclic reference",
     ),
     (
-        "class Setter[A, B]; class Getter[A, B]; \
-         object O { def later[C](o: Setter[Int, C], c: C): Int = 1; val getter = new Getter[Int, Int]; \
-         def g = testing.typeCheckErrors(\"later(getter, 1)\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "import scala.util.boundary; import boundary.Label; object either { \
          inline def apply[E, A](inline body: Label[Either[E, A]] ?=> A): Either[E, A] = boundary(Right(body)); \
          extension [E, A](inline t: Either[E, A]) transparent inline def ok(): A = \
@@ -1198,7 +1192,7 @@ fn type_checks_with_a_suggested_import() {
              def b = {{ {imports}scala.compiletime.testing.typeCheckErrors(\"{code}\").map(_.message) }} }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
-        let answered = message == UNLISTED || actual.contains("#Boolean:\"false\"");
+        let answered = actual.contains("#Boolean:\"false\"");
         if !answered || !actual.contains(message) {
             failures.push(format!("{first} {code}: {actual}"));
         }
@@ -1267,6 +1261,9 @@ const RETYPED_ARGS: &[(&str, bool)] = &[
     ("O.q2(if true then x.foo else 1)", true),
     ("O.q2(q())", false),
     ("O.q2({ lazy val y = O.q2(\\\"s\\\"); y })", true),
+    ("List(1).foldLeft(x.foo)((a, y) => y.foo)", true),
+    ("List(1).map(y => y.foo)", true),
+    ("List(1).map((y: Int) => y.foo)", true),
 ];
 
 #[test]
@@ -1355,7 +1352,9 @@ fn type_check_errors_beside_a_conversion_to_a_refinement() {
         return;
     }
     let mut failures = Vec::new();
-    for (member, expected) in [("d", "value d is not a member of pb.Wrap\""), ("name", UNLISTED)] {
+    for (member, expected) in
+        [("d", "value d is not a member of pb.Wrap\""), ("name", "value name is not a member of pb.Wrap")]
+    {
         let mut u = Universe::open(&jars).expect("the library");
         dump(&mut u, &SourceFile::new("pa.scala", TO_REFINEMENT), &[], false, false);
         let text = format!(
@@ -1414,7 +1413,7 @@ fn type_check_errors_with_a_suggestion_in_another_package() {
     let cases = [
         ("p", "No given instance of type fa.Far[Int] was found for parameter fa of method p in object O"),
         ("val b: Far[String] = \\\"s\\\"", "Required: fa.Far[String]"),
-        ("1.twice", UNLISTED),
+        ("1.twice", "value twice is not a member of Int"),
     ];
     for (code, expected) in cases {
         let mut u = Universe::open(&jars).expect("the library");
@@ -1552,21 +1551,20 @@ fn type_check_errors_show_wildcard_arguments() {
     assert!(missing.is_empty(), "without {missing:?}: {actual}");
 }
 
-/// Selections of a member no conversion or extension method gives, with whether the message is
-/// listed: not where dotty may suggest an import, whose first parameter may take the qualifier
-/// (#1420).
-const MISSING_MEMBERS: &[(&str, bool)] = &[
-    ("1 ++ 1", true),
-    ("1.map(x => x)", true),
-    ("Box(1) ++ 1", true),
-    ("Box(1).other", true),
-    ("Box(1).sized", false),
-    ("Box(1).anything", false),
-    ("Box(1).bounded", false),
-    ("1.bounded", true),
-    ("Box(1).conv", false),
-    ("1.onOpaque", true),
-    ("1.onLower", false),
+/// Selections of a member no conversion or extension method gives, some of which dotty suggests an
+/// import for (#1420): their errors are listed.
+const MISSING_MEMBERS: &[&str] = &[
+    "1 ++ 1",
+    "1.map(x => x)",
+    "Box(1) ++ 1",
+    "Box(1).other",
+    "Box(1).sized",
+    "Box(1).anything",
+    "Box(1).bounded",
+    "1.bounded",
+    "Box(1).conv",
+    "1.onOpaque",
+    "1.onLower",
 ];
 
 #[test]
@@ -1577,7 +1575,7 @@ fn type_check_errors_of_missing_members() {
         return;
     }
     let mut failures = Vec::new();
-    for &(code, listed) in MISSING_MEMBERS {
+    for &code in MISSING_MEMBERS {
         let mut u = Universe::open(&jars).expect("the library");
         let text = format!(
             "package lib\nclass Box(val a: Int)\nclass R {{ def conv: Int = 1 }}\nobject Ext {{ \
@@ -1588,7 +1586,7 @@ fn type_check_errors_of_missing_members() {
              object O {{ def a = scala.compiletime.testing.typeCheckErrors(\"{code}\") }}\n"
         );
         let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
-        if actual.contains("is not a member of") != listed || actual.contains(UNLISTED) == listed {
+        if !actual.contains("is not a member of") || actual.contains(UNLISTED) {
             failures.push(format!("{code}: {actual}"));
         }
     }

@@ -4,6 +4,8 @@ Bugs of dotty, Scala Native and Scala.js, the evidence for case 3 of CLAUDE.md (
 dotty). An id is stable: an entry keeps it when it is fixed, a new one takes the next free number.
 41–44 are unused; 51b is the second entry 51. Status as the entries say. Each entry says, as run,
 whether scivolo has the bug (**scivolo**) and whether the upstream side reproduces (**Checked**).
+An entry that does not follow the id before it starts after a line `<!-- -->`: Markdown would
+number it on.
 
 | Id | Project | Status | scivolo |
 |---|---|---|---|
@@ -32,7 +34,9 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 38–40 | dotty | not reported | no |
 | 45, 46 | dotty, Scala.js | not reported | no |
 | 47 | dotty | not reported | no |
-| 48–50 | dotty | not reported | no |
+| 48 | dotty | not reported | no |
+| 49 | dotty | fixed in 3.10.1 | no |
+| 50 | dotty | not reported | no |
 | 51 | Scala Native | not reported | partly (#1093) |
 | 51b | dotty | not reported | no |
 | 52 | Scala.js (linker) | not reported | yes (#1090) |
@@ -1237,6 +1241,7 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces.
     - **scivolo**: no — the VM and the JVM find the view, apply `B.p` and print `B.p 1 s` twice
       (case 3; `tests/jvm/viewargretyped`).
+<!-- -->
 45. **A JUnit test class nested in a class fails `-scalajs` with an internal error** (dotty
     3.9.0).
     - `JUnitBootstrappers.genNewInstance` calls `New(testClass.typeRef, Nil)`, but after
@@ -1259,7 +1264,7 @@ the release binaries, run from the repository root:
     - **Observed**: `wrong number of arguments at repeatableAnnotations for ($outer: Holder):
       Holder.this.InnerTests: (InnerTests#<init> : ($outer: Holder): Holder.this.InnerTests),
       expected: 1, found: 0`.
-    - **Checked**: 2026-12-18, reproduces.
+    - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — `just js-build tests/js/refused/junitnested.scala` refuses the class: `the
       lowering does not support a JUnit test class nested in a class or trait` at 6:8.
 
@@ -1290,7 +1295,7 @@ the release binaries, run from the repository root:
     - **Expected**: `5`.
     - **Observed**: `java.lang.AssertionError: assertion failed: expected exactly one capture` at
       `JSExportsGen.genCallDefaultGetter(JSExportsGen.scala:743)`.
-    - **Checked**: 2026-12-18, reproduces.
+    - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — `scivolo-js` refuses it (`tests/js/refused/jsclasslocalinnerdefaults.scala`):
       `the Scala.js backend does not support a default argument of a nested class's constructor on
       Scala.js`.
@@ -1328,7 +1333,7 @@ the release binaries, run from the repository root:
     - **Expected**: a type error: `y.self.self` is no `t`.
     - **Observed**: compiles; `java.lang.ClassCastException: class J cannot be cast to class I3`
       at `I3.less`.
-    - **Checked**: 2026-12-18, reproduces.
+    - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — it bounds each pattern-bound type by its own arguments, `t <: Ord[t]`,
       and refuses the program with `[E007] Found: u Required: t` at `y.self.self` (JVM and VM;
       #1085).
@@ -1354,7 +1359,7 @@ the release binaries, run from the repository root:
     - **Expected**: `forced`, `forced`, `(1,7,7)`.
     - **Observed**: `java.lang.AssertionError: assertion failed: bad cast: b.asInstanceOf[=> Int]`
       at `ExpandSAMs.transformBlock(ExpandSAMs.scala:96)`.
-    - **Checked**: 2026-12-18, reproduces, also with `--js`.
+    - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1, also with `--js`.
     - **scivolo**: no — ours casts only arguments of another parameter type; the JVM, the VM and
       Scala.js print `forced`, `forced`, `(1,7,7)`.
 
@@ -1384,10 +1389,10 @@ the release binaries, run from the repository root:
     - **Expected**: `1`.
     - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
       `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
-    - **Checked**: 2026-12-18, reproduces.
+    - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.0; 3.10.1 prints `1`.
     - **scivolo**: no — `scivolo-jvm` refuses it (`the JVM backend does not support Ident on the
       JVM` at 9:4), the VM too (`the lowering does not support a selection of a value that is not
-      a field` at 9:7).
+      a field` at 9:7; #1496).
 
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
@@ -1405,7 +1410,7 @@ the release binaries, run from the repository root:
     - **Expected**: a type error: the bounds of `F` conflict (`String` does not conform to `Int`).
     - **Observed**: compiles; `java.lang.ClassCastException: class java.lang.String cannot be cast
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
-    - **Checked**: 2026-12-18, reproduces.
+    - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — the JVM and the VM refuse it: `the typer does not support refinement with
       conflicting bounds` at 3:18.
 51. **`Class.getInterfaces` lists every trait of the linearization** (nativelib `Class.scala`,
@@ -1435,6 +1440,7 @@ the release binaries, run from the repository root:
     - **scivolo**: partly — the VM and an executable fill the table as Scala Native's code
       generator does and print the same, #1093; `scivolo-jvm`'s program prints the JDK's lists.
 
+<!-- -->
 51. **(51b) Aliases cyclic through type arguments crash the compiler** (dotty 3.9.0,
     `VarianceChecker.Validator.apply`, which follows `TypeAlias` without a cycle guard).
     - `checkNonCyclic` lets `D.T = Option[A.T]` through as an F-bounded cycle, because it is
@@ -1913,6 +1919,7 @@ the release binaries, run from the repository root:
       `tests/jvm/inlinearggivens`): the JVM and the VM print `global`, `global`, `global`, `site`,
       `site`, and `global` for the second program.
 
+<!-- -->
 68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
     3.9.0 `QuotesImpl`, `Select.unique`).
     - `Select.unique(Ref(pkg), "topLevel")` finds the method in the package object and selects it
@@ -1946,6 +1953,7 @@ the release binaries, run from the repository root:
       `package_references_are_dotty_s` in `crates/jvm/tests/hello.rs`): `scivolo-jvm -d o M.scala
       U.scala`'s program prints `3`. The VM: not run, it takes one source file.
 
+<!-- -->
 67. **A block type that applies an alias to a local value's type member is unsound** (dotty 3.9.0
     `ApproximatingTypeMap.derivedAppliedType`, `TypeApplications.appliedTo`).
     - `Lam[x.H]` with `x` going out of scope becomes `Lam[?]`, which reduces to `Cell[List[?]]`,
@@ -1977,6 +1985,7 @@ the release binaries, run from the repository root:
       `Cell[List[T]]`, as dotty does without the alias; the JVM and the VM report `Found: ("s" :
       String)`, `Required: Nothing` at 9:15.
 
+<!-- -->
 69. **An override outside an object sees through the object's opaque type** (dotty 3.9.0
     `RefChecks.checkOverride`).
     - An opaque type is equal to its right-hand side only in the object that defines it. A member
@@ -3081,6 +3090,7 @@ the release binaries, run from the repository root:
      - **Observed**: `(202,2)`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — the new classes take the place of the old ones in the second run (case 3, #1151).
+<!-- -->
 107. **An argument for an inline parameter of an opaque type is refused**: the inlined body sees the argument as
      `Board` where the parameter was the `Long` of the opaque type's scope.
      - **Reproduce**: `scala-cli run -S 3.9.0 bug.scala`.
@@ -3105,6 +3115,7 @@ the release binaries, run from the repository root:
      - **Observed**: `[E007] Found: (O.Board.light : O.Board) Required: Long`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: no — prints `1` (case 3).
+<!-- -->
 113. **A `@static` field read before its object is initialized is 0** (Scala Native 0.5.13): all static
      initializers run before `main`, one after the other, not at the first use; one that throws
      ends a program that does not use its object.
@@ -3129,6 +3140,7 @@ the release binaries, run from the repository root:
      - **Observed**: `1`.
      - **Checked**: 2026-12-20, reproduces.
      - **scivolo**: yes — the VM and executables print `1` (#1217), `scivolo-jvm` prints `42`.
+<!-- -->
 119. **An inline accessor of a method whose type parameter is bounded by a type parameter of the
      receiver's class is refused**: `MakeInlineablePassing.abstractQualType` makes one `PolyType`
      of the inline method's types and the method's type parameters, and the typed forwarding call
@@ -3269,6 +3281,7 @@ the release binaries, run from the repository root:
        super accessor among its bases is no functional interface, its lambdas become anonymous
        classes (case 3, #1271).
 
+<!-- -->
 135. **A lambda for a local trait whose local parent has a super call crashes dotty in
      erasure**: `Erasure.adaptClosure` expects one method in `possibleSamMethods` of the lambda's
      type and finds two, the parent's outer accessor and the trait's abstract method.
@@ -3297,6 +3310,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-22, reproduces on the JVM and with `--native --native-version 0.5.13`.
      - **scivolo**: no — prints `8` on the VM, on the JVM and as an executable (case 3, #1271).
 
+<!-- -->
 137. **A private member accessible at a selection from an intersection is joined with the other
      side's public member of another type**: inside `A`, `ab.m` of `ab: B & A` with
      `private def m: String` in `A` and `def m: Int` in `B` gets the joint member `m: String & Int`
@@ -3333,6 +3347,7 @@ the release binaries, run from the repository root:
      - **scivolo**: no — refused on the VM and the JVM (`intersection member of an intersected
        type`), !1983.
 
+<!-- -->
 146. **`@unroll` on a parameter of a private method fails after the typer**: dotty's typer and
      `PostTyper.isValidUnrolledMethod` accept it (a private method is effectively final), then
      `UnrollDefinitions` makes a forwarder that calls the private default getter, which a later
@@ -3358,6 +3373,7 @@ the release binaries, run from the repository root:
      - **scivolo**: no — prints `3` on the VM and the JVM; a private method of a class that is
        not final is refused (`@unroll on a parameter of a private or inline method`), #765.
 
+<!-- -->
 150. **A quoted local class whose members mention a spliced type keeps them unspliced**: 3.9's
      `PickledQuotes.spliceTypes` maps a class only in its parents (`ReplaceSplicedTyped`), so a
      local class whose block mentions the spliced type `V` only in its members is not copied: its
@@ -3391,6 +3407,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-23, reproduces with 3.9.0; 3.10.1 prints `List(2, 2)`.
      - **scivolo**: no — prints `List(2, 2)` on the VM and the JVM, as 3.10.1 (case 3, #1076).
 
+<!-- -->
 152. **A type variable of a pattern bound by both halves of an intersection of a contravariant
      class is `Any`, which makes the selected case ill-typed**: matching `Sink[Int] & Sink[String]`
      (`trait Sink[-A]`) against `Sink[a]` in an inline match, each half gives `a` an upper bound,
@@ -3431,6 +3448,7 @@ the release binaries, run from the repository root:
        (`scivolo-jvm`, then `java`) print `int 2` (case 3, `tests/jvm/contrabinders`, #1209). An
        inline match on `name[a]` gives `Int | String` where dotty gives `Any`.
 
+<!-- -->
 154. **Two classes of one binary name make dotty loop in MoveStatics**: after `Flatten`, a member
      class `X` of `P` and a top-level `class P$X` are two classes named `P$X` in one package;
      `MoveStatics.transformStats` groups them as a class and its companion, and `move`, finding
@@ -3481,6 +3499,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-23, reproduces on the JVM.
      - **scivolo**: no — no E030 at 4:9, the warning at 2:32 as dotty, `false boxed` (#867).
 
+<!-- -->
 169. **An inlined local class lacks the super accessor its nested class calls**: `C.super.f` in a
      class nested in `C` calls `C.super$f`, which `SuperAccessors` declares in `C` before the
      inlining; in the copy of `C` an expansion makes, the accessor gets no body. The same with
@@ -3512,6 +3531,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `Base` on the VM and the JVM (case 3, #1352).
 
+<!-- -->
 171. **`Symbol.spliceOwner.pos` has an offset of the macro's file in the calling file**: `Splicer`
      makes the splice's owner with `coord = tree.span`, the span of the splice in the file of the
      inline method, but `Symbol.source` finds the file of the owner, the calling file.
@@ -3544,6 +3564,7 @@ the release binaries, run from the repository root:
      - **scivolo**: no — `UseSplicePos.scala: offset 50 of 108`, the name of `main`, which owns
        the splice (case 3, #1336). A warning there is reported at the call, as dotty's.
 
+<!-- -->
 173. **An export of a Scala 2 macro crashes the compiler**: PostTyper throws a
      `ClassCastException` on the forwarder.
      - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ExportNat.scala`.
@@ -3587,6 +3608,7 @@ the release binaries, run from the repository root:
      - **scivolo**: no — prints `a`; test `scala2_class_files_are_read`,
        `tests/jvm/scala2/intersections` (#1314).
 
+<!-- -->
 181. **Overloads on classes of a quote are undefined at the macro's call**: a pickled call names
      the method by its signature, in which a class of the quote has the name of the place of the
      quote (`M$._$Item`); at the macro's call the class is `Use$._$Item`, so no signature
@@ -3691,6 +3713,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no: prints `a,b` on the VM and the JVM.
 
+<!-- -->
 187. **The cases of a refined sealed type are called unreachable, and are taken**: a child of the
      sealed trait without the refined member does not fit the refinement (`refineUsingParent`), so
      the type decomposes into no parts, though a subclass of the child has the member.
@@ -3739,6 +3762,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
 
+<!-- -->
 193. **A macro cannot select a member of an argument whose opaque type is named by its path**: inside
      the object, `Ids.Id` conforms to `Int` only through `liftToThis`, so the pattern `'{ $y: Int }`
      matches, but the expansion selects `+` from the argument itself, whose type `Ids.Id` has no
@@ -3794,6 +3818,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
 
+<!-- -->
 200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
      `ElimRepeated.adaptToArray`).
      - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
@@ -3834,6 +3859,7 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
 
+<!-- -->
 204. **A search for a type member of a call without type arguments overflows the stack, and the
      candidate is dropped without an error**: the type variable of `of` ends up in its own bound, as
      a member of the value the call stands for; `isFullyDefined` instantiates it without end.
