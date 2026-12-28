@@ -29,7 +29,7 @@ vm.workspace = true
 zip.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-nix = { version = "0.31", default-features = false }
+nix = { version = "0.31", default-features = false, features = ["fs"] }
 
 [dev-dependencies]
 testprograms.workspace = true
