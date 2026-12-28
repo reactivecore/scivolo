@@ -21,7 +21,8 @@ impl Typer<'_> {
     /// `q.map { (a, b) => a }` for `def map[P](f: Path[T] => P)` beside an extension `map` of a
     /// two-parameter function in the companion of `q`'s class: as a call of an extension method
     /// in scope that takes `qual`, else through an implicit value's or companion's extension
-    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, no
+    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, a
+    /// call not tried again (`is_call_retried`), no
     /// function literal argument with parameters of unknown types (a case lambda takes the
     /// arity of the expected function, dotty's `makeCaseLambda`), shapes that leave a member, a
     /// lone member that untuples the argument, an argument with an error inside when its
@@ -40,6 +41,7 @@ impl Typer<'_> {
         };
         if name == nme::CONSTRUCTOR
             || self.protos[proto].typed.is_some()
+            || !self.is_call_retried((prefix, syms), proto)
             || !self.protos[proto].args.iter().any(|&a| function_literal(self, a))
         {
             return None;

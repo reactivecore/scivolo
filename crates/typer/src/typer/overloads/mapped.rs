@@ -8,7 +8,7 @@
 
 use super::poly::poly_arg_types;
 use super::skipped_clause::{Skipped, flattened_poly};
-use super::{Resolution, Unchosen};
+use super::{Member, Resolution, Unchosen};
 use crate::typer::{Pt, Typer};
 use tasty::{Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
 
@@ -59,6 +59,14 @@ impl Resolution {
     /// leading implicit clauses stripped, as `f(1)` among `def f(x: Int)(using Ord[Int])` and
     /// `def f(x: String)`; an `apply` without a symbol, of a polymorphic function, left out.
     pub fn resolve_without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, Unchosen> {
+        let mapped = self.without_implicits(t, alts);
+        let nested = Resolution { prefix: None, tupling: false, ..self };
+        choose_mapped(&mapped, |copies| nested.choose(t, copies))
+    }
+
+    /// Copies methods `alts` without their leading implicit clauses, an `apply` without a symbol
+    /// left out.
+    fn without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Vec<Mapped> {
         let mut mapped = Vec::new();
         for &alt in alts {
             if t.u.symbol(alt).owner.is_none() {
@@ -70,8 +78,18 @@ impl Resolution {
             let (info, clauses) = strip_implicit_clauses(t.u, info, original);
             mapped.push((mapped_alternative(t, alt, info, clauses), alt));
         }
-        let nested = Resolution { prefix: None, tupling: false, ..self };
-        choose_mapped(&mapped, |copies| nested.choose(t, copies))
+        mapped
+    }
+
+    /// Pairs the alternatives a call to the arguments of `proto` is resolved among with their
+    /// prefix: `alts`, or their copies without leading implicit clauses if one starts with a `using`
+    /// clause the call does not pass.
+    pub fn applied_members(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Vec<Member> {
+        let using = |t: &mut Typer| alts.iter().any(|&s| leading_implicit(t.u, s) == Some(true));
+        if t.protos[proto].using || !using(t) {
+            return self.members(alts);
+        }
+        self.without_implicits(t, alts).into_iter().map(|(copy, _)| (copy, None)).collect()
     }
 }
 
