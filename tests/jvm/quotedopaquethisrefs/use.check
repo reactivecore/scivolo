@@ -1,0 +1,8 @@
+Ids.Id - false other; scala.Int scala.AnyVal true Int; true
+Ids.Id - false other; scala.Int scala.AnyVal true Int; true
+Ids.Nested.Text - false other; java.lang.String - false String; true
+Use$package.Top - false other; scala.Int scala.AnyVal true Int; true
+int true false
+int true false
+List(scala.Int scala.AnyVal true Int; scala.Int scala.AnyVal true Int; true, Ids.Id - true Int; scala.Int scala.AnyVal true Int; true, Ids.Id - true Int; scala.Int scala.AnyVal true Int; true, int true false)
+List(java.lang.String - false String; java.lang.String - false String; true, Ids.Nested.Text - false String; java.lang.String - false String; true, Ids.Id - true Int; scala.Int scala.AnyVal true Int; true)

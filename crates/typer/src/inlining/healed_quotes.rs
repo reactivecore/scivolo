@@ -17,6 +17,15 @@ use tasty::{Type, TypeId, Universe};
 /// last.
 type Evidence = Vec<(TypeId, TypeId)>;
 
+/// The parts of a quote or quote pattern its tags are found from.
+struct QuoteParts {
+    /// The tree the tags are recorded on.
+    key: TNodeId,
+    body: TNodeId,
+    /// The definitions of a pattern's type variables.
+    bindings: Vec<TNodeId>,
+}
+
 impl Inlining<'_> {
     /// Heals the quotes at level 0 of `expansion`, the expansion of an outermost inline call after
     /// the typer, as dotty's `Staging` does after the inlining (`HealType.tryHeal`): each abstract
@@ -79,10 +88,12 @@ impl Inlining<'_> {
         }
     }
 
-    /// Heals `t` as `heal_quotes` does if it is a quote `'{ e }(quotes)` or `Type.of[T](quotes)`.
+    /// Heals `t` as `heal_quotes` does if it is a quote `'{ e }(quotes)` or `Type.of[T](quotes)`,
+    /// or a quote pattern.
     fn heal_quote(&mut self, t: TNodeId, evidence: &Evidence, quotes: &Quotes) {
-        let Some((key, body)) = self.quote_parts(t, quotes) else { return };
-        let used = level_zero_types(self.u, self.tpd, quotes.splice, vec![body]);
+        let Some(QuoteParts { key, body, bindings }) = self.quote_parts(t, quotes) else { return };
+        let roots = [&[body][..], &bindings].concat();
+        let used = level_zero_types(self.u, self.tpd, quotes.splice, roots);
         let mut tags = self.tpd.quote_tags(key).to_vec();
         tags.retain(|&(t, _)| !used.iter().any(|u| u.tpe == t));
         for tagged in used {
@@ -125,9 +136,13 @@ impl Inlining<'_> {
         self.u.intern_applied(tycon, &[tpe])
     }
 
-    /// The tree the tags of quote `t` are recorded on and its body: the application itself for
-    /// `'{ e }(quotes)`, `Type.of[T]` for `Type.of[T](quotes)`.
-    fn quote_parts(&self, t: TNodeId, quotes: &Quotes) -> Option<(TNodeId, TNodeId)> {
+    /// Determines the tree the tags of quote or quote pattern `t` are recorded on, its body and
+    /// the bindings of its type variables: the tree is `t` itself for `'{ e }(quotes)` and a
+    /// pattern, `Type.of[T]` for `Type.of[T](quotes)`.
+    fn quote_parts(&self, t: TNodeId, quotes: &Quotes) -> Option<QuoteParts> {
+        if let T::QuotePattern { bindings, body, .. } = *self.tpd.tree(t) {
+            return Some(QuoteParts { key: t, body, bindings: self.tpd.items(bindings).to_vec() });
+        }
         let T::Apply { fun, .. } = *self.tpd.tree(t) else { return None };
         let (key, call) = match *self.tpd.tree(fun) {
             T::Select { qualifier, .. } => (t, qualifier),
@@ -142,7 +157,7 @@ impl Inlining<'_> {
             _ if m == quotes.type_of && key == fun => *self.tpd.items(targs).first()?,
             _ => return None,
         };
-        Some((key, body))
+        Some(QuoteParts { key, body, bindings: Vec::new() })
     }
 
     /// The spans of the type trees in `body` whose type refers to tag key `tagged`, in tree order.

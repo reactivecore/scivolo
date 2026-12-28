@@ -17,7 +17,7 @@ trait LowPriority:
 object Conversions extends LowPriority:
   implicit def seqToModifier[A, Collection[_], El <: Base](values: Collection[A])(implicit
       asModifier: A => Modifier[El]
-  ): Modifier[El] = Named("sequence")
+  ): Modifier[El] = Named(s"sequence(${asModifier(values.toString.asInstanceOf[A]).name})")
 
 import Conversions.*
 

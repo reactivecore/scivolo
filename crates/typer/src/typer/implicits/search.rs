@@ -130,7 +130,7 @@ impl ImplicitSearch {
         for _ in 0..=levels {
             let mut group = match contextual.next() {
                 Some(group) => group,
-                None => t.implicit_scope(pt)?,
+                None => self.scope_implicits(t)?,
             };
             group.retain(|c| !self.ignored.contains(&c.sym));
             if let Some(found) = self.in_group(t, group)? {
@@ -144,6 +144,16 @@ impl ImplicitSearch {
             Some(tree) => Ok(tree),
             None => Err(NOT_FOUND),
         }
+    }
+
+    /// The implicits of the implicit scope of the type searched that are eligible outside the
+    /// opaque types around the search.
+    fn scope_implicits(&self, t: &mut Typer<'_>) -> Result<Vec<Candidate>, Refusal> {
+        let mut scope = t.implicit_scope(self.pt)?;
+        if t.within_opaques(self.ctx.owner) {
+            scope.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+        }
+        Ok(scope)
     }
 
     /// The argument the candidates of one group give, `None` to go on with the next group: for a

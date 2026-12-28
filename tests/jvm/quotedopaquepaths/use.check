@@ -1,0 +1,20 @@
+List(Int, Int, Int, String, List[Int], List[Int], List[Int], Box[Int])
+List(111, 111, 111, 111, 010)
+List(none/false/true, given_TC_Int/true/true, idTC/true/false, idTC/true/false)
+List(Int/true, Int/true, Int/true, List[Int]/false)
+List(p.Ids.Id p.Ids.Id p.Ids.Id Id Any true, p.Ids.Id scala.Int p.Ids.Id Id Int,AnyVal,Matchable,Any true, p.Ids.Str p.Ids.Str p.Ids.Str Str String,ConstantDesc,Constable,CharSequence,Comparable,Serializable,Object,Matchable,Any false)
+List(111111, 111111)
+List(Int, Int, String, String, String)
+List(111, 111)
+List(other, other, 000)
+List(Int, Int, none/false/true)
+List(Int, 010, 010, 010)
+List(Int111)
+Int,Int,Int,111,111 none/false/true,given_TC_Int/true/true
+List(other, String, other, List[p.Ids.Id], other)
+List(000, 000, 010, 000)
+List(none/false/false, idTC/true/false)
+List(p.Ids.Id p.Ids.Id p.Ids.Id Id Any false, p.Ids.Str p.Ids.Str p.Ids.Str Str String,ConstantDesc,Constable,CharSequence,Comparable,Serializable,Object,Matchable,Any false)
+000000
+other,Int,other,111,000 none/false/false,given_TC_Int/true/true
+other,Int,Int,000,111

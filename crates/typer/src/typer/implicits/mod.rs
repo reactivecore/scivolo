@@ -24,6 +24,7 @@ mod memos;
 mod misfits;
 mod not_given;
 mod offered;
+mod opaque_scopes;
 mod parts;
 mod prefilter;
 mod rank;

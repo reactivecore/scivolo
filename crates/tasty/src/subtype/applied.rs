@@ -41,10 +41,11 @@ impl Cmp<'_> {
                 },
                 Some(Meaning::Abstract(lo, hi)) => {
                     let lower = self.apply(lo, args);
-                    match lo == hi {
+                    let below = match lo == hi {
                         true => self.recur(a, lower),
                         false => self.either(|s| s.fourth_try(a, b), |s| s.recur(a, lower)),
-                    }
+                    };
+                    below || self.lifted_right(a, b)
                 }
                 Some(Meaning::Class(c)) => match self.nested_pairs(c, args) {
                     Some(pairs) => self.recur(a, pairs) || self.try_base_type(a, b, c),
@@ -153,7 +154,9 @@ impl Cmp<'_> {
                 },
                 Some(Meaning::Abstract(_, hi)) => {
                     let upper = self.apply(hi, args);
-                    upper != a && self.recur(upper, b) || self.gadt_applied_above(b, tycon, args)
+                    upper != a && self.recur(upper, b)
+                        || self.lifted_left(a, b)
+                        || self.gadt_applied_above(b, tycon, args)
                 }
                 _ => false,
             },

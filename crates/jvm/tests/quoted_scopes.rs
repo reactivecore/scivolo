@@ -1,7 +1,8 @@
 //! What a quote refers to from the scope it is written in. Each directory of tests/jvm named here
-//! is a program of `Mac.scala`, other files its macros need, and `Use.scala` that calls them; its
-//! `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for `quotedoverloads`
-//! and `opaquearrayspread` (`docs/upstream-bugs.md` 181 and 182).
+//! is a program of `Mac.scala` if it has macros, other files they need, and `Use.scala` that calls
+//! them; its `use.check` is the output of `scala-cli run -S 3.9.0` on the directory, but for
+//! `quotedoverloads`, `opaquearrayspread` and `opaquepathselections` (`docs/upstream-bugs.md` 181,
+//! 182 and 193).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,7 +40,10 @@ fn prints_the_check(program: &str) {
     let (one_run, lib, out) = (dir.join("one-run"), dir.join("lib"), dir.join("out"));
 
     compile(&one_run, None, &files);
-    compile(&lib, None, &macros);
+    std::fs::create_dir_all(&lib).expect("a directory");
+    if !macros.is_empty() {
+        compile(&lib, None, &macros);
+    }
     compile(&out, Some(&lib), &callers);
 
     let check = std::fs::read_to_string(sources.join("use.check")).expect("the check");
@@ -74,6 +78,53 @@ fn quotes_see_the_alias_of_an_opaque_type_in_its_scope() {
     programs.into_iter().for_each(prints_the_check);
 }
 
+/// Inside its scope an opaque type named by a path (`Ids.Id`, `p.Top`, `self.T`) is its alias for
+/// macros too, and outside not: in patterns, `=:=`, `<:<`, the implicit searches of the macro and
+/// the arguments, in nested objects, classes and lambdas, at the top level, in a companion, a
+/// trait and a local object, and in an inline method of the scope expanded in it and outside
+/// (#1393).
+#[test]
+fn macros_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
+    ["quotedopaquepaths", "quotedopaquepathsplaces", "quotedopaquepathsvalues"]
+        .into_iter()
+        .for_each(prints_the_check);
+}
+
+/// The questions a macro asks about an opaque type see its alias in its scope, by its simple name
+/// and through a `this`, and its upper bound through its path and outside (#1404).
+#[test]
+fn macro_questions_see_the_alias_of_an_opaque_type_in_its_scope() {
+    prints_the_check("opaquetypequestions");
+}
+
+/// `classSymbol`, `typeSymbol` and `baseClasses` of intersections, unions, refinements, type
+/// lambdas, singletons and match types, and the members of symbols of opaque types (#1404).
+#[test]
+fn macros_find_the_class_of_every_kind_of_type() {
+    prints_the_check("macroclasssymbols");
+}
+
+/// The `typeRef` of the symbol of an opaque type refers to it through the `this` of its owner and is
+/// its alias in every macro, called in its scope or outside, at the inlining or in the typer
+/// (#1393).
+#[test]
+fn macros_see_the_alias_of_an_opaque_type_through_the_reference_of_its_symbol() {
+    prints_the_check("quotedopaquethisrefs");
+}
+
+/// A macro selects a member of the alias from an argument of such a type, where dotty reports the
+/// member undefined (`docs/upstream-bugs.md` 193).
+#[test]
+fn macros_select_members_of_the_alias_of_an_opaque_type_named_by_path() {
+    prints_the_check("opaquepathselections");
+}
+
+/// Inline matches and `summonFrom` see that alias as macros do (#1393).
+#[test]
+fn inline_matches_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
+    prints_the_check("opaquepathinlines");
+}
+
 /// Outside its scope an opaque type stays opaque: no pattern of its alias matches it, and no
 /// `TypeRepr` comparison equates them (#1367).
 #[test]
@@ -95,6 +146,13 @@ fn inline_methods_with_quotes_inline_into_macros_of_their_file_and_of_others() {
     ["quotedinlinehelpers", "quotedinlinehelpersfile", "quotedinlinepatterns"]
         .into_iter()
         .for_each(prints_the_check);
+}
+
+/// Quote patterns on type parameters of an inline method, called with applied types of the type
+/// parameters of a macro, match and bind as patterns written with those types (#1394).
+#[test]
+fn quote_patterns_on_type_parameters_of_inline_methods_take_applied_types() {
+    prints_the_check("quotedinlinepatterntypes");
 }
 
 /// Methods of a quoted class take and return other classes of the quote, in arrays, functions,

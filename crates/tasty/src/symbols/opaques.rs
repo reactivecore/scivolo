@@ -8,7 +8,40 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::OPAQUE;
 use crate::types::{Type, TypeId};
 
+/// How many values of singleton types `Universe::this_behind` follows to a `this`.
+const MAX_THIS_VALUES: usize = 16;
+
+/// What comparisons see opaque types from.
+#[derive(Clone, Copy)]
+pub struct OpaqueView {
+    /// The symbol whose definition the comparisons are made in.
+    pub owner: Option<SymbolId>,
+    /// Whether the right-hand sides are seen through the `this` of their owner also from outside it.
+    pub through_this: bool,
+}
+
+impl OpaqueView {
+    /// Makes the view of source code in the definition of `owner`: right-hand sides are seen only in
+    /// their scope, as a declared type may keep the `this` of its owner outside it.
+    pub fn of_source(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: false }
+    }
+
+    /// Makes the view of an expansion in the definition of `owner`.
+    pub fn of_expansion(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: true }
+    }
+}
+
 impl Universe {
+    /// Makes comparisons see opaque types as `view` says; the previous view.
+    pub fn set_opaque_view(&mut self, view: OpaqueView) -> OpaqueView {
+        OpaqueView {
+            owner: self.set_comparison_owner(view.owner),
+            through_this: std::mem::replace(&mut self.modes.opaques_seen_through_this, view.through_this),
+        }
+    }
+
     /// Makes `owner` the symbol whose definition comparisons are made in; the previous one.
     pub fn set_comparison_owner(&mut self, owner: Option<SymbolId>) -> Option<SymbolId> {
         std::mem::replace(&mut self.dependencies.comparison_owner, owner)
@@ -128,7 +161,8 @@ impl Universe {
     }
 
     /// The right-hand side of opaque type `s`, defined outside TASTy, if a reference through
-    /// `prefix` sees it: through the `this` of its owner, through any prefix once elided.
+    /// `prefix` sees it: through the `this` of its owner or a value of that type (`self.T` for
+    /// `val self: this.type`), through any prefix once elided.
     pub fn visible_opaque_alias(&mut self, s: SymbolId, prefix: Option<TypeId>) -> Option<TypeId> {
         if !self.symbol(s).flags.has(OPAQUE) {
             return None;
@@ -137,13 +171,31 @@ impl Universe {
         if self.modes.opaques_elided {
             return Some(alias);
         }
-        let c = self.this_of(prefix?)?;
+        let c = self.this_behind(prefix?)?;
         let owner = self.symbol(s).owner;
         if self.class_symbol(c) != owner {
             return None;
         }
-        let inside = self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
+        let inside = self.modes.opaques_seen_through_this
+            || self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
         inside.then_some(alias)
+    }
+
+    /// Determines the class `C` whose `C.this` path `t` is or has as its type, also through other
+    /// values.
+    fn this_behind(&mut self, mut t: TypeId) -> Option<TypeId> {
+        for _ in 0..MAX_THIS_VALUES {
+            if let Some(class) = self.this_of(t) {
+                return Some(class);
+            }
+            let term = match *self.ty(t) {
+                Type::TermRef(..) => true,
+                Type::Sym(_, s) => self.symbol(s).kind.is_term(),
+                _ => false,
+            };
+            t = term.then(|| self.widen_once(t)).flatten()?;
+        }
+        None
     }
 
     /// Determines the alias that type reference `t` stands for in a quote (dotty's

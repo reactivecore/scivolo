@@ -15,6 +15,7 @@ use crate::typer::RefusalKind;
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
+use tasty::OpaqueView;
 use tasty::defn::MACRO_ANNOTATION;
 use tasty::tags::OBJECT;
 use tasty::{SymbolId, Type};
@@ -80,8 +81,10 @@ impl Inlining<'_> {
                 defs.iter().position(|&d| self.tpd.sym(d) == Some(sym)).expect("the annotated definition");
             let call = AnnotationCall { annotation, definition: defs[at], companion, owner, span };
             let fresh = self.u.next_symbol();
+            let outer = self.u.set_opaque_view(OpaqueView::of_expansion(owner));
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             let expanded = self.host.expand_annotation(lent, &call);
+            self.u.set_opaque_view(outer);
             let Some(expanded) = self.expanded_or_reported(expanded, span)? else {
                 return Ok((defs, companion));
             };

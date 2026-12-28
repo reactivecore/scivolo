@@ -2608,6 +2608,81 @@ object L:
 }
 
 #[test]
+fn opaque_types_named_by_paths_are_their_aliases_only_in_their_scope() {
+    let applied = "class Inv[A]
+object Ids:
+  opaque type Id = Int
+  opaque type L[A] = List[A]
+  val a: Ids.L[Int] = List(1)
+  val b: List[Int] = a
+  val c: Inv[Ids.L[Ids.Id]] = new Inv[List[Int]]
+  object N:
+    val d: Ids.L[Ids.Id] = Nil
+";
+    let of_class = "class K:
+  opaque type T = Int
+  val self: this.type = this
+  val v: self.T = 1
+";
+    let given = "class TC[A]
+object TC:
+  given TC[String] = new TC[String]
+given TC[Int] = new TC[Int]
+object Ids:
+  opaque type Id = Int
+  opaque type S = String
+";
+    let both_scopes = "class TC[A]
+object O:
+  given TC[(Int, String)] = new TC[(Int, String)]
+  opaque type A = Int
+  object I:
+    opaque type B = String
+    val a = summon[TC[(O.A, B)]]
+";
+    check(
+        &[
+            (&format!("{applied}val e: Ids.L[Int] = List(1)\n"), "Found:    List[Int]\nRequired: Ids.L[Int]"),
+            (&format!("{applied}val e: List[Int] = Ids.a\n"), "Required: List[Int]"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: k.self.T = 1\n"), "Required: Q.this.k.self.T"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: Int = k.v\n"), "Required: Int"),
+            (&format!("{given}  val a = summon[TC[Ids.Id]]\n"), "No given instance of type TC[Ids.Id]"),
+            (&format!("{given}  val a = summon[TC[Ids.S]]\n"), "No given instance of type TC[Ids.S]"),
+        ],
+        &[
+            applied,
+            of_class,
+            &format!("{given}  val a = summon[TC[Id]]\n  val b = summon[Ids.Id =:= Int]\n"),
+            &format!("{given}  given TC[Int] = new TC[Int]\n  val a = summon[TC[Ids.Id]]\n"),
+            both_scopes,
+        ],
+    );
+}
+
+#[test]
+fn a_given_shadows_outer_ones_of_its_name_if_its_type_fits_whatever_its_parameters_are() {
+    let outer = "trait Pair[A, B]
+given x: [A, B] => Pair[A, B] = new Pair[A, B] {}
+def pair[A, B](a: A, b: B)(using Pair[A, B]) = ()
+object K:
+";
+    let bounded = format!("{outer}  given x: [A <: AnyVal, B] => Pair[A, B] = new Pair[A, B] {{}}\n");
+    let same = format!("{outer}  given x: [A] => Pair[A, A] = new Pair[A, A] {{}}\n");
+    let applied = format!("{outer}  given x: [F[_], A, B] => Pair[F[A], B] = new Pair[F[A], B] {{}}\n");
+    check(
+        &[
+            (&format!("{bounded}  val r = pair(\"a\", 1)\n"), "No given instance of type Pair[String, Int]"),
+            (&format!("{same}  val r = pair(1, \"a\")\n"), "No given instance of type Pair[Int, String]"),
+        ],
+        &[
+            &format!("{bounded}  val r = pair(1, \"a\")\n"),
+            &format!("{same}  val r = pair(1, 2)\n"),
+            &format!("{applied}  val r = pair(1, 2)\n  val s = pair(List(1), 2)\n"),
+        ],
+    );
+}
+
+#[test]
 fn opaque_aliases_and_type_members_after_the_same_reference_was_compared() {
     let opaque = "object M:
   opaque type T = Int

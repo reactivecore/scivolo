@@ -85,6 +85,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
 | 187, 188, 194 | dotty | not reported | no |
+| 193 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3759,3 +3760,34 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
+193. **A macro cannot select a member of an argument whose opaque type is named by its path**: inside
+     the object, `Ids.Id` conforms to `Int` only through `liftToThis`, so the pattern `'{ $y: Int }`
+     matches, but the expansion selects `+` from the argument itself, whose type `Ids.Id` has no
+     such member. In ordinary code `tryLiftToThis` casts the qualifier.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` in a directory of both files.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object M:
+         inline def inc[X](x: X): Int = ${ incI('x) }
+         def incI[X: Type](x: Expr[X])(using Quotes): Expr[Int] = x match
+           case '{ $y: Int } => '{ $y + 1 }
+           case _ => '{ -1 }
+       ```
+
+       ```scala
+       // Use.scala
+       object Ids:
+         opaque type Id = Int
+         val x: Ids.Id = 4
+         val y: Int = M.inc(x)
+       object Use { def main(args: Array[String]): Unit = println(Ids.y) }
+       ```
+
+     - **Expected**: `5`, as with `val x: Id = 4`.
+     - **Observed**: `undefined: Ids.x.+ # -1: TermRef(TermRef(ThisType(TypeRef(ThisType(
+       TypeRef(NoPrefix,module class <empty>)),module class Ids$)),val x),+) at inlining`.
+     - **Evidence**: a program refused for valid code of a macro; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no — prints `5` (case 3, #1393).

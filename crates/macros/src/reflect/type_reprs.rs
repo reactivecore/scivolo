@@ -7,7 +7,7 @@ use crate::host::Host;
 use crate::show_code::printed::Printed;
 use names::nme;
 use tasty::tags::OPAQUE;
-use tasty::{Kind, NO_TYPE, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 /// How many aliases `dealias_keeping` follows at most.
@@ -104,15 +104,11 @@ impl Host {
         self.u.is_dealiased_singleton(t)
     }
 
+    /// `TypeRepr.baseClasses`, refused as `completed_in` refuses.
     pub fn base_classes(&mut self, t: TypeId) -> Fallible<Vec<SymbolId>> {
         self.completed_in(t)?;
-        if *self.u.ty(t) == NO_TYPE {
-            return Ok(Vec::new());
-        }
-        let d = self.u.dealias(t);
-        let w = self.u.widen(d);
-        let c = self.u.class_symbol(w).ok_or("baseClasses of a type without a class")?;
-        Ok(self.u.linearization(c))
+        let lambdas = self.outer_lambdas(t);
+        self.reflect().base_classes(t, lambdas)
     }
 
     /// The type of member `s` seen from `t`; a parameterless method's as a by-name type, an
