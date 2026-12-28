@@ -34,7 +34,10 @@ impl Typer<'_> {
         self.complete(s);
         let owner = self.u.symbol(s).owner.filter(|&o| self.u.is_class(o) && !self.u.is_module_class(o));
         let inherited = owner.is_some_and(|o| self.u.symbol(o).kind != Kind::Package);
-        let seen_from_prefix = prefix.filter(|&p| inherited || self.u.package_of(p).is_none());
+        let seen_from_prefix = match prefix.filter(|&p| !inherited && self.u.package_of(p).is_some()) {
+            Some(package) => self.opaque_package_object(package, s),
+            None => prefix,
+        };
         let seen_from_prefix = seen_from_prefix.map(|p| self.aliased_object(p));
         let seen_from_prefix = seen_from_prefix.map(|p| self.qual_skolem(p, s));
         let info = self.u.named_info(seen_from_prefix, s);
@@ -43,8 +46,20 @@ impl Typer<'_> {
         Some(self.with_repeated_class(info))
     }
 
-    /// The object that `p`, a reference to a value whose type is a reference to an object (such
-    /// as `scala.package.List`), stands for, seen from the prefix of `p`; `p` otherwise.
+    /// Refers to the object with opaque types that declares `s`, a member selected from `package`,
+    /// as `package object p { opaque type T = Int; def t: T = 1 }` for `p.t` (dotty's
+    /// `makePackageObjPrefixExplicit`): seen from the package, `T` would keep the object's `this`.
+    fn opaque_package_object(&mut self, package: TypeId, s: SymbolId) -> Option<TypeId> {
+        if !self.u.sees_opaques(s) {
+            return None;
+        }
+        let object = crate::defn::selected_package_object(self.u, package, s)?;
+        let module = self.u.source_module(object)?;
+        Some(crate::defn::type_ref(self.u, module))
+    }
+
+    /// Determines the object that `p`, a reference to a value whose type is a reference to an
+    /// object (such as `scala.package.List`), stands for, seen from the prefix of `p`; `p` otherwise.
     fn aliased_object(&mut self, mut p: TypeId) -> TypeId {
         for _ in 0..8 {
             let Some((prefix, s)) = self.u.sym_ref(p) else { break };

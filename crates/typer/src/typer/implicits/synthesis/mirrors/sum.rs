@@ -30,7 +30,9 @@ impl MirrorSynthesis {
         t.check_java_source_sum_mirror(cls, self.at);
 
         let owner = t.u.symbol(cls).owner;
-        let path = pre.filter(|&p| !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner));
+        let path = pre.filter(|&p| {
+            !is_plain_prefix(t.u, p) || is_inheriting_module(t.u, p, owner) || is_opaque_scope(t.u, p, cls)
+        });
         let children = t.mirror_children(cls)?;
         if t.syms.copy_origins.contains_key(&cls) {
             t.syms.copied_sums.push((cls, self.at));
@@ -123,6 +125,13 @@ fn is_inheriting_module(u: &mut Universe, p: TypeId, owner: Option<SymbolId>) ->
         },
         _ => false,
     }
+}
+
+/// Whether `p` is a path to an object where class `cls` sees opaque types, whose children are
+/// then selected from the path: through the `this` of the object, their members would show the
+/// aliases outside it.
+fn is_opaque_scope(u: &Universe, p: TypeId, cls: SymbolId) -> bool {
+    matches!(*u.ty(p), Type::Sym(..)) && u.sees_opaques(cls)
 }
 
 /// Whether prefix `p` is a package or the `this` of a class, under which the children's types are
