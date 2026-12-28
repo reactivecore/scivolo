@@ -330,7 +330,7 @@ jvm/notgivensingletons	same
 jvm/nothingarrayupdates	scalac failed		upstream bug 210 (case 3)
 jvm/nothingcaptures	same		
 jvm/nothingconstructors	same		
-jvm/nothingoperands	same		
+jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in dead code (cosmetic)
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)

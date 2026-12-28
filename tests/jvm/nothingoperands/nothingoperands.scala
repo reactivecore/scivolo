@@ -82,4 +82,3 @@ def afterLoop(in: String, o: Option[String]): String =
   nie((??? : Int) match { case 0 => "a"; case 1 | 3 => "b"; case _ => "c" })
   nie((if false then 1 else ???) * sum(2))
   nie(sum(2) > (if false then 1 else ???))
-  nie(???.getClass.getMethods.length)

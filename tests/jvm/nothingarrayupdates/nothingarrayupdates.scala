@@ -14,3 +14,4 @@ def returned(p: String): String =
   nie(ints(0) = ???)
   println(try { longs(0) = (??? : Nothing); "x" } catch case _: NotImplementedError => longs(0))
   println(returned("r1"))
+  nie(???.getClass.getMethods.length)
