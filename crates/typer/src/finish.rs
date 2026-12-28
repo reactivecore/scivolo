@@ -32,7 +32,7 @@ impl<S: SyntheticMembers> Units<S> {
             typer.unsupported_at(at, what);
         }
         typer.warn_matches_no_case(files);
-        typer.renumber_uniques();
+        self.met_uniques = typer.renumber_uniques();
         self.note(&mut typer);
         self.suspend_readers(&mut typer, files);
         self.undeclared = self.only_suspends(&typer).then(|| typer.retyping_suspensions.clone());

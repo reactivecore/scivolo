@@ -118,7 +118,7 @@ fn main() {
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
-    let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
+    let (Isolated { out: mut classes, refused, typings, diags, mut timings, .. }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
     let suspended::Learned { mut dependencies, semanticdb } = learned;
     if let Some(release) = java_output_version {

@@ -62,6 +62,7 @@ use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
 pub use tasty_nir::{CACHE_SOURCE, Declared, TastyFiles, TastyNir};
+pub use typer::MetUniques;
 use typer::inlining::Lent;
 use typer::tpd::{Mark, TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};

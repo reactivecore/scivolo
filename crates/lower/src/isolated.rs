@@ -3,18 +3,29 @@
 
 use crate::Refusal;
 use crate::attributed::Attributed;
-use crate::units::{Attempt, compile_attributed};
+use crate::units::compile_attributed;
 use syntax::config::Config;
 use syntax::diag::{Diagnostic, Diagnostics};
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
-use typer::RefusalKind;
 use typer::inlining::Macros;
 use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
+use typer::{MetUniques, RefusalKind};
+
+/// What `compile_attributed` makes of a unit: the output and warnings of the files it compiles,
+/// the refusals of the files it left out, suspended for macros of the run they call, and the
+/// `$N$` names it met.
+pub struct Attempt<R> {
+    pub out: R,
+    pub diags: Diagnostics,
+    pub suspended: Vec<Attributed>,
+    pub met_uniques: MetUniques,
+}
 
 /// The output of the files a unit accepts, its warnings, the refusals of the others, the
-/// number of times the unit was typed and the time of its stages over all typings.
+/// number of times the unit was typed, the time of its stages over all typings and the `$N$` names
+/// it met.
 #[derive(Default)]
 pub struct Isolated<R> {
     pub out: R,
@@ -22,6 +33,7 @@ pub struct Isolated<R> {
     pub refused: Vec<FileRefusal>,
     pub typings: usize,
     pub timings: Timings,
+    pub met_uniques: MetUniques,
 }
 
 /// A source file left out of a unit, why, and the typing that refused it, counted from 1.
@@ -39,10 +51,12 @@ pub fn compile_sources_isolated(
     macros: Option<&mut dyn Macros>,
 ) -> Result<Isolated<Vec<crate::NirFile>>, Refusal> {
     let generate = |l: &mut crate::Lower, root, _| crate::codegen::unit(l, root);
-    compile_isolated(open, files, cfg, macros, (crate::Backend::Native, generate))
+    let unit = (cfg, &MetUniques::default());
+    compile_isolated(open, files, unit, macros, (crate::Backend::Native, generate))
 }
 
-/// Compiles `files` as `compile_units` does, each attempt in a universe from `open`; the
+/// Compiles `files`, of which an earlier run met the `$N$` names `met`, as `compile_units` does,
+/// each attempt in a universe from `open`; the
 /// refusals of an attempt that lie in some files leave them out, blanked so that the others keep
 /// their offsets, and the rest is compiled again, so that a file needing a refused one is
 /// refused in turn. An attempt whose only refusals suspend some files for macros of the run they
@@ -55,7 +69,7 @@ pub fn compile_sources_isolated(
 pub fn compile_isolated<R>(
     open: &mut dyn FnMut() -> Universe,
     files: &[SourceFile],
-    cfg: Config,
+    (cfg, met): (Config, &MetUniques),
     mut macros: Option<&mut dyn Macros>,
     (backend, mut generate): (
         crate::Backend,
@@ -79,14 +93,16 @@ pub fn compile_isolated<R>(
         timings.add(Stage::Open, start);
         let generate = (backend, &mut generate);
         let lent = macros.as_deref_mut().map(|m| m as &mut dyn Macros);
-        let attempt = compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings);
+        let attempt =
+            compile_attributed(&mut u, &left.kept, (cfg, met), (lent, true), generate, &mut timings);
         timings.add_profile(&mut u);
         let refusals = match attempt {
-            Ok(Attempt { out, mut diags, suspended }) => {
+            Ok(Attempt { out, mut diags, suspended, met_uniques }) => {
                 let unplaced = left.leave_out((suspended, true), typings);
                 if unplaced.iter().all(|a| left.covers(&a.files)) {
                     diags.items.splice(0..0, left.warnings);
-                    return Ok(Isolated { out, diags, refused: left.refused, typings, timings });
+                    let refused = left.refused;
+                    return Ok(Isolated { out, diags, refused, typings, timings, met_uniques });
                 }
                 unplaced
             }

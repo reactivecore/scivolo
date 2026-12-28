@@ -3,6 +3,7 @@
 use crate::attributed::{
     Attributed, at_point, file_at, java_files, refusal, type_errors, typer_refusal, warnings_of,
 };
+use crate::isolated::Attempt;
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
@@ -17,7 +18,7 @@ use tasty::Universe;
 use typer::inlining::Macros;
 use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
-use typer::{Fallback, Recorded, SourceUnit};
+use typer::{Fallback, MetUniques, Recorded, SourceUnit};
 
 /// The NIR files and warnings of `files` under settings `cfg`, each file's language imports
 /// added for it, typed together so that each sees the definitions of all, their macro calls
@@ -46,26 +47,19 @@ pub fn compile_units<R>(
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
 ) -> Result<(R, Diagnostics), Refusal> {
-    let mut timings = Timings::default();
-    let compiled = compile_attributed(u, files, cfg, (macros, false), (backend, generate), &mut timings);
+    let (mut timings, unit) = (Timings::default(), (cfg, &MetUniques::default()));
+    let compiled = compile_attributed(u, files, unit, (macros, false), (backend, generate), &mut timings);
     compiled.map(|a| (a.out, a.diags)).map_err(|mut r| r.swap_remove(0).refusal)
-}
-
-/// What `compile_attributed` makes of a unit: the output and warnings of the files it compiles,
-/// and the refusals of the files it left out, suspended for macros of the run they call.
-pub struct Attempt<R> {
-    pub out: R,
-    pub diags: Diagnostics,
-    pub suspended: Vec<Attributed>,
 }
 
 /// `compile_units`, its refusals attributed to the files they lie in: one or more, the first
 /// the one `compile_units` gives; adds the time of its stages to `timings`. With `leaves_out`,
-/// a unit whose only refusals suspend some files compiles the others without them.
+/// a unit whose only refusals suspend some files compiles the others without them. `met` are the
+/// `$N$` names an earlier run of the files met.
 pub fn compile_attributed<R>(
     u: &mut Universe,
     files: &[SourceFile],
-    cfg: Config,
+    (cfg, met): (Config, &MetUniques),
     (macros, leaves_out): (Option<&mut dyn Macros>, bool),
     (backend, generate): (
         crate::Backend,
@@ -125,6 +119,7 @@ pub fn compile_attributed<R>(
     typer.file_group = cfg.file_group;
     typer.late_refusals = backend == crate::Backend::Js;
     typer.keeps_suspended = leaves_out;
+    typer.met_uniques = met.clone();
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
     drop(ast);
@@ -163,6 +158,7 @@ pub fn compile_attributed<R>(
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
     let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb, outlines };
     let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer, left_out.clone()));
+    let met_uniques = std::mem::take(&mut typer.met_uniques);
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
@@ -196,5 +192,5 @@ pub fn compile_attributed<R>(
         let refusal = Refusal { warnings: warnings_of(&typed.diags), ..Refusal::new(what) };
         vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
-    Ok(Attempt { out, diags: typed.diags, suspended })
+    Ok(Attempt { out, diags: typed.diags, suspended, met_uniques })
 }

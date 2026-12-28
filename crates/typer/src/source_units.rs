@@ -90,6 +90,7 @@ impl<S: SyntheticMembers> Units<S> {
         typer.files.sources = std::mem::take(&mut self.sources);
         typer.macros = macros.map(|m| m as &mut dyn Macros);
         typer.late.refusals = self.late_refusals.then(Vec::new);
+        typer.start_uniques(&self.met_uniques);
         let ctx = Ctx::root(&mut typer);
         for (file, roots) in file_roots.iter().enumerate() {
             let from = typer.diags.items.len();

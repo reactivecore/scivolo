@@ -55,6 +55,7 @@ pub use typer::effective_constructors::effective_constructor_info;
 pub use typer::source_files::SourceFiles;
 pub use typer::type_apply::instantiate_poly;
 pub use typer::type_prefix::unstable_type_witness;
+pub use typer::unique_names::MetUniques;
 pub use typer::widening::widens_to;
 pub use typer::{
     RETAINED_BODY, Recorded, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
@@ -157,6 +158,8 @@ pub struct Units<S = ()> {
     /// The files of the unit being finished that were suspended while typed and whose declarations
     /// their later run may change, by index; none unless only suspensions refuse files so far.
     undeclared: Option<Vec<usize>>,
+    /// The `$N$` names an earlier run of the next unit met; those met so far once it is typed.
+    pub met_uniques: MetUniques,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.

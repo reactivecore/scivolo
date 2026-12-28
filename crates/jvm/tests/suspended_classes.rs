@@ -211,6 +211,31 @@ fn values_of_a_suspended_trait_are_mixed_in_in_any_file_order() {
     }
 }
 
+/// A pattern value of a suspended trait has one name in the class of a kept file and in the trait,
+/// whichever of the file's patterns the typer meets first in each run (dotty's program stops with an
+/// `AbstractMethodError`).
+#[test]
+fn pattern_values_of_a_suspended_trait_have_one_name_in_all_runs() {
+    let t = format!(
+        "object P {{ def pair: (Int, Int) = (1, 2) }}
+object O {{ val (i, j) = P.pair }}
+trait T1 {{ val (x, y) = P.pair; lazy val (v, w) = P.pair }}
+trait T2 extends T1 {{ val (p, q) = {{ val (g, h) = P.pair; (h, g) }} }}
+{CALLER}"
+    );
+    let a = "class E1 extends T1 { val z = y }
+class E2 extends T2
+object Main { def main(x: Array[String]): Unit = println((E1().z, E1().w, E2().p, E2().x, O.i)) }
+";
+    let dir = write_sources("patterns", &[("M.scala", MACROS), ("T.scala", &t), ("A.scala", a)]);
+    for order in [["A.scala", "M.scala", "T.scala"], ["T.scala", "M.scala", "A.scala"]] {
+        for args in [&[][..], &["--processes", "2"]] {
+            let (out, _) = compile(&dir, "out", args, &order);
+            prints(&out, "(2,2,2,1,1)\n", &format!("{order:?} {args:?}"));
+        }
+    }
+}
+
 /// A suspended file that defines a macro for a third file, itself suspended until the third run,
 /// gives its traits' values to the classes of all files; so does one whose traits the file of the
 /// macro it calls extends.
