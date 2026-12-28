@@ -1,3 +1,4 @@
+import scala.compiletime.testing.typeChecks
 import scala.language.implicitConversions
 
 /** Conversions whose result fits the type searched only once adapted, and values converted only with
@@ -63,6 +64,17 @@ object BoundedWildcardResult {
   val s = bounded(R())
 }
 
+/** Code an inline conversion checks may be converted itself. */
+object InlineConversions {
+  class X; class Y
+  implicit def xy(x: X): Y = Y()
+  object Plain { implicit inline def c(a: Int): M = M("inline " + typeChecks("val y: Y = X()")); val s = m(1) + 1.n }
+  object Using {
+    implicit inline def c(a: Int)(using DummyImplicit): M = M("using " + typeChecks("val y: Y = X()"))
+    val s = m(1) + 1.n
+  }
+}
+
 @main def adaptedviews(): Unit = {
   println(ContextResult.all)
   println(List(WidenedContextResult.s, NestedContextResult.s, MissingContext.s))
@@ -71,4 +83,5 @@ object BoundedWildcardResult {
   println(List(CapturedWithin.s, CapturedOutside.s, CapturedUsing.s, CapturedByName.s))
   println(WildcardResult.all)
   println(BoundedWildcardResult.s)
+  println(InlineConversions.Plain.s + InlineConversions.Using.s)
 }

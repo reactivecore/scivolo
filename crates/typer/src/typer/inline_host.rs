@@ -7,7 +7,7 @@ use super::implicits::{
     summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
-use super::{Refusal, Typer, errors};
+use super::{Refusal, RefusalKind, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
@@ -36,8 +36,9 @@ impl Typer<'_> {
         result.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    /// Records `ctx` as the context of `tree` if it is a call of an inline method with all its
-    /// arguments, outside an inline method; of a block's result only if it has no context yet.
+    /// Records `ctx`, views tried again in it, as the context of `tree` if it is a call of an inline
+    /// method with all its arguments, outside an inline method; of a block's result only if it has no
+    /// context yet.
     pub fn record_inline_call(&mut self, tree: TNodeId, ctx: Ctx) {
         if let T::Block { expr, .. } = *self.tpd.tree(tree) {
             if self.inline_ctxs.contains_key(&expr) {
@@ -55,7 +56,7 @@ impl Typer<'_> {
         if !matches!(self.u.ty(widened), Type::Method { .. } | Type::Poly { .. })
             && self.enclosing_inline(ctx.owner).is_none()
         {
-            self.inline_ctxs.insert(tree, ctx);
+            self.inline_ctxs.insert(tree, ctx.with_mode(ctx.mode.without(Mode::NO_VIEWS)));
         }
     }
 
@@ -328,7 +329,8 @@ impl Host for Typer<'_> {
         if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before) {
             r.error = None;
             if r.at.is_in_other_source() {
-                r.at = at;
+                let calling = self.checked_call.calling.filter(|_| r.kind == RefusalKind::Suspended);
+                r.at = calling.unwrap_or(at);
             }
         }
         self.swap_lent((u, tpd, names, fresh));

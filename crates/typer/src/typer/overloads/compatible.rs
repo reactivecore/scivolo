@@ -71,9 +71,13 @@ pub fn wildcard_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId) -> bool {
 }
 
 /// Checks whether an implicit conversion takes a value of type `arg` to `param`, or `arg` is a
-/// named tuple whose values conform to `param`, a `Tuple` (dotty's `viewExists`): `None` if the
-/// search is outside the subset.
+/// named tuple whose values conform to `param`, a `Tuple`, never in code typed after the typer (a
+/// `typeChecks` in an inline method), as dotty's `viewExists`: `None` if the search is outside the
+/// subset.
 pub fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bool> {
+    if ctx.after_typer {
+        return Some(false);
+    }
     let tuple = t.resolve_full_name(crate::defn::TUPLE, true);
     if let (Some(values), Some(tuple)) = (t.stripped_named_tuple(arg), tuple)
         && t.u.base_type(param, tuple).is_some()

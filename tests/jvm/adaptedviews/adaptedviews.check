@@ -5,3 +5,4 @@ List(given, given, given.foo, given.bar, given, given+given)
 List(given, companion, given, companion)
 List(inv 1, overloaded, ext 1)
 bounded
+inline trueinline trueusing trueusing true

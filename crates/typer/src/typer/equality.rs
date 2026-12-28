@@ -86,8 +86,8 @@ impl Typer<'_> {
 
     /// Checks that values of types `a` and `b` can be compared at `at` in `ctx`: one conforms to
     /// the other lifted, else a `CanEqual[a, b]` instance exists, recorded as the evidence of tree
-    /// `host`; if none does, E172 is reported there. `Err` if the search met a candidate outside
-    /// the subset.
+    /// `host`; if none does, E172 is reported there. Code typed after the typer, by a `typeChecks`
+    /// in an inline method, is not checked. `Err` if the search met a candidate outside the subset.
     fn check_comparable(
         &mut self,
         (a, b): (TypeId, TypeId),
@@ -95,6 +95,9 @@ impl Typer<'_> {
         host: TNodeId,
         ctx: Ctx,
     ) -> Result<(), Refusal> {
+        if ctx.after_typer {
+            return Ok(());
+        }
         let ctx = ctx.with_mode(Mode::EXISTENCE);
         let (a, b) = (self.zonk(a), self.zonk(b));
         let (a, b) = (self.u.widen(a), self.u.widen(b));

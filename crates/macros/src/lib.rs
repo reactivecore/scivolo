@@ -76,7 +76,9 @@ impl Macros for VmMacros<'_> {
         for (a, p) in call.args.iter().zip(&params) {
             args::flatten(a, p, &mut flat).map_err(refused)?;
         }
-        let mut host = self.host(&mut lent, (call.owner, call.expansion), annotations);
+        let expansion = call.escaped.map_or(call.expansion, |e| e.span);
+        let mut host = self.host(&mut lent, (call.owner, expansion), annotations);
+        host.typer.expansion_file = call.escaped.and_then(|e| e.file);
         (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
         host.typer.completing = call.completing.clone();
         host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));

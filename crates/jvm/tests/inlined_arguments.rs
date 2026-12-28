@@ -93,6 +93,431 @@ fn code_of_inline_methods_in_macro_arguments_keeps_its_source() {
     prints_in_one_run_and_two("positions", POSITION, code, "Lib.scala 80 125\n");
 }
 
+/// Defines location macros and macros that put a quoted call of them in an `Inlined` tree of their
+/// argument.
+const REPLACED: &str = r#"import scala.quoted.*
+object Loc:
+  def show(using Quotes)(p: quotes.reflect.Position) =
+    s"${p.sourceFile.name}:${p.startLine}:${p.startColumn}:${p.start}-${p.end}"
+  inline def at: String = ${ atImpl }
+  def atImpl(using Quotes): Expr[String] = Expr(show(quotes.reflect.Position.ofMacroExpansion))
+  inline def via: String = "via " + at
+  inline def arg(inline x: Any): String = ${ argImpl('x) }
+  def argImpl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(show(x.asTerm.pos) + " in " + show(Position.ofMacroExpansion))
+case class Line(file: String, line: Int)
+object Line:
+  inline given here: Line = ${ hereImpl }
+  def hereImpl(using Quotes): Expr[Line] =
+    val p = quotes.reflect.Position.ofMacroExpansion
+    '{ Line(${ Expr(p.sourceFile.name) }, ${ Expr(p.startLine + 1) }) }
+def line(using l: Line): Line = l
+object In:
+  def replaced(using Quotes)(x: Expr[Any], by: Expr[String]): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(call, defs, _) => Inlined(call, defs, by.asTerm).asExprOf[String] }
+  inline def call(inline x: Int): String = ${ callImpl('x) }
+  def callImpl(x: Expr[Int])(using Quotes): Expr[String] = replaced(x, '{ Loc.at })
+  inline def method(inline x: Int): String = ${ methodImpl('x) }
+  def methodImpl(x: Expr[Int])(using Quotes): Expr[String] = replaced(x, '{ Loc.via + " " + Loc.at })
+  inline def outer(inline x: Int): String = "outer " + call(x)
+  transparent inline def early(inline x: Int): String = ${ callImpl('x) }
+  inline def stripped(inline x: Int): String = ${ strippedImpl('x) }
+  def strippedImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val at = '{ Loc.at }.asTerm match { case Inlined(_, _, t) => t }
+    replaced(x, at.asExprOf[String])
+  inline def both(inline x: String): String = ${ bothImpl('x) }
+  def bothImpl(x: Expr[String])(using Quotes): Expr[String] =
+    '{ $x + " " + Loc.at + " " + ${ replaced(x, '{ Loc.at }) } }
+  inline def filled(inline x: Int): String = ${ filledImpl('x) }
+  def filledImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(_, _, t) => replaced(x, '{ Loc.arg(${ t.asExpr }) }) }
+  inline def lines(inline x: Int): String = ${ linesImpl('x) }
+  def linesImpl(x: Expr[Int])(using Quotes): Expr[String] =
+    '{ ${ replaced(x, '{ line.toString }) } + line }
+"#;
+
+/// A macro called in a quote that another macro puts in an `Inlined` tree of its argument has the
+/// quote's position, elsewhere in the quote that of the outermost call, as with dotty (#1468).
+#[test]
+fn macro_calls_in_a_replaced_argument_have_the_position_of_their_quote() {
+    let code = "@main def run(): Unit =
+  println(In.call(1))
+  println(In.method(1))
+  println(In.outer(1))
+  println(In.early(1))
+  println(In.stripped(1))
+  println(In.both(Loc.at))
+  println(In.filled(1))
+  println(In.lines(1))
+";
+    let expected = "Lib.scala:23:74:1210-1216
+via Lib.scala:25:76:1361-1383 Lib.scala:25:76:1361-1383
+outer Use.scala:3:10:80-91
+Lib.scala:23:74:1210-1216
+Lib.scala:31:16:1700-1706
+Use.scala:6:18:160-166 Use.scala:6:10:152-167 Lib.scala:35:51:1967-1973
+Lib.scala:39:72:2207-2215 in Lib.scala:39:61:2196-2218
+Line(Lib.scala,43)Line(Use.scala,9)
+";
+    prints_in_one_run_and_two("replaced", REPLACED, code, expected);
+}
+
+/// Defines macros, transparent and not, that put a quote with a macro call and a call of
+/// `summonInline` in an `Inlined` tree of their argument.
+const REPLACED_EARLY: &str = r#"import scala.quoted.*
+import scala.compiletime.*
+trait Name[A] { def name: String }
+object Name { given i: Name[Int] = new Name[Int] { def name = "int" }; given s: Name[String] = new Name[String] { def name = "string" } }
+object Loc {
+  inline def at: String = ${ atImpl }
+  def atImpl(using Quotes): Expr[String] = { val p = quotes.reflect.Position.ofMacroExpansion; Expr(p.sourceFile.name + ":" + p.startLine) }
+}
+object In {
+  inline def named[A]: String = summonInline[Name[A]].name
+  transparent inline def early(inline x: Any): Any = ${ earlyImpl('x) }
+  def earlyImpl(x: Expr[Any])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(a, b, e) => Inlined(a, b, '{ In.named[Int] + ${ e.asExpr } + Loc.at }.asTerm).asExpr }
+  }
+  inline def late(inline x: Any): Any = ${ earlyImpl('x) }
+  transparent inline def vals(inline x: Any): Any = ${ valsImpl('x) }
+  def valsImpl(x: Expr[Any])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    x.asTerm match { case Inlined(a, b, Block(ss, e)) => Inlined(a, b, Block(ss, '{ In.named[Int] + ${ e.asExpr } }.asTerm)).asExpr }
+  }
+}
+"#;
+
+/// Calls the macros of [`REPLACED_EARLY`], also on their own results and near local givens.
+const REPLACED_EARLY_USE: &str = r#"transparent inline def id(inline a: Any): Any = a
+inline def both(inline x: Any): String = "both " + In.early(x) + In.named[String]
+class C { given n: Name[Int] = new Name[Int] { def name = "class" }; val v = In.early(2) }
+@main def run(): Unit =
+  println(In.early(1))
+  println(In.late(1))
+  println(In.early(
+    id(
+      Loc.at)))
+  println(In.early(
+    In.early(1)))
+  println(In.early(In.named[String]))
+  println(In.vals { val a = 1; In.named[String] + a })
+  println(both(In.named[Int]))
+  println(new C().v)
+  given Name[Int] = new Name[Int] { def name = "local" }
+  println(In.early(In.named[Int]))
+"#;
+
+/// Calls in a quote that a transparent macro puts in an `Inlined` tree of its argument keep their
+/// position there and search givens at the macro's call, and those in an argument that an inline
+/// method gave keep the argument's, as with dotty (#1468).
+#[test]
+fn calls_in_an_argument_replaced_by_a_transparent_macro_expand_at_their_place() {
+    let expected = "local1Lib.scala:13
+local1Lib.scala:13
+localUse.scala:8Lib.scala:13
+locallocal1Lib.scala:13Lib.scala:13
+localstringLib.scala:13
+localstring1
+both locallocalUse.scala:13string
+class2Lib.scala:13
+locallocalLib.scala:13
+";
+    prints_in_one_run_and_two("replaced-early", REPLACED_EARLY, REPLACED_EARLY_USE, expected);
+}
+
+/// Defines a transparent macro method of a class that selects a member of the class's value, and a
+/// macro that lists the `Inlined` trees of its argument, those of a call and those of none.
+const COUNTED_INLINED: &str = r#"import scala.quoted.*
+
+case class Wrapper[A](inner: A) {
+  transparent inline def member(inline name: String): Any = ${ Mac.memberImpl('inner, 'name) }
+}
+
+object Mac {
+  def memberImpl[A: Type](inner: Expr[A], name: Expr[String])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    Select.unique(inner.asTerm, name.valueOrAbort).asExpr
+  }
+
+  inline def calls(inline x: Any): String = ${ callsImpl('x) }
+  def callsImpl(x: Expr[Any])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val found = new TreeAccumulator[List[String]] {
+      def foldTree(found: List[String], t: Tree)(owner: Symbol): List[String] = t match {
+        case Inlined(call, _, _) => foldOverTree(found :+ call.fold("none")(_ => "call"), t)(owner)
+        case _ => foldOverTree(found, t)(owner)
+      }
+    }
+    Expr(found.foldTree(Nil, x.asTerm)(Symbol.spliceOwner).mkString(" "))
+  }
+}
+"#;
+
+/// Lists the `Inlined` trees of a call of the transparent macro of [`COUNTED_INLINED`].
+const COUNTED_INLINED_USE: &str = r#"@main def run(): Unit = {
+  val w = Wrapper(Option(1))
+  println(Mac.calls(w.member("isEmpty")))
+}
+"#;
+
+/// A macro's result keeps no `Inlined` tree of an argument outside every inline call, as with dotty.
+#[test]
+fn macro_results_have_the_inlined_trees_of_dotty() {
+    prints_in_one_run_and_two("counted-inlined", COUNTED_INLINED, COUNTED_INLINED_USE, "none call none\n");
+}
+
+/// Defines a macro that applies `Select.overloaded` to the parts of its argument, and one that names
+/// the arguments of a call.
+const OVERLOADED: &str = r#"import scala.quoted.*
+object Lib:
+  def bare(using Quotes)(t: quotes.reflect.Term): quotes.reflect.Term =
+    import quotes.reflect.*
+    t match
+      case Inlined(_, Nil, u) => bare(u)
+      case Typed(u, _) => bare(u)
+      case u => u
+  inline def rebuild[T](inline x: T): T = ${ rebuildImpl('x) }
+  def rebuildImpl[T: Type](x: Expr[T])(using Quotes): Expr[T] =
+    import quotes.reflect.*
+    bare(x.asTerm) match
+      case Apply(Select(q, n), args) => Select.overloaded(q, n, Nil, args).asExprOf[T]
+      case Apply(TypeApply(Select(q, n), ts), args) => Select.overloaded(q, n, ts.map(_.tpe), args).asExprOf[T]
+  /** Calls `f` of `q` with `args` named by the words of `names`, `_` for none. */
+  inline def f(inline q: Any, inline names: String)(inline args: Any*): Any = ${ fImpl('q, 'names, 'args) }
+  def fImpl(q: Expr[Any], names: Expr[String], args: Expr[Seq[Any]])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    val Varargs(as) = args: @unchecked
+    val named = as.toList.zip(names.valueOrAbort.split(" ")).map: (a, n) =>
+      if n == "_" then bare(a.asTerm) else NamedArg(n, bare(a.asTerm))
+    Select.overloaded(bare(q.asTerm), "f", Nil, named).asExpr
+"#;
+
+/// Calls overloaded methods by [`OVERLOADED`] with arguments out of order, with default arguments,
+/// of alternatives told apart by a name, by a default argument, and by what they inherit.
+const OVERLOADED_USE: &str = r#"final case class Foo(bar: Int, otherField: Boolean, s: String = "s")
+object Foo { def apply(v: Boolean): Foo = Foo(7, v) }
+def p(s: String, i: Int): Int = { print(s"$s "); i }
+object O:
+  def f(a: Int, b: Int, c: Int = p("default", 9)): String = s"abc $a $b $c"
+  def f(a: Int, d: String): String = s"ad $a $d"
+  def f(b: String): String = s"b $b"
+object D { def f(a: Int): String = "one"; def f(a: Int, b: Int = 2): String = "two" }
+object A { def f(a: Any): String = "any"; def f(b: String): String = "string" }
+object N { def f(a: => Int, b: Int): String = { print("in "); s"$a $a $b" }; def f(b: String): String = b }
+trait T { def f(a: Int, b: Int = 4): String }
+object I extends T { def f(a: Int, b: Int): String = s"$a $b"; def f(s: String): String = s }
+class P { def f(a: Int, b: Int): String = "P" }
+class Q extends P { def f(a: Int, c: Int, d: Int = 1): String = "Q" }
+object G { def f[X](a: X, b: List[X]): String = s"$a $b"; def f(b: String): String = b }
+@main def run(): Unit =
+  println(Lib.rebuild(Foo(1, otherField = true)))
+  println(Lib.f(O, "c b a")(p("c", 1), p("b", 2), p("a", 3)))
+  println(Lib.f(O, "b a")(p("b", 2), p("a", 3)))
+  println(Lib.f(O, "_ d")(1, "x"))
+  println(Lib.f(O, "a _")(1, 2))
+  println(Lib.f(D, "a")(1))
+  println((Lib.f(A, "a")("x"), Lib.f(A, "b")("x"), Lib.f(A, "_")("x")))
+  println(Lib.f(N, "b a")(p("b", 1), p("a", 2)))
+  println(Lib.f(I, "a")(1))
+  println((Lib.f(new Q, "a b")(1, 2), Lib.f(new Q, "a c")(1, 2), Lib.f(new Q, "_ _")(1, 2)))
+  println(Lib.rebuild(G.f[Int](a = 1, b = List(2))))
+"#;
+
+/// `Select.overloaded` takes named arguments: in the order of the parameters, evaluated in their
+/// own, for the alternative dotty chooses (#1470).
+#[test]
+fn overloaded_methods_take_named_arguments() {
+    let expected = "Foo(1,true,s)
+c b a abc 3 2 1
+b a default abc 3 2 9
+ad 1 x
+default abc 1 2 9
+one
+(any,string,string)
+b in a a 2 2 1
+1 4
+(P,Q,P)
+1 List(2)
+";
+    prints_in_one_run_and_two("overloaded", OVERLOADED, OVERLOADED_USE, expected);
+}
+
+/// Defines inline givens whose expansions report errors and inline methods that check code.
+const CHECKED: &str = r#"import scala.quoted.*
+import scala.compiletime.error
+import scala.compiletime.testing.{typeCheckErrors, typeChecks}
+@scala.annotation.implicitNotFound("no NoInt for ${R}")
+trait NoInt[R]
+object NoInt:
+  val any: NoInt[Any] = new NoInt[Any] {}
+  inline given derived[R]: NoInt[R] = ${ impl[R] }
+  def impl[R: Type](using Quotes): Expr[NoInt[R]] =
+    import quotes.reflect.*
+    if TypeRepr.of[R] =:= TypeRepr.of[Int] then report.errorAndAbort("R is Int")
+    '{ NoInt.any.asInstanceOf[NoInt[R]] }
+trait Low:
+  given low[R]: Named[R] = new Named[R] { def name = "low" }
+trait Named[R] { def name: String }
+object Named extends Low:
+  inline given high[R]: Named[R] = error("no high")
+trait Two[R]
+object Two:
+  inline given a: Two[Int] = error("a")
+  inline given b[R]: Two[R] = error("b")
+object Lib:
+  inline def errors(inline code: String): List[String] = typeCheckErrors(code).map(_.message)
+  inline def checks(inline code: String): Boolean = typeChecks(code)
+"#;
+
+/// Checks code whose implicit searches meet the givens of [`CHECKED`], by its inline methods and
+/// directly.
+const CHECKED_USE: &str = r#"import scala.compiletime.testing.{typeCheckErrors, typeChecks}
+import scala.util.NotGiven
+def noInt[R: NoInt]: String = "a"
+trait Dep[R]
+object Dep { given dep[R](using NoInt[R]): Dep[R] = new Dep[R] {} }
+def dep[R: Dep]: String = "d"
+def two[R: Two]: String = "t"
+def named[R](using n: Named[R]): String = n.name
+def absent[R](using NotGiven[NoInt[R]]): String = "n"
+def defaulted[R](using n: NoInt[R] = null): String = "d"
+class Box[R](using NoInt[R])
+@main def run(): Unit =
+  println(Lib.errors("noInt[Int]"))
+  println(Lib.errors("dep[Int]"))
+  println(Lib.errors("two[Int]"))
+  println(Lib.errors("noInt[String]"))
+  println(typeCheckErrors("noInt[Int]").map(_.message))
+  println((Lib.checks("noInt[Int]"), Lib.checks("noInt[String]"), Lib.checks("new Box[Int]()")))
+  println((Lib.checks("named[Int]"), typeChecks("named[Int]")))
+  println((Lib.checks("absent[Int]"), typeChecks("absent[Int]"), Lib.checks("absent[String]")))
+  println((Lib.checks("defaulted[Int]"), typeChecks("defaulted[Int]")))
+"#;
+
+/// A given whose inline expansion reports an error fails the implicit search in code that an inline
+/// method checks, but not in code checked directly: dotty expands it during the search only after
+/// its typer (#1469).
+#[test]
+fn inline_givens_fail_the_searches_of_code_checked_in_inline_methods() {
+    let expected = "List(no NoInt for Int.
+I found:
+
+    NoInt.derived[Int]
+
+But given instance derived in object NoInt does not match type NoInt[Int].)
+List(No given instance of type Dep[Int] was found for a context parameter of method dep.
+I found:
+
+    Dep.dep[Int](??? :NoInt[Int])
+
+But given instance derived in object NoInt does not match type NoInt[Int].)
+List(No given instance of type Two[Int] was found for a context parameter of method two.
+I found:
+
+    Two.b[Int]
+
+But given instance b in object Two does not match type Two[Int].)
+List()
+List(R is Int)
+(false,true,false)
+(true,false)
+(true,false,false)
+(true,false)
+";
+    prints_in_one_run_and_two("checked", CHECKED, CHECKED_USE, expected);
+}
+
+/// Defines inline givens whose expansion depends on the scope of the search, checks code itself or
+/// counts its runs, and inline methods that check code.
+const SEARCHED: &str = r#"import scala.quoted.*
+import scala.compiletime.{error, summonInline}
+import scala.compiletime.testing.typeChecks
+trait No[R]
+object No:
+  inline given no[R]: No[R] = ${ impl[R] }
+  def impl[R: Type](using Quotes): Expr[No[R]] =
+    import quotes.reflect.*
+    if TypeRepr.of[R] =:= TypeRepr.of[Int] then report.errorAndAbort("no Int")
+    '{ new No[R] {} }
+trait X
+trait W[T]
+trait Low { given low[T]: W[T] = new W[T] {} }
+object W extends Low { inline given high[T]: W[T] = { summonInline[X]; summonInline[No[T]]; error("high") } }
+trait V
+object V { inline given v: V = { summonInline[X]; null } }
+trait Checks[T]
+object Checks:
+  inline given c[T]: Checks[T] = inline if typeChecks("summon[No[Int]]") then error("Int") else null
+trait Again
+object Again:
+  inline given a: Again = inline if typeChecks("summon[Again]") then error("found") else null
+trait Counted
+object Counted:
+  var runs = 0
+  inline given c: Counted = ${ impl }
+  def impl(using Quotes): Expr[Counted] = { runs += 1; '{ null } }
+  inline def count: Int = ${ countImpl }
+  def countImpl(using Quotes): Expr[Int] = Expr(runs)
+object Lib:
+  inline def checks(inline code: String): Boolean = typeChecks(code)
+"#;
+
+/// Checks code whose searches meet the givens of [`SEARCHED`] in several scopes, its conversions,
+/// extension methods, overloads and comparisons.
+const SEARCHED_USE: &str = r#"import scala.compiletime.error
+import scala.compiletime.testing.typeChecks
+import scala.language.implicitConversions
+import scala.util.NotGiven
+class A; class B(val s: String); class C
+trait LowViews { given low: Conversion[A, B] = _ => B("low") }
+object A extends LowViews { inline given high: Conversion[A, B] = error("high") }
+object C { inline implicit def view(c: C): B = error("view") }
+trait Show[T] { extension (t: T) def show: String }
+trait LowShow { given low[T]: Show[T] = null }
+object Show extends LowShow { inline given high[T]: Show[T] = error("high") }
+def over(b: B): Int = 1
+def over(i: Int): Int = 2
+object E { def unapply(x: Int)(using No[Int]): Option[Int] = Some(x) }
+object F { def unapply(x: Int)(using No[String]): Option[Int] = Some(x) }
+class P; class Q
+inline given CanEqual[P, Q] = error("not comparable")
+@main def run(): Unit =
+  println((Lib.checks("{ given X = null; summon[V] }"), Lib.checks("summon[V]"), Lib.checks("summon[W[String]]")))
+  println((Lib.checks("summon[NotGiven[V]]; { given X = null; summon[V] }"), Lib.checks("{ given X = null; summon[V] }; summon[V]")))
+  println((Lib.checks("summon[Checks[Int]]"), typeChecks("summon[Checks[Int]]"), Lib.checks("summon[Again]")))
+  println((Lib.checks("summon[Counted]"), Counted.count, Lib.checks("summon[Counted]"), Counted.count))
+  println((Lib.checks("val b: B = new A"), Lib.checks("(new A).s"), typeChecks("val b: B = new A"), Lib.checks("(new C).s")))
+  println((Lib.checks("import Show.given; 1.show"), Lib.checks("import Show.high; 1.show")))
+  println((Lib.checks("over(new A)"), Lib.checks("over(new B(\"\"))"), Lib.checks("over(1)")))
+  println((Lib.checks("1 match { case E(x) => x }"), Lib.checks("1 match { case F(x) => x }")))
+  println((Lib.checks("1 == \"\""), typeChecks("1 == \"\"")))
+  locally { import scala.language.strictEquality; println((Lib.checks("new P == new Q"), Lib.checks("new Q == new P"))) }
+"#;
+
+/// The searches of code that an inline method checks expand each inline given in its own scope and
+/// once, also as a conversion or for an extension method, and check that code again where the given
+/// does; overloads take no conversions there and `==` needs no `CanEqual`, as with dotty (#1469).
+#[test]
+fn searches_of_code_checked_in_inline_methods_expand_givens_in_their_scope() {
+    let expected = "(true,false,true)
+(true,false)
+(true,true,true)
+(true,1,true,2)
+(true,true,false,false)
+(true,false)
+(false,true,true)
+(false,true)
+(true,false)
+(true,true)
+";
+    prints_in_one_run_and_two("searched", SEARCHED, SEARCHED_USE, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]

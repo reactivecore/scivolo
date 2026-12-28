@@ -8,12 +8,14 @@
 
 use super::super::super::Typer;
 use super::super::search::AMBIGUOUS;
+use super::failed_expansions::unexpanded_candidate;
 use super::found_candidate::{AppliedCandidate, static_path};
 use super::found_tree::negated_given_exists;
 use super::laid_text::{PAGE_WIDTH, Text, joined, tree};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
 use syntax::ast::Span;
+use tasty::tags::MACRO;
 use tasty::{SymbolId, Type, TypeId, TypeVars};
 
 /// How deep the tree shows candidates applied to the arguments of candidates.
@@ -147,9 +149,17 @@ fn arg(t: &mut Typer<'_>, p: TypeId, site: ArgSite, depth: usize, last: bool) ->
 }
 
 /// Argument `p` supplied by `s`, the one implicit that may supply it: `s` if a value of `p`'s
-/// type, else `s` applied, which fails.
+/// type, else `s` applied, which fails; a macro whose expansion failed shows as its erroneous
+/// result, `??? :T`.
 fn supplied(t: &mut Typer<'_>, s: SymbolId, p: TypeId, site: ArgSite, depth: usize) -> Option<Arg> {
     let path = static_path(t, s).filter(|p| unsplit(p.len(), depth))?;
+    if let Some(failed) = unexpanded_candidate(t, &path, (s, p)) {
+        if !t.u.symbol(s).flags.has(MACRO) {
+            return None;
+        }
+        let text = format!("??? :{}", t.message_text(p)?);
+        return Some(Arg::Failed(FailedTree { text: text.as_str().into(), ..failed }));
+    }
     let info = t.u.info(s);
     if t.u.poly(info).is_some() || t.u.method(info).is_some() {
         return failed_candidate(t, &path, (s, p), site, depth + 1).map(Arg::Failed);
@@ -163,7 +173,7 @@ fn supplied(t: &mut Typer<'_>, s: SymbolId, p: TypeId, site: ArgSite, depth: usi
 /// Argument `p` that two implicits supply alike, as dotty's search at `site` finds them (dotty's
 /// `AmbiguousImplicits`).
 fn ambiguous(t: &mut Typer<'_>, p: TypeId, site: ArgSite, depth: usize) -> Option<Arg> {
-    if !t.history.open.is_empty() {
+    if !t.history.is_outermost() {
         return None;
     }
     let mark = t.constraint.mark();

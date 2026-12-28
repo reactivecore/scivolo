@@ -43,6 +43,7 @@ pub fn quote(
     owner: SymbolId,
     types: &[TypeId],
 ) -> Result<Unpickled, Refusal> {
+    let first = tpd.len();
     let (mut p, root) = unpickler((u, tpd, names), bytes, owner)?;
     let (expr, call) = match view(p.ast(), root) {
         View::Inlined { expr, call, bindings: [] } => (expr, call),
@@ -59,6 +60,7 @@ pub fn quote(
     let bindings = p.tpd.list(&[]);
     let root_tree = p.bare(T::Inlined { call, bindings, expansion }, Some(tpe), None);
     let root = p.positioned(root, root_tree);
+    p.tpd.note_quote_source(first, p.file);
     let annotations = std::mem::take(&mut p.quoted.read);
     let holes = p.holes.take().unwrap_or_default();
     let holes = super::quoted_annotations::holes_in_order(p.tpd, root, &annotations, holes);

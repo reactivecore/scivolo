@@ -79,7 +79,7 @@ impl Inlining<'_> {
             true => c,
             false => {
                 let owner = constr.filter(|_| parents.contains(&c)).unwrap_or(inner);
-                i.transform_child(c, owner, outside.contains(&c)).unwrap_or_else(|e| {
+                i.transform_child(t, c, owner, outside.contains(&c)).unwrap_or_else(|e| {
                     if package && !i.refusals.contains(&e) {
                         i.refusals.push(e);
                     }
@@ -109,17 +109,21 @@ impl Inlining<'_> {
         }
     }
 
-    /// Transforms child `c` of a tree, owned by `owner`, outside the innermost `Inlined` tree from
+    /// Transforms child `c` of tree `t`, owned by `owner`, outside the innermost `Inlined` tree from
     /// the typer if `outside`.
     fn transform_child(
         &mut self,
+        t: TNodeId,
         c: TNodeId,
         owner: SymbolId,
         outside: bool,
     ) -> Result<TNodeId, Unsupported> {
         let left = if outside { self.typer_calls.pop() } else { None };
-        let transformed = self.transform(c, owner);
+        let outer_left = self.left_call;
+        self.left_call = outer_left.or(left.and_then(|(_, c)| c));
+        let transformed = self.within_child(t, c, |i| i.transform(c, owner));
         self.typer_calls.extend(left);
+        self.left_call = outer_left;
         transformed
     }
 

@@ -81,7 +81,7 @@ impl Typer<'_> {
     }
 
     /// Whether `part` refers to a type parameter of a method.
-    fn is_method_type_param(&mut self, part: TypeId) -> bool {
+    pub fn is_method_type_param(&mut self, part: TypeId) -> bool {
         let Type::Sym(_, s) = *self.u.ty(part) else { return false };
         let owner = self.u.symbol(s).owner;
         self.u.symbol(s).kind == Kind::TypeParam && owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Def)
