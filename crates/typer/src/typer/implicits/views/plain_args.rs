@@ -11,7 +11,8 @@ use tasty::{SymbolId, Type, TypeId};
 impl Typer<'_> {
     /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
     /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before but not kept by a failed call to them, arguments auto-tupled, or arguments
+    /// typed before but not kept by a failed call to them, arguments auto-tupled, a call not tried
+    /// again (`is_call_retried`), or arguments
     /// not all literals or paths unless a failed call to `syms` may keep them typed, as the block
     /// in `1 + { val x = 5; x * big }`.
     pub fn viewed_args(
@@ -21,6 +22,9 @@ impl Typer<'_> {
         proto: usize,
         ctx: Ctx,
     ) -> Option<Vec<NodeId>> {
+        if !self.is_call_retried((prefix, syms), proto) {
+            return None;
+        }
         let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
         let p = &self.protos[proto];
         let kept = p.typed.is_some() && self.late_views.kept_args(proto);

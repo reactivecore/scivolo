@@ -132,9 +132,16 @@ impl Typer<'_> {
     /// Types `call` of its function typed as `f`: if the function is a selection whose qualifier
     /// view was deferred and the call fails, as `n.max(big)` with `n: Int` and `big: BigInt`,
     /// the call is undone, and typed again on the qualifier converted or as an extension call if
-    /// a view applies (dotty's `tryWithImplicitOnQualifier`); a call refused is kept.
+    /// a view applies (dotty's `tryWithImplicitOnQualifier`), else on the value of the function
+    /// converted to have an `apply` for the arguments; a call refused, or not tried again
+    /// (`is_call_retried`), is kept.
     fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.call_of_value(call, f) };
+        if let Some(chosen) = self.tpd.sym(self.tpd.meth_part(f))
+            && !self.is_call_retried((d.prefix, &[chosen]), call.proto)
+        {
+            return self.typed_call(call, f);
+        }
         if !self.late_views.failed.contains(&call.fun) {
             let trial = CallTrial::start_keeping_unadapted(self, call.proto);
             let tree = self.typed_call(call, f);
@@ -148,7 +155,10 @@ impl Typer<'_> {
 
         let pt = Pt::Fun(call.proto);
         let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) else {
-            return self.typed_call(call, f);
+            return match self.applied_value(f) {
+                Some(value) => self.viewed_value(call, f, value),
+                None => self.typed_call(call, f),
+            };
         };
         self.late_views.forced.insert(call.fun, (d.qual, view));
         self.refusing_only(|t| {

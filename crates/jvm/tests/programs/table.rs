@@ -1685,4 +1685,9 @@ pub const PROGRAMS: &[Program] = &[
         "cyclicfunctiongivens",
         "givens for functions over a type member of an argument on which dotty overflows (#1453)",
     ),
+    program(
+        "convertedusings",
+        "convertedusings",
+        "calls with using clauses on qualifiers converted by a conversion (#1450)",
+    ),
 ];
