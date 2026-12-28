@@ -255,3 +255,11 @@ fn arrays_of_opaque_types_spread_into_inline_methods() {
 fn methods_of_quoted_classes_take_singleton_types_of_their_parameters() {
     prints_the_check("quotedsingletons");
 }
+
+/// A type member of a value has the `Type` a given member of the value gives it, imported from it:
+/// quoted directly, in an inline method expanded there, and as a parameter of the value's class,
+/// also of a value whose class is applied to a wildcard or to a pattern's type variable (#1342).
+#[test]
+fn quotes_find_the_type_a_given_member_of_a_value_gives_its_type_member() {
+    prints_the_check("pathtypetags");
+}

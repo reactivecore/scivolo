@@ -359,6 +359,7 @@ jvm/partialapply	same
 jvm/partialouters	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
+jvm/pathtypetags	same		
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		

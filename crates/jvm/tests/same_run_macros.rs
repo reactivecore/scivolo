@@ -190,6 +190,26 @@ fn macros_called_in_their_own_file_are_refused() {
     assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
 }
 
+/// The members of a file with macros are checked against those they override, and its classes for
+/// members left out, also where the macros suspend another file of the run (#1342).
+#[test]
+fn overrides_of_the_files_left_are_checked_where_a_file_is_suspended() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-overrides");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*\nclass F { final def f = 1 }\ntrait A { def a: Int }\n\
+               object M { class G extends F { override def f = 2 }; class B extends A;\n\
+               inline def two: Int = ${ impl }; def impl(using Quotes): Expr[Int] = Expr(2) }\n";
+    let (m, u) = (dir.join("M.scala"), dir.join("U.scala"));
+    std::fs::write(&m, mac).expect("M.scala");
+    std::fs::write(&u, "object U { val two = M.two }\n").expect("U.scala");
+    let run = compile(&dir.join("out"), &[m.to_str().expect("a path"), u.to_str().expect("a path")]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("cannot override final member method f"), "{stderr}");
+    assert!(stderr.contains("class B needs to be abstract"), "{stderr}");
+}
+
 /// A macro annotation of the run on a definition suspends its file, as with dotty (#1140).
 #[test]
 fn macro_annotations_of_the_run_suspend_the_files_that_have_them() {
