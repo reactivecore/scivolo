@@ -8,7 +8,6 @@ use super::Typer;
 use super::constants::{is_numeric, of_type};
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Type, TypeId, VarId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
@@ -132,29 +131,6 @@ impl Typer<'_> {
         };
         let unshown = |s: &str| UNSHOWN.iter().any(|u| s.contains(u));
         (!unshown(&found_text) && !unshown(&required)).then_some((found_text, required))
-    }
-
-    /// The span of `tree`, as written for the constructor call `new C` stands for and, pointing
-    /// at its start, for the block of a closure.
-    fn written_span(&self, tree: TNodeId) -> Span {
-        let span = self.tpd.span(tree);
-        if let T::Block { expr, .. } = *self.tpd.tree(tree)
-            && matches!(self.tpd.tree(expr), T::Closure { .. })
-        {
-            let closure = self.tpd.span(expr);
-            return Span::new(closure.start(), closure.end(), closure.start());
-        }
-        let T::Apply { fun, args } = *self.tpd.tree(tree) else { return span };
-        match *self.tpd.tree(fun) {
-            T::Select { qualifier, .. }
-                if span.is_synthetic()
-                    && self.tpd.items(args).is_empty()
-                    && matches!(self.tpd.tree(qualifier), T::New { .. }) =>
-            {
-                Span::new(span.start(), span.end(), span.start())
-            }
-            _ => span,
-        }
     }
 
     /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`, its open variables named by

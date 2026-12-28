@@ -191,6 +191,7 @@ mod message_texts;
 mod migrations;
 mod mismatch_doubts;
 mod mismatch_gaps;
+mod mismatch_span;
 mod mismatch_text;
 mod mismatch_views;
 mod missing_args;
