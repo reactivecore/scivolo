@@ -4,9 +4,9 @@ use super::parent::Parent;
 use crate::ClassBytes;
 use crate::suspended::is_suspension;
 use lower::{Refusal, summary_text};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use syntax::config::{Config, FileGroup, NamesExchange};
-use syntax::diag::Diagnostics;
+use syntax::diag::{Counted, Diagnostics};
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
 
@@ -29,7 +29,6 @@ pub const NAMES: &str = "\u{1}scivolo: group names";
 
 /// The files of a run, by index, whose output this process writes (`--file-group`).
 pub struct Group {
-    index: u16,
     members: Vec<usize>,
     parent: &'static Parent,
 }
@@ -51,7 +50,7 @@ impl Group {
         let exchange = Box::new(|told: &str| parent.exchange_names(told));
         config.names_exchange = Some(NamesExchange(Box::leak(exchange)));
         let members = group.members(sources.iter().map(|s| s.text.as_str()));
-        Ok(Group { index: group.index, members, parent })
+        Ok(Group { members, parent })
     }
 
     /// Whether the group holds file `file`.
@@ -98,9 +97,10 @@ impl Group {
     }
 
     /// Tells the process that started this one whether the group's files are `accepted`, the
-    /// Java enums `sealed` they seal and the numbers of the warnings that the summaries among
-    /// `warnings` count; if all groups' files are accepted, returns the enums of all and makes the
-    /// summaries count the warnings of all. `None` if not, or when that process is gone.
+    /// Java enums `sealed` they seal and the warnings that the summaries among `warnings` count; if
+    /// all groups' files are accepted, returns the enums of all and makes the summaries count the
+    /// warnings of all, one that several groups met as often as one of them did. `None` if not, or
+    /// when that process is gone.
     pub fn agree(
         &self,
         accepted: bool,
@@ -108,18 +108,17 @@ impl Group {
         warnings: &mut Diagnostics,
     ) -> Option<BTreeSet<String>> {
         let mut told: Vec<String> = sealed.iter().cloned().collect();
-        let counted = warnings.items.iter().filter_map(|d| d.counted);
-        told.extend(counted.map(|(option, n)| format!("{option}={n}={}", self.index)));
+        for Counted { option, warnings } in warnings.items.iter().filter_map(|d| d.counted.as_ref()) {
+            told.extend(warnings.iter().map(|(hash, n)| format!("{option}={hash:x}={n}")));
+        }
         let line = if accepted { format!("{ACCEPTED} {}", told.join(" ")) } else { REFUSED.to_owned() };
 
         let answer = self.parent.ask(&line)?;
         let (counts, sealed): (Vec<&str>, Vec<&str>) =
             answer.strip_prefix(ACCEPTED)?.split_whitespace().partition(|word| word.contains('='));
         for d in &mut warnings.items {
-            let Some((option, _)) = d.counted else { continue };
-            let numbers = counts.iter().filter_map(|c| c.strip_prefix(option)?.strip_prefix('='));
-            let all = numbers.filter_map(|n| n.split('=').next()?.parse::<usize>().ok()).sum();
-            d.message = summary_text(option, all);
+            let Some(Counted { option, .. }) = d.counted else { continue };
+            d.message = summary_text(option, number_told(option, &counts));
         }
         Some(sealed.into_iter().map(str::to_owned).collect())
     }
@@ -149,4 +148,27 @@ impl Group {
 fn leave_run(parent: &Parent) -> ! {
     parent.ask(ALONE);
     std::process::exit(1)
+}
+
+/// Adds up the warnings of `option` in `told`, the words `OPTION=HASH=N` of all groups, the largest
+/// `N` for each hash.
+fn number_told(option: &str, told: &[&str]) -> usize {
+    let mut most: HashMap<&str, usize> = HashMap::new();
+    let of_option = told.iter().filter_map(|word| word.strip_prefix(option)?.strip_prefix('='));
+    for (hash, n) in of_option.filter_map(|word| word.split_once('=')) {
+        let most = most.entry(hash).or_default();
+        *most = n.parse().unwrap_or(0).max(*most);
+    }
+    most.values().sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::number_told;
+
+    #[test]
+    fn counts_a_warning_of_several_groups_as_often_as_one_met_it() {
+        let told = ["-feature=a=1", "-feature=a=2", "-feature=b=1", "-deprecation=a=4"];
+        assert_eq!((number_told("-feature", &told), number_told("-deprecation", &told)), (3, 4));
+    }
 }

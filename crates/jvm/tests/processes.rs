@@ -722,6 +722,17 @@ fn counts_the_warnings_not_shown_of_all_groups_in_the_report() {
     assert!(stderr.contains("there were 3 deprecation warnings"), "{stderr}");
 }
 
+#[test]
+fn counts_a_warning_of_a_body_another_group_asks_for_once() {
+    let user = |name: &str| format!("package w\nobject {name} {{ def u: String = A.g }}\n");
+    let (c, b) = (user("C"), user("B"));
+    let defs = "package w\nobject I { given c: Conversion[Int, String] = _.toString }\n\
+                object A { import I.c; def g = { val t: String = 3; t } }\n";
+    let files = [("C.scala", c.as_str()), ("A.scala", defs), ("B.scala", b.as_str())];
+    let stderr = assert_same_stderr("warning-count-forced", &files, &[]);
+    assert!(stderr.contains("there was 1 feature warning"), "{stderr}");
+}
+
 /// Runs the process of group `group` of 2 of the files `paths`, answers what it tells as if the
 /// other group accepted its files without telling any name, and counts the times it asks for the
 /// names of all, once per typing; with whether it leaves the run to one process.

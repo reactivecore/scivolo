@@ -6,8 +6,10 @@
 //! `-Wconf`, those of a category whose option is not given counted in a summary.
 
 use crate::wconf::{Action, Filter, WConf, parse_filters};
+use rustc_hash::FxHasher;
+use std::hash::{Hash, Hasher};
 use syntax::config::{Lint, Warnings};
-use syntax::diag::{Category, Diagnostic, Diagnostics, Level, Nowarn, Pass, Phase, ReportedAt};
+use syntax::diag::{Category, Counted, Diagnostic, Diagnostics, Level, Nowarn, Pass, Phase, ReportedAt};
 use syntax::source::{Offset, SourceFile, Sources};
 
 /// Dotty's warning on a `@nowarn` that silences no warning, under `-Wunused:nowarn`.
@@ -43,11 +45,11 @@ pub struct Reporting<'a> {
     paths: Vec<(Offset, String)>,
 }
 
-/// The warnings of a category not shown: their number and where the first was reported, which
-/// orders the summaries.
-struct Counted {
+/// The warnings of a category not shown and where the first was reported, which orders the
+/// summaries.
+struct Unshown {
     category: Category,
-    n: usize,
+    counted: Counted,
     first: Option<ReportedAt>,
 }
 
@@ -74,12 +76,12 @@ impl<'a> Reporting<'a> {
         suppressions.sort_by_key(|s| std::cmp::Reverse(s.nowarn.range.0));
         invalid.items.into_iter().for_each(|d| self.insert_typed(d, &mut items));
         let mut out = Diagnostics::default();
-        let mut counted: Vec<Counted> = Vec::new();
+        let mut unshown: Vec<Unshown> = Vec::new();
         for d in items {
             if d.level == Level::Warning && !self.nowarn_shows(&d, &mut suppressions) {
                 continue;
             }
-            self.issue(d, &mut out, &mut counted);
+            self.issue(d, &mut out, &mut unshown);
         }
         if UNUSED_NOWARN_REPORTED && !out.has_errors() && self.warnings.lints.has(Lint::UnusedNowarn) {
             for mut d in unused_nowarns(&suppressions).items {
@@ -87,12 +89,11 @@ impl<'a> Reporting<'a> {
                 self.issue(d, &mut out, &mut Vec::new());
             }
         }
-        for Counted { category, n, first } in counted {
+        for Unshown { counted, first, .. } in unshown {
             let mut summary = Diagnostics::default();
-            let option = category.option().unwrap_or_default();
-            summary.warning_unpositioned(summary_text(option, n));
+            summary.warning_unpositioned(summary_text(counted.option, counted.warnings.values().sum()));
             let mut summary = summary.items.remove(0);
-            summary.counted = Some((option, n));
+            summary.counted = Some(counted);
             (summary.phase, summary.reported) = (Phase::RunEnd, first);
             self.issue(summary, &mut out, &mut Vec::new());
         }
@@ -131,9 +132,9 @@ impl<'a> Reporting<'a> {
         verbose
     }
 
-    /// Issues `d` into `out` after the `-Wconf` rules, or counts it in `counted` (dotty's
+    /// Issues `d` into `out` after the `-Wconf` rules, or counts it in `unshown` (dotty's
     /// `issueUnconfigured`).
-    fn issue(&self, mut d: Diagnostic, out: &mut Diagnostics, counted: &mut Vec<Counted>) {
+    fn issue(&self, mut d: Diagnostic, out: &mut Diagnostics, unshown: &mut Vec<Unshown>) {
         if d.level != Level::Warning {
             out.items.push(d);
             return;
@@ -145,10 +146,14 @@ impl<'a> Reporting<'a> {
             Some(Action::Warning | Action::Verbose) => {}
             None => {
                 if let Some(c) = d.category.filter(|&c| !self.warnings.shows(c)) {
-                    match counted.iter_mut().find(|k| k.category == c) {
-                        Some(k) => k.n += 1,
-                        None => counted.push(Counted { category: c, n: 1, first: d.reported }),
-                    }
+                    let known = unshown.iter().position(|k| k.category == c);
+                    let at = known.unwrap_or_else(|| {
+                        let counted =
+                            Counted { option: c.option().unwrap_or_default(), warnings: Default::default() };
+                        unshown.push(Unshown { category: c, counted, first: d.reported });
+                        unshown.len() - 1
+                    });
+                    *unshown[at].counted.warnings.entry(hash_of(&d)).or_default() += 1;
                     return;
                 }
             }
@@ -199,6 +204,13 @@ fn unused_nowarns(suppressions: &[Suppression]) -> Diagnostics {
         out.warning_at(start, end, start, format!("{UNUSED_NOWARN}{more}"));
     }
     out
+}
+
+/// Hashes the position and message of `d`, alike in every process of a run.
+fn hash_of(d: &Diagnostic) -> u64 {
+    let mut hasher = FxHasher::default();
+    (d.offset, &d.message).hash(&mut hasher);
+    hasher.finish()
 }
 
 /// Words dotty's summary of `n` warnings counted that `option` shows.
