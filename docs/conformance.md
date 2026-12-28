@@ -65,6 +65,11 @@ capture checking), *dotty limit* (dotty stops on its recursion limit or a cyclic
 or an outcome, missing errors or first error elsewhere other than in neg.tsv. A new timeout runs
 once more. The `conformance:linux` job runs it.
 
+`just implicit-oracle` compiles and runs generated programs with givens, conversions and extension
+methods with dotty and `scivolo-jvm`, each naming the implicits taken, and compares what they print;
+known differences, with their issue: [known.tsv](../tests/implicit-oracle/known.tsv). It is for
+changes of the implicit search and their reviews and not in CI.
+
 | Outcome | tests/neg |
 |---|---:|
 | passed | 1216 |
