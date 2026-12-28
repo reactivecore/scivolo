@@ -2,7 +2,8 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 /// Files whose output reads another file's inline method, trait setter, case class, derived
 /// instance, default argument and inferred type.
@@ -473,4 +474,104 @@ fn counts_the_warnings_not_shown_after_those_of_all_phases() {
     let stderr = assert_same_stderr("warning-count", &files, &[]);
     let last = stderr.lines().last().expect("a warning");
     assert!(last.contains("there were 2 deprecation warnings"), "{stderr}");
+}
+
+/// The time a refused run may take.
+const REFUSED_WITHIN: Duration = Duration::from_secs(120);
+
+/// A file whose group refuses it.
+const REFUSED: (&str, &str) = ("R.scala", "package p\nobject R:\n  val r: Int = missing\n");
+
+/// Compiles `files`, one of which is refused, on `cp` in `processes` processes, and returns the
+/// sorted lines of stderr; asserts that the run ends in time, fails and writes nothing.
+fn refusals(name: &str, files: &[(&str, &str)], cp: &[PathBuf], processes: u16) -> Vec<String> {
+    let (dir, paths) = sources(&format!("{name}-{processes}"), files);
+    let out = dir.join("out");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cp.iter().for_each(|entry| _ = command.arg("--cp").arg(entry));
+    command.args(["--no-javac", "--processes", &processes.to_string(), "-d"]).arg(&out).args(&paths);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut child = command.spawn().expect("running scivolo-jvm");
+    let start = Instant::now();
+    while child.try_wait().expect("a status").is_none() {
+        if start.elapsed() > REFUSED_WITHIN {
+            let _ = child.kill();
+            panic!("{name}: {processes} processes do not end");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let run = child.wait_with_output().expect("the output");
+    assert_eq!(run.status.code(), Some(1), "{name}: {processes}");
+    assert!(self::files(&out).is_empty(), "{name}: {processes}");
+    let mut lines: Vec<String> = String::from_utf8_lossy(&run.stderr)
+        .replace(&format!("{name}-{processes}"), name)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn reports_the_refusals_of_every_group_when_one_refuses_first() {
+    let files = [
+        (
+            "A.scala",
+            "package p\nfinal case class Conf private (n: Int, a: Any)\n\
+             object Conf extends Plat { def apply(n: Int): Conf = new Conf(1 << n, 0) }\n",
+        ),
+        (
+            "B.scala",
+            "package p\nabstract class Plat { this: Conf.type => def default = { val a: Any = 2; apply(1, a) } }\n",
+        ),
+        ("C.scala", "package p\nobject C:\n  def c = println(Conf.default)\n"),
+    ];
+    let one = refusals("refusals", &files, &[], 1);
+    assert_eq!(one.len(), 3, "{one:?}");
+    assert_eq!(one, refusals("refusals", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_that_accepts() {
+    let files = [REFUSED, PROGRAM[0], PROGRAM[1]];
+    let one = refusals("refusal-accepted", &files, &[], 1);
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!(one, refusals("refusal-accepted", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_that_starts_over() {
+    let files = [
+        REFUSED,
+        (
+            "A.scala",
+            "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n",
+        ),
+        (
+            "B.scala",
+            "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+             def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n",
+        ),
+    ];
+    let one = refusals("refusal-over", &files, &[], 1);
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!(one, refusals("refusal-over", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_whose_process_dies() {
+    let lib = "package lib\nimport scala.quoted.*\nobject Dies:\n  \
+               def end(using Quotes): Expr[Int] = { System.exit(3); Expr(1) }\n  \
+               inline def dies: Int = ${ end }\n";
+    let (dir, paths) = sources("dies-library", &[("L.scala", lib)]);
+    let library = compile(&dir, &paths, 1);
+    assert!(library.status.success(), "{}", String::from_utf8_lossy(&library.stderr));
+    let files = [
+        REFUSED,
+        ("D.scala", "package p\nobject D:\n  def d: Int = lib.Dies.dies\n"),
+        ("E.scala", "package p\nobject E\n"),
+    ];
+    let many = refusals("refusal-dies", &files, &[dir.join("out-1")], 3);
+    assert_eq!(many.len(), 1, "{many:?}");
+    assert!(many[0].contains("R.scala"), "{many:?}");
 }
