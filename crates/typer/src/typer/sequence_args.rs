@@ -67,8 +67,8 @@ impl Typer<'_> {
     }
 
     /// Sequence argument `a`, `xs*`, passed to a repeated parameter of element type `elem`:
-    /// `xs` typed as a `Seq[elem] | Array[? <: elem]` (a `Seq[elem]` in a quote pattern), without
-    /// an expected type if no `elem`, ascribed `<repeated>[T]` with `T` its element type, as
+    /// `xs` typed as a `Seq[elem] | Array[? <: elem]` (a `Seq[elem]` in a quote pattern), of
+    /// unknown elements if no `elem`, ascribed `<repeated>[T]` with `T` its element type, as
     /// `<repeated>[Int | String]` for `xs` of `List[Int] | List[String]`; `null*` ascribed its own
     /// type `Null`; refuses a union or intersection of arrays, as `Array[Int] | Array[String]`.
     pub fn sequence_arg(&mut self, a: NodeId, elem: Option<TypeId>, ctx: Ctx) -> TNodeId {
@@ -79,18 +79,21 @@ impl Typer<'_> {
         ) else {
             return self.unsupported(a, "sequence argument");
         };
-        let pt = elem.map_or(Pt::Any, |elem| {
-            let seq = crate::defn::type_ref(self.u, seq_class);
-            let seq = self.u.intern_applied(seq, &[elem]);
-            if ctx.mode.is(Mode::QUOTED_PATTERN) {
-                return Pt::Type(seq);
+        let (seq_elem, array_elem) = match elem {
+            Some(elem) => (elem, self.u.intern_type(Type::Bounds(NOTHING, elem))),
+            None => {
+                let unknown = self.u.intern_type(Type::Wildcard(None));
+                (unknown, unknown)
             }
+        };
+        let seq = crate::defn::type_ref(self.u, seq_class);
+        let mut pt = self.u.intern_applied(seq, &[seq_elem]);
+        if !ctx.mode.is(Mode::QUOTED_PATTERN) {
             let array = crate::defn::type_ref(self.u, array_class);
-            let below = self.u.intern_type(Type::Bounds(NOTHING, elem));
-            let array = self.u.intern_applied(array, &[below]);
-            Pt::Type(self.u.union(seq, array, false))
-        });
-        let expr = self.typed(expr, pt, ctx);
+            let array = self.u.intern_applied(array, &[array_elem]);
+            pt = self.u.union(pt, array, false);
+        }
+        let expr = self.typed(expr, Pt::Type(pt), ctx);
         if self.is_error(expr) {
             return expr;
         }

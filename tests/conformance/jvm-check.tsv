@@ -148,6 +148,7 @@ jvm/hkrefinedpatterns	same
 jvm/hkrefinedtasty	scalac failed		compiles against its lib
 jvm/hkwildcardpatterns	same		
 jvm/iarraymaps	same		
+jvm/iarrayspreads	same		
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
@@ -313,9 +314,9 @@ jvm/notgivenfunctions	same
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
 jvm/nothingarrayupdates	scalac failed		upstream bug 210 (case 3)
-jvm/nothingcaptures	same
-jvm/nothingconstructors	same
-jvm/nothingoperands	same
+jvm/nothingcaptures	same		
+jvm/nothingconstructors	same		
+jvm/nothingoperands	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/onerunrefinementaliases	same		
@@ -414,8 +415,8 @@ jvm/refinedselves	same
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedviews	same		
 jvm/refinementaliases	scalac failed		compiles against its lib
-jvm/refinementparamrefs	same
-jvm/refinementprojections	same
+jvm/refinementparamrefs	same		
+jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
 jvm/refused	ours failed		a refusal test

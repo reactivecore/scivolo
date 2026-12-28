@@ -1645,4 +1645,9 @@ pub const PROGRAMS: &[Program] = &[
         "refinementparamrefs",
         "refinement methods whose types refer to their parameters or to other members (#1474)",
     ),
+    program(
+        "iarrayspreads",
+        "iarrayspreads",
+        "immutable arrays and arrays of opaque types passed as `xs*`, also to Java varargs (#1429)",
+    ),
 ];

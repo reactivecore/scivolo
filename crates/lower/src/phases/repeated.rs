@@ -4,7 +4,7 @@
 //! Java varargs parameter becomes an array, one passed to a Scala repeated parameter an array
 //! wrapped by `ScalaRunTime.wrapXArray`.
 
-use super::array_wraps::{array_of, repeated_array, seq_value, wrap_array, wrap_seq};
+use super::array_wraps::{array_of, is_array, repeated_array, seq_value, wrap_array, wrap_seq};
 use super::walk::try_walk_class;
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -67,13 +67,12 @@ fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNo
         return unsupported(span, "repeated arguments of a call without a method symbol");
     };
     let Tree::SeqLiteral { elemtpt, .. } = *l.tpd.tree(seq) else {
-        let tpe = l.u.widen(l.tpd.tpe(seq));
         let Some((_, elems)) = l.u.applied(ascribed) else { return Ok(seq) };
         let elem = elems[0];
         if java_varargs(l, method, clause, i).is_some() {
             return to_array(l, seq, elem, span);
         }
-        if l.u.is_class_named(tpe, tasty::defn::ARRAY) {
+        if is_array(l, seq) {
             let wrapped = wrap_array(l, seq, elem, ascribed, Span::NONE)?;
             return Ok(l.positioned(wrapped));
         }
@@ -93,8 +92,7 @@ fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNo
 /// `adaptToArray`).
 fn to_array(l: &mut Lower, seq: TNodeId, elem: TypeId, span: Span) -> Result<TNodeId> {
     let array = array_of(l, elem);
-    let tpe = l.u.widen(l.tpd.tpe(seq));
-    let adapted = if l.u.is_class_named(tpe, tasty::defn::ARRAY) {
+    let adapted = if is_array(l, seq) {
         seq
     } else {
         let runtime = l.u.package("scala.runtime").expect("package scala.runtime");

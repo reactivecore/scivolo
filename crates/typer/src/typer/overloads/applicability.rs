@@ -83,6 +83,7 @@ pub fn applicable_with_vars(
             let placed = i == params.len() && i + 1 == args.len()
                 || i >= params.len()
                     && t.feature_enabled(Features::MULTI_SPREADS, "experimental.multiSpreads", ctx);
+            let elem = elem.map(|p| t.from_java_object(Some(alt), p));
             all &= placed && elem.is_some_and(|p| t.conforms(e, p));
             continue;
         }
