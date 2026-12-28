@@ -42,8 +42,11 @@ impl Inlining<'_> {
     ) -> Result<TNodeId, Unsupported> {
         let mut t = t;
         let symbols = self.scope_symbols(t);
-        if symbols.iter().any(|&s| defined.contains(&s) || self.taken_from(s, around).is_some()) {
+        let taken = symbols.iter().any(|&s| self.taken_from(s, around).is_some());
+        if taken || symbols.iter().any(|s| defined.contains(s)) {
             t = self.fresh_copy(t)?;
+        }
+        if taken {
             self.reown(t, *around.last().expect("the owner of the result"));
         }
         defined.extend(self.scope_symbols(t));

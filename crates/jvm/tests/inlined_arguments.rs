@@ -394,6 +394,15 @@ fn definitions_of_an_underlying_argument_are_copied() {
     prints_in_one_run_and_two("taken-lazy-definitions", lib, code, expected);
 }
 
+/// The functions in a value a macro makes, its own and those of its argument, keep the owner of the
+/// call, which names their methods; a repeated argument too (#1464).
+#[test]
+fn functions_in_made_values_belong_to_the_method_around_the_call() {
+    let lib = include_str!("rebuilt_blocks/OwnersLib.scala");
+    let code = include_str!("rebuilt_blocks/Owners.scala");
+    prints_in_one_run_and_two("owners", lib, code, include_str!("rebuilt_blocks/Owners.check"));
+}
+
 /// An argument written in a quote or in an inline method has the offsets there and the file of the
 /// outermost call, the tree in it the file of the quote, as in dotty (#1477).
 #[test]

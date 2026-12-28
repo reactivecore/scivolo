@@ -33,8 +33,9 @@ impl Inlining<'_> {
     }
 }
 
-/// Gives the definitions in `t`, but in the calls of `Inlined` trees, whose owner is not defined in
-/// `t` an owner: the innermost value or method of `t` around them, else `owner`.
+/// Gives the definitions in `t`, but in the calls of `Inlined` trees, that have the owner of the
+/// first one the owner `owner`, as dotty's `changeOwnerOfTree`, and those of another owner that is
+/// not defined in `t` the innermost value or method of `t` around them, else `owner`.
 pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let (mut todo, mut defs) = (vec![(t, owner)], Vec::new());
     while let Some((n, around)) = todo.pop() {
@@ -46,12 +47,15 @@ pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
             inner = tpd.sym(n).filter(|_| value).unwrap_or(around);
         }
         let children = tpd.children(n).into_iter().filter(|&c| !is_kept_call(tree, c));
-        todo.extend(children.map(|c| (c, inner)));
+        todo.extend(children.rev().map(|c| (c, inner)));
     }
+
     let defined: FxHashSet<SymbolId> = defs.iter().map(|&(s, _)| s).collect();
+    let first = defs.first().and_then(|&(s, _)| u.owner_past_dummy(s));
     for (s, around) in defs {
-        if u.owner_past_dummy(s).is_some_and(|o| !defined.contains(&o)) {
-            u.move_with_block(s, around);
+        let old = u.owner_past_dummy(s);
+        if old.is_some_and(|o| o != owner && !defined.contains(&o)) {
+            u.move_with_block(s, if old == first { owner } else { around });
         }
     }
 }
