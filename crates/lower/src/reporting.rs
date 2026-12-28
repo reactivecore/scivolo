@@ -43,6 +43,14 @@ pub struct Reporting<'a> {
     paths: Vec<(Offset, String)>,
 }
 
+/// The warnings of a category not shown: their number and where the first was reported, which
+/// orders the summaries.
+struct Counted {
+    category: Category,
+    n: usize,
+    first: Option<ReportedAt>,
+}
+
 impl<'a> Reporting<'a> {
     /// Sets up the reporting of the files `sources` after `wconf` and the warning settings.
     pub fn new(wconf: &'a WConf, warnings: Warnings, sources: &[SourceFile]) -> Reporting<'a> {
@@ -66,7 +74,7 @@ impl<'a> Reporting<'a> {
         suppressions.sort_by_key(|s| std::cmp::Reverse(s.nowarn.range.0));
         invalid.items.into_iter().for_each(|d| self.insert_typed(d, &mut items));
         let mut out = Diagnostics::default();
-        let mut counted: Vec<(Category, usize)> = Vec::new();
+        let mut counted: Vec<Counted> = Vec::new();
         for d in items {
             if d.level == Level::Warning && !self.nowarn_shows(&d, &mut suppressions) {
                 continue;
@@ -79,13 +87,13 @@ impl<'a> Reporting<'a> {
                 self.issue(d, &mut out, &mut Vec::new());
             }
         }
-        for (category, n) in counted {
+        for Counted { category, n, first } in counted {
             let mut summary = Diagnostics::default();
             let option = category.option().unwrap_or_default();
             summary.warning_unpositioned(summary_text(option, n));
             let mut summary = summary.items.remove(0);
             summary.counted = Some((option, n));
-            summary.phase = Phase::RunEnd;
+            (summary.phase, summary.reported) = (Phase::RunEnd, first);
             self.issue(summary, &mut out, &mut Vec::new());
         }
         out
@@ -125,7 +133,7 @@ impl<'a> Reporting<'a> {
 
     /// Issues `d` into `out` after the `-Wconf` rules, or counts it in `counted` (dotty's
     /// `issueUnconfigured`).
-    fn issue(&self, mut d: Diagnostic, out: &mut Diagnostics, counted: &mut Vec<(Category, usize)>) {
+    fn issue(&self, mut d: Diagnostic, out: &mut Diagnostics, counted: &mut Vec<Counted>) {
         if d.level != Level::Warning {
             out.items.push(d);
             return;
@@ -137,9 +145,9 @@ impl<'a> Reporting<'a> {
             Some(Action::Warning | Action::Verbose) => {}
             None => {
                 if let Some(c) = d.category.filter(|&c| !self.warnings.shows(c)) {
-                    match counted.iter_mut().find(|(k, _)| *k == c) {
-                        Some((_, n)) => *n += 1,
-                        None => counted.push((c, 1)),
+                    match counted.iter_mut().find(|k| k.category == c) {
+                        Some(k) => k.n += 1,
+                        None => counted.push(Counted { category: c, n: 1, first: d.reported }),
                     }
                     return;
                 }

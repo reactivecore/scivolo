@@ -712,3 +712,34 @@ fn starts_over_without_typing_the_files_left_first() {
     let exchanges = [0, 1].map(|group| name_exchanges(&dir, &paths, group));
     assert_eq!(exchanges, [1, 1]);
 }
+
+#[test]
+fn accepts_erased_values_of_another_group() {
+    let erased = "package p\nimport language.experimental.erasedDefinitions\nclass Proof\nerased given Proof = Proof()\n\
+                  object E:\n  erased val e: Proof = Proof()\n  \
+                  given can: CanThrow[java.io.IOException] = new CanThrow[java.io.IOException]\n";
+    let user = "package p\nimport language.experimental.erasedDefinitions\nobject U:\n  \
+                def f(using erased p: Proof): Int = 1\n  def g: Int = f\n";
+    assert_same_output("erased", &[("E.scala", erased), ("U.scala", user)]);
+}
+
+#[test]
+fn accepts_type_arguments_of_a_class_completed_later_in_another_group() {
+    let given = "package p\nsealed abstract class ToInt[N <: Nat]:\n  def apply(): Int\n\
+                 object ToInt:\n  given ToInt[Zero] {\n    def apply() = 0\n  }\n";
+    let nat = "package p\ntrait Nat:\n  type N <: Nat\nclass Zero extends Nat:\n  type N = Zero\n";
+    assert_same_output("later-bound", &[("A.scala", given), ("B.scala", nat)]);
+}
+
+#[test]
+fn orders_the_warnings_of_the_end_of_the_run_as_one_process() {
+    let feature = "package w\nobject A:\n  implicit def conv(n: Int): String = n.toString\n  class Case\n  class CASE\n";
+    let deprecated =
+        "package w\nobject B:\n  @deprecated(\"x\", \"1\") def d = 1\nobject C { def e: Int = B.d }\n";
+    let user = "package w\nobject D:\n  def f: Int = B.d\n  implicit def conv(n: Int): String = n.toString\n";
+    let files = [("A.scala", feature), ("B.scala", deprecated), ("D.scala", user)];
+    let stderr = assert_same_stderr("run-end", &files, &[]);
+    let at = |text: &str| stderr.find(text).unwrap_or_else(|| panic!("no {text}: {stderr}"));
+    assert!(at("Generated class") < at("feature warning"), "{stderr}");
+    assert!(at("feature warning") < at("deprecation warning"), "{stderr}");
+}
