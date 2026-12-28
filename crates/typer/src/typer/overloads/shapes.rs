@@ -6,7 +6,7 @@
 
 use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
-use super::tupled_args::TUPLED_TYPE_PARAM;
+use super::tupled_args::takes_tuple;
 use super::{MODIFIED_FUNCTION, Member, Resolution, UNDECIDED};
 use crate::typer::{Refusal, Typer};
 use syntax::ast::flags;
@@ -35,7 +35,7 @@ impl Resolution {
                 continue;
             }
             let a = unblocked_all(t.ast, a);
-            let tupled = Self::tupled_arg(t, a, i, alts)?;
+            let tupled = takes_tuple(t, (a, i), alts, ctx)?;
             shapes.push(type_shape(t, a, tupled)?);
         }
 
@@ -61,48 +61,6 @@ impl Resolution {
         }
         let members = self.applied_members(t, alts, proto);
         Ok(!members.is_empty() && self.narrow_by_shapes(t, &members, proto, false)?.is_empty())
-    }
-
-    /// Checks whether function argument `arg` at position `i` takes its parameters as one tuple:
-    /// no alternative of `alts` takes a function of as many parameters there and one takes a
-    /// function of a tuple of that many (dotty's `normArg` with `ptIsCorrectProduct`), as
-    /// `(a, b) => a + b` against `((Int, Int)) => Int`.
-    fn tupled_arg(t: &mut Typer, arg: NodeId, i: usize, alts: &[Member]) -> Result<bool, Refusal> {
-        let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
-        let params = t.ast.items(args).to_vec();
-        if params.len() < 2 {
-            return Ok(false);
-        }
-
-        let mut unary = Vec::new();
-        for &(alt, prefix) in alts {
-            let ps = formal_at(t, alt, i, prefix).map_or_else(Vec::new, |f| t.function_params(f));
-            if ps.len() == params.len() {
-                return Ok(false);
-            }
-            if let [p] = ps[..] {
-                unary.push((alt, p));
-            }
-        }
-
-        for (alt, p) in unary {
-            let p = t.zonk(p);
-            if t.u.sym_of(p).is_some_and(|s| t.u.symbol(s).owner == Some(alt)) {
-                return Err(TUPLED_TYPE_PARAM);
-            }
-            if params.iter().any(|&q| !t.is_untyped_param(q)) {
-                return Err(Refusal::gap("tupled function argument with parameter types"));
-            }
-            let p = t.fully_defined(p)?;
-            let tpe = t.u.dealias(p);
-            if let Some((tycon, n)) = t.u.applied(tpe).map(|(c, elems)| (c, elems.len()))
-                && n == params.len()
-                && t.u.is_class_named(tycon, &format!("{}{n}", crate::defn::TUPLE))
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
     }
 }
 

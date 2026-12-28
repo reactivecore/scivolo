@@ -300,6 +300,7 @@ jvm/namedsplices	scalac failed		compiles against its lib
 jvm/namedthendefault	same		
 jvm/namedthroughviews	same		
 jvm/namedtupleinit	same		
+jvm/namedtuplelambdas	same		
 jvm/namedvarargs	same		
 jvm/nativemethods	same		
 jvm/nestedanonouter	same		
@@ -547,6 +548,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typedtupledargs	differ	typedtupledargs$package$.class	case 2: dotty copies the tuple of an overloaded method's lambda for each element
 jvm/typemembergivens	same
 jvm/typeonlymethods	differ	typeonlymethods$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/typescopegivens	same		

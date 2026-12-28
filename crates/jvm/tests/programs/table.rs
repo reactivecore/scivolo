@@ -1690,4 +1690,14 @@ pub const PROGRAMS: &[Program] = &[
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",
     ),
+    program(
+        "namedtuplelambdas",
+        "namedtuplelambdas",
+        "lambdas of several parameters over collections of named and plain tuples (#1499)",
+    ),
+    program(
+        "typedtupledargs",
+        "typedtupledargs",
+        "lambdas of several typed parameters for overloads some of which take a tuple (#1499)",
+    ),
 ];

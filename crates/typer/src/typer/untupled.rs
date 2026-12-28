@@ -12,7 +12,7 @@ use syntax::ast::constant::Constant;
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{List, NodeId, Span, TName, Tree};
-use tasty::{Type, TypeId};
+use tasty::TypeId;
 
 /// The error of function parameters untupled from a by-name tuple.
 const BY_NAME_UNTUPLING: &str = "Parameter untupling cannot be used for call-by-name parameters";
@@ -34,7 +34,9 @@ impl Typer<'_> {
         if params.len() < 2 {
             return None;
         }
+        let contextual = self.is_given_param(params[0]);
         let formals = match self.function_parts(p, 1) {
+            _ if contextual => self.context_function_parts(p).filter(|(ps, _)| ps.len() == 1)?.0,
             Some((formals, _)) => formals,
             None => self.sam_parts(p, 1, true).ok()??.params,
         };
@@ -43,43 +45,19 @@ impl Typer<'_> {
             return Some(self.unsupported(id, "untupled parameters of a wildcard formal"));
         }
         let Ok(formal) = self.fully_defined(formal) else { return None };
-        if let Type::ByName(tuple) = *self.u.ty(formal) {
+        let by_name = self.u.by_name(formal);
+        if let Some(tuple) = by_name
+            && self.derived_named_tuple_parts(tuple).is_none()
+        {
             return self.untupled_by_name(id, &params, tuple);
         }
-        let named = self.named_tuple_parts(formal).map(|(_, values)| values);
-        let tuple = if named.is_some() { formal } else { self.u.dealias(formal) };
-        let (elems, generic) = match named {
-            Some(values) => (values, true),
-            None => {
-                let (tycon, args) = self.u.applied(tuple).map(|(tycon, args)| (tycon, args.to_vec()))?;
-                let class = self.u.class_symbol(tycon)?;
-                let class = self.u.full_name(class);
-                match class.as_str() {
-                    "scala.*:" => (self.tuple_elements_within(formal, usize::MAX)?, true),
-                    _ if class == format!("scala.Tuple{}", args.len()) => (args, false),
-                    _ => return None,
-                }
-            }
-        };
-        if elems.len() != params.len() {
-            return None;
-        }
-        let generic = generic || formal != tuple;
+        let generic = self.correct_product(by_name.unwrap_or(formal), &params, ctx).ok()??.generic;
         let at = |s: Span| Span::synthetic(s.start(), s.start());
-        for (&q, &elem) in params.iter().zip(&elems) {
-            let Tree::ValDef { tpt, .. } = *self.ast.tree(q) else { return None };
-            if self.is_inferred_tpt(tpt) {
-                continue;
-            }
-            let declared = self.typed_type(tpt, ctx);
-            let declared = self.tpd.tpe(declared);
-            if !self.u.is_subtype(elem, declared) {
-                return None;
-            }
-        }
         let x = TName { name: self.name(&name_kinds::synthetic_param(1)), is_type: false };
         let tpt = self.tuple_of_declared(&params);
-        let mods = self.ast.mods(Modifiers::with_flags(f::SYNTHETIC_TERM_PARAM));
+        let flags = f::SYNTHETIC_TERM_PARAM;
+        let flags = if contextual { flags.or(f::GIVEN) } else { flags };
+        let mods = self.ast.mods(Modifiers::with_flags(flags));
         let param = self.ast.node(Tree::ValDef { name: x, tpt, rhs: None, mods });
         let mut vdefs = Vec::new();
         for (i, &q) in params.iter().enumerate() {
