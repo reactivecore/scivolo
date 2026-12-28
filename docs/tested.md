@@ -11,6 +11,9 @@ worse blocks the release. The tests of a project may take 10 minutes in its job;
 take longer is compile-only: CI compiles its main and test sources and compares the states of its
 modules, and its tests ("not in CI" below) run by hand before a release, `just projects --tests NAME`.
 
+At a release the CPU instructions of its compiler, as `instructions:linux` prints them, become both
+values of each row of `tests/instructions.tsv` ([performance.md](performance.md#compiler-instructions)).
+
 <!-- projects -->
 | Project | Version | Modules compiled | Tests passing | Modules compiled, dotty | Tests passing, dotty |
 |---|---|---:|---:|---:|---:|

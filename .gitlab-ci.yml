@@ -610,6 +610,31 @@ projects-dist:linux:
     paths: [tmp/dist/*.tar.gz, .cache/ivy2/local/net.reactivecore/]
     expire_in: 1 week
 
+# The CPU instructions of the scivolo-jvm of projects-dist:linux against tests/instructions.tsv, a job
+# of its own, so that a slower compiler does not keep projects:linux from running.
+instructions:linux:
+  stage: test
+  interruptible: true
+  timeout: 30m
+  image: ${SUITE_IMAGE}
+  needs:
+    - job: build-image
+      artifacts: true
+    - job: projects-dist:linux
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $SCIVOLO_RELEASE_CHECK != "false"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *projects_changes
+    - if: $CI_PIPELINE_SOURCE =~ /^(web|api)$/
+  cache:
+    - key: *libs_key_linux
+      paths: *libs_cache_paths
+      policy: pull
+  script:
+    - just instructions
+
 # The open-source projects of tests/projects built and tested with the sbt plugin (docs/tested.md), one
 # job each, against their recorded results: on release tags, in a merge request with the label
 # `release-check`, and on demand in one that touches the projects or their scripts and in pipelines

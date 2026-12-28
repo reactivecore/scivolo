@@ -456,6 +456,14 @@ bench-edit file runs="10": release
 bench-compile codebase="all" runs="3": fetch-libs fetch-scala-native (_build "jvm lower")
     python3 scripts/bench_compile.py '{{ codebase }}' '{{ runs }}'
 
+# Compare the CPU instructions the scivolo-jvm of the archive `just dist` made needs for three small
+# inputs with tests/instructions.tsv (scripts/instructions.py), as `instructions:linux` does; needs valgrind.
+[group('bench'), doc("Compare the compiler's CPU instructions with the recorded ones")]
+[linux]
+instructions: fetch-libs
+    tar -xzf "$(python3 scripts/dist.py path).tar.gz" -C tmp/dist
+    python3 scripts/instructions.py
+
 # Compile each program of tests/jvm with scivolo-jvm and of tests/js with scivolo-js on 1, 2 and 8
 # threads and require the same exit status, stderr and output bytes (ADR 0147); a program of several
 # Scala files also with `--processes` 2 and one per file, but for what depends on the partition (ADR
