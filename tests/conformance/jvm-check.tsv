@@ -41,6 +41,7 @@ jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
 jvm/boundbounds	same		
+jvm/boundclasstags	same		
 jvm/boundedcallees	same		
 jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
 jvm/boundedoverloads	same		

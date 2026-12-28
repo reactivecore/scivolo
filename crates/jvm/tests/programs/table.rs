@@ -33,6 +33,7 @@ pub const ALONE: &[&str] = &[
     "superaccessors",
     "superargclasses",
     "bridgesignatures",
+    "boundclasstags",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -1566,5 +1567,10 @@ pub const PROGRAMS: &[Program] = &[
         "pathresultargs",
         "pathresultargs",
         "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
+    program(
+        "boundclasstags",
+        "boundclasstags",
+        "class tags of applied class type parameters and abstract types (#1438)",
     ),
 ];
