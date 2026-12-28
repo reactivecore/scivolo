@@ -76,9 +76,10 @@ impl Gen<'_, '_> {
         };
         let retty = self.gen_type(self.l.tpd.tpe(t));
         let scrut = self.gen_expr(selector)?;
-        let int = self.ty(Type::Int);
+        let scrut_ty = self.val_ty(scrut);
+        let int_scrut = matches!(self.pool.ty(scrut_ty), Type::Int | Type::Nothing);
         let ints = switch_cases.iter().all(|c| matches!(self.pool.val(c.value), Val::Int(_)));
-        let out = if self.val_ty(scrut) == int && ints {
+        let out = if int_scrut && ints {
             self.gen_int_switch(retty, selector, default, &switch_cases)
         } else {
             self.gen_ifs_chain(retty, selector, default, &switch_cases)

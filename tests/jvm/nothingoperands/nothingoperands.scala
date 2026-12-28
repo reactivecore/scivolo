@@ -14,6 +14,8 @@ class Catching(b: Boolean)
     extends Caught("k", try if b then 1 else (??? : Nothing) catch case _: NotImplementedError => 3)
 class Field { var s: Long = 4 }
 
+def flag(b: Boolean): Boolean = b
+
 def nie(body: => Any): Unit =
   println(try body catch case e: NotImplementedError => "nie")
 
@@ -73,3 +75,11 @@ def afterLoop(in: String, o: Option[String]): String =
   nie(Array.ofDim[Int](2, try ??? catch case _: MatchError => ???).length)
   println(try (None: Option[Nothing]).get.isInstanceOf[String] catch case _: NoSuchElementException => "none")
   println((Some(null): Option[Null]).get.isInstanceOf[String])
+  nie(two(??? : Nothing, try "1" catch case _: IllegalStateException => "2"))
+  nie((??? : Long) + (try 1L catch case _: IllegalStateException => 2L))
+  nie(two(??? : Nothing, "a" + (1 + sum(try 1 catch case _: IllegalStateException => 2))))
+  nie((??? : Int) + (if try flag(true) catch case _: IllegalStateException => false then 1L else 2L))
+  nie((??? : Int) match { case 0 => "a"; case 1 | 3 => "b"; case _ => "c" })
+  nie((if false then 1 else ???) * sum(2))
+  nie(sum(2) > (if false then 1 else ???))
+  nie(???.getClass.getMethods.length)

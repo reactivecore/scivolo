@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/backend/jvm/BCodeBodyBuilder.scala
 //! Operations of the primitive classes (dotty's `genPrimitiveOp`, `genArithmeticOp`).
 
-use super::body::Body;
+use super::body::{Body, Operand};
 use super::cond::{Test, kind};
 use super::conversions::convert;
 use super::descriptors::NOTHING;
@@ -34,7 +34,10 @@ impl Gen<'_, '_> {
 
     /// The kind both operands of a binary operation are converted to (dotty's `maxType`).
     pub fn operation_kind(&mut self, left: TNodeId, right: TNodeId) -> Kind {
-        let (l, r) = (self.kind_of(left), self.kind_of(right));
+        let [l, r] = [left, right].map(|t| match self.desc_of(t) == NOTHING {
+            true => Kind::Int,
+            false => self.kind_of(t),
+        });
         [Kind::Reference, Kind::Double, Kind::Float, Kind::Long]
             .into_iter()
             .find(|&k| l == k || r == k)
@@ -59,7 +62,11 @@ impl Gen<'_, '_> {
                 let from = Kind::of(&self.desc_of(t));
                 match b.code.live() {
                     true => convert(b, from, to),
-                    false => b.code.set_stack(b.code.stack() - from.slots() + to.slots()),
+                    false => {
+                        let at = b.code.stack() - from.slots();
+                        b.code.set_stack(at + to.slots());
+                        b.operand(at, to.slots(), Operand::Desc(to.descriptor()));
+                    }
                 }
             }
         }

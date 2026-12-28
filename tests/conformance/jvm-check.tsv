@@ -316,6 +316,7 @@ jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		
 jvm/nestedobjlocals	same		
+jvm/nestedopaqueinlines	differ	nestedopaqueinlines$package$.class	order of the locals of inline proxies (cosmetic)
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
