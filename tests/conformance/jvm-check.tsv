@@ -206,6 +206,7 @@ jvm/lambdaargviews	same
 jvm/lambdaavoidance	same		
 jvm/lambdaclassnames	same		
 jvm/lambdaenclosingmethods	same		
+jvm/lambdaparamgivens	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		

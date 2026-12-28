@@ -88,6 +88,12 @@ pub fn relaxed_conforms(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
     ty.conforms(a, b) || ty.referenced(b).is_some() && ty.widens_to(a, b)
 }
 
+/// Tells whether `a` may conform to `b`, or widens to it, for some choice of type parameters
+/// (`may_be_subtype_in`).
+pub fn may_conform(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
+    ty.u.may_be_subtype_in(a, b, ty.constraint) || relaxed_conforms(ty, a, b)
+}
+
 /// `tpe` at variance `v` with each argument of a contravariant parameter in a covariant
 /// position replaced by a function from it to `Unit` (dotty's `flip`); `None` where the
 /// variance of a type constructor's parameters is unknown.

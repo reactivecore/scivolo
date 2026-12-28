@@ -7,6 +7,7 @@ mod alias_args;
 mod applied;
 mod applied_gadt;
 mod args;
+mod assumed;
 mod atoms;
 mod atoms_lub;
 mod binders;
@@ -226,6 +227,10 @@ pub struct Cmp<'a> {
     /// The parameter bounds of the binding types whose bodies are being compared, by the common
     /// binder of their parameters.
     compared_bounds: Vec<(Binder, Vec<TypeId>)>,
+    /// The binders of the parameters of the method types whose results are being compared.
+    compared_methods: Vec<Binder>,
+    /// Whether type parameters fit any type (dotty's `Mode.TypevarsMissContext`).
+    assumes_params: bool,
     /// The GADT constraint set aside outside match type reductions (`is_subtype_gadt_unused_in`).
     hidden_gadt: Option<crate::gadt::GadtConstraint>,
     /// Whether the comparison took a step that needs the set aside GADT constraint.
@@ -258,6 +263,8 @@ impl<'a> Cmp<'a> {
             approx: gadt_narrow::Approx::default(),
             legacy: None,
             compared_bounds: Vec::new(),
+            compared_methods: Vec::new(),
+            assumes_params: false,
             hidden_gadt: None,
             gadt_needed: false,
             left_root: None,

@@ -1534,4 +1534,9 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasslambdaowner",
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
+    program(
+        "lambdaparamgivens",
+        "lambdaparamgivens",
+        "givens that a type lambda's ignored parameter makes eligible (#1449)",
+    ),
 ];

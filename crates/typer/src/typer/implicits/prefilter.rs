@@ -11,7 +11,7 @@
 use super::super::Typer;
 use super::super::type_ops::CONTEXT_FUNCTION;
 use super::alt_types::alt_type;
-use super::as_good::relaxed_conforms;
+use super::as_good::may_conform;
 use super::candidates::Candidate;
 use super::function_goals::implicit_value_type;
 use super::search::ImplicitSearch;
@@ -36,7 +36,7 @@ impl ImplicitSearch {
             let tpe = t.poly_instance(tpe, c.sym, false);
             let Some(value) = implicit_value_type(t, tpe, c.sym, self.pt) else { return false };
             let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(self.pt));
-            relaxed_conforms(&mut t.types(), value, pt)
+            may_conform(&mut t.types(), value, pt)
         })
     }
 }
