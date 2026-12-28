@@ -90,7 +90,7 @@ number it on.
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
-| 204–207 | dotty | not reported | no |
+| 204–208 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
