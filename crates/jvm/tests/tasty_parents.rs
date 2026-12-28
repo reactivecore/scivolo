@@ -305,8 +305,8 @@ fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
     runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
 }
 
-/// The library's result types select type members of parameters, found as `low` givens for the
-/// member itself (#1436).
+/// The library's result types select type members of parameters, for which givens are searched
+/// (#1436).
 #[test]
 fn givens_for_type_members_of_arguments_read_from_tasty_are_those_of_dotty() {
     runs_against_tasty("librarymembergivens", "librarymembergivens");
