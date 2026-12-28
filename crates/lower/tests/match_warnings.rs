@@ -703,6 +703,34 @@ object Args:
     check(text, &["5:10 E092", "8:10 E092", "12:9 E092", "15:14 E092", "18:11 E092"]);
 }
 
+/// The pattern of a splice in a quote pattern is tested on a value of its own type, also at a
+/// repeated parameter; the patterns in it and those outside quotes on the values matched (#1385).
+#[test]
+fn patterns_of_splices_in_quote_patterns() {
+    let text = "import scala.quoted.*
+object Ints { def unapply(x: Expr[List[Int]]): Option[Int] = Some(1) }
+object Seqs { def unapply[A](x: List[Seq[A]]): Option[Seq[A]] = x.headOption }
+object P { def unapply(x: Expr[Any]): Option[(List[(Int, Int)], Int)] = None }
+def any(x: Any): Int = 1
+def fixed(a: Int, xs: Int*): Int = 1
+def f(m: Expr[Any])(using Quotes): Any = m match
+  case '{ Map(${Varargs(a)}) } => a
+  case '{ List(${Varargs(a)}*) } => a
+  case '{ fixed(${Expr(n)}, ${Varargs(a)}) } => a
+  case '{ fixed(${Expr(n)}, ${Varargs(a)}*) } => a
+  case '{ List(${Ints(a)}, ${Varargs(b)}) } => a
+  case '{ any(${b @ Ints(n)}) } => b
+  case '{ any(${n: Expr[List[Int]]}) } => n
+  case '{ any(${P(Seqs(args), 1)}) } => args
+  case _ => -1
+def g(m: Expr[Any]): Any = m match
+  case P(Seqs(args), 1) => args
+  case Ints(n) => n
+  case _ => -1
+";
+    check(text, &["15:18 E092", "18:9 E092", "19:7 E092"]);
+}
+
 /// The branches of an `if` are matched by their own types, though the pattern is typed against
 /// their join `List[V[Int] | D[Int]]` (#1382).
 #[test]

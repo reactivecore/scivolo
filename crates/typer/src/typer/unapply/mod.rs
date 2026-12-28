@@ -15,6 +15,7 @@ mod seq_patterns;
 mod transparent;
 mod type_args;
 
+use super::pattern_state::TestedValue;
 use super::refusal::Refusal;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -44,8 +45,8 @@ pub struct UnapplyPattern {
     /// The expected type instantiated and without the names of a named tuple, on which the
     /// extractor is selected.
     scrutinee: TypeId,
-    /// The type of the value the pattern is tested on, from which its type test starts.
-    value: TypeId,
+    /// The value the pattern is tested on, from whose type its type test starts.
+    value: TestedValue,
     /// Where the type test is reported.
     at: Span,
     ctx: Ctx,
@@ -76,9 +77,12 @@ impl UnapplyPattern {
     /// Starts pattern `id` with argument patterns `args` against expected type `pt`; refused
     /// without an expected type.
     fn new(t: &mut Typer<'_>, id: NodeId, args: List, pt: Pt, ctx: Ctx) -> Result<Self, Refusal> {
-        let component = t.pattern.component.take();
+        let value = t.pattern.component.take();
         let Pt::Type(sel) = pt else { return Err(Refusal::gap("extractor without expected type")) };
-        let value = t.zonk(component.unwrap_or(sel));
+        let value = match value.unwrap_or(TestedValue::Of(sel)) {
+            TestedValue::Of(value) => TestedValue::Of(t.zonk(value)),
+            TestedValue::Own => TestedValue::Own,
+        };
         let args = t.ast.items(args).to_vec();
         let zonked = t.zonk(sel);
         let scrutinee = t.strip_named_tuple(zonked);
@@ -106,7 +110,7 @@ impl UnapplyPattern {
         let patterns = if extractor.seq {
             self.typed_seq_patterns(t, result)?
         } else {
-            let value = if tested { own } else { self.value };
+            let value = if tested { own } else { self.value.type_for(own) };
             self.typed_product_patterns(t, (unapp, value), result)?
         };
 
@@ -120,11 +124,12 @@ impl UnapplyPattern {
         if !tested || t.is_bottom_type(sel) {
             return Ok(tree);
         }
-        t.check_reachable_type_test(crate::typer::Pt::Type(self.value), own, span.start(), self.ctx);
+        let value = Pt::Type(self.value.type_for(own));
+        t.check_reachable_type_test(value, own, span.start(), self.ctx);
         let tested = t.type_tested_unapply(self.id, tree, own, sel, self.ctx)?;
         if matches!(*t.tpd.tree(tested), T::Typed { expr, .. } if expr == tree) {
             let trusted = t.is_trusted_extractor(tree);
-            t.warn_unchecked_pattern(crate::typer::Pt::Type(self.value), (own, trusted), self.at, self.ctx);
+            t.warn_unchecked_pattern(value, (own, trusted), self.at, self.ctx);
         }
         Ok(tested)
     }
