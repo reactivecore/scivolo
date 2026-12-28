@@ -567,6 +567,25 @@ fn value_discard_warns_but_for_unit_ascriptions_and_singleton_results() {
 }
 
 #[test]
+fn a_discarded_value_of_an_uninferred_type_shows_no_type_variable() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "trait Box[F[_], A] { def value: F[A] }
+object M {
+  def mk[A]: List[A] = Nil
+  def two[F[_], B](n: Int): Box[F, B] = null
+  def f(): Unit = mk
+  def g(): Unit = two(1)
+}
+";
+    let warning =
+        |t: &str| format!("E175 discarded non-Unit value of type {t}. Add `: Unit` to discard silently.");
+    let expected = [warning("List[Any]"), warning("Box[[_] =>> Any, Any]")];
+    assert_eq!(shown(&["-Wvalue-discard"], text).0, expected);
+}
+
+#[test]
 fn non_local_returns_warn() {
     if universe().is_none() {
         return;

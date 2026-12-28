@@ -86,7 +86,8 @@ impl Typer<'_> {
             let (lo, hi) = constraint.bounds(u.var(part)?);
             Some(if lo == NOTHING { hi } else { lo })
         });
-        types.show_type(shown)
+        let plain = self.plain_text(shown);
+        plain.unwrap_or_else(|| self.types().show_type(shown))
     }
 
     /// Whether the value of `tree` may be discarded silently: it is ascribed `Unit`, of a `this`
