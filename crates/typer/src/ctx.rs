@@ -65,6 +65,9 @@ impl Mode {
     /// The typing of an implicit candidate, which converts nothing by another implicit (dotty's
     /// `ImplicitsEnabled` retracted by `tryImplicit`).
     pub const NO_VIEWS: Mode = Mode(2097152);
+    /// The adapting of an implicit candidate's application, whose misfit only rejects the candidate:
+    /// recorded without the message of a type mismatch.
+    pub const CANDIDATE: Mode = Mode(4194304);
 
     pub fn is(self, m: Mode) -> bool {
         self.0 & m.0 != 0

@@ -13,7 +13,8 @@ impl Typer<'_> {
     /// Per parameter of the first value clause of method `s`, whether it has a default argument,
     /// declared or inherited from a method `s` overrides.
     pub fn default_params(&mut self, s: SymbolId) -> Vec<bool> {
-        let (s, clause) = self.mapped_alts.get(&s).copied().unwrap_or((s, 0));
+        let (s, clause) = self.mapped_alts.get(&s).copied().unwrap_or((s, Some(0)));
+        let Some(clause) = clause else { return Vec::new() };
         let mut own = self.declared_defaults(s, Some(clause));
         for m in self.overridden(s) {
             let inherited = self.declared_defaults(m, Some(clause));
@@ -27,7 +28,10 @@ impl Typer<'_> {
     /// Whether a parameter of method `s`, in any clause, has a default argument, declared or
     /// inherited (dotty's `hasDefaultParams`).
     pub fn has_defaults(&mut self, s: SymbolId) -> bool {
-        let s = self.mapped_alts.get(&s).map_or(s, |&(original, _)| original);
+        let (s, clause) = self.mapped_alts.get(&s).copied().unwrap_or((s, Some(0)));
+        if clause.is_none() {
+            return false;
+        }
         let methods: Vec<SymbolId> = std::iter::once(s).chain(self.overridden(s)).collect();
         methods.into_iter().any(|m| self.declared_defaults(m, None).contains(&true))
     }

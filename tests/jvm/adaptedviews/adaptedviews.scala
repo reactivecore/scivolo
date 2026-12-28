@@ -75,6 +75,36 @@ object InlineConversions {
   }
 }
 
+/** The expansion of a transparent inline conversion converts nothing, and says so to its `typeChecks`;
+  * an inline call left in it does.
+  */
+object TransparentConversions {
+  class X; class Y
+  implicit def xy(x: X): Y = Y()
+  inline def late: Boolean = typeChecks("val y: Y = X()")
+  implicit transparent inline def c(a: Int): M =
+    M("transparent " + typeChecks("val y: Y = X()") + typeChecks("val y: Y = 1") + late)
+  val s = m(1) + 1.n
+}
+
+/** The goal constrains the type arguments of a conversion also below its context function. */
+class Box[A](val a: A)
+object GoalBelowContext {
+  implicit def box[A](a: A): S ?=> Box[A] = Box(a)
+  val long: Box[Long] = 1
+  val any: Box[Any] = "any"
+  val s = s"${long.a} ${any.a}"
+}
+
+/** A value whose `apply` does not take the argument, converted to a context function. */
+object AppliedContextResult {
+  class F { def apply(s: String): String = "F" }
+  class G { def apply(i: Int): String = "G" }
+  implicit def fg(f: F): S ?=> G = G()
+  val f = F()
+  val s = f(1) + f.apply(2) + f("a")
+}
+
 @main def adaptedviews(): Unit = {
   println(ContextResult.all)
   println(List(WidenedContextResult.s, NestedContextResult.s, MissingContext.s))
@@ -84,4 +114,6 @@ object InlineConversions {
   println(WildcardResult.all)
   println(BoundedWildcardResult.s)
   println(InlineConversions.Plain.s + InlineConversions.Using.s)
+  println(TransparentConversions.s)
+  println(List(GoalBelowContext.s, AppliedContextResult.s))
 }

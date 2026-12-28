@@ -6,3 +6,5 @@ List(given, companion, given, companion)
 List(inv 1, overloaded, ext 1)
 bounded
 inline trueinline trueusing trueusing true
+transparent falsefalsetruetransparent falsefalsetrue
+List(1 any, GGF)

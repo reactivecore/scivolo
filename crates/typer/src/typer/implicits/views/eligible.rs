@@ -7,6 +7,7 @@ use super::super::super::Typer;
 use super::super::alt_types::alt_type;
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
+use super::called_members::offered_members;
 use super::conversions::selectable_after_view;
 use super::member_fits::lacks_member;
 use super::view_kinds::{ViewKind, candidate_value, extension_members, view_kind};
@@ -74,7 +75,7 @@ impl ViewSearch<'_> {
         if lacks_member(t, value, self.goal) {
             return false;
         }
-        let members = self.goal.member().map(|name| t.type_members(value, name)).unwrap_or_default();
+        let members = self.goal.member().map(|name| offered_members(t, value, name)).unwrap_or_default();
         members.is_empty() || members.into_iter().any(|m| selectable_after_view(t, m, value, self.ctx))
     }
 

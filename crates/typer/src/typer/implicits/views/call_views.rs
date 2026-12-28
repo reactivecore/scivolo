@@ -10,7 +10,6 @@ use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::{member_applies, member_fits};
 use super::{Goal, ViewProto, ViewSearch};
 use crate::tpd::TNodeId;
-use tasty::TypeId;
 
 impl ViewSearch<'_> {
     /// Narrows ambiguous conversions `found` to those whose result's member `name` applies to the
@@ -30,13 +29,13 @@ impl ViewSearch<'_> {
             Pt::Type(pt) => Some(pt),
             _ => None,
         };
-        let view_proto = t.applied_view_proto(proto, args.clone(), true);
+        let view_proto = t.applied_view_proto(proto, args, true);
         let member = ViewSearch::new(self.tree, Goal::Applied(name, &view_proto), self.ctx);
         let mut applying = Vec::new();
         for &c in &found {
             let tried = t.explored(|t| {
                 let q = member.try_conversion(t, c, false).ok()?;
-                member_fits(t, (c, q), name, &args, result, self.ctx)
+                member_fits(t, (c, q), name, &view_proto, result, self.ctx)
             });
             match tried.result {
                 None => return found,
@@ -58,12 +57,11 @@ impl ViewSearch<'_> {
         name: &str,
         proto: &ViewProto,
     ) -> Vec<Candidate> {
-        let args = &proto.parts[..proto.args];
         let mut applying = Vec::new();
         for &c in &found {
             let tried = t.explored(|t| {
                 let q = self.try_conversion(t, c, false);
-                q.is_ok_and(|q| member_applies(t, q, name, args, self.ctx))
+                q.is_ok_and(|q| member_applies(t, q, name, proto, self.ctx))
             });
             if !tried.clean {
                 return found;
@@ -76,11 +74,11 @@ impl ViewSearch<'_> {
     }
 
     /// Converts the tree to have a member `name` by the only conversion of the implicit scopes
-    /// of argument types `args` that gives it one (the scope of dotty's `SelectionProto` of a
+    /// of the argument types of `proto` that gives it one (the scope of dotty's `SelectionProto` of a
     /// `FunProto`).
-    pub fn arg_scope_view(&self, t: &mut Typer<'_>, name: &str, args: &[TypeId]) -> Option<TNodeId> {
+    pub fn arg_scope_view(&self, t: &mut Typer<'_>, name: &str, proto: &ViewProto) -> Option<TNodeId> {
         let mut candidates = Vec::new();
-        for &a in args {
+        for &a in proto.arg_types() {
             for c in t.implicit_scope(a).ok()? {
                 if !candidates.contains(&c) {
                     candidates.push(c);
@@ -90,7 +88,7 @@ impl ViewSearch<'_> {
         let mut fitting = Vec::new();
         for c in candidates {
             let tried = t.explored(|t| match self.try_conversion(t, c, false) {
-                Ok(q) => Ok(member_applies(t, q, name, args, self.ctx)),
+                Ok(q) => Ok(member_applies(t, q, name, proto, self.ctx)),
                 Err(THROUGH_CONVERSION) => Err(THROUGH_CONVERSION),
                 Err(_) => Ok(false),
             });

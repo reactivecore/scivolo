@@ -77,7 +77,8 @@ impl Typer<'_> {
         let watched = self.constraint.watched_changes();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let outer_summons = std::mem::take(&mut self.checked_summons);
-        let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
+        let ctx = ctx.with_owner(dummy).with_mode(ctx.mode.without(Mode::CANDIDATE));
+        let typed = self.typed(block, Pt::Any, ctx);
         self.report_deferred_errors_since(typed, deferred_mark, mark);
         self.history.failed_inlines.truncate_rejected(rejected_mark);
         self.history.leave_checked_code(around);

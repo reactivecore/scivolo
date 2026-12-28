@@ -117,11 +117,10 @@ impl Typer<'_> {
         (types, tupled): (&[TypeId], bool),
         ctx: Ctx,
     ) -> Option<QualifierView> {
-        let types = types.to_vec();
-        let view_proto = self.applied_view_proto(proto, types.clone(), all_args);
+        let view_proto = self.applied_view_proto(proto, types.to_vec(), all_args);
         let goal = Goal::Applied(name, &view_proto);
         let tried = self.explored(|t| match t.viewed(qual, goal, ctx) {
-            Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &types, ctx))),
+            Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &view_proto, ctx))),
             Ok(Some(Viewed::Extension(_))) => Ok(Some(true)),
             Ok(None) => Ok(Some(false)),
             Err(what) if what == THROUGH_CONVERSION => Err(what),
@@ -138,13 +137,13 @@ impl Typer<'_> {
                 Ok(Some(Viewed::Extension(c))) => return Some(QualifierView::Implicit(c)),
                 _ => None,
             },
-            Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &types),
+            Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &view_proto),
             Ok(None) => None,
         };
         if let Some(q) = converted
             && !tupled
         {
-            constrain_by_member(self, q, name, &types, ctx);
+            constrain_by_member(self, q, name, &view_proto, ctx);
         }
         converted.map(QualifierView::Converted)
     }

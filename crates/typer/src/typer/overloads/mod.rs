@@ -32,6 +32,7 @@ mod unmatched_select;
 pub use applicability::ArgMatch;
 pub use compatible::view_exists;
 pub use errors::method_text;
+pub use mapped::{leading_implicit, undefaulted_alternative};
 pub use normalized::normalized_compatible;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 pub use term_member::has_member;

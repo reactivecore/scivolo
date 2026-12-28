@@ -4,9 +4,10 @@
 //! `FunProto.isMatchedBy` within `SelectionProto.isMatchedBy`).
 
 use super::super::super::Typer;
-use super::super::super::overloads::ArgMatch;
+use super::super::super::overloads::{ArgMatch, Member};
 use super::super::candidates::Candidate;
-use super::Goal;
+use super::called_members::called_members;
+use super::{Goal, ViewProto};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
@@ -45,57 +46,56 @@ pub fn refines_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> bool {
     t.u.refinement_or_bound_named(tpe, name).is_some()
 }
 
-/// Tells whether a member `name` of `q` applies to arguments of types `args` without converting
+/// Tells whether a member `name` of `q` applies to the arguments of `proto` without converting
 /// them, as within an implicit search.
-pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[TypeId], ctx: Ctx) -> bool {
+pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewProto, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(q);
-    let members = t.type_members(tpe, name);
+    let members = called_members(t, tpe, name, proto);
     let (applies, _, _) = t.speculatively(|t| {
-        members
-            .iter()
-            .any(|&s| t.applicable(s, Some(tpe), args, false, ArgMatch::Compatible, ctx) != Some(false))
+        members.iter().any(|&(s, prefix)| {
+            t.applicable(s, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx) != Some(false)
+        })
     });
     applies
 }
 
-/// Constrains the type variables of converted `q` by the only member `name` that applies to
-/// arguments of types `args`, as `Ops[?A]` by `get(f: HasT => A)` to `A >: HasT#T` (dotty's
+/// Constrains the type variables of converted `q` by the only member `name` that applies to the
+/// arguments of `proto`, as `Ops[?A]` by `get(f: HasT => A)` to `A >: HasT#T` (dotty's
 /// `FunProto.isMatchedBy` keeping the constraint of a successful view search); leaves them
 /// unconstrained if several members apply.
-pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[TypeId], ctx: Ctx) {
-    let tpe = t.tpd.tpe(q);
-    let applying: Vec<SymbolId> = t
-        .type_members(tpe, name)
+pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewProto, ctx: Ctx) {
+    let (tpe, args) = (t.tpd.tpe(q), proto.arg_types());
+    let applying: Vec<Member> = called_members(t, tpe, name, proto)
         .into_iter()
-        .filter(|&s| {
+        .filter(|&(s, prefix)| {
             let (applies, clean, _) =
-                t.speculatively(|t| t.applicable(s, Some(tpe), args, false, ArgMatch::Compatible, ctx));
+                t.speculatively(|t| t.applicable(s, prefix, args, false, ArgMatch::Compatible, ctx));
             applies == Some(true) && clean
         })
         .collect();
-    if let [s] = applying[..] {
-        t.applicable_constraining(s, Some(tpe), args, ctx);
+    if let [(s, prefix)] = applying[..] {
+        t.applicable_constraining(s, prefix, args, ctx);
     }
 }
 
-/// Tells whether a member `name` of `q`, the tree converted by `c`, applies to arguments of types
-/// `args` without converting them, its result conforming to `pt` if it is a method of one clause,
+/// Tells whether a member `name` of `q`, the tree converted by `c`, applies to the arguments of
+/// `proto` without converting them, its result conforming to `pt` if it is a method of one clause,
 /// also without what the scope of `c` does not know; `None` if that is unknown.
 pub fn member_fits(
     t: &mut Typer<'_>,
     (c, q): (Candidate, TNodeId),
     name: &str,
-    args: &[TypeId],
+    proto: &ViewProto,
     pt: Option<TypeId>,
     ctx: Ctx,
 ) -> Option<bool> {
     let tpe = t.tpd.tpe(q);
     let mut known = true;
-    for m in t.type_members(tpe, name) {
-        if takes_no_arguments(t, tpe, m) {
+    for (m, prefix) in called_members(t, tpe, name, proto) {
+        if takes_no_arguments(t, prefix, m) {
             continue;
         }
-        match t.applicable(m, Some(tpe), args, false, ArgMatch::Compatible, ctx) {
+        match t.applicable(m, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx) {
             Some(true) => {}
             Some(false) => continue,
             None => {
@@ -103,7 +103,7 @@ pub fn member_fits(
                 continue;
             }
         }
-        let r = t.ref_type(Some(tpe), m);
+        let r = t.ref_type(prefix, m);
         let info = t.method_info(r).unwrap_or(r);
         let Some(pt) = pt else { return Some(true) };
         match t.u.method(info).map(|m| m.result) {
@@ -119,10 +119,10 @@ pub fn member_fits(
     known.then_some(false)
 }
 
-/// Tells whether member `m` of `tpe` is a value or parameterless method whose type has no
+/// Tells whether member `m` of `prefix` is a value or parameterless method whose type has no
 /// `apply` member, so applies to no arguments.
-fn takes_no_arguments(t: &mut Typer<'_>, tpe: TypeId, m: SymbolId) -> bool {
-    let r = t.ref_type(Some(tpe), m);
+fn takes_no_arguments(t: &mut Typer<'_>, prefix: Option<TypeId>, m: SymbolId) -> bool {
+    let r = t.ref_type(prefix, m);
     let info = t.method_info(r).unwrap_or(r);
     let value = match *t.u.ty(info) {
         Type::Method { .. } | Type::Poly { .. } => return false,

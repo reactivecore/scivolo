@@ -10,6 +10,7 @@ use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
+use super::called_members::offered_members;
 use super::member_fits::{lacks_member, refines_member};
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
@@ -75,9 +76,11 @@ impl ViewSearch<'_> {
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
         if let Goal::Conform(pt) = goal
             && t.u.method(result).is_none()
-            && t.speculatively(|t| t.conforms(result, pt)).0
         {
-            t.u.is_necessary_subtype_in(result, pt, &mut t.constraint);
+            let value = if t.is_context_function_type(pt) { result } else { t.context_result(result) };
+            if t.speculatively(|t| t.conforms(value, pt)).0 {
+                t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
+            }
         }
         let arg_tpe = t.tpd.tpe(tree);
         if by_name && t.has_captured_arg(arg_tpe) {
@@ -126,7 +129,7 @@ impl ViewSearch<'_> {
         let result = t.tpd.tpe(converted);
         if let Some(name) = goal.member()
             && !t.u.is_nothing_ref(result)
-            && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
+            && !offered_members(t, result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
             && !refines_member(t, result, name)
         {
             return Err(TO_OTHER);
@@ -135,14 +138,13 @@ impl ViewSearch<'_> {
             let pt = if let Goal::Conform(pt) = goal { Some(pt) } else { None };
             t.check_implicit_conversion_use(c.sym, converted, pt, ctx);
         }
-        t.record_inline_call(converted, ctx);
         t.viewing(c, goal, |t| expanded_after_typer(t, converted, ctx))
     }
 
     /// Adapts the application `converted` of a conversion to the goal without converting it once
     /// more, its type variables of id `from` or later interpolated: a context function it gives is
-    /// applied to its implicit arguments, unless its `apply` is what the goal selects, and
-    /// wildcards of its type are captured (dotty's `typed(Apply(conv, arg), pt)` in
+    /// applied to its implicit arguments, unless the goal selects an `apply` without knowing its
+    /// arguments, and wildcards of its type are captured (dotty's `typed(Apply(conv, arg), pt)` in
     /// `typedImplicit`).
     fn adapted_to_goal(
         &self,
@@ -150,13 +152,10 @@ impl ViewSearch<'_> {
         converted: TNodeId,
         from: usize,
     ) -> Result<TNodeId, Refusal> {
-        let result = t.tpd.tpe(converted);
-        let mode = self.ctx.mode.with(Mode::NO_VIEWS);
+        let mode = self.ctx.mode.with(Mode::NO_VIEWS).with(Mode::CANDIDATE);
         let (pt, mode) = match self.goal {
-            Goal::Conform(pt) => {
-                t.conforms_or_undo(result, pt);
-                (Pt::Type(pt), mode)
-            }
+            Goal::Conform(pt) => (Pt::Type(pt), mode),
+            Goal::Applied(..) => (Pt::Any, mode),
             goal if goal.member() == Some(nme::APPLY) => (Pt::Any, mode.with(Mode::APPLY_QUALIFIER)),
             _ => (Pt::Any, mode),
         };

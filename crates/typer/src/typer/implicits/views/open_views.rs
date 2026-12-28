@@ -19,6 +19,15 @@ pub struct ViewProto {
     pub args: usize,
     /// Whether `parts` holds all of them.
     pub complete: bool,
+    /// Whether the arguments are those of a `using` clause.
+    pub using: bool,
+}
+
+impl ViewProto {
+    /// The types of the arguments.
+    pub fn arg_types(&self) -> &[TypeId] {
+        &self.parts[..self.args]
+    }
 }
 
 impl Typer<'_> {
@@ -26,7 +35,7 @@ impl Typer<'_> {
     /// applicable alternative counts nothing: its expected type is ignored (dotty's `IgnoredProto`).
     pub fn viewing<T>(&mut self, c: Candidate, goal: Goal, f: impl FnOnce(&mut Self) -> T) -> T {
         let wildcard = self.u.intern_type(Type::Wildcard(None));
-        let ignored = || Some(ViewProto { parts: Vec::new(), args: 0, complete: true });
+        let ignored = || Some(ViewProto { parts: Vec::new(), args: 0, complete: true, using: false });
         let (pt, proto) = match goal {
             Goal::Conform(pt) => (pt, None),
             Goal::Member(_) | Goal::Selected(..) | Goal::Typed(..) | Goal::Call(..) => (wildcard, ignored()),
@@ -48,6 +57,6 @@ impl Typer<'_> {
             Pt::Type(r) => parts.push(r),
             _ => complete = false,
         }
-        ViewProto { parts, args, complete }
+        ViewProto { parts, args, complete, using: self.protos[proto].using }
     }
 }

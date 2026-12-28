@@ -5,6 +5,7 @@
 
 mod call_arg_views;
 mod call_views;
+mod called_members;
 mod closed_targets;
 mod conversions;
 mod deepened;
