@@ -6,6 +6,7 @@
 
 use super::super::{Pt, Refusal, Typer};
 use super::candidates::{Candidate, macro_candidate_ref};
+use super::failed_inlines::{FAILED_EXPANSION, fails_after_typer};
 use super::misfits::{NOT_IMPLICIT, OTHER_TYPE, SCALA2_MACRO};
 use super::search::ImplicitSearch;
 use crate::tpd::TNodeId;
@@ -98,6 +99,9 @@ impl ImplicitSearch {
         let tree =
             expanded_as_implicit(t, |t| t.inlined_transparent(tree, Pt::Type(pt), ctx).unwrap_or(tree))?;
         t.record_inline_call(tree, ctx);
+        if fails_after_typer(t, tree, ctx)? {
+            return Err(FAILED_EXPANSION);
+        }
         t.record_implicit_type_quote(tree, ctx);
         let tpe = t.tpd.tpe(tree);
         let result = t.method_info(tpe).unwrap_or(tpe);

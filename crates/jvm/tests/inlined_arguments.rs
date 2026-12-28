@@ -242,6 +242,91 @@ b in a a 2 2 1
     prints_in_one_run_and_two("overloaded", OVERLOADED, OVERLOADED_USE, expected);
 }
 
+/// Defines inline givens whose expansions report errors and inline methods that check code.
+const CHECKED: &str = r#"import scala.quoted.*
+import scala.compiletime.error
+import scala.compiletime.testing.{typeCheckErrors, typeChecks}
+@scala.annotation.implicitNotFound("no NoInt for ${R}")
+trait NoInt[R]
+object NoInt:
+  val any: NoInt[Any] = new NoInt[Any] {}
+  inline given derived[R]: NoInt[R] = ${ impl[R] }
+  def impl[R: Type](using Quotes): Expr[NoInt[R]] =
+    import quotes.reflect.*
+    if TypeRepr.of[R] =:= TypeRepr.of[Int] then report.errorAndAbort("R is Int")
+    '{ NoInt.any.asInstanceOf[NoInt[R]] }
+trait Low:
+  given low[R]: Named[R] = new Named[R] { def name = "low" }
+trait Named[R] { def name: String }
+object Named extends Low:
+  inline given high[R]: Named[R] = error("no high")
+trait Two[R]
+object Two:
+  inline given a: Two[Int] = error("a")
+  inline given b[R]: Two[R] = error("b")
+object Lib:
+  inline def errors(inline code: String): List[String] = typeCheckErrors(code).map(_.message)
+  inline def checks(inline code: String): Boolean = typeChecks(code)
+"#;
+
+/// Checks code whose implicit searches meet the givens of [`CHECKED`], by its inline methods and
+/// directly.
+const CHECKED_USE: &str = r#"import scala.compiletime.testing.{typeCheckErrors, typeChecks}
+import scala.util.NotGiven
+def noInt[R: NoInt]: String = "a"
+trait Dep[R]
+object Dep { given dep[R](using NoInt[R]): Dep[R] = new Dep[R] {} }
+def dep[R: Dep]: String = "d"
+def two[R: Two]: String = "t"
+def named[R](using n: Named[R]): String = n.name
+def absent[R](using NotGiven[NoInt[R]]): String = "n"
+def defaulted[R](using n: NoInt[R] = null): String = "d"
+class Box[R](using NoInt[R])
+@main def run(): Unit =
+  println(Lib.errors("noInt[Int]"))
+  println(Lib.errors("dep[Int]"))
+  println(Lib.errors("two[Int]"))
+  println(Lib.errors("noInt[String]"))
+  println(typeCheckErrors("noInt[Int]").map(_.message))
+  println((Lib.checks("noInt[Int]"), Lib.checks("noInt[String]"), Lib.checks("new Box[Int]()")))
+  println((Lib.checks("named[Int]"), typeChecks("named[Int]")))
+  println((Lib.checks("absent[Int]"), typeChecks("absent[Int]"), Lib.checks("absent[String]")))
+  println((Lib.checks("defaulted[Int]"), typeChecks("defaulted[Int]")))
+"#;
+
+/// A given whose inline expansion reports an error fails the implicit search in code that an inline
+/// method checks, but not in code checked directly: dotty expands it during the search only after
+/// its typer (#1469).
+#[test]
+fn inline_givens_fail_the_searches_of_code_checked_in_inline_methods() {
+    let expected = "List(no NoInt for Int.
+I found:
+
+    NoInt.derived[Int]
+
+But given instance derived in object NoInt does not match type NoInt[Int].)
+List(No given instance of type Dep[Int] was found for a context parameter of method dep.
+I found:
+
+    Dep.dep[Int](??? :NoInt[Int])
+
+But given instance derived in object NoInt does not match type NoInt[Int].)
+List(No given instance of type Two[Int] was found for a context parameter of method two.
+I found:
+
+    Two.b[Int]
+
+But given instance b in object Two does not match type Two[Int].)
+List()
+List(R is Int)
+(false,true,false)
+(true,false)
+(true,false,false)
+(true,false)
+";
+    prints_in_one_run_and_two("checked", CHECKED, CHECKED_USE, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]

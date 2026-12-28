@@ -10,6 +10,7 @@ use super::super::candidates::Candidate;
 use super::super::member_names::{ORDERED_NAMES, implicit_names};
 use super::super::rank::in_eligible_order;
 use super::ImplicitClause;
+use super::failed_expansions::unexpanded_candidate;
 use super::found_args::{ArgSite, failed_candidate};
 use super::found_candidate::{out_of_bounds, static_path};
 use super::missing_given::candidate_shown;
@@ -98,10 +99,14 @@ fn in_declaration_order(t: &mut Typer<'_>, first: SymbolId, failures: &[(SymbolI
 }
 
 /// The failure of candidate `s` for `formal` searched in `ctx`: its implicit clause applied
-/// with a first argument no implicit supplies, or its type parameters outside their bounds;
+/// with a first argument no implicit supplies, its inline expansion, or its type parameters
+/// outside their bounds;
 /// `None` for another failure or a tree dotty may lay out otherwise.
 fn failure(t: &mut Typer<'_>, s: SymbolId, formal: TypeId, (ctx, at): (Ctx, Span)) -> Option<Failure> {
     let path = static_path(t, s)?;
+    if let Some(f) = unexpanded_candidate(t, &path, (s, formal)) {
+        return Some(Failure { tree: f.shown(), reason: f.reason, size: f.size });
+    }
     let mark = t.constraint.mark();
     let applied = t.applied_candidate(s, formal).is_some();
     t.constraint.rollback(mark);

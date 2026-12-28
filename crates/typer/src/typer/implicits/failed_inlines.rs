@@ -5,8 +5,10 @@
 
 use super::super::Typer;
 use super::super::refusal::Refusal;
+use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tpd, Tree};
 use rustc_hash::FxHashSet;
+use tasty::tags::INLINE;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 /// The failure of a candidate whose inline expansion reports an error (dotty's search typing
@@ -65,6 +67,11 @@ impl FailedInlines {
         self.failed.push((method, tpe));
     }
 
+    /// Tells whether a call of `method` of a type `same` accepts failed.
+    pub fn has_failed(&self, method: SymbolId, mut same: impl FnMut(TypeId) -> bool) -> bool {
+        self.failed.iter().any(|&(m, t)| m == method && same(t))
+    }
+
     /// The number of failed calls recorded.
     pub fn len(&self) -> usize {
         self.failed.len()
@@ -117,4 +124,27 @@ pub fn unless_failed(t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusa
         true => Err(FAILED_EXPANSION),
         false => Ok(tree),
     }
+}
+
+/// Tells whether candidate tree `tree` in `ctx` calls an inline method whose expansion reports an
+/// error where dotty's search expands it: in the code of a `typeChecks` in the expansion of an
+/// inline method that is not transparent, typed in the inlining phase (`Inlines.needsInlining`).
+/// Records the call as failed.
+pub fn fails_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Result<bool, Refusal> {
+    let expands = t.checked_code.is_some()
+        && ctx.after_typer
+        && ctx.staging == 0
+        && t.enclosing_inline(ctx.owner).is_none();
+    let method = candidate_method(&t.tpd, tree).filter(|&m| t.u.symbol(m).flags.has(INLINE));
+    let Some(method) = method.filter(|_| expands) else { return Ok(false) };
+    unless_failed(t, tree)?;
+
+    t.define_tree(tree, true)?;
+    let fails = t.with_inlining(false, |i| i.candidate_fails(tree, ctx.owner));
+    let fails = fails.map_err(|e| e.refusal)?;
+    let tpe = t.tpd.tpe(tree);
+    if fails && !t.history.failed_inlines.has_failed(method, |f| f == tpe) {
+        t.history.failed_inlines.add(method, tpe);
+    }
+    Ok(fails)
 }

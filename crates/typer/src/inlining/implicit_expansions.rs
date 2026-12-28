@@ -67,6 +67,15 @@ impl Inlining<'_> {
         result
     }
 
+    /// Tells whether candidate `found`, a call with a context recorded, of an implicit search in the
+    /// code of a `typeChecks` that expands after the typer reports an error in its inline expansion,
+    /// owned by `owner` (dotty's `typedImplicit` in the inlining phase).
+    pub fn candidate_fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
+        self.checked = true;
+        self.enclosing_call = self.host.checked_call().within;
+        self.fails(found, owner)
+    }
+
     /// How many nodes the body of the inline method `found` calls has if the body is only a
     /// `compiletime.error` of a literal, as in `inline given g: T = error("g fails")`.
     fn error_body_size(&mut self, found: TNodeId) -> Option<usize> {

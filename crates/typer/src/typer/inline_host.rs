@@ -7,7 +7,7 @@ use super::implicits::{
     summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
-use super::{Refusal, Typer, errors};
+use super::{Refusal, RefusalKind, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
@@ -328,7 +328,8 @@ impl Host for Typer<'_> {
         if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before) {
             r.error = None;
             if r.at.is_in_other_source() {
-                r.at = at;
+                let calling = self.checked_call.within.filter(|_| r.kind == RefusalKind::Suspended);
+                r.at = calling.unwrap_or(at);
             }
         }
         self.swap_lent((u, tpd, names, fresh));
