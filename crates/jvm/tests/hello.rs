@@ -105,6 +105,13 @@ fn type_check_errors_list_mismatches_of_calls_with_implicit_arguments() {
     runs_on_the_jvm("listedgivenmismatch", "listedgivenmismatch");
 }
 
+/// An inline match folds an operation on inline calls in its selector (#1442); a parameter by name
+/// of a constant type is evaluated at each use.
+#[test]
+fn inline_selectors_are_folded_and_constant_by_name_arguments_evaluated() {
+    runs_on_the_jvm("foldedselectors", "foldedselectors");
+}
+
 /// `typeCheckErrors` lists a mismatch with the type variable of an expected type nested in an
 /// argument by name with a `where:` clause (#1259), and one with the type of a generic call in a
 /// `val` of another type (#1214).

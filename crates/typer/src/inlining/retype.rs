@@ -92,7 +92,9 @@ impl Inlining<'_> {
             }
             T::If { .. } => self.retype_if(t, args, owner),
             T::Match { selector, cases, kind: MatchKind::Inline } if !self.is_inline_method(owner) => {
-                let selector = selector.map(|s| self.retype_forced(true, s, args, owner)).transpose()?;
+                // Twice, as dotty: the second time folds `k == 2`, put in the place of a parameter.
+                let retyped = selector.map(|s| self.retype_forced(true, s, args, owner)).transpose()?;
+                let selector = retyped.map(|s| self.retype(s, args, owner)).transpose()?;
                 self.reduce_inline_match(t, selector, cases, args, owner)
             }
             T::Select { qualifier, name } => {

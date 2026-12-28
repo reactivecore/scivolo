@@ -84,7 +84,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
             return;
         }
     }
-    let Some(s) = l.tpd.sym(t).filter(|_| is_pure(l, t)) else { return };
+    let Some(s) = l.tpd.sym(t).filter(|_| is_pure_with_by_name(l, t)) else { return };
     if !is_constant_value(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
         return;
     }
@@ -132,7 +132,7 @@ fn is_constant_op(l: &Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
         while let Tree::Typed { expr, .. } = *l.tpd.tree(a) {
             a = expr;
         }
-        is_literal(l, a) || is_pure(l, a) && !through(l, a, inits)
+        is_literal(l, a) || is_pure_with_by_name(l, a) && !through(l, a, inits)
     };
     let (fun, args) = match *l.tpd.tree(t) {
         Tree::Apply { fun, args } => (fun, l.tpd.items(args).to_vec()),
