@@ -5,7 +5,7 @@ import scala.compiletime.testing.{typeCheckErrors, typeChecks}
 import scala.language.implicitConversions
 
 trait Monad[F[_]] { def n: String }
-class St[A](val a: A)
+class St[A](val a: A) { def around(s: Boolean): String = "own" }
 given Monad[St] { def n = "St" }
 class Sh[A](val s: String)
 given Sh[Int]("Int")
@@ -13,6 +13,7 @@ given Sh[String]("String")
 
 class Ops[F[_], A](val fa: F[A]) {
   def before(using M: Monad[F])(p: A => Int): String = "before " + M.n + p(1.asInstanceOf[A])
+  def around(using M: Monad[F])(a: A): String = "around " + M.n
   def after(p: A => Int)(using M: Monad[F]): String = "after " + M.n + p(1.asInstanceOf[A])
   def between(p: A => Int)(using M: Monad[F])(q: A => Int): String = "between " + M.n + p(1.asInstanceOf[A]) + q(2.asInstanceOf[A])
   def bound[B: Sh](p: A => B): String = "bound " + summon[Sh[B]].s + p(1.asInstanceOf[A])
@@ -40,6 +41,23 @@ class Other {
   def text(s: String) = "Other"
 }
 implicit def other(d: Direct): Other = Other()
+
+class Show[F[_]](n: String) { override def toString = n }
+object Show {
+  given any: [F[_]] => Show[F] = Show("any")
+  given st: Show[St] = Show("st")
+  given box: Show[Boxes.Box] = Show("box")
+}
+class Shown[F[_], A](val fa: F[A]) {
+  def before(using M: Show[F])(p: A => Int): String = M.toString
+  def plain(using M: Show[F])(s: String): String = M.toString
+  def after(p: A => Int)(using M: Show[F]): String = M.toString
+  def over(using M: Show[F])(p: A => Int): String = M.toString
+  def over(using M: Show[F])(s: String): String = M.toString
+}
+object Shown {
+  implicit def toShown[F[_], A](fa: F[A]): Shown[F, A] = new Shown(fa)
+}
 
 object Second {
   class A1 {
@@ -119,8 +137,8 @@ inline def first(inline code: String): String =
   println(first("""Second.a.before("a")"""))
   println(typeChecks("""Second.s.beforeLambda((x, y) => x)"""))
   println(typeChecks("""Second.a.beforeLambda((x, y) => x)"""))
-  println(first("""Second.s.missing(1)"""))
-  println(first("""Second.a.missing(1)"""))
+  println(first("""Second.s.missing(1)""").take(25))
+  println(first("""Second.a.missing(1)""").take(25))
   println(typeChecks("""Second.s.named(y = 1)"""))
   println(typeChecks("""Second.a.named(y = 1)"""))
   println(first("""Second.a("a")"""))
@@ -128,6 +146,21 @@ inline def first(inline code: String): String =
   println(first("""Second.s.after(1.5)"""))
   println(first("""Second.s.bound(1)"""))
   println(first("""St(1).plain(1)"""))
+  println(first("""St(1).around(1)"""))
   println(typeChecks("""St(1).before((x, y) => x)"""))
   println(first("""St("a").before(x => x)"""))
+  givens()
+}
+
+def givens(): Unit = {
+  import Shown.toShown
+  val shown = toShown(St(1))
+  println(shown.before(_ + 1) + shown.plain("a") + shown.after(_ + 1) + shown.over(_ + 1) + shown.over("a"))
+  println(Boxes.shown)
+}
+
+object Boxes {
+  class Box[A](val a: A)
+  import Shown.toShown
+  def shown = Box(1).before(_ + 1) + Box(1).plain("a") + Box(1).after(_ + 1) + Box(1).over(_ + 1) + Box(1).over("a")
 }

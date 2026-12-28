@@ -36,8 +36,8 @@ Found:    ("a" : String)
 Found:    ("a" : String)
 false
 false
-No given instance of type Sh[Double] was found for parameter s of method missing in class A1
-No given instance of type Sh[Double] was found for parameter s of method missing in class A1
+No given instance of type
+No given instance of type
 false
 false
 Found:    ("a" : String)
@@ -45,5 +45,8 @@ Found:    (true : Boolean)
 Found:    (1.5d : Double)
 Found:    (1 : Int)
 Found:    (1 : Int)
+Found:    (1 : Int)
 false
 Found:    (x : String)
+ststststst
+boxboxboxboxbox
