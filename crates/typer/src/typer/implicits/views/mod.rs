@@ -41,7 +41,7 @@ pub use qualifier::QualifierView;
 
 use super::super::{Refusal, Typer};
 use super::candidates::Candidate;
-use super::fitting::fitting;
+use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;

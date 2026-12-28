@@ -10,11 +10,10 @@ use super::super::refusal::Refusal;
 use super::super::refusal_errors::AMBIGUOUS_GIVEN;
 use super::attempts::BestFirst;
 use super::candidates::Candidate;
-use super::fitting::fitting;
 use super::history::emitted;
 use super::misfits::{NOT_FOUND, OTHER_TYPE};
 use super::not_given::not_given_arg;
-use super::rank::in_eligible_order;
+use super::rank::{fitting, in_eligible_order};
 use super::unsettled::{
     any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
 };

@@ -4,13 +4,15 @@
 //! Views that fit only by what the search knows and the place they are defined in does not, which
 //! are not eligible (`fits_by_unseen_relations`).
 
-use super::super::super::Typer;
+use super::super::super::{Refusal, Typer};
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
+use super::super::misfits::OTHER_TYPE;
 use super::super::unseen::eligible_instance;
 use super::fallback::receiver_type;
 use super::view_kinds::{VIEW_CLASSES, extension_members};
 use super::{Goal, ViewSearch};
+use crate::tpd::TNodeId;
 use tasty::{Binding, TypeId};
 
 impl ViewSearch<'_> {
@@ -44,10 +46,27 @@ impl ViewSearch<'_> {
         t.fits_by_unseen_relations(c, takes_bounded) || t.fits_by_unseen_relations(c, converts)
     }
 
-    /// Tells whether an extension method `name` of candidate `c` takes the tree as its receiver only
-    /// by what the search knows and the scope of `c` does not.
-    pub fn is_unseen_extension(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> bool {
-        t.fits_by_unseen_relations(c, |t| t.unconstrained(|t| self.takes_receiver(t, c, name)))
+    /// Gives the container of extension method `name` that candidate `c` is for the tree as
+    /// receiver (`fitting_container`), unless `check_seen` refuses it: a refusal of `c` that is no
+    /// misfit counts only for one it does not.
+    pub fn try_extension(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
+        let found = self.fitting_container(t, c, name);
+        if matches!(found, Err(r) if !r.is_misfit()) {
+            self.check_seen(t, c, name)?;
+        }
+        found
+    }
+
+    /// Refuses candidate `c` if an extension method `name` of it takes the tree as its receiver only
+    /// by what the search knows and the scope of `c` does not. Costs more than comparing the receiver,
+    /// so `fitting_container` asks it once that fits, before it searches an implicit argument or
+    /// expands a call, which may complete definitions and run macros.
+    pub fn check_seen(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<(), Refusal> {
+        let takes = |t: &mut Typer<'_>| t.unconstrained(|t| self.takes_receiver(t, c, name));
+        match t.fits_by_unseen_relations(c, takes) {
+            true => Err(OTHER_TYPE),
+            false => Ok(()),
+        }
     }
 
     /// Tells whether an extension method `name` of the value of candidate `c` takes the tree as

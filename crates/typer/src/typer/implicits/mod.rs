@@ -14,7 +14,6 @@ mod divergence;
 mod explanation;
 mod failed_inlines;
 mod false_deps;
-mod fitting;
 mod function_goals;
 mod history;
 mod import_suggestions;
