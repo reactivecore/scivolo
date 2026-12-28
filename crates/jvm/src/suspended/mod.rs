@@ -88,8 +88,7 @@ pub type Generate<'a, R> =
 /// threads, on the class path of the universe and of the macro runner `runner`; that directory is
 /// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
 /// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
-/// with all bodies: the earlier runs' classes would hold the other groups' left-out bodies, or
-/// names its files share with others are numbered in the order of all bodies.
+/// with all bodies, as its output depends on those it left out.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
@@ -97,8 +96,7 @@ pub fn compile<R: Output>(
     runner: &mut dyn LaterMacros,
     (out, threads): (&Path, usize),
 ) -> Result<(Isolated<R>, Learned), Refusal> {
-    let kept_all = || sources.iter().map(|s| lower::copied(s, false)).collect::<Vec<SourceFile>>();
-    let mut kept = kept_all();
+    let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
     let mut done: Isolated<R> = Isolated::default();
     let mut learned = Learned::default();
     let mut extra = Vec::new();
@@ -117,6 +115,12 @@ pub fn compile<R: Output>(
             Ok(generated)
         };
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
+        let suspended = suspends(&run);
+        let leaving_out = config.file_group.as_mut().filter(|g| !g.all_bodies);
+        if let Some(group) = leaving_out.filter(|_| suspended) {
+            group.all_bodies = true;
+            continue;
+        }
         let run = match run {
             Ok(run) => run,
             Err(mut refusal) => {
@@ -132,13 +136,6 @@ pub fn compile<R: Output>(
         let progress = !run.out.is_empty() || new_outlines > 0;
         done.out.include(run.out);
         done.refused = run.refused;
-        let suspended = done.refused.iter().any(|r| r.refusal.kind == Some(typer::RefusalKind::Suspended));
-        if suspended && let Some(group) = config.file_group.as_mut().filter(|g| !g.all_bodies) {
-            group.all_bodies = true;
-            (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
-            outlined.clear();
-            continue;
-        }
         if !suspended || !progress {
             break only_refusal(&mut done, sources);
         }
@@ -149,6 +146,15 @@ pub fn compile<R: Output>(
         }
     };
     outcome.map(|()| (done, learned))
+}
+
+/// Determines whether `run` suspends a file.
+fn suspends<R>(run: &Result<Isolated<R>, Refusal>) -> bool {
+    let suspended = |r: &Refusal| r.kind == Some(typer::RefusalKind::Suspended);
+    match run {
+        Ok(run) => run.refused.iter().any(|r| suspended(&r.refusal)),
+        Err(refusal) => suspended(refusal),
+    }
 }
 
 /// Fails with the refusal of the one source of `sources` if `done` compiled nothing of it, with the
