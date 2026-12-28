@@ -87,6 +87,22 @@ object TransparentConversions {
   val s = m(1) + 1.n
 }
 
+/** Code checked in an inline conversion, by a value and by a selection that need a conversion: only an
+  * expansion after the search has them.
+  */
+object CheckedInConversions {
+  class X; class Y { def y = 1 }
+  implicit def xy(x: X): Y = Y()
+  object Transparent {
+    implicit transparent inline def c(a: Int): M = M("" + typeChecks("val y: Y = X()") + typeChecks("X().y"))
+    val s = m(1)
+  }
+  object Plain {
+    implicit inline def c(a: Int): M = M("" + typeChecks("val y: Y = X()") + typeChecks("X().y"))
+    val s = m(1)
+  }
+}
+
 /** The goal constrains the type arguments of a conversion also below its context function. */
 class Box[A](val a: A)
 object GoalBelowContext {
@@ -115,5 +131,6 @@ object AppliedContextResult {
   println(BoundedWildcardResult.s)
   println(InlineConversions.Plain.s + InlineConversions.Using.s)
   println(TransparentConversions.s)
+  println(List(CheckedInConversions.Transparent.s, CheckedInConversions.Plain.s))
   println(List(GoalBelowContext.s, AppliedContextResult.s))
 }

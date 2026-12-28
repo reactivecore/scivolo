@@ -148,7 +148,7 @@ inline def first(inline code: String): String =
   println(first("""St(1).plain(1)"""))
   val stable = St(1)
   println(stable.around(1))
-  println(first("""St[Int](1).around("a")"""))
+  println(first("""St(1).around("a")"""))
   println(typeChecks("""St(1).before((x, y) => x)"""))
   println(first("""St("a").before(x => x)"""))
   givens()

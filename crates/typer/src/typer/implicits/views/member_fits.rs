@@ -9,7 +9,9 @@ use super::super::candidates::Candidate;
 use super::called_members::called_members;
 use super::{Goal, ViewProto};
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree};
+use names::nme;
+use syntax::ast::Span;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Tells whether `result`, a conversion's result before its implicit arguments and context function
@@ -130,5 +132,30 @@ fn takes_no_arguments(t: &mut Typer<'_>, prefix: Option<TypeId>, m: SymbolId) ->
         _ => info,
     };
     let value = t.u.widen(value);
-    t.u.class_symbol(value).is_some() && t.type_members(value, names::nme::APPLY).is_empty()
+    t.u.class_symbol(value).is_some() && t.type_members(value, nme::APPLY).is_empty()
+}
+
+/// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
+/// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
+/// `m.end(g)` (dotty's `isApplicableType` of a value).
+pub fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
+    if !t.is_nullary(s) && t.u.symbol(s).kind != tasty::Kind::Val {
+        return false;
+    }
+    let result = value_type(t, s, prefix);
+    t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
+}
+
+/// Whether a view gives the value of member `s` of `prefix` an `apply`, as a `String` has one: the
+/// arguments are then those of that `apply` (dotty's `tryInsertApplyOrImplicit`).
+pub fn value_viewed_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
+    let result = value_type(t, s, prefix);
+    let value = t.tpd.node(Tree::TypeTree { inferred: true }, Span::NONE, Some(result), None);
+    !matches!(t.viewed(value, Goal::Member(nme::APPLY), ctx), Ok(None))
+}
+
+/// Determines the type of the value of `s`, a value or a method without parameters of `prefix`.
+fn value_type(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> TypeId {
+    let info = t.u.member_info(prefix, s);
+    t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info))
 }
