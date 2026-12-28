@@ -9,7 +9,7 @@ use super::candidates::{Candidate, macro_candidate_ref};
 use super::failed_inlines::expanded_after_typer;
 use super::misfits::{OTHER_TYPE, SCALA2_MACRO};
 use super::search::{AMBIGUOUS, ImplicitSearch};
-use crate::ctx::Mode;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
@@ -78,9 +78,8 @@ impl ImplicitSearch {
             return self.contextual_implicit(t, tree);
         }
         let locked = std::mem::replace(&mut t.locked_vars, from);
-        let adapted = typed_as_implicit(t, |t| {
-            t.adapt(tree, Pt::Type(pt), ctx.with_mode(ctx.mode.with(Mode::NO_VIEWS).with(Mode::CANDIDATE)))
-        });
+        let adapted =
+            typed_as_implicit(t, |t| t.adapt(tree, Pt::Type(pt), ctx.with_mode(candidate_mode(ctx))));
         t.locked_vars = locked;
         let adapted = adapted?;
         t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
@@ -100,10 +99,16 @@ impl ImplicitSearch {
         let splice = t.ast.node(syntax::ast::Tree::TypeTree);
         t.ast.with_span(splice, t.tpd.span(tree));
         t.splices.insert(splice, tree);
-        let closure = typed_as_implicit(t, |t| t.typed(splice, Pt::Type(self.pt), self.ctx))?;
+        let ctx = self.ctx.with_mode(candidate_mode(self.ctx));
+        let closure = typed_as_implicit(t, |t| t.typed(splice, Pt::Type(self.pt), ctx))?;
         let tpe = t.tpd.tpe(closure);
         if t.types().conforms(tpe, self.pt) { Ok(closure) } else { Err(OTHER_TYPE) }
     }
+}
+
+/// Determines the mode a candidate tried in `ctx` is typed in.
+fn candidate_mode(ctx: Ctx) -> Mode {
+    ctx.mode.with(Mode::NO_VIEWS).with(Mode::CANDIDATE)
 }
 
 /// The tree `typing` gives; a misfit if it reports an error or fails by a misfit, `AMBIGUOUS` if by

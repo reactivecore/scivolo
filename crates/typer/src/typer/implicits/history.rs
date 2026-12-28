@@ -122,7 +122,7 @@ impl ImplicitSearch {
         }
         t.complete_refined_members(result, pt);
         if cannot_fit_memoized(t, c.sym, pt)
-            || t.types().is_function_type(pt) && !self.is_eligible(t, c)
+            || (!shallow || t.types().is_function_type(pt)) && !self.is_eligible(t, c)
             || self.is_unseen_fit(t, c)
         {
             return Err(OTHER_TYPE);

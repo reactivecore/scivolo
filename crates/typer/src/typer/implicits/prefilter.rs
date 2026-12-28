@@ -27,15 +27,16 @@ const SPECIAL: [&str; 8] =
 
 impl ImplicitSearch {
     /// Whether candidate `c` gives a value that may conform to `pt` (dotty's `filterMatching`
-    /// for a value), its type parameters taken to fit any type (dotty's `Mode.TypevarsMissContext`)
-    /// and the open type variables of `pt` as wildcards (dotty's `wildProto`), the constraint
-    /// unchanged.
+    /// for a value), its type parameters taken to fit any type (dotty's `Mode.TypevarsMissContext`),
+    /// the open type variables of `pt` as wildcards (dotty's `wildProto`) and context function
+    /// types as their results (`normalize`), the constraint unchanged.
     pub fn is_eligible(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
         t.unconstrained(|t| {
             let tpe = alt_type(t, c);
             let tpe = t.poly_instance(tpe, c.sym, false);
             let Some(value) = implicit_value_type(t, tpe, c.sym, self.pt) else { return false };
-            let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(self.pt));
+            let (value, pt) = (t.context_result(value), t.context_result(self.pt));
+            let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(pt));
             may_conform(&mut t.types(), value, pt)
         })
     }
