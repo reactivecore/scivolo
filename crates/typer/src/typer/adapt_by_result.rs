@@ -13,8 +13,9 @@ impl Typer<'_> {
     /// Approximates result `result` of the clause of binder `binder` and parameters `params` of
     /// method `meth` by replacing each parameter with a fresh type variable below its type and
     /// `Singleton`, only `Singleton` where its type refers to the clause (dotty's
-    /// `resultTypeApprox` with `newDepTypeVar`), with those variables; `None` unless `pt` is a
-    /// type.
+    /// `resultTypeApprox` with `newDepTypeVar`), with those variables; type members a result read
+    /// from TASTy selects by name on a parameter are looked up in its type. `None` unless `pt` is
+    /// a type.
     pub fn result_type_approx(
         &mut self,
         result: TypeId,
@@ -36,11 +37,19 @@ impl Typer<'_> {
             };
             if let Some(v) = self.u.var(var) {
                 self.constraint.add_upper(self.u, v, hi);
+                self.constraint.mark_dependent(v);
             }
             vars.push(var);
         }
 
         let param = |u: &tasty::Universe, part: TypeId| clause_param(u, part, (binder, &names), meth);
+        let result = self.u.map_type(result, &mut |u, part| {
+            let (pre, name) = u.type_ref(part)?;
+            let formal = params[param(u, pre)?].1;
+            let name = u.name(name).to_owned();
+            let member = u.member_of_type(formal, &name).into_iter().find(|&m| u.is_type_symbol(m))?;
+            Some(u.intern_type(Type::Sym(Some(pre), member)))
+        });
         Some((substituted(self.u, result, &param, &vars), vars))
     }
 
@@ -118,7 +127,9 @@ impl Typer<'_> {
 
     /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose
     /// result, approximated by wildcards where it refers to the implicit parameters (as
-    /// `constrain_applied_result` constrains by it), selects a type member only a refinement has.
+    /// `constrain_applied_result` constrains by it), selects a type member only a refinement has;
+    /// not for one selected on the type variable of a value parameter (`result_type_approx`), as
+    /// `that.State` of `def *>(that: Schedule)(implicit t: T): WithState[that.State]`.
     pub fn refinement_result(
         &mut self,
         result: TypeId,
@@ -131,9 +142,10 @@ impl Typer<'_> {
         }
 
         let approx = self.wildcard_result(result, meth);
-        let found = self
-            .u
-            .any_part_mut(approx, &mut |u, part| u.type_ref(part).is_some() && u.resolve_ref(part).is_none());
+        let found = self.u.any_part_mut(approx, &mut |u, part| {
+            let prefix = u.type_ref(part).map(|(p, _)| p);
+            prefix.is_some_and(|p| u.var(p).is_none()) && u.resolve_ref(part).is_none()
+        });
         match found {
             true => {
                 Err(Refusal::gap("implicit method result selecting a refinement member under type variables"))

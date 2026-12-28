@@ -33,6 +33,7 @@ pub const ALONE: &[&str] = &[
     "superaccessors",
     "superargclasses",
     "bridgesignatures",
+    "boundclasstags",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -1028,6 +1029,22 @@ pub const PROGRAMS: &[Program] = &[
         "valueclasshashes",
         "hash codes and equality of case classes with value class and primitive fields",
     ),
+    program(
+        "opaqueholders",
+        "opaqueholders",
+        "members of opaque types of classes named by constructor proxies and aliases (#1424)",
+    ),
+    program(
+        "shadowedconversions",
+        "shadowedconversions",
+        "conversions an inner one of the same name does not hide as it does not fit (#1423)",
+    ),
+    program("thisintersectionvalues", "Main", "members of values of a type `K & this.type` in `K` (#1405)"),
+    program(
+        "thisaliasvalues",
+        "Main",
+        "opaque types of values below `this.type` through aliases, refinements and bounds (#1405)",
+    ),
     program("opaqueunions", "Main", "unions of opaque types of a value class and of its underlying type"),
     program("hkwildcardpatterns", "Main", "wildcard arguments of higher-kinded parameters bounded by others"),
     program("viewoverloadaccess", "Main", "the accessible overloads of a member an implicit view gives"),
@@ -1437,6 +1454,16 @@ pub const PROGRAMS: &[Program] = &[
         "a conversion searched in its own implicit argument diverges though its type grows (#1196)",
     ),
     program(
+        "higherkindedviews",
+        "higherkindedviews",
+        "conversions from applied type parameters found in their own implicit arguments (#1393)",
+    ),
+    program(
+        "approximatedgivens",
+        "approximatedgivens",
+        "givens for unions with an open type variable and type variables of patterns (#1393)",
+    ),
+    program(
         "specializedlambdas",
         "specializedlambdas",
         "lambdas and local definitions in the specialized apply of a class extending a function (#1242)",
@@ -1559,6 +1586,26 @@ pub const PROGRAMS: &[Program] = &[
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
     program(
+        "lambdaparamgivens",
+        "lambdaparamgivens",
+        "givens that a type lambda's ignored parameter makes eligible (#1449)",
+    ),
+    program(
+        "opaquepathviews",
+        "opaquepathviews",
+        "conversions of opaque types named by path inside their object (#1406)",
+    ),
+    program(
+        "opaquepathmembers",
+        "opaquepathmembers",
+        "members of opaque types named by path by conversions and given extensions (#1406)",
+    ),
+    program(
+        "convertedqualifiers",
+        "convertedqualifiers",
+        "calls whose qualifier is converted once more for their arguments (#1450)",
+    ),
+    program(
         "etaresultimplicits",
         "etaresultimplicits",
         "implicits of partial applications searched with the expected function result (#1350)",
@@ -1580,4 +1627,62 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("proxyfunctions", "proxyfunctions", "constructor calls without new as function values (#1388)"),
     program("singletonselves", "singletonselves", "objects of traits with the self type Singleton"),
+    program("calleeparams", "calleeparams", "function parameters typed by a generic callee (#1400)"),
+    program(
+        "boundedcallees",
+        "boundedcallees",
+        "function parameters typed by a callee whose type parameters bound each other (#1400)",
+    ),
+    program(
+        "wildcardtycons",
+        "wildcardtycons",
+        "members of a type constructor parameter given a lambda over a wildcard (#1401)",
+    ),
+    program(
+        "typeonlymethods",
+        "typeonlymethods",
+        "results of methods with only type parameters are operands and converted (#1411)",
+    ),
+    program("objectvarargs", "objectvarargs", "sequences passed on to Java methods with `Object...` (#1396)"),
+    program(
+        "inlinejavavarargs",
+        "inlinejavavarargs",
+        "inline varargs passed on to Java make arrays of the argument's element class (#1387)",
+    ),
+    program(
+        "unionvarargs",
+        "unionvarargs",
+        "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
+    ),
+    program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
+    program(
+        "typemembergivens",
+        "typemembergivens",
+        "givens searched for a type member of an argument (#1436)",
+    ),
+    program(
+        "cyclicmembergivens",
+        "cyclicmembergivens",
+        "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
+    ),
+    program(
+        "pathresultargs",
+        "pathresultargs",
+        "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
+    program(
+        "boundclasstags",
+        "boundclasstags",
+        "class tags of applied class type parameters and abstract types (#1438)",
+    ),
+    program(
+        "functionparamgivens",
+        "functionparamgivens",
+        "givens for type members of arguments not settled before the search (#1453)",
+    ),
+    program(
+        "cyclicfunctiongivens",
+        "cyclicfunctiongivens",
+        "givens for functions over a type member of an argument on which dotty overflows (#1453)",
+    ),
 ];

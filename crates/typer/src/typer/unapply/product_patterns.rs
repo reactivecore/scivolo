@@ -5,6 +5,7 @@
 
 use super::super::extractor_members::{SEQ, get_match, product_selectors};
 use super::super::named_tuple_patterns::adapt_pattern_args;
+use super::super::pattern_state::TestedValue;
 use super::super::refusal::Refusal;
 use super::super::unapply_args::UnapplyArgs;
 use super::super::{Pt, Typer};
@@ -58,7 +59,7 @@ impl UnapplyPattern {
         let components = t.component_types(fun, value, self.args.len()).unwrap_or_default();
         let mut patterns = Vec::new();
         for (i, (&a, tpe)) in self.args.iter().zip(arg_types).enumerate() {
-            t.pattern.component = components.get(i).copied().filter(|_| takes_component(t, a));
+            t.set_component(a, components.get(i).copied().map(TestedValue::Of));
             patterns.push(typed_pattern_arg(t, a, tpe, self.ctx));
         }
         t.pattern.component = None;
@@ -127,17 +128,6 @@ fn refuse_match_type(t: &mut Typer<'_>, tpe: TypeId) -> Result<(), Refusal> {
 fn auto_tupled_patterns(t: &mut Typer<'_>, args: &[NodeId]) -> NodeId {
     let span = t.ast.span(args[0]).union(t.ast.span(args[args.len() - 1])).to_synthetic();
     t.tuple_apply(args, span.start_pos(), span)
-}
-
-/// Whether argument pattern `a` is a typed or extractor pattern or alternatives, which take the
-/// type of the value they are tested on before anything else is typed.
-fn takes_component(t: &Typer<'_>, mut a: NodeId) -> bool {
-    while let Tree::Bind { body: inner, .. } | Tree::Parens { t: inner } | Tree::NamedArg { arg: inner, .. } =
-        *t.ast.tree(a)
-    {
-        a = inner;
-    }
-    matches!(t.ast.tree(a), Tree::Apply { .. } | Tree::Typed { .. } | Tree::Alternative { .. })
 }
 
 /// Types pattern `a`, possibly named, against expected type `tpe`.

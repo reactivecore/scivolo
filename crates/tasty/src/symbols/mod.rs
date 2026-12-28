@@ -73,6 +73,7 @@ mod subst_approx;
 mod super_accessors;
 mod symbol;
 mod table;
+mod this_values;
 mod type_params;
 mod unresolved;
 mod varargs;
@@ -105,6 +106,7 @@ pub use function_classes::MAX_IMPLEMENTED_ARITY;
 pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use modes::{Modes, SourceLanguage};
+pub use opaques::OpaqueView;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
@@ -202,11 +204,7 @@ pub struct Universe {
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// The source classes whose parents are being typed (dotty's `TempClassInfo`).
     pub completing_parents: Vec<SymbolId>,
-    /// The children of the sealed classes defined in source that the typer recorded.
-    source_children: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
-    /// `ChildrenQueried`).
-    children_queried: SharedSet<SymbolId>,
+    source_children: children::SourceChildren,
     /// How many units the typer typed into the universe.
     typed_units: u32,
     /// The super accessors pickling made for each source class, outside its declarations.

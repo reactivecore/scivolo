@@ -39,43 +39,6 @@ impl Constraint {
         }
         ok
     }
-
-    /// Instantiates `v` to `t`; a variable `t` without instance gets itself, also as `v`, dropped
-    /// from its bounds, as `?0 <: ?1` for `?1 := ?0` (dotty's `replace`, which keeps each bound
-    /// valid by `validBoundsFor`).
-    pub fn replace(&mut self, u: &mut Universe, v: VarId, t: TypeId) {
-        self.instantiate(v, t);
-        let Some(w) = u.var(t).filter(|&w| w != v && self.instance(w).is_none()) else { return };
-        let (lo, hi) = self.bounds(w);
-        let (lo_w, hi_w) = (self.without_self(u, lo, w, true), self.without_self(u, hi, w, false));
-        if (lo_w, hi_w) != (lo, hi) {
-            self.set(w, lo_w, hi_w);
-        }
-    }
-
-    /// `t`, a lower bound of `v` if `lower` else an upper one, without `v`, also as the instance
-    /// of another variable, among the parts of its unions and intersections, as `?5 | Int` for
-    /// `?5` (dotty's `validBoundFor`).
-    pub fn without_self(&self, u: &mut Universe, t: TypeId, v: VarId, lower: bool) -> TypeId {
-        let (a, b) = match *u.ty(t) {
-            Type::Var(x) if x == v => return if lower { NOTHING } else { ANY },
-            Type::Var(x) => {
-                let Some(i) = self.vars[x.0 as usize].instance else { return t };
-                let without = self.without_self(u, i, v, lower);
-                return if without != i { without } else { t };
-            }
-            Type::Or(a, b, _) | Type::And(a, b) => (a, b),
-            _ => return t,
-        };
-        let (x, y) = (self.without_self(u, a, v, lower), self.without_self(u, b, v, lower));
-        match *u.ty(t) {
-            _ if (x, y) == (a, b) => t,
-            Type::Or(..) if x == NOTHING => y,
-            Type::Or(..) if y == NOTHING => x,
-            Type::Or(..) => u.lub(x, y),
-            _ => meet(u, x, y),
-        }
-    }
 }
 
 /// `t` without the variable `v` among the parts of its top-level intersection, if `v` is one.

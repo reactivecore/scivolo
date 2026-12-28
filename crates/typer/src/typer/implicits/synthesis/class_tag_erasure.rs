@@ -46,7 +46,7 @@ pub fn has_stable_erasure(t: &mut Typer<'_>, tpe: TypeId) -> bool {
 /// sides of `tpe`, their base classes and `Object` that erases as `tpe` does; for a context
 /// function type the `FunctionN` it erases to.
 pub fn erased_class_type(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
-    let tpe = translucent(t, tpe);
+    let tpe = translucent_upper(t, tpe);
     let tpe = t.normalized_tuple_type(tpe);
     if let Some(args) = t.types().class_args(tpe, ARRAY) {
         return Some(erased_array(t, tpe, &args));
@@ -106,7 +106,7 @@ fn erased_array(t: &mut Typer<'_>, tpe: TypeId, args: &[TypeId]) -> TypeId {
 
 /// Adds the classes of the sides of intersection or union `tpe`, or of `tpe`, to `out`.
 fn side_classes(t: &mut Typer<'_>, tpe: TypeId, out: &mut Vec<SymbolId>) {
-    let tpe = translucent(t, tpe);
+    let tpe = translucent_upper(t, tpe);
     match *t.u.ty(tpe) {
         Type::And(a, b) | Type::Or(a, b, _) => {
             side_classes(t, a, out);
@@ -149,6 +149,20 @@ fn var_upper_applied(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let (_, hi) = tasty::TypeVars::bounds(&t.constraint, v);
     let applied = t.u.intern_applied(hi, &args);
     Some(t.u.beta_reduced(applied))
+}
+
+/// `translucent` of `tpe`, an applied abstract type or class type parameter replaced by its upper
+/// bound applied to the arguments, as `Def[?, Int]` for `d.U[Int]` of `d: Def[?, Int]` and
+/// `class Def[O, G] extends Dsl[[X] =>> Def[O, X]]` (dotty's `superType` of an `AppliedType`).
+fn translucent_upper(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
+    let mut tpe = translucent(t, tpe);
+    while let Some((tycon, args)) = t.u.applied(tpe).map(|(tycon, args)| (tycon, args.to_vec()))
+        && t.referenced(tycon).is_some_and(|s| t.u.symbol(s).kind != Kind::Class)
+        && let Some(upper) = t.u.expand_upper(tycon, &args).filter(|&upper| upper != tpe)
+    {
+        tpe = translucent(t, upper);
+    }
+    tpe
 }
 
 /// Finds the class `tpe` refers to, or the one its right-hand side refers to where `tpe` is an

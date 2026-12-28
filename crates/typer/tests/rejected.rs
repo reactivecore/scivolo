@@ -105,6 +105,8 @@ fn function_parameters_without_a_type() {
         ("def f: (Int => Int) | (Int => String) = x => ???\n", &[(81, "x =>")]),
         ("trait F { def apply(a: Int)(using Int): Int }\nval f: F = a => 1\n", &[(81, "a =>")]),
         ("val f = { case 1 => 2 }\n", &[(81, "case")]),
+        ("val f = x => \"\" + x\n", &[(81, "x =>")]),
+        ("val f: (Int => String) | (String => Int) | Null = x => \"\" + x\n", &[(81, "x =>")]),
         ("val f: Int => Int = (x, y) => x\n", &[(86, "=> x\n")]),
         ("val f = List((1, 2)).map((x, y, z) => x)\n", &[(86, "=> x)")]),
         ("val f: (a: Int, b: Int) => Int = x => 1\n", &[(86, "=> 1")]),
@@ -112,26 +114,27 @@ fn function_parameters_without_a_type() {
     ]);
     check(
         &[],
-        &["def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
+        &[
+            "def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
            def ow(x: Int, f: Int => String): Int = 1\ndef ow(x: Int, f: (Int, String) => String): Int = 2\n\
            extension (n: Int) def each(f: Int => Int): Int = f(n)\n\
            extension (n: Int) def each(f: (Int, Int) => Int): Int = f(n, n)\n\
            val a = ov(x => x) + ov((x, y) => x) + ov(_ + _) + ow(1, _.toString) + ow(1, (a, b) => b)\n\
            val b = 1.each(x => x) + 1.each((x, y) => x + y) + List((1, 2)).map((a, b) => a + b).head\n\
-           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n"],
+           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n",
+            "val f = [R] => () => [A] => (a: A => R, b: A) => a(b)\nval x = f[Int]()(_, 3)\n",
+        ],
     );
 }
 
 /// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: from the method the body applies, in a block passed to an overloaded method, and of a
-/// tuple that a match type gives.
+/// error: in a block passed to an overloaded method, and of a tuple that a match type gives.
 #[test]
 fn function_parameters_dotty_infers_are_refused() {
     if universe().is_none() {
         return;
     }
     for text in [
-        "val f = [R] => () => [A] => (a: A => R, b: A) => a(b)\nval x = f[Int]()(_, 3)\n",
         "val s = collection.immutable.SortedSet.empty[String]\n\
          val a = s.collect { val n = 0; { case m => m } }\n",
         "def foo[T <: Tuple : Tuple.IsMappedBy[Option]](t: T)(f: Tuple.InverseMap[T, Option] => Int) = null\n\
@@ -2604,6 +2607,90 @@ object L:
         &["final class L private (val x: Long) extends AnyVal
 object L:
   def make(x: Long): L = new L(x)\n"],
+    );
+}
+
+#[test]
+fn opaque_types_named_by_paths_are_their_aliases_only_in_their_scope() {
+    let applied = "class Inv[A]
+object Ids:
+  opaque type Id = Int
+  opaque type L[A] = List[A]
+  val a: Ids.L[Int] = List(1)
+  val b: List[Int] = a
+  val c: Inv[Ids.L[Ids.Id]] = new Inv[List[Int]]
+  object N:
+    val d: Ids.L[Ids.Id] = Nil
+";
+    let of_class = "class K:
+  opaque type T = Int
+  val self: this.type = this
+  val v: self.T = 1
+";
+    let given = "class TC[A]
+object TC:
+  given TC[String] = new TC[String]
+given TC[Int] = new TC[Int]
+object Ids:
+  opaque type Id = Int
+  opaque type S = String
+";
+    let extending = "trait Mon[A] { extension (a: A) def add(b: A): A }
+given Mon[Int] { extension (a: Int) def add(b: Int) = a + b }
+object Ids:
+  opaque type Id = Int
+";
+    let both_scopes = "class TC[A]
+object O:
+  given TC[(Int, String)] = new TC[(Int, String)]
+  opaque type A = Int
+  object I:
+    opaque type B = String
+    val a = summon[TC[(O.A, B)]]
+";
+    check(
+        &[
+            (&format!("{applied}val e: Ids.L[Int] = List(1)\n"), "Found:    List[Int]\nRequired: Ids.L[Int]"),
+            (&format!("{applied}val e: List[Int] = Ids.a\n"), "Required: List[Int]"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: k.self.T = 1\n"), "Required: Q.this.k.self.T"),
+            (&format!("{of_class}class Q(val k: K):\n  val x: Int = k.v\n"), "Required: Int"),
+            (&format!("{given}  val a = summon[TC[Ids.Id]]\n"), "No given instance of type TC[Ids.Id]"),
+            (&format!("{given}  val a = summon[TC[Ids.S]]\n"), "No given instance of type TC[Ids.S]"),
+            (&format!("{extending}  def a(i: Ids.Id) = i.add(2)\n"), "value add is not a member of Ids.Id"),
+            (&format!("{extending}  def a(i: Ids.Id) = i.max(3)\n"), "value max is not a member of Ids.Id"),
+            (&format!("{extending}  def a(i: Ids.Id): Integer = i\n"), "Required: Integer"),
+        ],
+        &[
+            applied,
+            of_class,
+            &format!("{given}  val a = summon[TC[Id]]\n  val b = summon[Ids.Id =:= Int]\n"),
+            &format!("{given}  given TC[Int] = new TC[Int]\n  val a = summon[TC[Ids.Id]]\n"),
+            both_scopes,
+            &format!("{extending}  def a(i: Id) = i.add(2)\n  def b(i: Id): Integer = i.max(3)\n"),
+        ],
+    );
+}
+
+#[test]
+fn a_given_shadows_outer_ones_of_its_name_if_its_type_fits_whatever_its_parameters_are() {
+    let outer = "trait Pair[A, B]
+given x: [A, B] => Pair[A, B] = new Pair[A, B] {}
+def pair[A, B](a: A, b: B)(using Pair[A, B]) = ()
+object K:
+";
+    let bounded = format!("{outer}  given x: [A <: AnyVal, B] => Pair[A, B] = new Pair[A, B] {{}}\n");
+    let same = format!("{outer}  given x: [A] => Pair[A, A] = new Pair[A, A] {{}}\n");
+    let applied = format!("{outer}  given x: [F[_], A, B] => Pair[F[A], B] = new Pair[F[A], B] {{}}\n");
+    check(
+        &[
+            (&format!("{bounded}  val r = pair(\"a\", 1)\n"), "No given instance of type Pair[String, Int]"),
+            (&format!("{same}  val r = pair(1, \"a\")\n"), "No given instance of type Pair[Int, String]"),
+        ],
+        &[
+            &format!("{bounded}  val r = pair(1, \"a\")\n"),
+            &format!("{same}  val r = pair(1, 2)\n"),
+            &format!("{applied}  val r = pair(1, 2)\n  val s = pair(List(1), 2)\n"),
+        ],
     );
 }
 
@@ -7316,6 +7403,25 @@ fn structural_value_class_results_that_may_hold_their_box_are_refused() {
     let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
     let accepted: Vec<_> = accepted.iter().map(|c| format!("{defs}{c}\n")).collect();
     check(&rejected, &accepted.iter().map(String::as_str).collect::<Vec<_>>());
+}
+
+/// An opaque type is seen through a value of a type `K & this.type` in its class `K`, not through
+/// another instance, from a subclass or from outside (#1405).
+#[test]
+fn opaque_types_of_values_of_this_type_are_seen_in_their_class_only() {
+    let class = "class K {\n  opaque type T = Int\n  val v: T = 1\n  val o: K = this\n  \
+                 val p: K & this.type = this\n  def a: Int = p.v\n}\n";
+    let in_class = |member: &str| class.replace("  def a", &format!("  {member}\n  def a"));
+    let rejected = [
+        (in_class("def b: Int = o.v"), "K.this.o.T"),
+        (in_class("def b(k: K, x: k.type & K): Int = x.v"), "x.T"),
+        (format!("{class}class L extends K {{ def b: Int = p.v }}\n"), "L.this.p.T"),
+        (in_class("type O = o.type; val q: O = o; def b: Int = q.v"), "K.this.q.T"),
+        (in_class("def b(x: this.type | o.type): Int = x.v"), "x.T"),
+        (format!("{class}def b(k: K): Int = k.p.v\n"), "k.p.T"),
+    ];
+    let rejected: Vec<_> = rejected.iter().map(|(t, e)| (t.as_str(), *e)).collect();
+    check(&rejected, &[class]);
 }
 
 /// A `summonInline` no implicit supplies in a reduced inline match is E172 at the call with the

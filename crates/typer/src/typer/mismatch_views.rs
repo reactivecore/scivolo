@@ -78,7 +78,7 @@ impl Typer<'_> {
         };
         scope.extend(to_scope);
         if self.checked_code.is_some() {
-            let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
+            let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| false) else { return true };
             scope.extend(visible.into_iter().flatten());
             return classes.into_iter().any(|q| scope.iter().any(|c| self.may_view(c.sym, q, goal)));
         }

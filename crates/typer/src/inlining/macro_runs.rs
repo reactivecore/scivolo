@@ -3,6 +3,7 @@
 
 use super::macros::{AnnotationCall, Expanded, MacroCall, MacroError};
 use super::{Asked, Host, Inlining, Lent, Unsupported};
+use tasty::{OpaqueView, SymbolId};
 
 /// The questions of one expansion whose run cannot park, each a run of the macro.
 const MAX_SEARCHES: usize = 64;
@@ -37,9 +38,13 @@ impl Inlining<'_> {
     /// Runs the expansion of `call` until it returns, answering the questions it asks;
     /// `MacroError::Search` once a macro whose run cannot park (in the browser build, a question
     /// off the macro's main thread) asked `MAX_SEARCHES` of them. A question the typer refuses
-    /// refuses the expansion, its parked run given up.
+    /// refuses the expansion, its parked run given up. The types the macro compares are compared in
+    /// the owner of `call`, which sees the opaque types of the objects around it through their paths
+    /// (dotty's `Splicer.splice`), and from anywhere those named through the `this` of their owner,
+    /// as `typeSymbol.typeRef` does.
     pub fn run_macro(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
-        self.run_asking(call)
+        let owner = call.owner;
+        self.run_asking(call, owner)
     }
 
     /// Runs macro annotation `call` as `run_macro` does, outside any inline call.
@@ -48,12 +53,26 @@ impl Inlining<'_> {
         call: &mut AnnotationCall,
     ) -> Result<Result<Expanded, MacroError>, Unsupported> {
         let outer = (self.ctx.take(), std::mem::replace(&mut self.outermost_span, call.span));
-        let expanded = self.run_asking(call);
+        let owner = call.owner;
+        let expanded = self.run_asking(call, owner);
         (self.ctx, self.outermost_span) = outer;
         expanded
     }
 
+    /// Runs `call`, which `owner` owns, comparing types as `owner` sees them.
     fn run_asking(
+        &mut self,
+        call: &mut impl Expandable,
+        owner: SymbolId,
+    ) -> Result<Result<Expanded, MacroError>, Unsupported> {
+        let outer = self.u.set_opaque_view(OpaqueView::of_expansion(owner));
+        let expanded = self.run_answering(call);
+        self.u.set_opaque_view(outer);
+        expanded
+    }
+
+    /// Runs `call` until it returns, in the opaque view set.
+    fn run_answering(
         &mut self,
         call: &mut impl Expandable,
     ) -> Result<Result<Expanded, MacroError>, Unsupported> {

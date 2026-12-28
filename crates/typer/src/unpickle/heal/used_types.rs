@@ -3,8 +3,9 @@ use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// Lists the abstract types of level 0 (`TaggedType`) that the trees `todo` of a quote refer to
-/// outside the calls of `splice`: the types of their trees, aliases dealiased, and the bounds of
-/// the types they define; leaves out static types and those defined in the trees.
+/// outside the calls of `splice` and the patterns of splices: the types of their trees, aliases
+/// dealiased, and the bounds of the types they define; leaves out static types and those defined
+/// in the trees.
 pub fn level_zero_types(
     u: &mut Universe,
     tpd: &Tpd,
@@ -35,8 +36,13 @@ pub fn level_zero_types(
             });
             types.extend(aliased.into_iter().filter(|&a| seen.insert(a)));
         }
-        if called(tpd, t) != Some(splice) {
-            todo.extend(tpd.children(t).iter().rev());
+        match node.tree {
+            T::SplicePattern { typeargs, args, .. } => {
+                todo.extend(tpd.items(args).iter().rev());
+                todo.extend(tpd.items(typeargs).iter().rev());
+            }
+            _ if called(tpd, t) == Some(splice) => {}
+            _ => todo.extend(tpd.children(t).iter().rev()),
         }
     }
     let within = |u: &Universe, s| {

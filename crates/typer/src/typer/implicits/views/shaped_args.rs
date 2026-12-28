@@ -44,7 +44,10 @@ impl Typer<'_> {
         {
             return None;
         }
-        if !self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false)
+        let reported = self.diags.items.len();
+        let excluded = self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false);
+        self.retract_diags(reported);
+        if !excluded
             || self.untupled_case_fits(syms, prefix, proto)
             || (self.protos[proto].args.iter())
                 .any(|&a| unknown_param_function(self, a).is_some_and(|f| errs_inside(self, f)))

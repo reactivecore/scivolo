@@ -9,7 +9,7 @@ use crate::symbols::{Completion, PendingType};
 use crate::typer::Typer;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, OpaqueView, SymbolId, Type};
 
 impl Typer<'_> {
     /// `t` with references to type parameters `tparams` made references to the parameters of
@@ -90,12 +90,12 @@ impl Typer<'_> {
         let Some(&Completion::Pending { tree, ctx }) = self.syms.completions.get(&ctor) else { return };
         let Some(first) = self.def_clauses(tree).into_iter().next() else { return };
         if first.first().is_some_and(|&p| matches!(self.ast.tree(p), Tree::TypeDef { .. })) {
-            let outer = self.u.set_comparison_owner(Some(ctx.owner));
+            let outer = self.u.set_opaque_view(OpaqueView::of_source(ctx.owner));
             let nulls = self.null_mode(ctx);
             let outer_nulls = self.u.set_null_mode(nulls);
             let mctx = self.method_ctx(ctor, ctx);
             self.enter_clause(ctor, &first, mctx);
-            self.u.set_comparison_owner(outer);
+            self.u.set_opaque_view(outer);
             self.u.set_null_mode(outer_nulls);
         }
     }

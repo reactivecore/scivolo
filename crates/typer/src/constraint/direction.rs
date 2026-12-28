@@ -64,10 +64,33 @@ impl Constraint {
         t
     }
 
+    /// Records that `v` stands for a parameter of a method in its expected result (dotty's
+    /// `newDepTypeVar`).
+    pub fn mark_dependent(&mut self, v: VarId) {
+        self.dependents.insert(v.0);
+    }
+
+    /// Tells whether `v` stands for a parameter of a method in its expected result.
+    pub fn is_dependent(&self, v: VarId) -> bool {
+        self.dependents.contains(&v.0)
+    }
+
     /// Determines whether lower bound `lo` of `v` counts as one: other than exactly `Nothing`, or
     /// `v` made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
     pub fn has_lower_bound(&self, v: VarId, lo: TypeId) -> bool {
         lo != NOTHING || self.bottom_bounded.contains(&v.0)
+    }
+
+    /// The declared lower bound of `v`, `Nothing` if it has none.
+    pub fn declared_lower(&self, v: VarId) -> TypeId {
+        self.declared.get(v.0 as usize).map_or(NOTHING, |&(lo, _)| lo)
+    }
+
+    /// Replaces the upper bound of `v` by `zonked`, the same type with its instantiated variables
+    /// replaced by their instances.
+    pub fn resolve_upper(&mut self, v: VarId, zonked: TypeId) {
+        let (lo, _) = self.bounds(v);
+        self.set(v, lo, zonked);
     }
 
     /// The declared upper bound of `v`, if it has one.

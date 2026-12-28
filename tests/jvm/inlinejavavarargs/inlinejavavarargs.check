@@ -1,0 +1,24 @@
+strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+texts: stored
+array: java.lang.ArrayStoreException: java.lang.StringBuilder
+bound strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+bound texts: stored
+bound array: java.lang.ArrayStoreException: java.lang.StringBuilder
+literal: stored
+literal texts: stored
+outer strings: stored
+outer array: stored
+outer literal: stored
+any strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+any ints: stored
+any int array: stored
+generic strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+generic texts: java.lang.ArrayStoreException: java.lang.StringBuilder
+generic ints: stored
+direct strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+option: java.lang.ArrayStoreException: java.lang.StringBuilder
+empty or strings: java.lang.ArrayStoreException: java.lang.StringBuilder
+([1, 2],[3, 4],[3, 4],[1, 2])
+(1-2,3-4,p-r,1-c)
+(List(1, 2),List(3, 4),List(p, r),true)
+(2,2,2,0)

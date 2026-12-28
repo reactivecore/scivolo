@@ -4,6 +4,7 @@
 //! method and a `Closure` of it in a block, its parameter types from the declarations or the
 //! expected function or single abstract method type.
 
+use super::typed_callees::CalleeParams;
 use super::unknown_params::UNTYPED_PARAM;
 use super::{Pt, Typer, Widen};
 use crate::ctx::{Ctx, Level};
@@ -67,27 +68,21 @@ impl Typer<'_> {
         let wildcards: Vec<bool> = (0..params.len())
             .map(|i| formal(i).is_some_and(|t| matches!(self.u.ty(t), Type::Wildcard(_))))
             .collect();
-        let from_callee = (0..params.len())
-            .any(|i| self.is_untyped_param(params[i]) && (wildcards[i] || self.wants_callee_type(formal(i))));
-        let contextual_callee =
-            from_callee.then(|| self.contextual_callee_types(&params, body, ctx)).flatten();
-        let (callee, body) = match contextual_callee {
-            Some((types, spliced)) => (Some(types), spliced),
-            None if from_callee => (self.callee_param_types(&params, body, ctx), body),
-            None => (None, body),
-        };
+        let mut callee: Option<Option<CalleeParams>> = None;
         for (i, &p) in params.iter().enumerate() {
             let Tree::ValDef { name, tpt, mods, .. } = *self.ast.tree(p) else {
                 return self.unsupported(p, "function parameter");
             };
-            let callee_type = match &callee {
-                Some(types) if wildcards[i] => Some(types[i]),
-                Some(types) => self.callee_formal(formal(i), types[i]),
-                None => None,
-            };
+            let known = formal(i).filter(|_| !wildcards[i]);
+            let mut callee_type = None;
+            if self.is_untyped_param(p) && self.wants_callee_type(known) {
+                let callee = callee.get_or_insert_with(|| self.callee_params(&params, body, ctx));
+                callee_type = callee.as_ref().and_then(|c| self.callee_formal(known, c.types[i]));
+            }
+            let from_callee = matches!(callee, Some(Some(_)));
             let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
-                Ok(None) if callee.is_none() && self.may_infer_from_callee(&params, body) => {
+                Ok(None) if !from_callee && self.may_infer_from_callee(&params, body) => {
                     return self.unsupported(p, UNTYPED_PARAM);
                 }
                 Ok(None) => {
@@ -123,6 +118,7 @@ impl Typer<'_> {
         if missing {
             return self.error_tree(self.ast.span(id));
         }
+        let body = callee.flatten().map_or(body, |c| c.body);
         let names: Vec<NameId> = entries.iter().map(|&(_, s)| self.u.interned_name(s)).collect();
         let params_syms: Vec<tasty::SymbolId> = entries.iter().map(|&(_, s)| s).collect();
         let level = self.levels.push(Some(ctx.level), Level::Scope(entries));

@@ -1,0 +1,4 @@
+List(Int, Int, List[Int], eq, eq, Int)
+List(Int, Int)
+List(Int, eq)
+List(other, ne, other)

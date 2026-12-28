@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 63] = [
+const JVM_PROGRAMS: [(&str, &str); 81] = [
     ("localderivations", "localderivations"),
     ("matchrefusals", "Test"),
     ("guardclasses", "guardclasses"),
@@ -52,6 +52,8 @@ const JVM_PROGRAMS: [(&str, &str); 63] = [
     ("valuevars", "valuevars.Main"),
     ("valueclasshashes", "valueclasshashes"),
     ("opaqueunions", "Main"),
+    ("shadowedconversions", "shadowedconversions"),
+    ("thisintersectionvalues", "Main"),
     ("nestedintersections", "Main"),
     ("undeterminedqualifiers", "Main"),
     ("implicitoverrides", "Main"),
@@ -66,6 +68,10 @@ const JVM_PROGRAMS: [(&str, &str); 63] = [
     ("overloadstructapply", "overloadstructapply"),
     ("overloadtupledapply", "overloadtupledapply"),
     ("valueclasslambdaowner", "valueclasslambdaowner"),
+    ("lambdaparamgivens", "lambdaparamgivens"),
+    ("opaquepathviews", "opaquepathviews"),
+    ("opaquepathmembers", "opaquepathmembers"),
+    ("convertedqualifiers", "convertedqualifiers"),
     ("typescopegivens", "typescopegivens"),
     ("renamedgivens", "renamedgivens"),
     ("gadtblockcasts", "gadtblockcasts"),
@@ -75,6 +81,18 @@ const JVM_PROGRAMS: [(&str, &str); 63] = [
     ("gadtmembers", "gadtmembers"),
     ("proxyfunctions", "proxyfunctions"),
     ("singletonselves", "singletonselves"),
+    ("calleeparams", "calleeparams"),
+    ("boundedcallees", "boundedcallees"),
+    ("wildcardtycons", "wildcardtycons"),
+    ("typeonlymethods", "typeonlymethods"),
+    ("objectvarargs", "objectvarargs"),
+    ("unionvarargs", "unionvarargs"),
+    ("annotatedprefix", "annotatedprefix"),
+    ("typemembergivens", "typemembergivens"),
+    ("cyclicmembergivens", "cyclicmembergivens"),
+    ("pathresultargs", "pathresultargs"),
+    ("functionparamgivens", "functionparamgivens"),
+    ("cyclicfunctiongivens", "cyclicfunctiongivens"),
 ];
 
 #[test]

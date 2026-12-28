@@ -44,7 +44,7 @@ impl Reflect<'_> {
 
     /// The bounds of type lambda parameter `t` of one of `lambdas`, innermost first (dotty's
     /// `TypeParamRef.underlying`).
-    fn lambda_param_bounds(&mut self, t: TypeId, lambdas: &[(Binder, ParamList)]) -> Option<TypeId> {
+    pub fn lambda_param_bounds(&mut self, t: TypeId, lambdas: &[(Binder, ParamList)]) -> Option<TypeId> {
         let (binder, param) = match *self.u.ty(t) {
             Type::Param(b, i) => (b, Ok(i as usize)),
             Type::Local(b, n) => (b, Err(n)),

@@ -355,6 +355,7 @@ mod type_test_checks;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
+mod typed_callees;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;
@@ -381,7 +382,7 @@ mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
 mod wildcard_type_args;
-mod zonk;
+pub(crate) mod zonk;
 mod zonk_trees;
 
 use crate::constraint::Site;
@@ -396,7 +397,7 @@ use syntax::ast::{Ast, NodeId, Span};
 use syntax::config::{Config, Features, Lints, SourceVersion};
 use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, OpaqueView, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
 pub use constants::convert_to;
@@ -716,7 +717,7 @@ impl<'a> Typer<'a> {
         self.depth += 1;
         let capture = self.unadapted_capture(id);
         self.type_uniques(id);
-        let outer = self.u.set_comparison_owner(Some(ctx.owner));
+        let outer = self.u.set_opaque_view(OpaqueView::of_source(ctx.owner));
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
         let site = Site { nesting: self.levels.nesting(ctx.level), span: self.ast.span(id) };
@@ -766,7 +767,7 @@ impl<'a> Typer<'a> {
         if let Err(what) = self.reinterpolate((tree, adapted), pt, vars) {
             self.unsupported(id, what);
         }
-        self.u.set_comparison_owner(outer);
+        self.u.set_opaque_view(outer);
         self.u.set_null_mode(outer_nulls);
         self.constraint.set_site(outer_site);
         self.depth -= 1;

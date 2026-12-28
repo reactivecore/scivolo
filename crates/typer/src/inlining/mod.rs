@@ -64,6 +64,7 @@ mod reflect;
 mod reflect_applies;
 mod reflect_args;
 mod reflect_beta;
+mod reflect_class_symbol;
 mod reflect_classes;
 mod reflect_constructors;
 mod reflect_defs;
@@ -72,6 +73,7 @@ mod reflect_methods;
 mod reflect_positions;
 mod reflect_term_symbol;
 mod reflect_trees;
+mod reflect_type_shapes;
 mod reflect_vals;
 mod repeated_definitions;
 mod repeated_errors;
@@ -112,6 +114,7 @@ pub use questions::{Answer, Asked, CallArg, OverloadedCall, ParkedRun, Question,
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
+pub use reflect_type_shapes::Lambdas;
 pub use spliced_types::SplicedQuote;
 pub use unsupported::Unsupported;
 

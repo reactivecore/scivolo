@@ -86,7 +86,8 @@ impl Typer<'_> {
         self.tpd.node(T::New { tpt }, span, Some(tpe), None)
     }
 
-    /// `C` if `t` dealiases to `[Ps] =>> C[Ps]` (dotty's `typeOfNew`).
+    /// Determines `C` if `t` dealiases to `[Ps] =>> C[Ps]`, `C` itself no such alias (dotty's
+    /// `typeOfNew`).
     fn eta_expansion_tycon(&mut self, t: TypeId) -> Option<TypeId> {
         let dealiased = self.u.dealias(t);
         let lambda = self.u.lambda(dealiased)?;
@@ -94,7 +95,7 @@ impl Typer<'_> {
         let (tycon, args) = self.u.applied(lambda.result)?;
         let own = args.len() == n
             && args.iter().enumerate().all(|(i, &a)| self.u.param_ref(a) == Some((lambda.binder, i as u32)));
-        own.then_some(tycon)
+        own.then(|| self.eta_expansion_tycon(tycon).unwrap_or(tycon))
     }
 
     /// `[Ps] =>> C[Ps]` for the type parameters `Ps` of class `c`, referenced by `class`.

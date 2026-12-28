@@ -242,6 +242,8 @@ def plain(@deprecatedName x: Int) = x
 def two(a: Int, @deprecatedName(\"bb\") b: Int, c: Int = 3) = a + b + c
 def calls = named(old = 1) + named(neu = 2) + plain(x = 3) + two(c = 0, bb = 7, a = 1) + two(1, bb = 6)
 def library = \"abc\".forall(f = _ != 'z')
+class C { def member(@deprecatedName(\"g\") neu: Int => Int) = neu }
+def member = new C().member(g = _ + 1)
 ";
     let warnings = [
         "- the parameter name old is deprecated (since 1.1): use neu instead",
@@ -249,9 +251,10 @@ def library = \"abc\".forall(f = _ != 'z')
         "- the parameter name bb is deprecated: use b instead",
         "- the parameter name bb is deprecated: use b instead",
         "- the parameter name f is deprecated (since 2.13.3): use p instead",
+        "- the parameter name g is deprecated: use neu instead",
     ];
     assert_eq!(shown(&["-deprecation"], text).0, warnings);
-    let summary = "- there were 5 deprecation warnings; re-run with -deprecation for details";
+    let summary = "- there were 6 deprecation warnings; re-run with -deprecation for details";
     assert_eq!(shown(&[], text).0, [summary]);
 }
 

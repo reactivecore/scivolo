@@ -31,7 +31,7 @@ pub use subtype::{
 pub use symbols::{
     ANY, BETAS_TOO_DEEP, BodyInfo, ClassOrigin, Counters, Defn, Error as LoadError, FileId, Flags,
     JavaClassAccess, JavaSources, Kind, MAX_IMPLEMENTED_ARITY, Modes, NEWER_API, NEWER_PARENTS, NOTHING,
-    NameKind, NestedClass, NewerApi, PACKAGE_TABLE, PackageFiles, Place, ProfileRow, Retention,
+    NameKind, NestedClass, NewerApi, OpaqueView, PACKAGE_TABLE, PackageFiles, Place, ProfileRow, Retention,
     SYMBOL_TABLE_VERSION, SourceAnnotation, SourceArg, SourceLanguage, Symbol, SymbolId, SymbolView,
     Universe, WrittenSignatures, WrittenType, decode, defined_name, defined_nested_name, defn,
     descriptor_erasure, encode, is_package_object_name, jdk_type_param, module_class_name, module_name,

@@ -81,7 +81,9 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         Tree::Select { qualifier, name } => {
             Some(Tree::Select { qualifier: typed_qualifier(l, t, qualifier)?, name })
         }
-        Tree::TypeApply { fun, .. } if !is_test_or_cast(l, t) => return typed(l, fun, pt),
+        Tree::TypeApply { fun, .. } if !is_test_or_cast(l, t) => {
+            return typed_type_apply(l, t, fun, pt);
+        }
         Tree::TypeApply { fun, args } => {
             if let Tree::Select { qualifier, name } = *l.tpd.tree(fun) {
                 let qualifier = typed_qualifier(l, fun, qualifier)?;
@@ -206,6 +208,22 @@ pub fn typed(l: &mut Lower, t: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> 
         l.tpd.get_mut(adapted).span = super::adapt::from_start(span);
     }
     Ok(adapted)
+}
+
+/// Types `fun` of type application `t` as `typed` does, without the type arguments; a call of a
+/// method whose last clause has type parameters only is given `t`'s type: `Int` for `f[A]` of
+/// `def f[A]: Int`.
+fn typed_type_apply(l: &mut Lower, t: TNodeId, fun: TNodeId, pt: Option<&Erased>) -> Result<TNodeId> {
+    if !matches!(l.tpd.tree(fun), Tree::Ident { .. } | Tree::Select { .. } | Tree::Apply { .. }) {
+        return typed(l, fun, pt);
+    }
+    let instance = l.u.widen(l.tpd.tpe(t));
+    let call = typed(l, fun, None)?;
+    if matches!(l.tpd.tree(call), Tree::Apply { .. }) {
+        l.tpd.get_mut(call).tpe = Some(instance);
+        retype_primitive_call(l, call);
+    }
+    Ok(pt.map_or(call, |pt| adapt(l, call, pt)))
 }
 
 /// Gives call `t`, if of an intersection type, the primitive type its method returns, as `Long` to

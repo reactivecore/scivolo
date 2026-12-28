@@ -407,7 +407,7 @@ i11614.scala	passed
 i11616	passed			
 i11637.scala	passed			
 i1169.scala	passed			
-i11694.scala	refused	the typer does not support function parameter without a type	typer	gap
+i11694.scala	passed			
 i11719.scala	passed			
 i11719a.scala	passed			
 i11761.scala	missing errors	i11761.scala:4		
@@ -1487,7 +1487,7 @@ main-functions-doubledef.scala	passed
 main-functions-nameclash.scala	passed			
 main-functions.scala	passed			
 main-functions2.scala	refused	the typer does not support @main method with several parameter lists or type parameters	typer	gap
-manifest-summoning.scala	refused	the typer does not support Manifest of a type erasing to no class	typer	gap
+manifest-summoning.scala	missing errors	manifest-summoning.scala:11 manifest-summoning.scala:27 manifest-summoning.scala:9
 match-infix.scala	passed			
 match-type-enumeration-value-hack.scala	refused	the typer does not support match type pattern outside the subset	typer	gap
 matchtype-seq.scala	refused	the typer does not support adaptation dotty may make	typer	gap

@@ -81,7 +81,6 @@ impl Universe {
             wildcard_aliasing: Vec::new(),
             completing_parents: Vec::new(),
             source_children: Default::default(),
-            children_queried: Default::default(),
             typed_units: 0,
             super_accessors: Default::default(),
             stable_paths: Default::default(),

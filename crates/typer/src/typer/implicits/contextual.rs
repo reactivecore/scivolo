@@ -37,7 +37,7 @@ struct Refs {
 type Leveled = (Candidate, u32);
 
 /// Whether a candidate is eligible, asked with the typer.
-type Eligible<'e, 'a> = dyn FnMut(&mut Typer<'a>, Candidate) -> bool + 'e;
+pub type Eligible<'e, 'a> = dyn FnMut(&mut Typer<'a>, Candidate) -> bool + 'e;
 
 impl<'a> Typer<'a> {
     /// The implicits visible in `ctx` that do not come too late (below Scala 3.4 those too),
@@ -58,7 +58,11 @@ impl<'a> Typer<'a> {
         }
         let mut seen: Vec<Leveled> = Vec::new();
         let mut outer: Option<(u32, Prec, Option<SymbolId>)> = None;
-        for refs in chain.into_iter().rev() {
+        let within_opaques = self.within_opaques(ctx.owner);
+        for mut refs in chain.into_iter().rev() {
+            if within_opaques {
+                refs.cands.retain(|&c| self.eligible_in_scope(c, refs.owner, eligible));
+            }
             let level = match outer {
                 Some((n, _, o)) if refs.prec != Prec::Definition && o.is_some() && refs.owner == o => n,
                 Some((n, ..)) => n + 1,

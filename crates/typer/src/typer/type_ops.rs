@@ -55,9 +55,14 @@ impl TypeOps<'_> {
         vars
     }
 
-    /// Whether `t` is `Any` (dotty's `isExactlyAny`).
+    /// Whether `t` is `Any`, not an alias of it such as `s.St` of `s: S { type St = Any }`
+    /// (dotty's `isExactlyAny`).
     pub fn is_exactly_any(&mut self, t: TypeId) -> bool {
-        t == ANY || self.u.class_symbol(t) == Some(self.u.defn().any)
+        let sym = match *self.u.ty(t) {
+            Type::TypeRef(..) => self.u.resolve_ref(t),
+            _ => self.u.sym_of(t),
+        };
+        t == ANY || sym == Some(self.u.defn().any)
     }
 
     pub fn ref_type(&mut self, prefix: Option<TypeId>, sym: SymbolId) -> TypeId {

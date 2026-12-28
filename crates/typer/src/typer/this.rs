@@ -130,7 +130,7 @@ impl Typer<'_> {
     pub fn static_class_prefix(&mut self, prefix: Option<TypeId>, class: SymbolId) -> Option<TypeId> {
         let owner = self.u.symbol(class).owner?;
         let path = prefix.and_then(|p| self.u.sym_of(p)).is_some_and(|m| self.u.symbol(m).kind.is_term());
-        if !path || !self.u.is_static_module(owner) || !self.u.is_static_symbol(class) {
+        if !path || !self.u.is_static_module(owner) || !self.u.is_same_from_every_path(class) {
             return prefix;
         }
         let cls = self.u.intern_type(Type::Sym(None, owner));

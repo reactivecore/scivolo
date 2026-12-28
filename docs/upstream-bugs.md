@@ -84,8 +84,9 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 182 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
-| 187, 188, 194 | dotty | not reported | no |
-| 205–207 | dotty | not reported | no |
+| 187, 188, 193, 194 | dotty | not reported | no |
+| 200, 201 | dotty | not reported | no |
+| 204–207 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3738,6 +3739,38 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
 
+193. **A macro cannot select a member of an argument whose opaque type is named by its path**: inside
+     the object, `Ids.Id` conforms to `Int` only through `liftToThis`, so the pattern `'{ $y: Int }`
+     matches, but the expansion selects `+` from the argument itself, whose type `Ids.Id` has no
+     such member. In ordinary code `tryLiftToThis` casts the qualifier.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` in a directory of both files.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object M:
+         inline def inc[X](x: X): Int = ${ incI('x) }
+         def incI[X: Type](x: Expr[X])(using Quotes): Expr[Int] = x match
+           case '{ $y: Int } => '{ $y + 1 }
+           case _ => '{ -1 }
+       ```
+
+       ```scala
+       // Use.scala
+       object Ids:
+         opaque type Id = Int
+         val x: Ids.Id = 4
+         val y: Int = M.inc(x)
+       object Use { def main(args: Array[String]): Unit = println(Ids.y) }
+       ```
+
+     - **Expected**: `5`, as with `val x: Id = 4`.
+     - **Observed**: `undefined: Ids.x.+ # -1: TermRef(TermRef(ThisType(TypeRef(ThisType(
+       TypeRef(NoPrefix,module class <empty>)),module class Ids$)),val x),+) at inlining`.
+     - **Evidence**: a program refused for valid code of a macro; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no — prints `5` (case 3, #1393).
+
 194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
      `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
      (`approximateParent`), which `List[Int]` is not.
@@ -3760,6 +3793,81 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
+
+200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
+     `ElimRepeated.adaptToArray`).
+     - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
+       which becomes the type argument of `seqToArray` and the class of its `classOf`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       @main def bug(): Unit =
+         val ints: Seq[Int] = List(1, 2)
+         val strings = List("x", "y")
+         println(String.format("%s-%s", (if ints.isEmpty then ints else strings)*))
+       ```
+
+     - **Expected**: `x-y`.
+     - **Observed**: compiler crash, `java.lang.AssertionError: an unexpected type representation
+       reached the compiler backend while compiling …/bug.scala: NoType`.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `x-y` (case 3, `tests/jvm/unionvarargs`).
+
+201. **An array of a wildcard type passed on by an inline varargs parameter is cast to `Seq`**
+     (dotty 3.9.0).
+     - The compiled method casts the `Array[? <: String]` to `Seq`, before `Arrays.asList` is called.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       inline def chars(inline b: CharSequence*): java.util.List[CharSequence] =
+         java.util.Arrays.asList[CharSequence](b*)
+
+       @main def bug(): Unit =
+         val a: Array[? <: String] = Array("a")
+         println(chars(a*))
+       ```
+
+     - **Expected**: `[a]`, as for `val a: Array[String]`.
+     - **Observed**: `java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class
+       scala.collection.immutable.Seq`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
+
+204. **A search for a type member of a call without type arguments overflows the stack, and the
+     candidate is dropped without an error**: the type variable of `of` ends up in its own bound, as
+     a member of the value the call stands for; `isFullyDefined` instantiates it without end.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Members.scala`.
+
+       ```scala
+       // Members.scala
+       trait N[T] { def n: String }
+       trait Lo { given low: [T] => N[T] = new N[T] { def n = "low" } }
+       object N extends Lo { given bool: N[Boolean] = new N[Boolean] { def n = "Boolean" } }
+       class S[O] { type St }
+       type W[T, O] = S[O] { type St = T }
+       class In[T]
+       def of[T, O](t: T, o: O): W[T, O] = new S[O] { type St = T }
+       def q(s: S[Int]): In[s.St] = new In[s.St]
+       def p[O](s: S[O]): In[s.St] = new In[s.St]
+       def g[T](s: In[T])(using n: N[T]): String = n.n
+       @main def Test(): Unit = println(g(q(of(true, 1))) + " " + g(p(of(true, 1))))
+       ```
+
+     - **Expected**: prints `Boolean Boolean`, as dotty does with `of[Boolean, Int](true, 1)`, and
+       `Boolean` for `{ val w = of(true, 1); g(q(w)) }`.
+     - **Observed**: prints `low Boolean`. With `-Xno-enrich-error-messages` the compiler dies with
+       `java.lang.StackOverflowError`. `g(if true then q(of(true, 1)) else q(of(true, 1)))` is
+       refused, `Recursion limit exceeded`.
+     - **Evidence**: `isFullyDefined`, called for the candidate `bool`, instantiates `T` to its lower
+       bound `(true : Boolean) | (?1 : W[T, Int])#St`, a part of which is `T`, and
+       `ConstraintHandling.instanceType` calls itself without end. `handleRecursive` makes the
+       `StackOverflowError` a `RecursionOverflow`, a `TypeError`, which `Typer.adapt` catches as an
+       error of the candidate, so the search takes `low`. A larger stack (`-Xss64m`) only takes
+       longer. No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no: prints `Boolean Boolean` on the VM and the JVM, and `Boolean` for the
+       variant with `if`.
 
 205. **An inline argument `new C(x).a` becomes an argument of another parameter**: the inliner takes
      the arguments of the call by the positions of the class's fields, also for a secondary

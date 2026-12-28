@@ -85,7 +85,13 @@ fn as_good_value(
 
 /// `a <: b`, or numeric widening between value classes (dotty's `relaxed_<:<`).
 pub fn relaxed_conforms(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
-    ty.conforms(a, b) || ty.u.sym_of(b).is_some() && ty.widens_to(a, b)
+    ty.conforms(a, b) || ty.referenced(b).is_some() && ty.widens_to(a, b)
+}
+
+/// Tells whether `a` may conform to `b`, or widens to it, for some choice of type parameters
+/// (`may_be_subtype_in`).
+pub fn may_conform(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
+    ty.u.may_be_subtype_in(a, b, ty.constraint) || relaxed_conforms(ty, a, b)
 }
 
 /// `tpe` at variance `v` with each argument of a contravariant parameter in a covariant

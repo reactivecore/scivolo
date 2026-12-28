@@ -14,7 +14,8 @@ impl Host {
     /// `TypeRepr.typeSymbol`, refused as `completed_in` refuses.
     pub fn type_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
         self.completed_in(t)?;
-        Ok(self.reflect().type_symbol(t))
+        let lambdas = self.outer_lambdas(t);
+        Ok(self.reflect().type_symbol(t, lambdas))
     }
 
     pub fn term_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
@@ -34,8 +35,8 @@ impl Host {
     /// `TypeRepr.classSymbol`, refused as `completed_in` refuses.
     pub fn class_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
         self.completed_in(t)?;
-        let t = self.u.widen(t);
-        Ok(self.u.class_symbol(t).filter(|&c| self.u.is_class(c)))
+        let lambdas = self.outer_lambdas(t);
+        self.reflect().class_symbol(t, lambdas)
     }
 
     /// `TypeRepr.baseType`, `NO_TYPE` for a symbol that is no class or a class `t` does not derive

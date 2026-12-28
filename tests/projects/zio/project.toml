@@ -3,9 +3,8 @@ repository = "https://github.com/zio/zio"
 tag = "v2.1.28"
 commit = "5e1cbe833745ff1389b4bc8246f4af8e473a3f5a"
 jdk = 17
-# The sbt projects on Scala 3 and the JVM. Refused: `coreTestsJVM` (#1390, #1392; slow: #1391) and the
-# tests of `streamsTestsJVM` (#1400), `managedTestsJVM` and `testTestsJVM` (#1392), on which
-# `testMagnoliaTestsJVM` depends; an incremental compile (#1389). `macrosTestsJVM` fails by #1399.
+# The sbt projects on Scala 3 and the JVM. Refused: the tests of `coreTestsJVM` (#1443) and
+# `testTestsJVM` (#1447), on which `testMagnoliaTestsJVM` depends.
 modules = [
     "stacktracerJVM", "internalMacrosJVM", "coreJVM", "streamsJVM", "testsJVM", "testRunnerJVM", "concurrentJVM",
     "managedJVM", "macrosJVM", "testMagnoliaJVM", "testRefinedJVM", "testScalaCheckJVM", "testJunitRunner",

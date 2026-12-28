@@ -136,3 +136,9 @@ fn results_that_refer_to_using_parameters_take_the_arguments_type() {
 fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {
     prints_the_check("receivermembers");
 }
+
+/// Inside the object of an opaque type its class is that of its right-hand side (#1404).
+#[test]
+fn macros_see_the_class_of_an_opaque_type_in_its_object() {
+    prints_the_check("opaqueclasssymbol");
+}
