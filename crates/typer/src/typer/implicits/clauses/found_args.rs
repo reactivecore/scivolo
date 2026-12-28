@@ -173,7 +173,7 @@ fn supplied(t: &mut Typer<'_>, s: SymbolId, p: TypeId, site: ArgSite, depth: usi
 /// Argument `p` that two implicits supply alike, as dotty's search at `site` finds them (dotty's
 /// `AmbiguousImplicits`).
 fn ambiguous(t: &mut Typer<'_>, p: TypeId, site: ArgSite, depth: usize) -> Option<Arg> {
-    if !t.history.open.is_empty() {
+    if !t.history.is_outermost() {
         return None;
     }
     let mark = t.constraint.mark();

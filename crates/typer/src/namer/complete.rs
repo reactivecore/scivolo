@@ -33,7 +33,7 @@ impl Typer<'_> {
         let naming = self.syms.naming.take();
         let probing = std::mem::take(&mut self.probing_extensions);
         let outer = self.profile_completion(sym, tree);
-        self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.outside_gadt_cases(ctx.level, |t| t.outside_searches(|t| t.complete_pending(sym, tree, ctx)));
         self.u.profile_at(outer);
         self.probing_extensions = probing;
         self.syms.naming = naming;
@@ -48,7 +48,6 @@ impl Typer<'_> {
         let outer_file = if span.exists() { self.enter_file(self.file_of(span)) } else { self.files.current };
         let reported = self.start_completion_reports();
         self.set_provisional_info(sym, tree, ctx);
-        let open = std::mem::take(&mut self.history.open);
         let start = self.constraint.attempt();
         let outer = self.u.set_comparison_owner(Some(ctx.owner));
         let nulls = self.null_mode(ctx);
@@ -94,7 +93,6 @@ impl Typer<'_> {
         self.complete_late_forwarders(sym);
         self.record_completion_reports(reported);
         self.constraint.keep(start);
-        self.history.open = open;
         self.invalidate_if_clashing(sym);
         self.enter_file(outer_file);
     }

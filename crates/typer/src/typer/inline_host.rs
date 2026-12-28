@@ -328,7 +328,7 @@ impl Host for Typer<'_> {
         if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before) {
             r.error = None;
             if r.at.is_in_other_source() {
-                let calling = self.checked_call.within.filter(|_| r.kind == RefusalKind::Suspended);
+                let calling = self.checked_call.calling.filter(|_| r.kind == RefusalKind::Suspended);
                 r.at = calling.unwrap_or(at);
             }
         }

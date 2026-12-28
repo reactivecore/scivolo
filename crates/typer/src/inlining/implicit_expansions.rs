@@ -67,13 +67,17 @@ impl Inlining<'_> {
         result
     }
 
-    /// Tells whether candidate `found`, a call with a context recorded, of an implicit search in the
-    /// code of a `typeChecks` that expands after the typer reports an error in its inline expansion,
-    /// owned by `owner` (dotty's `typedImplicit` in the inlining phase).
-    pub fn candidate_fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
+    /// Expands a copy of candidate `found`, a call with a context recorded, of an implicit search in
+    /// the code of a `typeChecks` that expands after the typer, owned by `owner` (dotty's
+    /// `typedImplicit` in the inlining phase); `None` if the expansion reports an error.
+    pub fn expanded_candidate(
+        &mut self,
+        found: TNodeId,
+        owner: SymbolId,
+    ) -> Result<Option<TNodeId>, Unsupported> {
         self.checked = true;
         self.enclosing_call = self.host.checked_call().within;
-        self.fails(found, owner)
+        self.expanded_copy(found, owner)
     }
 
     /// How many nodes the body of the inline method `found` calls has if the body is only a
@@ -92,10 +96,7 @@ impl Inlining<'_> {
         (literal && error).then(|| self.tpd.subtrees(rhs).len())
     }
 
-    /// Whether the expansion of a copy of implicit argument `found`, owned by `owner`, records a
-    /// failed inline call, `found` itself recorded if its expansion reports an error and no
-    /// implicit's call inside it failed; its errors taken back, a refusal of an error dotty
-    /// reports there too failing it.
+    /// Whether `expanded_copy` of implicit argument `found` fails, one that passed not expanded again.
     fn fails(&mut self, found: TNodeId, owner: SymbolId) -> Result<bool, Unsupported> {
         let key = candidate_method(self.tpd, found).map(|m| (m, self.tpd.tpe(found)));
         let passed =
@@ -103,6 +104,19 @@ impl Inlining<'_> {
         if self.inline_ref_in(found, 0).is_none() || passed(self) {
             return Ok(false);
         }
+        let fails = self.expanded_copy(found, owner)?.is_none();
+        if let (false, Some((m, t)), Some(f)) = (fails, key, self.host.failed_inlines()) {
+            f.pass(m, t);
+        }
+        Ok(fails)
+    }
+
+    /// Expands a copy of implicit argument `found`, owned by `owner`; `None` if that records a
+    /// failed inline call, `found` itself recorded if its expansion reports an error and no
+    /// implicit's call inside it failed; its errors taken back, a refusal of an error dotty
+    /// reports there too failing it.
+    fn expanded_copy(&mut self, found: TNodeId, owner: SymbolId) -> Result<Option<TNodeId>, Unsupported> {
+        let key = candidate_method(self.tpd, found).map(|m| (m, self.tpd.tpe(found)));
         let failed = self.host.failed_inlines().map_or(0, |f| f.len());
         let copy = self.fresh_copy(found)?;
         let (mark, refusals) = (self.host.error_count(), self.host.refusal_mark());
@@ -118,23 +132,19 @@ impl Inlining<'_> {
             f.add(m, t);
         }
         let fails = self.host.failed_inlines().is_some_and(|f| f.len() > failed);
-        match expanded {
-            Err(refused) if !(fails && refused.refusal.kind == RefusalKind::DottyError) => {
-                return Err(refused);
-            }
-            _ if fails => {
-                let now = self.host.refusal_mark();
-                if let Some(m) = refusals.filter(|m| now.is_some_and(|n| n.errs_only_since(m))) {
-                    self.host.restore_refusals(m);
-                }
-            }
-            _ => {
-                if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines()) {
-                    f.pass(m, t);
-                }
-            }
+        if !fails {
+            return expanded.map(Some);
         }
-        Ok(fails)
+        if let Err(refused) = expanded
+            && refused.refusal.kind != RefusalKind::DottyError
+        {
+            return Err(refused);
+        }
+        let now = self.host.refusal_mark();
+        if let Some(m) = refusals.filter(|m| now.is_some_and(|n| n.errs_only_since(m))) {
+            self.host.restore_refusals(m);
+        }
+        Ok(None)
     }
 
     /// Call `call` of the inline method `def` expanded by `expand`; in the expansion of a

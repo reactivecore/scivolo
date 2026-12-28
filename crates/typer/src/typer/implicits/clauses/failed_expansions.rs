@@ -66,8 +66,7 @@ pub fn unexpanded_candidate(
     path: &str,
     (s, formal): (SymbolId, TypeId),
 ) -> Option<FailedTree> {
-    let failed = &t.history.failed_inlines;
-    if !failed.has_failed(s, |_| true) {
+    if !t.history.failed_inlines.is_rejected(s) {
         return None;
     }
     let mark = t.constraint.mark();

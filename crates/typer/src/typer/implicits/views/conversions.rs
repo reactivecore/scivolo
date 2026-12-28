@@ -5,6 +5,7 @@
 
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, macro_candidate_ref};
+use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
@@ -135,7 +136,8 @@ impl ViewSearch<'_> {
             let pt = if let Goal::Conform(pt) = goal { Some(pt) } else { None };
             t.check_implicit_conversion_use(c.sym, converted, pt, ctx);
         }
-        Ok(converted)
+        t.record_inline_call(converted, ctx);
+        t.viewing(c, goal, |t| expanded_after_typer(t, converted, ctx))
     }
 
     /// Applies conversion value `fun` to its implicit arguments and selects its `apply`, its type
@@ -165,6 +167,8 @@ impl ViewSearch<'_> {
         t.interpolate(fun, Pt::Type(adapted_to), from)?;
         t.settle_type(fun, self.ctx);
         let fun = t.inlined_transparent(fun, Pt::Any, self.ctx).unwrap_or(fun);
+        t.record_inline_call(fun, self.ctx);
+        let fun = expanded_after_typer(t, fun, self.ctx)?;
         let fun = match self.goal {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
