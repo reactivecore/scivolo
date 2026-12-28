@@ -767,7 +767,8 @@ fn run_use(dir: &Path) -> Option<String> {
     }
     let library = root().join("ref/libs/scala-library-3.9.0.jar");
     let classpath = format!("{0}/out:{0}/lib:{1}", dir.display(), library.display());
-    let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Use"]).output().expect("java");
+    let args = ["-Xverify:all", "-Dstdout.encoding=UTF-8", "-cp", &classpath, "Use"];
+    let run = Command::new("java").args(args).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
