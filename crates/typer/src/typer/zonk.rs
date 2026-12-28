@@ -5,11 +5,12 @@
 
 use super::type_ops::TypeOps;
 use crate::constraint::Constraint;
-use tasty::{Type, TypeId, TypeVars, Universe};
+use tasty::{Kind, Type, TypeId, TypeVars, Universe};
 
 /// `t` with the type variables that have instances in `constraint` replaced by them once, a
 /// skolem keeping its identity; with `keep`, a variable applied to arguments whose instance is a
-/// type lambda stays, its arguments substituted.
+/// type lambda stays, its arguments substituted. A value selected on a path that changes is the
+/// member of its name there, as `c.in` for `?A.in` and `?A := c.type`.
 fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, keep: bool) -> TypeId {
     u.map_type(t, &mut |u, part| {
         let node = *u.ty(part);
@@ -27,6 +28,11 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
                     .map(|a| substituted(u, c, a, changed, keep))
                     .collect();
                 Some(u.intern_applied(tycon, &args))
+            }
+            Type::Sym(Some(prefix), s) if u.symbol(s).kind == Kind::Val && u.has_var(prefix) => {
+                let on = substituted(u, c, prefix, changed, keep);
+                let s = if on == prefix { s } else { u.reselected(on, s) };
+                Some(u.intern_type(Type::Sym(Some(on), s)))
             }
             _ => None,
         }
