@@ -3,7 +3,7 @@
 //! Types of inlined trees widened to avoid their bindings (dotty's `TypeOps.avoid`).
 
 use super::Inlining;
-use super::opaque_paths::is_opaque_path;
+use super::opaque_paths::{is_opaque_path, only_opaque_paths};
 use tasty::tags::INLINEPROXY;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -95,7 +95,8 @@ impl Inlining<'_> {
     /// (1 covariant, 0 invariant, -1 contravariant), where its type cannot stand for it: other
     /// than covariantly, or contravariantly for an inline proxy, never for an opaque one; a type
     /// selected from a path through one counts by its alias, a value by its type if that is a
-    /// singleton or the position covariant, else as misplaced.
+    /// singleton or the position covariant, else as misplaced; so does any but an opaque one in the
+    /// alias of a refinement.
     fn misplaced_local(&mut self, t: TypeId, locals: &[SymbolId], variance: i8, depth: u32) -> bool {
         if depth == 0 {
             return mentions_any(self.u, t, locals);
@@ -125,7 +126,7 @@ impl Inlining<'_> {
                 }
                 found
             }
-            Type::Alias(x) => self.misplaced_local(x, locals, 0, depth - 1),
+            Type::Alias(x) => !only_opaque_paths(self.u, x, locals),
             Type::Bounds(lo, hi) => {
                 self.misplaced_local(lo, locals, -variance, depth - 1)
                     || self.misplaced_local(hi, locals, variance, depth - 1)

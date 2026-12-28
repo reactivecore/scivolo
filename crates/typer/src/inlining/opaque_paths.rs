@@ -22,3 +22,15 @@ pub fn is_opaque_path(u: &mut tasty::Universe, mut t: TypeId, locals: &[SymbolId
     }
     refined && u.is_singleton(t)
 }
+
+/// Determines whether each value reference in `t` to one of `locals` is an opaque path.
+pub fn only_opaque_paths(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]) -> bool {
+    if !mentions_any(u, t, locals) {
+        return true;
+    }
+    if u.sym_ref(t).is_some_and(|(_, x)| !u.is_type_symbol(x)) {
+        return is_opaque_path(u, t, locals);
+    }
+    let parts: Vec<TypeId> = u.parts(t).collect();
+    !parts.is_empty() && parts.into_iter().all(|p| only_opaque_paths(u, p, locals))
+}
