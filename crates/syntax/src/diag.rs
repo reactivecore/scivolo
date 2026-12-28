@@ -117,10 +117,12 @@ pub enum Phase {
     /// The parser, the typer or a phase before the pattern matcher.
     #[default]
     Typer,
-    /// The pattern matcher.
+    /// The pattern matcher or a later phase before erasure.
     PatternMatcher,
-    /// Erasure or a later phase, after SemanticDB's `AppendDiagnostics`.
+    /// Erasure, after SemanticDB's `AppendDiagnostics`.
     Erasure,
+    /// A phase after erasure, as `TailRec`, or the backend.
+    AfterErasure,
 }
 
 impl Diagnostic {
@@ -218,6 +220,14 @@ impl Diagnostics {
     /// Orders the diagnostics by the phase that reports them, keeping the order within a phase.
     pub fn sort_by_phase(&mut self) {
         self.items.sort_by_key(|d| d.phase);
+    }
+
+    /// Drops, of diagnostics sorted by phase, those of the phases after the first with an error,
+    /// which dotty does not run (`Phase.isRunnable`).
+    pub fn stop_after_errors(&mut self) {
+        if let Some(last) = self.items.iter().find(|d| d.level == Level::Error).map(|d| d.phase) {
+            self.items.retain(|d| d.phase <= last);
+        }
     }
 
     /// Puts copies of `earlier` before these diagnostics.

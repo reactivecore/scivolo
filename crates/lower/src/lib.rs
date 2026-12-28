@@ -57,7 +57,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 pub use symbols::{is_erased, is_java_field, is_jdk_object};
 use syntax::ast::Span;
 use syntax::config::Config;
-use syntax::diag::Diagnostics;
+use syntax::diag::{Diagnostics, Phase};
 use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
@@ -315,12 +315,13 @@ fn lower_with_rules<R>(
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(l.at("check_annotations", root), root))
         .and_then(|()| phases::run(&mut l, root))
-        .and_then(|()| generate(l.at("codegen", root), root));
+        .and_then(|()| l.at("codegen", root).reporting_in(Phase::AfterErasure, |l| generate(l, root)));
     l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();
+    warnings.stop_after_errors();
     l.u.elide_opaques(false);
     if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
@@ -429,6 +430,14 @@ impl<'a> Lower<'a> {
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).
     pub fn is_endless_loop(&self, t: TNodeId) -> bool {
         self.tpd.has_mark(t, Mark::EndlessLoop)
+    }
+
+    /// Runs `run` and marks the diagnostics it reports as of `phase`.
+    pub fn reporting_in<R>(&mut self, phase: Phase, run: impl FnOnce(&mut Self) -> R) -> R {
+        let before = self.warnings.items.len();
+        let result = run(self);
+        self.warnings.items[before..].iter_mut().for_each(|d| d.phase = phase);
+        result
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend

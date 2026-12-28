@@ -2,11 +2,17 @@
 
 use std::path::Path;
 use syntax::config::Config;
+use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
-/// The errors of compiling `text` alone, none without the library jars.
+/// The messages of compiling `text` alone, none without the library jars.
 fn errors(text: &str) -> Option<Vec<String>> {
+    refused_with(text).map(|messages| messages.into_iter().map(|(_, message)| message).collect())
+}
+
+/// The diagnostics of the refusal of `text` compiled alone, none without the library jars.
+fn refused_with(text: &str) -> Option<Vec<(Level, String)>> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let jars = typer::dump::library_jars(&root.join("ref/libs"));
     if !jars[0].exists() && std::env::var_os("CI").is_none() {
@@ -17,7 +23,7 @@ fn errors(text: &str) -> Option<Vec<String>> {
     let source = SourceFile::new("case.scala", text);
     match lower::compile_with(&mut u, &source, Config::from_options(&[]), None) {
         Ok(_) => Some(Vec::new()),
-        Err(r) => Some(r.diags.items.iter().map(|d| d.message.clone()).collect()),
+        Err(r) => Some(r.diags.items.iter().map(|d| (d.level, d.message.clone())).collect()),
     }
 }
 
@@ -110,4 +116,34 @@ object O {
 }";
     let Some(errors) = errors(text) else { return };
     assert_eq!(errors, ["Cannot rewrite recursive call: it is not in tail position"]);
+}
+
+/// `TailRec` runs after the pattern matcher, whose warning at the same position dotty shows too
+/// (#1340).
+#[test]
+fn a_recursive_call_keeps_the_warning_of_the_pattern_matcher_on_it() {
+    let text = "import scala.annotation.tailrec
+object T { @tailrec def f(x: Int): Option[Int] = f(x) match { case Some(n) => f(n) } }";
+    let Some(messages) = refused_with(text) else { return };
+    let [(Level::Warning, first), (Level::Error, second)] = &messages[..] else { panic!("{messages:?}") };
+    assert!(first.starts_with("match may not be exhaustive."), "{first}");
+    assert_eq!(second, "Cannot rewrite recursive call: it is not in tail position");
+}
+
+/// dotty does not run `TailRec` after an error of erasure (#1340).
+#[test]
+fn an_error_of_erasure_leaves_out_the_errors_and_warnings_of_tail_recursion() {
+    let text = "import scala.annotation.tailrec
+class A
+class B
+object T {
+  def h(x: A) = x match { case _: B => 1; case _ => 2 }
+  def endless(x: Int): Int = endless(x)
+  @tailrec def none(x: Int): Int = x
+  @tailrec def around(x: Int, a: A): Int = 1 + around(a match { case _: B => 1; case _ => 2 }, a)
+}";
+    let Some(messages) = refused_with(text) else { return };
+    let unreachable = |level| (level, "Unreachable case".to_owned());
+    let (warning, error) = (unreachable(Level::Warning), unreachable(Level::Error));
+    assert_eq!(messages, [warning.clone(), warning, error.clone(), error]);
 }

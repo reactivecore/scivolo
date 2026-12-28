@@ -74,6 +74,22 @@ fn an_error_of_a_phase_hides_the_check_of_a_later_one() {
     assert_eq!(stderr.lines().collect::<Vec<&str>>(), [only], "{stderr}");
 }
 
+/// dotty runs no phase after an error of `PrepJSInterop`, so the pattern matcher and erasure
+/// report nothing (#1340).
+#[test]
+fn an_error_of_a_phase_leaves_out_the_messages_of_later_ones() {
+    let native = "import scala.scalajs.js\nimport scala.scalajs.js.annotation.JSGlobal\n\
+                  class A\nclass B\n@js.native\n@JSGlobal(\"O\")\nobject O extends js.Object {\n  \
+                  def m(x: A): Int = 1\n}\nobject Q {\n  \
+                  def h(x: A) = x match { case _: B => 1; case _ => 2 }\n  \
+                  def e(x: Option[Int]) = x match { case Some(_) => 1 }\n}\n";
+    let (run, _) = compile_files("native-beside", &[], &[("N.scala", native)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let only = "type errors: N.scala:8:21: Concrete members of JS native types may only call js.native.";
+    assert_eq!(stderr.lines().collect::<Vec<&str>>(), [only], "{stderr}");
+}
+
 #[test]
 fn parser_warnings_are_printed_also_beside_type_errors() {
     let first = "warning: P.scala:4:9: Ignoring [this] qualifier.";
