@@ -35,8 +35,7 @@ impl Typer<'_> {
             self.ast.with_span(bind, self.ast.span(id));
             return self.typed(bind, pt, ctx);
         }
-        let pattern = ctx.mode.is(Mode::PATTERN);
-        let value = self.pattern.component.take().filter(|_| pattern).map_or(pt, Pt::Type);
+        let (pattern, component) = (ctx.mode.is(Mode::PATTERN), self.pattern.component.take());
         let tpt_id = tpt;
         let mode = if pattern { Mode::PATTERN_TYPE } else { ctx.mode.within(Mode::QUOTED_PATTERN) };
         let tpt = self.typed_type(tpt, ctx.with_mode(mode));
@@ -45,6 +44,7 @@ impl Typer<'_> {
             self.check_simple_kinded_tree(tpt, tpt_id);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
+        let value = component.map_or(pt, |c| Pt::Type(c.type_for(tpe)));
         if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {
             match self.try_with_type_test(id, expr, tpt_id, tpe, pt, ctx) {
                 Ok(Some(tagged)) => return tagged,

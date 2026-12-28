@@ -1,5 +1,6 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/PatternMatcher.scala
+//   compiler/src/dotty/tools/dotc/quoted/QuotePatterns.scala
 //! The state of the pattern being typed.
 
 use super::Typer;
@@ -14,14 +15,33 @@ pub struct PatternState {
     /// The selector type of the match on an `@unchecked` selector whose cases are being typed,
     /// none outside such a match.
     pub unchecked_selector: Option<TypeId>,
-    /// The type of the value the argument pattern being typed is tested on, if its extractor gives
-    /// one (`component_types`); the pattern may be typed against another. Taken by the typed or
-    /// extractor pattern it is for.
-    pub component: Option<TypeId>,
+    /// The value the pattern being typed is tested on, if it is not of the type the pattern is
+    /// typed against. Taken by the typed or extractor pattern it is for.
+    pub component: Option<TestedValue>,
     /// The typed pattern a bind `x @ (p: T)` or `x: T` binds, where its type test is reported.
     typed_start: Option<TypedPatternStart>,
     /// The types typed patterns bind whose bounds the selector gave.
     pub known_types: FxHashSet<SymbolId>,
+}
+
+/// The value a pattern is tested on.
+#[derive(Clone, Copy)]
+pub enum TestedValue {
+    /// A value of this type, as an extractor gives it for an argument pattern (`component_types`).
+    Of(TypeId),
+    /// A value of the pattern's own type, as a quote pattern gives it for the pattern of a splice
+    /// (dotty's `QuotePatterns.encode`).
+    Own,
+}
+
+impl TestedValue {
+    /// Gives the type of the value for a pattern of type `own`.
+    pub fn type_for(self, own: TypeId) -> TypeId {
+        match self {
+            TestedValue::Of(value) => value,
+            TestedValue::Own => own,
+        }
+    }
 }
 
 /// A typed pattern and the start of the bind that binds it.
@@ -32,6 +52,20 @@ struct TypedPatternStart {
 }
 
 impl Typer<'_> {
+    /// Records the value `component` that pattern `a`, typed next, is tested on, if it is a typed
+    /// or extractor pattern or alternatives, which take it before anything else is typed.
+    pub fn set_component(&mut self, mut a: NodeId, component: Option<TestedValue>) {
+        while let Tree::Bind { body: inner, .. }
+        | Tree::Parens { t: inner }
+        | Tree::NamedArg { arg: inner, .. } = *self.ast.tree(a)
+        {
+            a = inner;
+        }
+        let takes =
+            matches!(self.ast.tree(a), Tree::Apply { .. } | Tree::Typed { .. } | Tree::Alternative { .. });
+        self.pattern.component = component.filter(|_| takes);
+    }
+
     /// Records the start of bind `id` for the typed or extractor pattern its body `body` is or
     /// binds through further binds and parentheses, unless an enclosing bind recorded it (dotty's
     /// `swapBind`).
