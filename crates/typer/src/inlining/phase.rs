@@ -72,6 +72,7 @@ impl Inlining<'_> {
             T::Template { constr, parents, .. } => (self.tpd.items(parents).to_vec(), self.tpd.sym(constr)),
             _ => (Vec::new(), None),
         };
+        let operands = self.operand_types(t);
         let mut failed = None;
         let package = matches!(self.tpd.tree(t), T::PackageDef { .. });
         let changed = map_children(self, t, &mut |i, c| match Some(c) == call {
@@ -94,7 +95,7 @@ impl Inlining<'_> {
         if let Some(e) = failed {
             return Err(e);
         }
-        self.fold_constants(t);
+        self.fold_retyped(t, operands);
         if changed {
             self.retype_inlined(t);
         }

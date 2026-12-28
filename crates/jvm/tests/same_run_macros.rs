@@ -1119,6 +1119,48 @@ object L:
     }
 }
 
+/// A macro sees an operation on an expanded inline call unfolded unless a type changed, as that of
+/// a call without parameters does; an `inline` argument substituted in an inline method is folded
+/// (#1442).
+#[test]
+fn operations_on_expanded_inline_calls_are_folded_as_dotty_does() {
+    let mac = "import scala.quoted.*
+object I {
+  inline def two(x: Int): Int = x + x
+  transparent inline def tr(x: Int): Int = x + x
+  inline def bi: Int = 2
+  inline def str: String = \"a\"
+  inline def nested(inline x: Boolean): Boolean = x && true
+}
+object M {
+  inline def at(inline v: Any): String = ${ a('v) }
+  inline def by(v: Any): String = ${ a('v) }
+  inline def via(inline v: Int): String = at(v + 1 == 3)
+  def a(v: Expr[Any])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    Expr(v.asTerm.underlyingArgument.show)
+  }
+}
+";
+    let calls = [
+        ("M.at(I.two(1) == 2)", "(2: scala.Int).==(2)"),
+        ("M.by(I.two(1) == 2)", "(2: scala.Int).==(2)"),
+        ("M.at(I.two(1) + 1 == 3)", "(2: scala.Int).+(1).==(3)"),
+        ("M.at(-I.two(1))", "(2: scala.Int).unary_-"),
+        ("M.at(I.nested(I.two(1) == 2))", "((2: scala.Int).==(2).&&(true): scala.Boolean)"),
+        ("M.at(I.tr(1) == 2)", "true"),
+        ("M.via(I.two(1))", "true"),
+        ("M.at(-I.bi)", "-2"),
+        ("M.at(1 + I.bi)", "3"),
+        ("M.at(I.bi + 1)", "(2: scala.Int).+(1)"),
+        ("M.at(I.str + \"b\")", "(\"a\": scala.Predef.String).+(\"b\")"),
+    ];
+    let printed: String = calls.iter().map(|(call, _)| format!("    println({call})\n")).collect();
+    let code = format!("object Use {{\n  def main(args: Array[String]): Unit = {{\n{printed}  }}\n}}\n");
+    let expected: String = calls.iter().map(|(_, shown)| format!("{shown}\n")).collect();
+    prints_both_ways("samerunmacro-folded", mac, &code, &expected);
+}
+
 /// A macro recursing without end in `typeCheckErrors` is refused for its stack overflow, on every
 /// platform, where dotty fails on the stack trace in its message (`tests/neg/stackoverflowmacro`).
 #[test]
