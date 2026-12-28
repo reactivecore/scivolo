@@ -26,7 +26,7 @@ use super::super::dependent_params::{applied_result, mentions_clause_params};
 use super::super::{Pt, Refusal, Typer};
 use super::misfits::{NOT_FOUND, OTHER_ELEMENTS};
 use super::search::AMBIGUOUS;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::{Binder, Binding, NameId, SymbolId, TypeId};
@@ -81,7 +81,8 @@ impl Typer<'_> {
     /// Applies `tree`, a method reference such as `summon[Ordering[Int]]`, to the arguments of its
     /// first clause if that is implicit, searched in `ctx` after the type variables of its
     /// parameter types are instantiated; a block's definitions stay around the application.
-    /// Arguments left to their defaults are applied to `tree` adapted to `pt`.
+    /// Arguments left to their defaults are applied to `tree` adapted to `pt`. For a candidate the
+    /// searches are nested in that of the candidate.
     pub fn implicit_clause_applied(&mut self, tree: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, Refusal> {
         if let T::Block { stats, expr } = *self.tpd.tree(tree) {
             let mut stats = self.tpd.items(stats).to_vec();
@@ -104,7 +105,8 @@ impl Typer<'_> {
         self.instantiate_param_vars(tree, &formals)?;
         let args_ctx = self.implicit_args_ctx(tree, ctx);
         let span = self.tpd.span(tree);
-        match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, 0) {
+        let depth = if ctx.mode.is(Mode::CANDIDATE) { self.history.open.len() as u32 } else { 0 };
+        match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, depth) {
             Some(clause) => ImplicitClause { pt, ..clause }.applied(self),
             None => Ok(tree),
         }

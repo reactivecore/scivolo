@@ -1706,6 +1706,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens for functions over a type member of an argument on which dotty overflows (#1453)",
     ),
     program(
+        "valuecandidates",
+        "valuecandidates",
+        "givens of a type constructor variable, and of a body that checks a conversion (#1484, #1498)",
+    ),
+    program(
         "convertedusings",
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",

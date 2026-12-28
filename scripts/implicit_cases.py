@@ -7,6 +7,7 @@ re-record tests/implicit-oracle/known.tsv.
 import random
 
 from implicit_call_cases import function_case, inline_case
+from implicit_nested_cases import further_case, quote_case, unspecific_case
 
 MONO = ["Int", "Boolean", "String", "P", "Q", "List[Int]", "List[Q]", "List[P]", "In[Int]", "In[?]",
         "In[? <: P]", "In[Q]", "Option[Boolean]", "Co[Q]", "Co[P]", "Any", "AnyVal", "AnyRef",
@@ -464,9 +465,9 @@ object Run {{ def run: String = Outer.Inner.run }}
 
 
 FAMILIES = [givens_case, views_case, calls_case, givens_case, views_case, calls_case, ext_case,
-            syntax_case, views_case, calls_case, syntax_case, views_case, calls_case, ext_case,
-            givens_case, function_case, calls_case, givens_case, inline_case, calls_case, ext_case,
-            syntax_case, function_case, calls_case, syntax_case, inline_case, calls_case, ext_case]
+            syntax_case, views_case, calls_case, syntax_case, further_case, unspecific_case, ext_case,
+            givens_case, function_case, quote_case, givens_case, inline_case, further_case, ext_case,
+            syntax_case, function_case, unspecific_case, syntax_case, inline_case, calls_case, ext_case]
 
 
 def case(seed, n):
