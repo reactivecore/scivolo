@@ -132,7 +132,8 @@ impl Typer<'_> {
     /// Types `call` of its function typed as `f`: if the function is a selection whose qualifier
     /// view was deferred and the call fails, as `n.max(big)` with `n: Int` and `big: BigInt`,
     /// the call is undone, and typed again on the qualifier converted or as an extension call if
-    /// a view applies (dotty's `tryWithImplicitOnQualifier`); a call refused, or not tried again
+    /// a view applies (dotty's `tryWithImplicitOnQualifier`), else on the value of the function
+    /// converted to have an `apply` for the arguments; a call refused, or not tried again
     /// (`is_call_retried`), is kept.
     fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
         let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.call_of_value(call, f) };

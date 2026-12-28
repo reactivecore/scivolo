@@ -77,7 +77,10 @@ impl Typer<'_> {
                 let direct = syms.iter().any(|&s| applies(t, s, false) == Some(true));
                 let fits = direct
                     || syms.iter().any(|&s| {
-                        applies(t, s, true).unwrap_or_else(|| !value_without_apply(t, s, prefix, ctx))
+                        applies(t, s, true).unwrap_or_else(|| {
+                            !value_without_apply(t, s, prefix)
+                                || syms.len() == 1 && value_viewed_apply(t, s, prefix, ctx)
+                        })
                     });
                 (fits, types)
             })
@@ -148,19 +151,28 @@ impl Typer<'_> {
 }
 
 /// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
-/// `apply`, also none by a view as a `String` has, which no arguments apply to, as `def end: Int`
-/// beside `def end(i: Int)` for `m.end(g)` (dotty's `isApplicableType` of a value).
-fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
+/// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
+/// `m.end(g)` (dotty's `isApplicableType` of a value).
+fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
     if !t.is_nullary(s) && t.u.symbol(s).kind != tasty::Kind::Val {
         return false;
     }
-    let info = t.u.member_info(prefix, s);
-    let result = t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info));
-    if t.u.class_symbol(result).is_none() || !t.non_private_members(result, nme::APPLY).is_empty() {
-        return false;
-    }
+    let result = value_type(t, s, prefix);
+    t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
+}
+
+/// Whether a view gives the value of member `s` of `prefix` an `apply`, as a `String` has one: the
+/// arguments are then those of that `apply` (dotty's `tryInsertApplyOrImplicit`).
+fn value_viewed_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
+    let result = value_type(t, s, prefix);
     let value = t.tpd.node(Tree::TypeTree { inferred: true }, Span::NONE, Some(result), None);
-    matches!(t.viewed(value, Goal::Member(nme::APPLY), ctx), Ok(None))
+    !matches!(t.viewed(value, Goal::Member(nme::APPLY), ctx), Ok(None))
+}
+
+/// Determines the type of the value of `s`, a value or a method without parameters of `prefix`.
+fn value_type(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> TypeId {
+    let info = t.u.member_info(prefix, s);
+    t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info))
 }
 
 /// Gives argument types `types` as the one type of their tuple if the only one of `syms` takes

@@ -41,6 +41,13 @@ object Converted {
   implicit def c(x: C): A1 = A1()
   val s = C().foo("a")
 }
+object ConvertedValue {
+  class Text { def apply(s: String): String = "Text" }
+  class Number { def apply(i: Int): String = "Number" }
+  class Page { def text: Text = Text(); val title: Text = Text() }
+  implicit def c(t: Text): Number = Number()
+  val s = Page().text(1) + Page().title(1) + Page().text("a")
+}
 object InnerConversion { implicit def c(x: A1): B1 = B1(); val s = A1().foo("a") }
 object InnerExtension {
   implicit def c(x: A1): B1 = B1()
@@ -51,5 +58,5 @@ object InnerExtension {
   println(List(A1().foo("a"), A1().foo(1), A1().foo(List(1)), A1().two("a")("b"), A1().ov("a"), A1().ov(true)))
   println(List(A1()("a"), A1()(1), A1().count("a"), A1().made("a"), A1().made(1)))
   println(List(A1()).map(_.foo { val y = "block"; y }))
-  println(List(Generic.s, Converted.s, InnerConversion.s, InnerExtension.I.s))
+  println(List(Generic.s, Converted.s, ConvertedValue.s, InnerConversion.s, InnerExtension.I.s))
 }
