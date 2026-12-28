@@ -21,6 +21,19 @@ def cleanup: String = try m("a") finally m(??? : Nothing)
 
 class Meter(val value: Double) extends AnyVal
 
+def afterLoop(in: String, o: Option[String]): String =
+  if in.isEmpty then in
+  else
+    var n = 0
+    while n < 5 do
+      n += 1
+      n match
+        case 1 if o.exists(_.isEmpty) => println("empty")
+        case _ if o.exists(_ == "b") || n == 2 => println("b" + n)
+        case _ =>
+    try in + n
+    catch case e: StackOverflowError => in
+
 @main def nothingoperands(): Unit =
   println(try m(??? : Nothing) catch case _: NotImplementedError => "nie")
   println(try two(1, ??? : Nothing) catch case _: NotImplementedError => "nie")
@@ -53,3 +66,4 @@ class Meter(val value: Double) extends AnyVal
   meters(0) = new Meter(1.5)
   meters(1) = meters(0)
   println(meters(1).value)
+  println(afterLoop("a", Some("b")))
