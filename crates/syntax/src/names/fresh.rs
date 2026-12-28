@@ -1,3 +1,4 @@
+use super::forced::Forced;
 use super::{Name, Names};
 use names::name_kinds::UNIQUE;
 use std::sync::Arc;
@@ -10,6 +11,10 @@ pub struct FreshNames {
     /// The counter of the `$N$` names of all files, renumbered per file after typing.
     unique_count: u32,
     pub uniques: crate::desugar::uniques::Uniques,
+    /// The file being typed, in a run of a file group.
+    pub typing: Option<usize>,
+    /// The names made in one file while another was typed, shared between copies until changed.
+    pub forced: Arc<Vec<Forced>>,
 }
 
 /// How `FreshNames::next_unique` made a name: the name it is made of, the separator of its kind
@@ -36,9 +41,10 @@ impl Names {
     }
 }
 
-/// The counters of the prefixed fresh names of a unit at one point.
+/// The counters of the prefixed fresh names of a unit at one point, and the names made in one file
+/// while another was typed.
 #[derive(Clone)]
-pub struct FreshCounters(Counters);
+pub struct FreshCounters(Counters, Arc<Vec<Forced>>);
 
 impl FreshCounters {
     /// Tells whether `self` and `other` are copies of the same counters, no name made between.
@@ -90,18 +96,21 @@ impl FreshNames {
 
     /// Copies the counters of the prefixed fresh names.
     pub fn counters(&self) -> FreshCounters {
-        FreshCounters(self.files.clone())
+        FreshCounters(self.files.clone(), self.forced.clone())
     }
 
     /// Resets the counters of the prefixed fresh names to `c`.
     pub fn reset_counters(&mut self, c: FreshCounters) {
-        self.files = c.0;
+        (self.files, self.forced) = (c.0, c.1);
     }
 
     /// Raises each counter of the prefixed fresh names to at least its value in `c`.
     pub fn raise_counters(&mut self, c: FreshCounters) {
         if Arc::ptr_eq(&self.files, &c.0) {
             return;
+        }
+        if c.1.len() > self.forced.len() {
+            self.forced = c.1;
         }
         let files = Arc::make_mut(&mut self.files);
         if files.len() < c.0.len() {

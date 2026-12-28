@@ -95,7 +95,8 @@ pub struct Learned {
 /// threads, on the class path of the universe and of the macro runner `runner`; that directory is
 /// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
 /// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
-/// with all bodies, as the earlier runs' classes would hold the other groups' left-out bodies.
+/// with all bodies: the earlier runs' classes would hold the other groups' left-out bodies, or
+/// names its files share with others are numbered in the order of all bodies.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
@@ -138,12 +139,14 @@ pub fn compile<R: Output>(
         done.out.include(run.out);
         done.refused = run.refused;
         let suspended = done.refused.iter().any(|r| r.refusal.kind == Some(typer::RefusalKind::Suspended));
+        if suspended && let Some(group) = config.file_group.as_mut().filter(|g| !g.all_bodies) {
+            group.all_bodies = true;
+            (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
+            outlined.clear();
+            continue;
+        }
         if !suspended || !progress {
             break only_refusal(&mut done, sources);
-        }
-        if config.file_group.take().is_some() {
-            (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
-            continue;
         }
         keep_refused(&mut kept, &done, sources);
         extra = vec![earlier.dir.clone()];

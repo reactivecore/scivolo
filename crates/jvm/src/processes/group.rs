@@ -17,6 +17,27 @@ pub const ACCEPTED: &str = "\u{1}scivolo: group accepted";
 /// stdin when some process's files are.
 pub const REFUSED: &str = "\u{1}scivolo: group refused";
 
+/// The start of the line that tells the names a process's files met (`Typer::agree_on_names`), and
+/// of the one that answers with those of all processes.
+pub const NAMES: &str = "\u{1}scivolo: group names";
+
+/// Tells the process that started this one the names `told` of this group's files, and returns
+/// those of all groups; `None` where some group tells none, as its files are refused.
+pub fn exchange_names(told: &str) -> Option<String> {
+    let answer = ask(&format!("{NAMES}{told}"))?;
+    Some(answer.strip_prefix(NAMES)?.to_owned())
+}
+
+/// Writes line `line` to stdout and reads the line that answers it from stdin; `None` when the
+/// process that started this one is gone.
+fn ask(line: &str) -> Option<String> {
+    let mut stdout = std::io::stdout();
+    writeln!(stdout, "{line}").and_then(|()| stdout.flush()).ok()?;
+    let mut answer = String::new();
+    std::io::stdin().lock().read_line(&mut answer).ok()?;
+    Some(answer.trim_end().to_owned())
+}
+
 /// The files of a run, by index, whose output this process writes (`--file-group`).
 pub struct Group {
     members: Vec<usize>,
@@ -66,11 +87,6 @@ impl Group {
     /// Tells the process that started this one whether the group's files are `accepted`, and
     /// determines whether all groups' are; not when that process is gone.
     pub fn agree(&self, accepted: bool) -> bool {
-        let mut stdout = std::io::stdout();
-        let told =
-            writeln!(stdout, "{}", if accepted { ACCEPTED } else { REFUSED }).and_then(|()| stdout.flush());
-        let mut answer = String::new();
-        let heard = told.and_then(|()| std::io::stdin().lock().read_line(&mut answer));
-        heard.is_ok() && answer.trim_end() == ACCEPTED
+        ask(if accepted { ACCEPTED } else { REFUSED }).is_some_and(|answer| answer == ACCEPTED)
     }
 }

@@ -16,10 +16,21 @@ from the universe, many MRs of work.
   by size, the largest first, each to the group with the fewest bytes so far
   (`FileGroup::members`, the one place both the stubbing and the output take the groups from).
 - **It departs from ADR 0147**, which keeps one universe and output independent of the schedule:
-  each process has a universe of its own, and the output depends on the partition (TASTy UUIDs,
-  Zinc's name hashes; see Consequences). Acceptable as an opt-in: the bytecode and every other
-  output file stay those of one process (`just par-check`), the differences are names the typer
-  numbers, and the default of one process keeps ADR 0147's guarantee.
+  each process has a universe of its own. The output files are those of one process (`just
+  par-check`); what may differ is in the Consequences.
+- **The processes agree on names.** A name numbered in the order the unit's bodies are typed gets
+  another number where bodies are left out, and a class that implements a trait of another
+  group's file must name its members as that group does (#1485). Each process tells the parent
+  what it met while its own files were typed, and the parent answers with what all met:
+  - `$N$` names (`val (a, b) = …`): by keys every process knows; all number the merged list,
+    which is one process's order;
+  - other names made while typing (`x$proxy1`, `contextual$1`, macros' `x$macro$1`): a hash of
+    those one file made while another was typed; a group whose files made them in another order
+    starts over with all bodies;
+  - inline accessors of one name in a file (`inline$x$i2`) and macro annotations in a file whose
+    bodies are left out: the group starts over with all bodies without asking.
+
+  Names made after typing are numbered per file in tree order, from the file's own bodies.
 - **Every process parses and indexes all files** and types its group's files whole. In the other
   files it replaces each member body by `_root_.scala.Predef.???` and a template's statements by
   one `???` before typing, so macros and inlining run only for its own bodies. Kept are what
@@ -66,10 +77,7 @@ from the universe, many MRs of work.
 - Four processes take the web application's units from 6.4–10.2 s to 2.8–4.1 s each; two, six
   and eight are slower than four.
 - Memory is N universes and N macro VMs.
-- The output depends on the partition where the typer numbers unique names in the order it
-  forces other files' members: local inline proxies (`name$3` against `name$1`) and the TASTy
-  sharing of an annotation tree differ, and with them the TASTy UUID and Zinc's name hashes of
-  the classes concerned. Bytecode is the same (case 1 of the differences from dotty).
+- A group that starts over costs a whole run on top of its first typing.
 - A body that one process does not type cannot refuse another's files: a refused file fails the
   run through its own group, and the parent refuses the whole run.
 - A run that defines macros it calls gains nothing: each process types all bodies.

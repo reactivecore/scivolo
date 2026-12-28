@@ -26,6 +26,7 @@ mod result_spans;
 mod retyped_arg_errors;
 mod retyped_mismatches;
 pub use tasty::approx;
+mod agreed_names;
 mod array_selects;
 mod ascriptions;
 mod assign;

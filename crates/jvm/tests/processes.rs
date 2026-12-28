@@ -132,20 +132,134 @@ fn records(path: &Path) -> Vec<String> {
 /// others with their bodies left out; asserts that both write the same files and records, and
 /// returns the stdout of both runs.
 fn assert_same_output(name: &str, files_of_run: &[(&str, &str)]) -> [String; 2] {
+    let each = u16::try_from(files_of_run.len()).expect("a few files");
+    assert_same_output_in(name, files_of_run, [1, each], &[])
+}
+
+/// Runs `assert_same_output` in each of `counts` processes, the first 1, on the class path `cp`.
+fn assert_same_output_in<const N: usize>(
+    name: &str,
+    files_of_run: &[(&str, &str)],
+    counts: [u16; N],
+    cp: &[PathBuf],
+) -> [String; N] {
     let (dir, paths) = sources(name, files_of_run);
-    let each = u16::try_from(paths.len()).expect("a few files");
-    let stdouts = [1, each].map(|processes| {
-        let run = compile(&dir, &paths, processes);
+    counts.map(|processes| {
+        let run = compile_on(&dir, &paths, processes, cp);
         assert!(run.status.success(), "{processes}: {}", String::from_utf8_lossy(&run.stderr));
+        let (one, many) = (files(&dir.join("out-1")), files(&dir.join(format!("out-{processes}"))));
+        assert!(!one.is_empty());
+        assert_eq!(one.keys().collect::<Vec<_>>(), many.keys().collect::<Vec<_>>());
+        let differing: Vec<&String> = one.keys().filter(|f| one[*f] != many[*f]).collect();
+        assert!(differing.is_empty(), "{processes}: {differing:?}");
+        let [one, many] = [1, processes].map(|n| records(&dir.join(format!("report-{n}.tsv"))));
+        assert_eq!(one, many);
         String::from_utf8_lossy(&run.stdout).into_owned()
-    });
-    let (one, many) = (files(&dir.join("out-1")), files(&dir.join(format!("out-{each}"))));
-    assert!(!one.is_empty());
-    assert_eq!(one.keys().collect::<Vec<_>>(), many.keys().collect::<Vec<_>>());
-    let differing: Vec<&String> = one.keys().filter(|f| one[*f] != many[*f]).collect();
-    assert!(differing.is_empty(), "{differing:?}");
-    assert_eq!(records(&dir.join("report-1.tsv")), records(&dir.join(format!("report-{each}.tsv"))));
-    stdouts
+    })
+}
+
+#[test]
+fn numbers_pattern_vals_alike_in_every_process() {
+    let a = "object P:\n  def pair: (Int, Int) = (1, 2)\nclass C1:\n  def f: Int =\n    val (a, b) = P.pair\n    \
+             a + b\ntrait T:\n  val (x, y) = P.pair\n";
+    let files = [
+        ("A.scala", a),
+        ("B.scala", "class D extends T\n"),
+        ("Main.scala", "object Main:\n  def main(args: Array[String]): Unit = println(D().x + C1().f)\n"),
+        ("U.scala", "trait U extends T:\n  val (v, w) = (x, y)\nclass E extends U\n"),
+    ];
+    assert_same_output_in("pattern-vals", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_the_patterns_another_file_asks_for_first_alike_in_every_process() {
+    let sum = "for { x <- List(1); y = x + 1; if y > 0; (a, b) = (y, x) } yield a + b\n";
+    let late = format!(
+        "package p\nobject Late:\n  def f: List[Int] =\n    {sum}  def g =\n    {sum}\
+         trait Later:\n  val (v, w) = (7, 8)\n  lazy val (l, m) = (9, 10)\n"
+    );
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
+        ("Second.scala", "package p\nclass Second extends Later:\n  def s: Int = v + l\n"),
+        ("Late.scala", late.as_str()),
+        ("Third.scala", "package p\nclass Third extends Later:\n  val (i, j) = (w, 1)\n"),
+    ];
+    assert_same_output_in("asked-first", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_other_names_of_bodies_another_file_asks_for_first_alike_in_every_process() {
+    let late = "package p\nobject Inl:\n  transparent inline def twice(x: Int): Int = x + x\n  \
+                def ctx[T](f: Int ?=> T): T = f(using 1)\nobject Late:\n  def one: Int = 1\n  \
+                def f: Int =\n    Inl.twice(one + 1) + Inl.ctx(summon[Int])\n  \
+                def g =\n    List(Inl.twice(one + 3) + Inl.ctx(summon[Int]))\n";
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
+        ("Second.scala", "package p\nobject Second:\n  def s: Int = First.h\n"),
+        ("Late.scala", late),
+        ("Third.scala", "package p\nclass Third:\n  def t: Int = Late.f\n"),
+    ];
+    assert_same_output_in("other-names", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn shares_the_annotations_of_a_file_alike_in_every_process() {
+    let late = "package p\nimport scala.annotation.implicitNotFound\nclass mark(s: String) extends scala.annotation.StaticAnnotation\n\
+                final case class Pair[@mark(\"t\") A, @specialized(Int) B](@mark(\"a\") a: A, b: B)\n";
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Pair(1, 2).a\n"),
+        ("Second.scala", "package p\nobject Second:\n  def s: Any = Pair.unapply(Pair(1, \"s\"))\n"),
+        ("Late.scala", late),
+        ("Third.scala", "package p\nclass Third:\n  def t: Any = Pair(3, 4).copy(b = 5)\n"),
+    ];
+    assert_same_output_in("annotation-trees", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_inline_accessors_alike_in_every_process() {
+    let user = "package q\nobject G:\n  def h(c: p.Y): Int =\n    val r = p.O.b(c)\n    r\n";
+    let inline = "package p\nclass X(private[p] val x: Int)\nclass Y(private[p] val x: Int)\nobject O:\n  \
+                  transparent inline def a(c: X): Int = c.x\n  transparent inline def b(c: Y): Int = c.x\n";
+    let both = "package q\nobject H:\n  def k: Int = p.O.a(new p.X(1)) + p.O.b(new p.Y(3))\n";
+    let files =
+        [("G.scala", user), ("O.scala", inline), ("H.scala", both), ("I.scala", "package q\nclass I\n")];
+    assert_same_output_in("accessors", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_names_of_macro_annotations_alike_in_every_process() {
+    let traced = "package p\nimport macrolib.traced\nimport scala.annotation.experimental\n\
+                  @experimental class C:\n  def f: Int =\n    @traced(\"m\") val x: Int = 1\n    x\n\
+                  @experimental trait T:\n  @traced(\"m\") val x: Int = 2\n";
+    let user = "package p\n@scala.annotation.experimental class D extends T\n";
+    let files = [
+        ("T.scala", traced),
+        ("D.scala", user),
+        ("E.scala", "package p\nclass E\n"),
+        ("F.scala", "package p\nclass F\n"),
+    ];
+    let jar = root().join("tests/macros/lib/macros-jvm.jar");
+    assert_same_output_in("annotations", &files, [1, 2, 4], &[jar]);
+}
+
+#[test]
+fn numbers_synthetic_names_alike_in_every_process() {
+    let many = "package p\nobject Many:\n  def f(xs: List[Int]): Int =\n    lazy val z = xs.size\n    \
+                def go(i: Int): Int = if i > z then i else go(i + 1)\n    val k = new Object { override def toString = \"k\" }\n    \
+                xs.map(_ + go(1)).foldLeft(0)(_ + _) + k.toString.size\n  class Local:\n    \
+                lazy val z: Int = 3\n    def r(xs: List[Int]): Int =\n      xs.foreach(x => if x > 1 then return x)\n      0\n  \
+                inline def anon: Object = new Object { override def toString = \"i\" }\n\
+                trait Lazy:\n  lazy val z: Int = 1\n  val fn: Int => Int = x => x + z\n  def d(x: Int = 1)(y: Int = x): Int = x + y\n  \
+                val t: PartialFunction[Int, Int] = { case 1 => 2 }\n";
+    let user = "package p\nclass User extends Lazy:\n  lazy val q: Int = Many.f(List(1)) + d()()\n  \
+                val o = Many.anon\n  def u = { val o = Many.anon; val f = (x: Int) => x + q; f(1) }\n";
+    let files = [
+        ("Many.scala", many),
+        ("User.scala", user),
+        ("Other.scala", "package p\nclass Other extends Lazy:\n  def g = Many.Local().r(Nil) + fn(2)\n"),
+        ("Last.scala", "package p\nobject Last extends Lazy:\n  val s = Many.anon.toString\n"),
+    ];
+    assert_same_output_in("synthetic", &files, [1, 2, 4], &[]);
 }
 
 #[test]

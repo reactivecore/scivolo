@@ -212,6 +212,7 @@ impl<'a> Inlining<'a> {
     /// call.
     pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
         let file = self.host.file_of(self.outermost_span);
+        self.fresh.record_forced(file, self.outermost_span.start(), under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 

@@ -49,6 +49,7 @@ impl<S: SyntheticMembers> Units<S> {
             typer.unsupported_at(at, what);
         }
         typer.warn_matches_no_case(files);
+        typer.agree_on_names(self.file_group, self.names_exchange);
         typer.renumber_uniques();
         self.note(&mut typer);
         self.suspend_readers(&mut typer, files);

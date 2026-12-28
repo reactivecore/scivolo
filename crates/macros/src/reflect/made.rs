@@ -20,6 +20,7 @@ impl Host {
     /// Makes `prefix` followed by the next number for it in the file of the expansion.
     pub fn fresh_in_file(&mut self, prefix: &str) -> syntax::names::Name {
         let file = self.expansion_file();
+        self.fresh.record_forced(file, self.expansion.start(), prefix);
         self.fresh.next_in(file, &mut self.names, prefix)
     }
 

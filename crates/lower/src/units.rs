@@ -123,6 +123,7 @@ pub fn compile_attributed<R>(
     typer.zinc_dependencies = cfg.zinc;
     typer.semanticdb = cfg.semanticdb;
     typer.file_group = cfg.file_group;
+    typer.names_exchange = cfg.names_exchange;
     typer.late_refusals = backend == crate::Backend::Js;
     typer.keeps_suspended = leaves_out;
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);

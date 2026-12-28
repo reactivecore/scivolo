@@ -2,12 +2,13 @@
 
 use super::group::{ACCEPTED, REFUSED};
 use super::messages;
+use super::talk::{Talk, all_accepted, answer, forward};
 use std::collections::HashSet;
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::channel;
 use std::thread::JoinHandle;
 
 /// The options a group's process gets in place of the run's: the libraries from Maven become
@@ -20,11 +21,10 @@ const FILE_GROUP: &str = "--file-group";
 /// The tag of a problem record, which several groups may report alike.
 const PROBLEM: &str = "problem\t";
 
-/// A started process of one group, whether it tells that its files are accepted, and the threads
-/// that forward its stdout and collect its stderr.
+/// A started process of one group, and the threads that forward its stdout and collect its
+/// stderr.
 struct Started {
     child: Child,
-    verdict: Receiver<bool>,
     stdout: JoinHandle<()>,
     stderr: JoinHandle<Vec<u8>>,
 }
@@ -38,7 +38,7 @@ struct Started {
 pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<bool, String> {
     let program = std::env::current_exe().map_err(|e| format!("finding this program: {e}"))?;
     let args = passed_on(std::env::args_os().skip(1).collect());
-    let mut started: Vec<Started> = Vec::new();
+    let (mut started, mut talks): (Vec<Started>, Vec<Talk>) = Default::default();
     for index in 0..count {
         let mut command = Command::new(&program);
         command.arg(format!("{FILE_GROUP}={index}/{count}"));
@@ -48,7 +48,10 @@ pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result
         command.args(fetched.iter().flat_map(|jar| ["--cp".as_ref(), jar.as_os_str()]));
         command.args(&args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         match start(&mut command) {
-            Ok(s) => started.push(s),
+            Ok((s, talk)) => {
+                started.push(s);
+                talks.push(talk);
+            }
             Err(e) => {
                 for s in &mut started {
                     let _ = s.child.kill();
@@ -59,8 +62,10 @@ pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result
         }
     }
 
-    let accepted = started.iter().all(|s| s.verdict.recv().unwrap_or(false));
-    let failed = finish(started, accepted)?;
+    let accepted = all_accepted(&mut talks);
+    talks.iter_mut().for_each(|talk| answer(talk, if accepted { ACCEPTED } else { REFUSED }));
+    drop(talks);
+    let failed = finish(started)?;
     if let Some(report) = report {
         merge(report, count)?;
     }
@@ -75,58 +80,24 @@ pub fn count(asked: Option<u16>, scala_files: usize) -> Option<u16> {
 }
 
 /// Starts `command`, forwarding its stdout and collecting its stderr on threads.
-fn start(command: &mut Command) -> Result<Started, String> {
+fn start(command: &mut Command) -> Result<(Started, Talk), String> {
     let mut child = command.spawn().map_err(|e| format!("starting a group: {e}"))?;
-    let (Some(stdout), Some(mut stderr)) = (child.stdout.take(), child.stderr.take()) else {
+    let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
+    let (Some(stdin), Some(stdout), Some(mut stderr)) = pipes else {
         return Err("starting a group: no pipes".to_owned());
     };
-    let (told, verdict) = channel();
-    let stdout = std::thread::spawn(move || forward(stdout, &mut std::io::stdout(), told));
+    let (tell, told) = channel();
+    let stdout = std::thread::spawn(move || forward(stdout, &mut std::io::stdout(), tell));
     let stderr = std::thread::spawn(move || {
         let mut all = Vec::new();
         stderr.read_to_end(&mut all).ok();
         all
     });
-    Ok(Started { child, verdict, stdout, stderr })
+    Ok((Started { child, stdout, stderr }, Talk { stdin, told }))
 }
 
-/// Forwards `stdout` of a group's process to `out` byte for byte, but for the line that tells
-/// whether its files are accepted, which goes to `told`.
-fn forward(stdout: impl Read, out: &mut impl Write, told: Sender<bool>) {
-    let mut told = Some(told);
-    let mut reader = BufReader::new(stdout);
-    let mut line = Vec::new();
-    while reader.read_until(b'\n', &mut line).is_ok_and(|n| n > 0) {
-        let verdict = told.as_ref().and_then(|_| verdict_of(line.strip_suffix(b"\n").unwrap_or(&line)));
-        match (verdict, told.take()) {
-            (Some((end, accepted)), Some(told)) => {
-                let _ = out.write_all(&line[..end]);
-                let _ = told.send(accepted);
-            }
-            (_, kept) => {
-                told = kept;
-                let _ = out.write_all(&line);
-            }
-        }
-        let _ = out.flush();
-        line.clear();
-    }
-}
-
-/// Where in `line` the verdict of a group's process starts and whether it accepts, if the line
-/// ends with one.
-fn verdict_of(line: &[u8]) -> Option<(usize, bool)> {
-    let mut verdicts = [(ACCEPTED, true), (REFUSED, false)].into_iter();
-    verdicts.find(|(v, _)| line.ends_with(v.as_bytes())).map(|(v, accepted)| (line.len() - v.len(), accepted))
-}
-
-/// Answers the `started` processes whether all groups' files are `accepted`, waits for them and
-/// prints their stderr; determines whether one fails.
-fn finish(mut started: Vec<Started>, accepted: bool) -> Result<bool, String> {
-    let answer = if accepted { ACCEPTED } else { REFUSED };
-    for stdin in started.iter_mut().filter_map(|s| s.child.stdin.take()) {
-        let _ = writeln!(&stdin, "{answer}");
-    }
+/// Waits for the `started` processes and prints their stderr; determines whether one fails.
+fn finish(started: Vec<Started>) -> Result<bool, String> {
     let mut failed = false;
     let mut printed = Vec::new();
     for mut s in started {
@@ -181,19 +152,8 @@ fn merge(report: &Path, count: u16) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{forward, passed_on, verdict_of};
-    use crate::processes::group::{ACCEPTED, REFUSED};
+    use super::passed_on;
     use std::ffi::OsString;
-
-    #[test]
-    fn forwards_the_output_of_a_group_byte_for_byte() {
-        let (told, verdict) = std::sync::mpsc::channel();
-        let stdout = format!("a\nmacro{ACCEPTED}\nb\nunterminated");
-        let mut out = Vec::new();
-        forward(stdout.as_bytes(), &mut out, told);
-        assert_eq!(String::from_utf8_lossy(&out), "a\nmacrob\nunterminated");
-        assert_eq!(verdict.recv(), Ok(true));
-    }
 
     #[test]
     fn passes_on_all_but_the_processes_the_report_and_the_libraries() {
@@ -201,12 +161,5 @@ mod tests {
         let args = args.into_iter().chain(["--dep", "a::b:1", "--repository=r", "--repository", "s"]);
         let kept = passed_on(args.map(OsString::from).collect());
         assert_eq!(kept, ["-d", "out", "A.scala"]);
-    }
-
-    #[test]
-    fn finds_the_verdict_after_output_without_a_line_feed() {
-        assert_eq!(verdict_of(format!("macro says hi{ACCEPTED}").as_bytes()), Some((13, true)));
-        assert_eq!(verdict_of(REFUSED.as_bytes()), Some((0, false)));
-        assert_eq!(verdict_of(b"accepted"), None);
     }
 }

@@ -82,7 +82,7 @@ fn main() {
     settings.quirks = quirks;
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    config.file_group = file_group;
+    config.set_file_group(file_group, processes::exchange_names);
     let group = file_group.map(|g| Group::new(g, &sources));
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((Vec::new(), jars[..library_len].to_vec(), cp.clone()), copies, settings);

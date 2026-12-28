@@ -125,6 +125,10 @@ pub trait Host {
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
     fn file_of(&self, at: Span) -> usize;
+    /// Whether the bodies of the file of the unit that `at` is in are left out (`stubbed_bodies`).
+    fn lacks_bodies(&self, _at: Span) -> bool {
+        false
+    }
     /// Determines the line of the source file of the unit that the point of `at` is in, without
     /// its line end, and the column of the point; `None` without that source.
     fn source_line(&self, at: Span) -> Option<(String, usize)>;

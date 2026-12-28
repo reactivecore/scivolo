@@ -458,7 +458,7 @@ bench-compile codebase="all" runs="3": fetch-libs fetch-scala-native (_build "jv
 
 # Compile each program of tests/jvm with scivolo-jvm and of tests/js with scivolo-js on 1, 2 and 8
 # threads and require the same exit status, stderr and output bytes (ADR 0147); a program of several
-# Scala files also with `--processes` 2 and one per file, but for what depends on the partition (ADR
+# Scala files also with `--processes` 2 and one per file, but for a refused run's stderr (ADR
 # 0158, scripts/par_check.py); `compiler` also Scala 3's compiler as bench-compile compiles it. Work
 # files under tmp/par-check.
 [group('jvm'), doc("Require the same output for any thread and process count")]
