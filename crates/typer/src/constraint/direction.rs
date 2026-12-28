@@ -64,6 +64,17 @@ impl Constraint {
         t
     }
 
+    /// Records that `v` stands for a parameter of a method in its expected result (dotty's
+    /// `newDepTypeVar`).
+    pub fn mark_dependent(&mut self, v: VarId) {
+        self.dependents.insert(v.0);
+    }
+
+    /// Tells whether `v` stands for a parameter of a method in its expected result.
+    pub fn is_dependent(&self, v: VarId) -> bool {
+        self.dependents.contains(&v.0)
+    }
+
     /// Determines whether lower bound `lo` of `v` counts as one: other than exactly `Nothing`, or
     /// `v` made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
     pub fn has_lower_bound(&self, v: VarId, lo: TypeId) -> bool {
