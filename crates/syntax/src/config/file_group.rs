@@ -47,6 +47,17 @@ impl FileGroup {
         }
     }
 
+    /// Determines the indices of the files whose bodies this group's process leaves out, in
+    /// increasing order, of a unit whose files have texts `texts`.
+    pub fn left_out<'a>(self, texts: impl ExactSizeIterator<Item = &'a str>) -> Vec<usize> {
+        if self.all_bodies {
+            return Vec::new();
+        }
+        let count = texts.len();
+        let members = self.members(texts);
+        (0..count).filter(|i| members.binary_search(i).is_err()).collect()
+    }
+
     /// Determines the indices of the files in this group, in increasing order, of a unit whose
     /// files have texts `texts`.
     pub fn members<'a>(self, texts: impl IntoIterator<Item = &'a str>) -> Vec<usize> {

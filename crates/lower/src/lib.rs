@@ -301,6 +301,8 @@ fn lower_with_rules<R>(
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
     l.options = unit_options::UnitOptions::of(cfgs);
+    let texts = l.sources.files().iter().map(|(_, file)| file.text.as_str());
+    l.options.left_out = cfgs.first().and_then(|c| c.file_group).map_or(Vec::new(), |g| g.left_out(texts));
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.at("lowering", root).record_files(root, &starts);

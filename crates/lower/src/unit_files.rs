@@ -54,6 +54,11 @@ impl Lower<'_> {
         0
     }
 
+    /// Whether another process compiles the file `s` is defined in.
+    pub fn is_left_out(&self, s: SymbolId) -> bool {
+        !self.options.left_out.is_empty() && self.options.left_out.binary_search(&self.file_of(s)).is_ok()
+    }
+
     /// Makes `prefix` followed by the next number for it in the file `s` is defined in (dotty's
     /// `FreshNameCreator` of the compilation unit).
     pub fn fresh_name(&mut self, s: SymbolId, prefix: &str) -> String {

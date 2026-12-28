@@ -114,6 +114,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         tuple_optimizations::transform(l.at("tuple_optimizations", td), td);
         let_over_apply::transform(l.at("let_over_apply", td), td);
     }
+    left_out::hollow(l.at("left_out", root), &mut classes);
     let pending = local_classes::transform(l.at("local_classes", root), root, &classes)?;
     lambda_lift::transform(l.at("lambda_lift", root), &classes, pending, &in_match_values)?;
     for &td in &classes {
