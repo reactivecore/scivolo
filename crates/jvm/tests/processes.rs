@@ -190,6 +190,19 @@ fn numbers_the_patterns_another_file_asks_for_first_alike_in_every_process() {
 }
 
 #[test]
+fn numbers_values_lifted_in_an_inline_argument_alike_in_every_process() {
+    let file = |object: &str| {
+        format!(
+            "package lifts\nclass {object}P:\n  def next(i: Int): {object}P = this\n  \
+             def over(a: Int, b: Int = 1): Int = a + b\nobject {object}:\n  def x: {object}P = {object}P()\n  \
+             def check(): Unit =\n    assert(x.next(2).over(3) == 4)\n    assert(x.next(3).over(b = 3, a = 5) == 8)\n"
+        )
+    };
+    let (a, b, c) = (file("A"), file("B"), file("C"));
+    assert_same_output("lifted", &[("A.scala", &a), ("B.scala", &b), ("C.scala", &c)]);
+}
+
+#[test]
 fn numbers_other_names_of_bodies_another_file_asks_for_first_alike_in_every_process() {
     let late = "package p\nobject Inl:\n  transparent inline def twice(x: Int): Int = x + x\n  \
                 transparent inline def same(inline x: Int, inline y: Int): Int = x + y + x\n  \

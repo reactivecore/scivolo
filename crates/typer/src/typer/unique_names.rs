@@ -5,8 +5,7 @@
 //! passing inline accessors `inline$x$iN`, numbered per file and accessed name.
 
 use super::Typer;
-use crate::tpd::{TNodeId, Tree as T};
-use rustc_hash::{FxHashMap, FxHashSet, FxHasher};
+use rustc_hash::{FxHashSet, FxHasher};
 use std::hash::{Hash, Hasher};
 use syntax::ast::{NodeId, Span};
 use syntax::names::{FreshCounters, Name};
@@ -23,6 +22,9 @@ pub struct Met {
     pub at: Offset,
 }
 
+/// A symbol defined with a name met, the file of the name and the name.
+pub type UniqueSym = (SymbolId, (usize, Name));
+
 /// The `$N$` names met, in order, and the symbols defined with them.
 #[derive(Clone, Default)]
 pub struct UniqueOrder {
@@ -30,7 +32,7 @@ pub struct UniqueOrder {
     /// How many names were met when the typing of each file began, then when that of all ended.
     pub typed_from: Vec<usize>,
     seen: FxHashSet<(usize, Name)>,
-    syms: Vec<(SymbolId, (usize, Name))>,
+    pub syms: Vec<UniqueSym>,
 }
 
 /// The lengths of a `UniqueOrder` at one point.
@@ -151,51 +153,6 @@ impl Typer<'_> {
         for &n in names {
             if order.seen.insert((file, n)) {
                 order.met.push(Met { file, counter, name: Some(n), at: span.start() });
-            }
-        }
-    }
-
-    /// Renames the symbols defined with the names met, and the trees that define or refer to them,
-    /// to `$1$`, `$2$`, … or `inline$x$i1`, … of their file in the order their names were met.
-    pub fn renumber_uniques(&mut self) {
-        let order = std::mem::take(&mut self.syms.uniques);
-        let mut counts: FxHashMap<(usize, u64), u32> = FxHashMap::default();
-        let mut numbers: FxHashMap<(usize, Name), (u64, u32)> = FxHashMap::default();
-        for &Met { file, counter, name, .. } in &order.met {
-            let count = counts.entry((file, counter)).or_default();
-            *count += 1;
-            name.map(|n| numbers.insert((file, n), (counter, *count)));
-        }
-
-        let mut syms: FxHashMap<SymbolId, Name> = FxHashMap::default();
-        for (s, unique) in order.syms {
-            let Some(&(counter, num)) = numbers.get(&unique) else { continue };
-            let old = self.u.symbol(s).name.clone();
-            let accessor = old.trim_end_matches(|c: char| c.is_ascii_digit());
-            let new = if counter == 0 { format!("${num}$") } else { format!("{accessor}{num}") };
-            if new == old {
-                continue;
-            }
-            self.u.rename(s, &new);
-            if counter == 0 {
-                let kind = NameKind::unique(names::name_kinds::UNIQUE, num).unwrap_or_default();
-                self.u.set_name_kind(s, kind);
-            }
-            syms.insert(s, self.name(&new));
-        }
-        if syms.is_empty() {
-            return;
-        }
-        for i in 0..self.tpd.len() {
-            let t = TNodeId::new(i);
-            let Some(&new) = self.tpd.sym(t).and_then(|s| syms.get(&s)) else { continue };
-            if let T::Ident { name }
-            | T::Select { name, .. }
-            | T::Bind { name, .. }
-            | T::ValDef { name, .. }
-            | T::DefDef { name, .. } = &mut self.tpd.get_mut(t).tree
-            {
-                name.name = new;
             }
         }
     }
