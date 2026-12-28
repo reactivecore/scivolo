@@ -144,7 +144,13 @@ impl Gen<'_, '_> {
             b.code.set_stack(depth);
             return Ok(0);
         }
+        if desc == NOTHING {
+            b.nothing_ends.push(after);
+        }
         self.expr_to(b, thenp, slots, Dest::Jump(after))?;
+        if desc == NOTHING {
+            b.nothing_ends.pop();
+        }
         b.code.place(failure);
         b.code.set_stack(depth);
         self.expr_expect(b, elsep, &desc)?;

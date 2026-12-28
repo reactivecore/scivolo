@@ -312,8 +312,10 @@ jvm/nextclauseoverloads	same
 jvm/notgivenfunctions	same		
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
-jvm/nothingcaptures	same		
-jvm/nothingconstructors	same		
+jvm/nothingarrayupdates	scalac failed		upstream bug 210 (case 3)
+jvm/nothingcaptures	same
+jvm/nothingconstructors	same
+jvm/nothingoperands	same
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/onerunrefinementaliases	same		

@@ -1,0 +1,49 @@
+def m(x: String): String = x
+def two(n: Long, x: String): String = x + n
+def three(x: String, a: Int, l: Long): String = x + a + l
+def sum(xs: Int*): Int = xs.sum
+def yes: Boolean = true
+def text: Any = "s"
+
+class Pair(val x: String, val n: Long)
+class Base(val x: String)
+class Direct extends Base(??? : Nothing)
+class Branch(b: Boolean) extends Base(if b then "t" else (??? : Nothing))
+class Caught(val x: String, val n: Int)
+class Catching(b: Boolean)
+    extends Caught("k", try if b then 1 else (??? : Nothing) catch case _: NotImplementedError => 3)
+class Field { var s: Long = 4 }
+
+def nie(body: => Any): Unit =
+  println(try body catch case e: NotImplementedError => "nie")
+
+def cleanup: String = try m("a") finally m(??? : Nothing)
+
+@main def nothingoperands(): Unit =
+  println(try m(??? : Nothing) catch case _: NotImplementedError => "nie")
+  println(try two(1, ??? : Nothing) catch case _: NotImplementedError => "nie")
+  println(try three(??? : Nothing, 1, 2) catch case _: NotImplementedError => "nie")
+  println("p" + (try m(??? : Nothing) catch case _: NotImplementedError => "nie") + "q")
+  println(try m(try m(??? : Nothing) finally println("f1")) catch case _: NotImplementedError => "nie" finally println("f2"))
+  println(try m(m("b") + (try m(??? : Nothing) catch case _: NotImplementedError => "in")) catch case _: Error => "nie")
+  println(try if yes && (??? : Nothing) then "a" else "b" catch case _: NotImplementedError => "nie")
+  println(try text == (??? : Nothing) catch case _: NotImplementedError => "nie")
+  println(try m(if yes then ??? else throw Exception()) catch case _: NotImplementedError => "nie")
+  val strings = Array("a")
+  println(try strings(??? : Nothing) catch case _: NotImplementedError => "nie")
+  println(try { strings(0) = (??? : Nothing); "x" } catch case _: NotImplementedError => "nie")
+  println(try sum(1, ??? : Nothing, 3) catch case _: NotImplementedError => "nie")
+  val field = Field()
+  nie { field.s = (??? : Nothing) }
+  nie(Pair(??? : Nothing, 5).x)
+  nie(Direct().x)
+  nie(Branch(false).x)
+  nie(Catching(false).n)
+  nie((??? : Nothing).toString)
+  nie(strings.synchronized(m(??? : Nothing)))
+  nie(cleanup)
+  nie((??? : Nothing).isInstanceOf[String])
+  var i = 0
+  while i < 3 do
+    println(try m(if i == 1 then "one" else (??? : Nothing)) catch case _: NotImplementedError => "nie" + i)
+    i += 1

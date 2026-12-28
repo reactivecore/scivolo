@@ -83,6 +83,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 184 | dotty | not reported | no |
 | 193 | dotty | not reported | no |
 | 204 | dotty | not reported | no |
+| 210 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3678,3 +3679,24 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no: prints `Boolean Boolean` on the VM and the JVM, and `Boolean` for the
        variant with `if`.
+
+210. **An element of type `Nothing` stored in a primitive array makes a class file the JVM refuses,
+     or crashes the backend**: `genArrayOp` loads the value at its own type and stores it with the
+     element's instruction.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Update.scala`.
+
+       ```scala
+       // Update.scala
+       @main def Test(): Unit =
+         val ints = Array(1)
+         println(try { ints(0) = (??? : Nothing); "x" } catch case _: NotImplementedError => "nie")
+       ```
+
+     - **Expected**: prints `nie`, as with `Array("a")`.
+     - **Observed**: `java.lang.VerifyError: Bad type on operand stack`, `Type
+       'scala/runtime/Nothing$' (current frame, stack[2]) is not assignable to integer`. With
+       `Array(1L)` the compiler fails: `Error while emitting Update$package$`, `Index -1 out of
+       bounds for length 0`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no: prints `nie` on the VM and the JVM (#1459, `tests/jvm/nothingarrayupdates`).

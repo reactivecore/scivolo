@@ -61,7 +61,11 @@ impl Gen<'_, '_> {
             }
             (nme::UPDATE, &[i, value]) => {
                 self.operand(b, i, Kind::Int)?;
-                self.expr_expect(b, value, &elem)?;
+                let own = match Kind::of(&elem) {
+                    Kind::Reference => self.desc_of(value),
+                    _ => elem.clone(),
+                };
+                self.expr_expect(b, value, &own)?;
                 b.code.element(&elem, true);
                 0
             }

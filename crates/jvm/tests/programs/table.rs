@@ -1634,4 +1634,10 @@ pub const PROGRAMS: &[Program] = &[
         "cyclicfunctiongivens",
         "givens for functions over a type member of an argument on which dotty overflows (#1453)",
     ),
+    program("nothingoperands", "nothingoperands", "operands of type Nothing in calls and trys (#1459)"),
+    program(
+        "nothingarrayupdates",
+        "nothingarrayupdates",
+        "elements of type Nothing stored in primitive arrays (#1459, upstream bug 210)",
+    ),
 ];
