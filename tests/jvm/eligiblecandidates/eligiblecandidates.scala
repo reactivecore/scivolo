@@ -45,7 +45,7 @@ def ofPath(c: Ctx): String = c.x.foo
 trait Fun[G[_]]
 trait Fun2[H[_]]
 given Fun[List]()
-given [J[_]] => Fun[J] => Fun2[J]:
+given [J[_]] => (f: Fun[J]) => Fun2[J]:
   extension [A, B](j: J[(A, B)]) def both: String = "given"
 
 /** A given whose own class declares the type searched, and a value for its singleton type. */
