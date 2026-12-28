@@ -1006,6 +1006,11 @@ pub const PROGRAMS: &[Program] = &[
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
     program(
+        "checkedscopes",
+        "checkedscopesMain",
+        "the code of `typeChecks` in an inline method sees the caller's givens, members and imports only",
+    ),
+    program(
         "failingcandidates",
         "failingcandidatesMain",
         "inline givens whose expansion fails are no candidates, also below `NotGiven`",

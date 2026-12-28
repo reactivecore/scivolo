@@ -285,7 +285,9 @@ impl Typer<'_> {
                 Some(Found { prefix, syms: vec![sym], import: None })
             }
             &Level::Members(owner) => {
-                if let Some(s) = self.self_named(owner, name.text).filter(|_| !name.is_type) {
+                if let Some(s) =
+                    self.self_named(owner, name.text).filter(|_| !name.is_type && self.sees_self(l))
+                {
                     return Some(Found { prefix: None, syms: vec![s], import: None });
                 }
                 let prefix = crate::defn::owner_prefix(self.u, owner);
@@ -293,7 +295,7 @@ impl Typer<'_> {
                 if self.u.symbol(owner).kind == Kind::Package {
                     found.prefix = Some(self.u.intern_type(Type::This(prefix)));
                 }
-                Some(found)
+                self.seen_members(l, owner, found)
             }
             Level::Import(_) => None,
         }

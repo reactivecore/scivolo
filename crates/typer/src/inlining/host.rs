@@ -54,6 +54,11 @@ pub trait Host {
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
     fn within(&mut self, ctx: Ctx, level: ctx::Level) -> Ctx;
+    /// Makes the context of dotty's inlining phase where the typer's is `ctx`, without the names of
+    /// parameters and local definitions that are no givens or implicits.
+    fn inlining_phase_ctx(&mut self, _lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        ctx
+    }
     /// `ctx` inside an import of typed path `expr` of type `qual`, of selectors `(name, rename,
     /// bound)`.
     fn within_import(

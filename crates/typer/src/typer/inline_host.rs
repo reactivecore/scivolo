@@ -122,6 +122,10 @@ impl Host for Typer<'_> {
         Ctx { level: self.levels.push(Some(ctx.level), level), ..ctx }
     }
 
+    fn inlining_phase_ctx(&mut self, lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        self.on_lent(lent, |t| Typer::inlining_phase_ctx(t, ctx))
+    }
+
     fn within_import(&mut self, ctx: Ctx, path: (TypeId, TNodeId), selectors: Vec<ImportSelector>) -> Ctx {
         self.typed_import_ctx(ctx, path, selectors)
     }

@@ -157,6 +157,7 @@ mod inline_anon_classes;
 mod inline_host;
 mod inline_refs;
 mod inlined_access;
+mod inlining_ctxs;
 mod interpolate;
 mod irrefutable;
 mod java_children;
