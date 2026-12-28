@@ -34,8 +34,9 @@ impl Inlining<'_> {
 }
 
 /// Gives the definitions in `t`, but in the calls of `Inlined` trees, that have the owner of the
-/// first one the owner `owner`, as dotty's `changeOwnerOfTree`, and those of another owner that is
-/// not defined in `t` the innermost value or method of `t` around them, else `owner`.
+/// first one the owner `owner`, as dotty's `changeOwnerOfTree`, and those of another value or method
+/// that is not defined in `t` the innermost one of `t` around them, else `owner`. The members of a
+/// refinement keep its class.
 pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let (mut todo, mut defs) = (vec![(t, owner)], Vec::new());
     while let Some((n, around)) = todo.pop() {
@@ -53,9 +54,13 @@ pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let defined: FxHashSet<SymbolId> = defs.iter().map(|&(s, _)| s).collect();
     let first = defs.first().and_then(|&(s, _)| u.owner_past_dummy(s));
     for (s, around) in defs {
-        let old = u.owner_past_dummy(s);
-        if old.is_some_and(|o| o != owner && !defined.contains(&o)) {
-            u.move_with_block(s, if old == first { owner } else { around });
+        let Some(old) = u.owner_past_dummy(s).filter(|o| *o != owner && !defined.contains(o)) else {
+            continue;
+        };
+        if Some(old) == first {
+            u.move_with_block(s, owner);
+        } else if u.symbol(old).kind.is_term() {
+            u.move_with_block(s, around);
         }
     }
 }
