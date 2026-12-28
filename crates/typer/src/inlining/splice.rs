@@ -61,6 +61,7 @@ impl Inlining<'_> {
             return Ok(Some(t));
         }
         self.reown(tree, owner);
+        let tree = self.normalized_result(tree);
         let made_in_call = self.tpd.respan_macro_result(tree, span);
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);

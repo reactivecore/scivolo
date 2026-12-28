@@ -230,6 +230,47 @@ locallocalLib.scala:13
     prints_in_one_run_and_two("replaced-early", REPLACED_EARLY, REPLACED_EARLY_USE, expected);
 }
 
+/// Defines a transparent macro method of a class that selects a member of the class's value, and a
+/// macro that lists the `Inlined` trees of its argument, those of a call and those of none.
+const COUNTED_INLINED: &str = r#"import scala.quoted.*
+
+case class Wrapper[A](inner: A) {
+  transparent inline def member(inline name: String): Any = ${ Mac.memberImpl('inner, 'name) }
+}
+
+object Mac {
+  def memberImpl[A: Type](inner: Expr[A], name: Expr[String])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    Select.unique(inner.asTerm, name.valueOrAbort).asExpr
+  }
+
+  inline def calls(inline x: Any): String = ${ callsImpl('x) }
+  def callsImpl(x: Expr[Any])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val found = new TreeAccumulator[List[String]] {
+      def foldTree(found: List[String], t: Tree)(owner: Symbol): List[String] = t match {
+        case Inlined(call, _, _) => foldOverTree(found :+ call.fold("none")(_ => "call"), t)(owner)
+        case _ => foldOverTree(found, t)(owner)
+      }
+    }
+    Expr(found.foldTree(Nil, x.asTerm)(Symbol.spliceOwner).mkString(" "))
+  }
+}
+"#;
+
+/// Lists the `Inlined` trees of a call of the transparent macro of [`COUNTED_INLINED`].
+const COUNTED_INLINED_USE: &str = r#"@main def run(): Unit = {
+  val w = Wrapper(Option(1))
+  println(Mac.calls(w.member("isEmpty")))
+}
+"#;
+
+/// A macro's result keeps no `Inlined` tree of an argument outside every inline call, as with dotty.
+#[test]
+fn macro_results_have_the_inlined_trees_of_dotty() {
+    prints_in_one_run_and_two("counted-inlined", COUNTED_INLINED, COUNTED_INLINED_USE, "none call none\n");
+}
+
 /// Defines a macro that applies `Select.overloaded` to the parts of its argument, and one that names
 /// the arguments of a call.
 const OVERLOADED: &str = r#"import scala.quoted.*
