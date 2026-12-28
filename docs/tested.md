@@ -15,11 +15,11 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | Project | Version | Modules compiled | Tests passing | Modules compiled, dotty | Tests passing, dotty |
 |---|---|---:|---:|---:|---:|
 | [Cats](https://github.com/typelevel/cats) | [v2.13.0](../tests/projects/cats) | 11 of 11 | 17989 of 17989 | 11 of 11 | 17989 of 17989 |
-| [Cats Effect](https://github.com/typelevel/cats-effect) | [v3.7.1](../tests/projects/cats-effect) | 7 of 7 | 4619 of 4619, not in CI | 7 of 7 | 4688 of 4688 |
+| [Cats Effect](https://github.com/typelevel/cats-effect) | [v3.7.1](../tests/projects/cats-effect) | 7 of 7 | 4688 of 4688, not in CI | 7 of 7 | 4688 of 4688 |
 | [Chimney](https://github.com/scalalandio/chimney) | [2.1.3](../tests/projects/chimney) | 0 of 7 | 1613 of 1613 | 7 of 7 | 1686 of 1686 |
 | [circe](https://github.com/circe/circe) | [v0.14.17](../tests/projects/circe) | 14 of 14 | 2161 of 2161 | 14 of 14 | 2161 of 2161 |
 | [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 1 of 2 | 4 of 4 | 2 of 2 | 320 of 320 |
-| [fs2](https://github.com/typelevel/fs2) | [v3.16.0](../tests/projects/fs2) | 6 of 6 | 0 of 1, not in CI | 6 of 6 | 2342 of 2342 |
+| [fs2](https://github.com/typelevel/fs2) | [v3.16.0](../tests/projects/fs2) | 6 of 6 | 2342 of 2342, not in CI | 6 of 6 | 2342 of 2342 |
 | [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) | [v2.45.0](../tests/projects/jsoniter-scala) | 3 of 3 | 843 of 843 | 3 of 3 | 843 of 843 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
 | [Monocle](https://github.com/optics-dev/Monocle) | [v3.3.0](../tests/projects/monocle) | 7 of 7 | 1905 of 1905 | 7 of 7 | 1905 of 1905 |
@@ -35,6 +35,9 @@ modules, and its tests ("not in CI" below) run by hand before a release, `just p
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 | 1 of 1 | 149 of 149 |
 | [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 16 of 19 | 1444 of 1444 | 19 of 19 | 5306 of 5306 |
 <!-- /projects -->
+
+Cats Effect: under load the tests of `lawsJVM` take most of the 20 minutes one sbt command may run (1116 s,
+#1327); beyond them the module is recorded as `tests aborted`.
 
 The versions link to a directory with the project's data:
 
