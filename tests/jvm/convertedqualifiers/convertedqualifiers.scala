@@ -35,6 +35,36 @@ object Three {
   implicit def three(x: B1): C1 = C1()
   def errors = compiletime.testing.typeChecks("Symbol(\"s\").foo(true)")
 }
+object Values {
+  class Foo { def apply(s: String) = "Foo" }
+  class Two { def apply(s: String) = "Two"; def apply(l: List[Int]) = "Two.List" }
+  class No
+  class Bar { def apply(i: Int) = "Bar" }
+  class X {
+    def p: Foo = Foo()
+    val v: Foo = Foo()
+    var w: Foo = Foo()
+    def two: Two = Two()
+    def no: No = No()
+    def text: String = "text"
+    def num: Int = 1
+    def end: No = No()
+    def end(i: Int) = "X.end"
+  }
+  class Y {
+    def p(b: Boolean) = "Y.p"
+    def no(b: Boolean) = "Y.no"
+    def text(b: Boolean) = "Y.text"
+    def num(b: Boolean) = "Y.num"
+    def end(b: Boolean) = "Y.end"
+  }
+  class X0
+  implicit def foo(f: Foo): Bar = Bar()
+  implicit def two(f: Two): Bar = Bar()
+  implicit def no(n: No): Bar = Bar()
+  implicit def one(x: X0): X = X()
+  implicit def other(x: X): Y = Y()
+}
 
 def mk[T](t: T): T = t
 
@@ -84,4 +114,18 @@ def mk[T](t: T): T = t
     println(s.foo(mk("a")))
   }
   println(Three.errors)
+  values()
+}
+
+def values(): Unit = {
+  import Values.{X, X0, foo, no, one, other, two}
+  import compiletime.testing.typeChecks
+  val (x, y) = (X(), X0())
+  println(y.p("a") + y.p(1) + y.v(1) + y.w(1) + y.two("a") + y.two(1) + y.no(1))
+  println(x.p("a") + x.p(1) + x.v(1) + x.w(1) + x.two("a") + x.two(1) + x.no(1))
+  println(X0().p { val i = 1; i }.length)
+  println(y.num(true) + x.num(true) + y.end(true) + x.end(true) + x.end(1))
+  println(typeChecks("y.p(true)") || typeChecks("x.p(true)"))
+  println(typeChecks("y.no(true)") || typeChecks("x.no(true)"))
+  println(typeChecks("y.text(true)") || typeChecks("x.text(true)"))
 }
