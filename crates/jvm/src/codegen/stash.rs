@@ -3,10 +3,12 @@
 //! The stack stored in locals around a `try` with handlers, as a handler starts on an empty one.
 
 use super::body::{Body, Operand};
-use super::descriptors::NOTHING;
+use super::descriptors::{NOTHING, descriptor};
 use super::{Gen, unsupported};
 use lower::Result;
 use syntax::ast::Span;
+use tasty::Erased;
+use typer::tpd::TNodeId;
 
 /// The stashed values: their descriptors and slots, bottom first, the stack depth and their record.
 pub struct Stash {
@@ -18,7 +20,7 @@ pub struct Stash {
 impl Gen<'_, '_> {
     /// Stores the values on the stack into new locals, top first; none in dead code, as after the
     /// first argument of `f(???, try x catch …)`. A value of type `Nothing` of two slots, only in
-    /// dead code, counts as a `Long`.
+    /// dead code, counts as a `Long`, one of type `Unit` is a `BoxedUnit`.
     pub fn stash(&mut self, b: &mut Body, at: Span) -> Result<Stash> {
         let depth = b.code.stack();
         if !b.code.live() {
@@ -31,8 +33,9 @@ impl Gen<'_, '_> {
         let mut locals = Vec::new();
         for (slots, o) in operands {
             let desc = match o {
-                Operand::Of(t) => match self.desc_of(t) {
+                Operand::Of(t) => match self.operand_descriptor(t) {
                     d if d == NOTHING && slots == 2 => "J".to_owned(),
+                    d if d == "V" => "L".to_owned(),
                     d => d,
                 },
                 Operand::Desc(d) => d.to_owned(),
@@ -50,6 +53,15 @@ impl Gen<'_, '_> {
             b.code.store(desc, *slot);
         }
         Ok(Stash { depth, locals, operands: std::mem::take(&mut b.operands) })
+    }
+
+    /// Determines the descriptor of `t`'s value as erasure leaves it: `Object` for the `is.head` of
+    /// a `List[Int]`, the underlying type of a value class that is not boxed.
+    fn operand_descriptor(&mut self, t: TNodeId) -> String {
+        match lower::erased_type(self.l, t) {
+            Erased::Value(_, underlying) => descriptor(&underlying),
+            e => descriptor(&e),
+        }
     }
 }
 
