@@ -49,9 +49,8 @@ impl Host {
     }
 
     /// Determines the flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`,
-    /// `normalizeFlags`), but for the `NoInits` of a class not read from the class path's TASTy
-    /// and the `StableRealizable` of a constructor. Adds
-    /// `StableRealizable` to a value the run uses as a path (`Universe::note_stable_path`) and to
+    /// `normalizeFlags`), but for the `NoInits` of a class not read from the class path's TASTy.
+    /// Adds `StableRealizable` to a value the run uses as a path (`Universe::note_stable_path`) and to
     /// a constant of a Java enum of the run's Java sources, `Enum` to a Java enum class and its
     /// constants, and `JavaStatic` to an object in an object of an earlier run of the suspended
     /// files, which dotty's back end flags in that run.
