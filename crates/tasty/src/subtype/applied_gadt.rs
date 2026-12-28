@@ -12,7 +12,7 @@ impl Cmp<'_> {
     pub fn made_same_constructor(&mut self, v: VarId, var: TypeId, tycon: TypeId) -> bool {
         !self.vars.gadt_symbols()
             && self.can_constrain(v)
-            && (self.assumes_params || self.recur_fresh(var, tycon))
+            && (self.assumes_same_constructor() || self.recur_fresh(var, tycon))
     }
 
     /// Whether `a <: b`, `b` the application to `args` of `v`, a variable that stands for a GADT

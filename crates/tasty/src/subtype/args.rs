@@ -75,20 +75,11 @@ impl Cmp<'_> {
         }
     }
 
-    /// Selects type parameter `p` on the left-hand type of the comparison if that is a path, or any
-    /// type where the comparison takes type parameters to fit any type (`assumes_params`), whose type
-    /// has `p`'s class as a base class with the arguments `args`, as `streams.S` of
+    /// Selects type parameter `p` on the left-hand type of the comparison if its wildcards are captured
+    /// (`has_captures`) and its type has `p`'s class as a base class with the arguments `args`, as `streams.S` of
     /// `streams: Streams[? >: T]` (dotty's `compareCaptured` on `leftRoot`).
     fn captured_param(&mut self, p: SymbolId, args: &[TypeId]) -> Option<TypeId> {
-        let root = self.left_root.filter(|&r| self.assumes_params || self.is_stable(r))?;
-        let member = match *self.u.ty(root) {
-            Type::Sym(_, s) => Some(s),
-            Type::TermRef(..) => self.u.resolve_ref(root),
-            _ => None,
-        };
-        if !self.assumes_params && member.is_some_and(|s| !self.u.is_stable_member(s)) {
-            return None;
-        }
+        let root = self.left_root.filter(|&r| self.has_captures(r))?;
         let class = self.u.symbol(p).owner?;
         let widened = self.u.widen(root);
         let base = self.u.base_type(widened, class)?;
