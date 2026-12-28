@@ -95,7 +95,8 @@ impl<'a> ViewSearch<'a> {
     }
 
     /// Finds the conversion or extension container of the first group of candidates that gives
-    /// one; within a group the only one, else the most specific, a conversion of the constant
+    /// one, of those eligible by their types (dotty tries no other: a conversion of `"a" | "b"` takes no
+    /// `"a"`); within a group the only one, else the most specific, a conversion of the constant
     /// tree's own type above one of its widened type.
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let (goal, ctx) = (self.goal, self.ctx);
@@ -130,6 +131,9 @@ impl<'a> ViewSearch<'a> {
                 })?;
                 widened.retain(|c| !found.contains(c));
             }
+            found.retain(|&c| self.is_eligible(t, c));
+            widened.retain(|&c| self.is_eligible(t, c));
+
             let ambiguous =
                 |t: &mut Typer, f: &[Candidate]| f.len() > 1 && most_specific(t, f, ctx).is_none();
             found = match goal {
