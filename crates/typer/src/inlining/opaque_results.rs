@@ -35,7 +35,7 @@ impl Inlining<'_> {
                 }
             };
             let refined = module_ref != self.u.info(s);
-            (self.u.symbol(s).flags.has(SYNTHETIC) && refined && self.u.has_opaques(class))
+            (self.u.symbol(s).flags.has(SYNTHETIC) && refined && self.u.symbol(class).flags.has(OPAQUE))
                 .then_some((s, module_ref))
         });
         let (proxies, module_ref) = match proxied {

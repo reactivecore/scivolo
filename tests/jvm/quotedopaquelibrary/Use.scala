@@ -43,3 +43,5 @@ object Use:
     println(T.directOf({ import Same.*; Boxed(id, 1).id }))
     println(T.directOf(new Ids.HolderAlias(Ids.id).id))
     println(T.directOf(new Exports.Holder(Ids.id).id))
+    val made = Ids.made
+    println(T.directOf(made))
