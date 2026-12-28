@@ -1570,6 +1570,8 @@ pub const PROGRAMS: &[Program] = &[
         "convertedqualifiers",
         "convertedqualifiers",
         "calls whose qualifier is converted once more for their arguments (#1450)",
+    ),
+    program(
         "etaresultimplicits",
         "etaresultimplicits",
         "implicits of partial applications searched with the expected function result (#1350)",
