@@ -4,6 +4,7 @@ object Ids:
   opaque type Both = Int
   val id: Id = 1
   def same = id
+  transparent inline def made: Id = id
   val name: Name = "a"
   val both: Both = 2
   object Both { given Shown[Both] = a => s"both $a" }
