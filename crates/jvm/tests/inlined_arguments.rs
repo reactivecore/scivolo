@@ -166,6 +166,82 @@ Line(Lib.scala,43)Line(Use.scala,9)
     prints_in_one_run_and_two("replaced", REPLACED, code, expected);
 }
 
+/// Defines a macro that applies `Select.overloaded` to the parts of its argument, and one that names
+/// the arguments of a call.
+const OVERLOADED: &str = r#"import scala.quoted.*
+object Lib:
+  def bare(using Quotes)(t: quotes.reflect.Term): quotes.reflect.Term =
+    import quotes.reflect.*
+    t match
+      case Inlined(_, Nil, u) => bare(u)
+      case Typed(u, _) => bare(u)
+      case u => u
+  inline def rebuild[T](inline x: T): T = ${ rebuildImpl('x) }
+  def rebuildImpl[T: Type](x: Expr[T])(using Quotes): Expr[T] =
+    import quotes.reflect.*
+    bare(x.asTerm) match
+      case Apply(Select(q, n), args) => Select.overloaded(q, n, Nil, args).asExprOf[T]
+      case Apply(TypeApply(Select(q, n), ts), args) => Select.overloaded(q, n, ts.map(_.tpe), args).asExprOf[T]
+  /** Calls `f` of `q` with `args` named by the words of `names`, `_` for none. */
+  inline def f(inline q: Any, inline names: String)(inline args: Any*): Any = ${ fImpl('q, 'names, 'args) }
+  def fImpl(q: Expr[Any], names: Expr[String], args: Expr[Seq[Any]])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    val Varargs(as) = args: @unchecked
+    val named = as.toList.zip(names.valueOrAbort.split(" ")).map: (a, n) =>
+      if n == "_" then bare(a.asTerm) else NamedArg(n, bare(a.asTerm))
+    Select.overloaded(bare(q.asTerm), "f", Nil, named).asExpr
+"#;
+
+/// Calls overloaded methods by [`OVERLOADED`] with arguments out of order, with default arguments,
+/// of alternatives told apart by a name, by a default argument, and by what they inherit.
+const OVERLOADED_USE: &str = r#"final case class Foo(bar: Int, otherField: Boolean, s: String = "s")
+object Foo { def apply(v: Boolean): Foo = Foo(7, v) }
+def p(s: String, i: Int): Int = { print(s"$s "); i }
+object O:
+  def f(a: Int, b: Int, c: Int = p("default", 9)): String = s"abc $a $b $c"
+  def f(a: Int, d: String): String = s"ad $a $d"
+  def f(b: String): String = s"b $b"
+object D { def f(a: Int): String = "one"; def f(a: Int, b: Int = 2): String = "two" }
+object A { def f(a: Any): String = "any"; def f(b: String): String = "string" }
+object N { def f(a: => Int, b: Int): String = { print("in "); s"$a $a $b" }; def f(b: String): String = b }
+trait T { def f(a: Int, b: Int = 4): String }
+object I extends T { def f(a: Int, b: Int): String = s"$a $b"; def f(s: String): String = s }
+class P { def f(a: Int, b: Int): String = "P" }
+class Q extends P { def f(a: Int, c: Int, d: Int = 1): String = "Q" }
+object G { def f[X](a: X, b: List[X]): String = s"$a $b"; def f(b: String): String = b }
+@main def run(): Unit =
+  println(Lib.rebuild(Foo(1, otherField = true)))
+  println(Lib.f(O, "c b a")(p("c", 1), p("b", 2), p("a", 3)))
+  println(Lib.f(O, "b a")(p("b", 2), p("a", 3)))
+  println(Lib.f(O, "_ d")(1, "x"))
+  println(Lib.f(O, "a _")(1, 2))
+  println(Lib.f(D, "a")(1))
+  println((Lib.f(A, "a")("x"), Lib.f(A, "b")("x"), Lib.f(A, "_")("x")))
+  println(Lib.f(N, "b a")(p("b", 1), p("a", 2)))
+  println(Lib.f(I, "a")(1))
+  println((Lib.f(new Q, "a b")(1, 2), Lib.f(new Q, "a c")(1, 2), Lib.f(new Q, "_ _")(1, 2)))
+  println(Lib.rebuild(G.f[Int](a = 1, b = List(2))))
+"#;
+
+/// `Select.overloaded` takes named arguments: in the order of the parameters, evaluated in their
+/// own, for the alternative dotty chooses (#1470).
+#[test]
+fn overloaded_methods_take_named_arguments() {
+    let expected = "Foo(1,true,s)
+c b a abc 3 2 1
+b a default abc 3 2 9
+ad 1 x
+default abc 1 2 9
+one
+(any,string,string)
+b in a a 2 2 1
+1 4
+(P,Q,P)
+1 List(2)
+";
+    prints_in_one_run_and_two("overloaded", OVERLOADED, OVERLOADED_USE, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]
