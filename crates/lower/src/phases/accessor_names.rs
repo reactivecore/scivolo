@@ -117,7 +117,7 @@ fn in_lifted(l: &Lower, s: SymbolId) -> bool {
 /// object `O`), `C` the class a lifted or moved static method was defined in, or the current
 /// class of the terms it was in, with a `_$` before `x` for each such term, a class
 /// constructor's `$init$` spelled `$lessinit$greater`, and makes it neither private nor local
-/// (dotty's `ensureNotPrivate`).
+/// (dotty's `ensureNotPrivate`). The name given by `@targetName` is expanded alike.
 pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
     if !l.u.is_constructor(s) {
         let mut filler = String::new();
@@ -131,24 +131,36 @@ pub fn ensure_not_private(l: &mut Lower, s: SymbolId) {
         }
         let base = from.or(l.initial_owner(s)).expect("a member's owner");
         let module = if l.u.symbol(base).name.ends_with('$') { "$" } else { "" };
-        let own = &l.u.symbol(s).name;
-        let own = match own.strip_prefix(&name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR)) {
-            Some(rest) if !filler.is_empty() && !l.u.is_trait(base) => {
-                name_kinds::flat(name_kinds::DEFAULT_GETTER_INIT, rest)
-            }
-            _ => unique_unqualified(own),
-        };
         let prefix = [l.u.expanded_prefix(base).as_str(), module].concat();
-        let unexpanded = [filler.as_str(), own.as_str()].concat();
+        let in_trait = l.u.is_trait(base);
+        let unexpanded = unexpanded_name(&l.u.symbol(s).name, &filler, in_trait);
+        let target = l.u.symbol(s).target.as_deref().map(|t| unexpanded_name(t, &filler, in_trait));
+
         l.u.set_lowered_name(s, &name_kinds::expanded(&prefix, &unexpanded));
+        if let Some(target) = target {
+            l.u.set_lowered_target(s, &name_kinds::expanded(&prefix, &target));
+        }
         l.unexpanded.insert(s, unexpanded);
     }
     make_public(l, s);
 }
 
-/// `own` as the qualified part of an expanded name: a leading `$N$` loses its last `$`, as a
-/// unique name with a prefix ends in its number.
-fn unique_unqualified(own: &str) -> String {
+/// Gives the part after the class of the expanded name of a private member named `own`, of a trait
+/// if `in_trait`, `filler` the `_$` of each term it was lifted out of.
+fn unexpanded_name(own: &str, filler: &str, in_trait: bool) -> String {
+    if filler.is_empty() {
+        return own.to_owned();
+    }
+    let own = match own.strip_prefix(&name_kinds::unique_prefix(nme::TRAIT_CONSTRUCTOR)) {
+        Some(rest) if !in_trait => name_kinds::flat(name_kinds::DEFAULT_GETTER_INIT, rest),
+        _ => unique_after_filler(own),
+    };
+    [filler, own.as_str()].concat()
+}
+
+/// Gives `own` as it follows the `_$` of an expanded name: a leading `$N$`, the unique name of the
+/// empty name, loses its last `$`, as the unique name of `_$` is `_$$N`.
+fn unique_after_filler(own: &str) -> String {
     let digits = own.strip_prefix('$').map_or(0, |r| r.bytes().take_while(u8::is_ascii_digit).count());
     match own.get(1 + digits..) {
         Some(rest) if digits > 0 && rest.starts_with('$') => format!("{}{}", &own[..1 + digits], &rest[1..]),
