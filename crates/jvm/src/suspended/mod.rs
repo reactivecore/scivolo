@@ -87,15 +87,16 @@ pub struct Learned {
 }
 
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
-/// gives with the class path entries it is handed before the `--cp` entries. While a run
-/// suspends files for macro implementations it defines, or for class path macros that name a class
-/// of a file it compiles, and compiles some other file or makes the first outline of a file, the
-/// suspended and refused files are compiled again in a new run, the output of the earlier runs
-/// in a directory of this process beside output `out`, emptied first and written on `threads`
-/// threads, on the class path of the universe and of the macro runner `runner`; that directory is
-/// removed afterwards. A later run numbers the `$N$` names of a file as the run that suspended it. The timings of the runs add up, and so does what Zinc learns of them, as
-/// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
-/// with all bodies, as the earlier runs' classes would hold the other groups' left-out bodies.
+/// gives with the class path entries it is handed before the `--cp` entries. While a run suspends
+/// files for macro implementations it defines, or for class path macros that name a class of a file
+/// it compiles, and compiles some other file or makes the first outline of a file, the suspended and
+/// refused files are compiled again in a new run, the output of the earlier runs in a directory of
+/// this process beside output `out`, emptied first and written on `threads` threads, on the class
+/// path of the universe and of the macro runner `runner`; that directory is removed afterwards. A
+/// later run numbers the `$N$` names of a file as the run that suspended it. The timings of the runs
+/// add up, and so does what Zinc learns of them, as dotty's runs tell one callback. A run of a file
+/// group (ADR 0158) that suspends starts over with all bodies, as the earlier runs' classes would
+/// hold the other groups' left-out bodies.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
