@@ -54,14 +54,6 @@ impl Typer<'_> {
     /// Records the contexts of the inline calls in `t`, which is in `ctx`.
     fn call_ctxs_in(&mut self, t: TNodeId, ctx: Ctx, calls: Calls) {
         match *self.tpd.tree(t) {
-            T::Inlined { call, bindings, expansion } if calls == Calls::Known => {
-                if let Some(call) = call {
-                    self.call_ctx_at(call, ctx, calls);
-                }
-                for c in self.tpd.items(bindings).to_vec().into_iter().chain([expansion]) {
-                    self.call_ctxs_in(c, ctx, calls);
-                }
-            }
             T::PackageDef { pid, stats } => {
                 let Some(pkg) = self.tpd.sym(pid) else { return };
                 let level = self.levels.push(Some(ctx.level), Level::Members(pkg));
@@ -102,10 +94,10 @@ impl Typer<'_> {
                     self.call_ctxs_in(c, cctx, calls);
                 }
             }
-            T::Inlined { call, .. } => {
-                if let Some(call) = call.filter(|_| self.enclosing_inline(ctx.owner).is_none()) {
-                    self.inline_ctxs.insert(call, ctx);
-                }
+            T::Inlined { call, bindings, expansion } => {
+                let parts: Vec<TNodeId> =
+                    self.tpd.items(bindings).iter().copied().chain([expansion]).collect();
+                self.expansion_ctxs(call, &parts, (ctx, calls));
             }
             T::QuotePattern { .. } | T::SplicePattern { .. } => {}
             _ => {
@@ -114,6 +106,22 @@ impl Typer<'_> {
                     self.call_ctxs_in(c, ctx, calls);
                 }
             }
+        }
+    }
+
+    /// Records the context of `call`, expanded into `parts`, or of the known calls in it and `parts`.
+    fn expansion_ctxs(&mut self, call: Option<TNodeId>, parts: &[TNodeId], (ctx, calls): (Ctx, Calls)) {
+        if calls == Calls::All {
+            if let Some(call) = call.filter(|_| self.enclosing_inline(ctx.owner).is_none()) {
+                self.inline_ctxs.insert(call, ctx);
+            }
+            return;
+        }
+        if let Some(call) = call {
+            self.call_ctx_at(call, ctx, calls);
+        }
+        for &c in parts {
+            self.call_ctxs_in(c, ctx, calls);
         }
     }
 
