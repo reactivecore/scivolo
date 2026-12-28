@@ -32,4 +32,11 @@ def ov(s: In[Boolean]): String = "ov Boolean"
 def ov(s: In[?])(using DummyImplicit): String = "ov any"
 def ord[T](s: In[T])(using o: Ordering[T]): String = o.getClass.getName
 def both[T](s: In[T], t: In[T])(using n: N[T]): String = n.n
+class G[A](val v: Any) { type R }
+type Aux[A, B] = G[A] { type R = B }
+def ofG[A, B](a: A, b: B): Aux[A, B] = new G[A](b) { type R = B }
+def funG[A, B](f: A => B): Aux[A, B] = new G[A](f) { type R = B }
+def qg[A](g: G[A]): In[g.R] = null
+def id6[T](s: List[In[T]])(using n: N[T]): String = n.n
+def runG[A, B](g: Aux[A, B], a: A)(using n: N[B]): String = n.n + g.v.asInstanceOf[A => B](a)
 extension [T](s: In[T]) def ext(using n: N[T]): String = n.n

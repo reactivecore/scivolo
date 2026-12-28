@@ -1564,6 +1564,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens searched for a type member of an argument (#1436)",
     ),
     program(
+        "cyclicmembergivens",
+        "cyclicmembergivens",
+        "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
+    ),
+    program(
         "pathresultargs",
         "pathresultargs",
         "calls with a path-dependent result as arguments of generic methods (#1427)",

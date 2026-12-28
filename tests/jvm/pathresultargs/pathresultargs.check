@@ -23,3 +23,7 @@ str n
 Some(3)
 Some(List(3))
 list any List(4)Some(5)
+4
+any true
+1
+1

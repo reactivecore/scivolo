@@ -32,22 +32,23 @@ def ov(s: In[Boolean]): String = "ov Boolean"
 def ov(s: In[?])(using DummyImplicit): String = "ov any"
 def ord[T](s: In[T])(using o: Ordering[T]): String = o.getClass.getName
 def both[T](s: In[T], t: In[T])(using n: N[T]): String = n.n
+class G[A](val v: Any) { type R }
+type Aux[A, B] = G[A] { type R = B }
+def ofG[A, B](a: A, b: B): Aux[A, B] = new G[A](b) { type R = B }
+def funG[A, B](f: A => B): Aux[A, B] = new G[A](f) { type R = B }
+def qg[A](g: G[A]): In[g.R] = null
+def id6[T](s: List[In[T]])(using n: N[T]): String = n.n
+def runG[A, B](g: Aux[A, B], a: A)(using n: N[B]): String = n.n + g.v.asInstanceOf[A => B](a)
 extension [T](s: In[T]) def ext(using n: N[T]): String = n.n
 
 class Dep(val s: S[Int]) { def m: In[s.St] = null }
 def mk(s: S[Int]): Dep { val s: S[Int] } = Dep(s)
 @main def typemembergivens(): Unit = {
-  println("1 " + g(f(of2(true))))
   println("2 " + g(f(of3(true))))
   println("3 " + g(f(ofP(1))))
   println("4 " + g(f(SB())))
-  println("5 " + g(f3(of(true, 1))))
   println("6 " + g(f3(of3(true))))
-  println("7 " + g(fl(of(true, 1))))
-  println("8 " + id5(ql(of(true, 1))))
-  println("9 " + id4(ql(of(true, 1))))
   println("10 " + id4(two(of(true, 1), of(true, 1))))
-  println("11 " + pr(two2(of(true, 1), of2(true))))
   println("12 " + ov(q(of(true, 1))))
   println("13 " + ov(q(of2(true))))
   println("14 " + ov(q(SB())))
@@ -63,11 +64,15 @@ def mk(s: S[Int]): Dep { val s: S[Int] } = Dep(s)
   val p: n.P = new S[Int] { type St = Boolean }
   println("26 " + g(f(p)))
   println("27 " + id4(q(null: n.P)))
-  println("28 " + id4(q(identity(of(true, 1)))))
   val r = q(of(true, 1))
   println("29 " + id4(r) + r.ext)
   def loc[T](t: T) = id4(q(of(t, 1)))
   println("30 " + loc(true))
+  println("40 " + id4(qg(ofG(1, true))))
+  println("42 " + id4(qg(funG((x: Int) => x > 1))))
+  println("44 " + qg(funG((x: Int) => x > 1)).ext)
+  println("45 " + id6(List(qg(ofG(1, true)))))
+  println("46 " + runG(funG((x: Int) => x > 1), 2))
   println("32 " + mk(of(true, 1)).m.ext)
 }
 def args0 = true

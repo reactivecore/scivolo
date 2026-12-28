@@ -29,6 +29,11 @@ trait Mod[S] {
 }
 object M extends Mod[Any] { val streams: Backend[Any] { type BinaryStream = Int } = new Backend[Any] { type BinaryStream = Int; type Pipe[A] = A }; def value = 7 }
 object nested { object inner extends Backend[Any] { type BinaryStream = String; type Pipe[A] = Option[A] } }
+trait Gen[A] { type R; def to(a: A): R }
+type Aux[A, B] = Gen[A] { type R = B }
+def gen[A, B](f: A => B): Aux[A, B] = new Gen[A] { type R = B; def to(a: A) = f(a) }
+def const[A, B](b: B): Gen[A] { type R = B } = new Gen[A] { type R = B; def to(a: A) = b }
+def run[A](g: Gen[A], a: A): g.R = g.to(a)
 @main def pathresultargs(): Unit = {
   println(send(inOut(streams), "kiwi"))
   println(sendT(inOut(streams), "kiwi"))
@@ -56,4 +61,8 @@ object nested { object inner extends Backend[Any] { type BinaryStream = String; 
   println(send(inOut(new Str), List(3)))
   def loc(s: Str) = sendC(inOut(s), List(4)) + send(inOut(s), List(5)).map(_.sum)
   println(loc(str))
+  println(run(gen((x: Int) => x + 1), 2) + 1)
+  println(sendC(Endpoint[Boolean, Int]("i"), identity(run(const(true), 2))))
+  println(Map(run(gen((x: Int) => x + 1), 2) -> run(gen((x: Int) => "v"), 2)).apply(3).length)
+  println(Map(run(const(3), 2) -> run(const("v"), 2)).apply(3).length)
 }
