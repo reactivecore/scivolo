@@ -64,7 +64,7 @@ Scala Native leaves out thread support in programs that start no system threads,
 
 ## Compiler instructions
 
-`projects-dist:linux` runs `just instructions`: the CPU instructions of the release `scivolo-jvm` (one
+`instructions:linux` runs `just instructions`: the CPU instructions of the release `scivolo-jvm` (one
 thread, counted by valgrind) for a one-line program, tasty-core and upickle-core against
 `tests/instructions.tsv`. The job prints the table with its own values; a commit that needs more on
 purpose, or fewer, puts them into the file. So does a change of the CI image (Rust, libc, JDK 17).

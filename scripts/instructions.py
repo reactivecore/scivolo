@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The CPU instructions of the release scivolo-jvm against those recorded in tests/instructions.tsv.
 
-Compiles each of INPUTS once on one thread with target/release/scivolo-jvm under valgrind's cachegrind,
+Compiles each of INPUTS once on one thread with the scivolo-jvm of the distribution under valgrind's cachegrind,
 which counts the instructions of the process outside the kernel. Fails when an input needs more than its
 limit over the recorded value or more than RELEASE_LIMIT over the last release's. Prints the table with
 the values measured, to be committed when a change is intended.
@@ -13,11 +13,13 @@ import shutil
 import sys
 import zipfile
 
-from harness import LIBS, RELEASE, ROOT, load, output
+import dist
+from harness import LIBS, ROOT, load, output
 from versions import SCALA
 
 TABLE = ROOT / "tests/instructions.tsv"
 WORK = ROOT / "tmp/instructions"
+COMPILER = dist.DIST / dist.name() / "bin/scivolo-jvm"
 VALGRIND = ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null"]
 # The increase over the recorded value, in percent, above which the check fails; a decrease by more
 # is reported.
@@ -48,7 +50,7 @@ def count(name):
     files = sorted(str(f.relative_to(root)) for f in root.rglob("*.scala"))
     cp = [a for l in libraries for a in ("--cp", LIBS / l)]
     log = WORK / name / "valgrind.log"
-    output([*VALGRIND, f"--log-file={log}", RELEASE / "scivolo-jvm", "--threads", "1", *cp, "-d", out, *files], cwd=root)
+    output([*VALGRIND, f"--log-file={log}", COMPILER, "--threads", "1", *cp, "-d", out, *files], cwd=root)
     return int(re.search(r"I\s+refs:\s+([\d,]+)", log.read_text())[1].replace(",", ""))
 
 
