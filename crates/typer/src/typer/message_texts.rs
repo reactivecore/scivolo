@@ -27,7 +27,8 @@ impl Typer<'_> {
 
     /// Shows types `types` as dotty's `implicitNotFound` texts do: as `message_text`, also
     /// classes local to a method or value (`Unknown`, `A.this.B`, `a.B`) and type parameters of
-    /// methods; `None` if two of the classes or types shown are distinct and share a name, which dotty marks `Box²`.
+    /// methods; `None` if two of the classes or types shown are distinct and share a name, which
+    /// dotty marks `Box²`.
     pub fn local_message_texts(&mut self, types: &[TypeId]) -> Option<Vec<String>> {
         let texts =
             types.iter().map(|&t| self.message_text_named(t, true, true)).collect::<Option<Vec<_>>>()?;
@@ -126,7 +127,8 @@ impl Typer<'_> {
         false
     }
 
-    /// The class, type or type parameter type reference `part` refers to; `None` for another part or symbol.
+    /// The class, type or type parameter that type reference `part` refers to; `None` for another
+    /// part or symbol.
     fn named_symbol(&mut self, part: TypeId) -> Option<SymbolId> {
         let sym = match *self.u.ty(part) {
             Type::Sym(_, s) => s,
