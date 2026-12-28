@@ -60,7 +60,8 @@ impl Inlining<'_> {
         expanded
     }
 
-    /// Expands `found` as `expanded_candidate` does, the warnings of an expansion that succeeds kept.
+    /// Expands `found` as `expanded_candidate` does, the warnings of an expansion that succeeds kept;
+    /// a construct outside the subset beside a reported error fails it too.
     fn expanded_or_failed(
         &mut self,
         found: TNodeId,
@@ -77,7 +78,7 @@ impl Inlining<'_> {
 
         self.host.errors_since(mark);
         if let Err(refused) = expanded
-            && !rejected
+            && !(rejected || errors > 0 && refused.refusal.kind == RefusalKind::Gap)
         {
             return Err(refused);
         }

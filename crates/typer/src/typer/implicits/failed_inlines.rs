@@ -89,7 +89,8 @@ pub fn candidate_method(tpd: &Tpd, mut tree: TNodeId) -> Option<SymbolId> {
 /// (`Inlines.needsInlining`): a call of an inline method, transparent or not, in a search from an
 /// expansion in the inlining phase or in the code of a `typeChecks` checked there; gives another
 /// tree back. A misfit, recorded for the message of the search, if the expansion reports an error.
-/// The searches in the expansion see the open ones for the divergence check only.
+/// The searches in the expansion are nested in the open ones, whose by-name implicits they may refer
+/// to; those in the code of a `typeChecks` see the open ones for the divergence check only.
 pub fn expanded_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
     let expands = (t.checked_code.is_some() || t.around_search.is_some())
         && ctx.after_typer
@@ -101,13 +102,15 @@ pub fn expanded_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Resul
     t.define_tree(tree, true)?;
     let nested = t.history.open.len() > t.history.around_checked + 1;
     let failed = std::mem::take(&mut t.history.failed_inlines.expanded);
-    let around = t.history.enter_checked_code();
+    let around = t.around_search.is_none().then(|| t.history.enter_checked_code());
     let failure = t.with_inlining(false, |i| {
         let body = i.error_body_size(tree);
         ExpansionFailure::of(i.u, i.tpd, tree, body)
     });
     let expanded = t.with_inlining(false, |i| i.expanded_candidate(tree, ctx.owner));
-    t.history.leave_checked_code(around);
+    if let Some(around) = around {
+        t.history.leave_checked_code(around);
+    }
     t.history.failed_inlines.expanded = failed;
     if let Some(expanded) = expanded.map_err(|e| e.refusal)? {
         return Ok(expanded);

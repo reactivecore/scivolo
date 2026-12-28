@@ -1011,6 +1011,11 @@ pub const PROGRAMS: &[Program] = &[
         "the code of `typeChecks` in an inline method sees the caller's givens, members and imports only",
     ),
     program(
+        "recursiveinlinegivens",
+        "recursiveinlinegivensMain",
+        "inline givens that need themselves by name refer to themselves after their expansion",
+    ),
+    program(
         "failingcandidates",
         "failingcandidatesMain",
         "inline givens whose expansion fails are no candidates, also below `NotGiven`",

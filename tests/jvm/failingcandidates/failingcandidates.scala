@@ -29,6 +29,22 @@ object Asks {
 trait Only[A] { def name: String }
 object Only { given Only[Int] = new Only[Int] { def name = "only" } }
 
+trait Known[T] { def name: String }
+object Known extends KnownLow {
+  inline given known: [T] => Known[T] =
+    inline if constValueOpt[T].isDefined then new Known[T] { def name = "constant" }
+    else new Known[T] { def name = "variable" }
+}
+trait KnownLow { given low: [T] => Known[T] = new Known[T] { def name = "low" } }
+
+trait Value[T] { def name: String }
+object Value {
+  inline given value: [T] => Value[T] = inline constValueOpt[T] match {
+    case Some(v) => new Value[T] { def name = "value " + v }
+    case None    => new Value[T] { def name = "no value" }
+  }
+}
+
 inline def byMacro[R]: String = summonFrom {
   case _: NotGiven[ByMacro[R]] => "not given"
   case _                       => "given"
@@ -43,6 +59,8 @@ inline def twice[R]: String = summonFrom {
 }
 inline def wrap[R]: String = summonInline[Wrap[R]].name
 inline def two[R]: String = summonFrom { case t: Two[R] => t.name; case _ => "none" }
+inline def known[T]: String = summonFrom { case k: Known[T] => k.name; case _ => "none" }
+inline def value[T]: String = summonFrom { case v: Value[T] => v.name; case _ => "none" }
 inline def later: String = summonFrom { case l: Later[String] => l.name; case _ => "none" }
 
 @main def failingcandidatesMain(): Unit = {
@@ -53,5 +71,6 @@ inline def later: String = summonFrom { case l: Later[String] => l.name; case _ 
   println(wrap[Int] + ", " + wrap[String])
   println(two[Int] + ", " + two[String])
   println(later)
+  println(known[Int] + ", " + value[Int] + ", " + value[3])
 }
 inline def summonInlineNot[R]: Boolean = summonInline[NotGiven[ByError[R]]] != null

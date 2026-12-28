@@ -105,6 +105,7 @@ impl ImplicitSearch {
         };
         t.record_inline_call(tree, ctx);
         let tree = expanded_after_typer(t, tree, ctx)?;
+        t.link_copied_refs(tree);
         t.record_implicit_type_quote(tree, ctx);
         let tpe = t.tpd.tpe(tree);
         let result = t.method_info(tpe).unwrap_or(tpe);

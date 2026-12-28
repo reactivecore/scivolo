@@ -60,6 +60,9 @@ impl Dictionary {
         for ((m, tpe), rhs) in vals.into_iter().zip(rhss) {
             replace_refs(t, rhs, &members, |t, span| t.build().this(cls_type, span));
             t.change_owners(rhs, owner, m);
+            if t.around_search.is_some() {
+                t.with_inlining(false, |i| i.reown(rhs, m));
+            }
             let tpt = t.type_tree(tpe, at, false);
             body.push(t.build().val_def(m, tpt, Some(rhs), at));
         }
