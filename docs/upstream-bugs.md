@@ -91,6 +91,7 @@ number it on.
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
 | 204–207 | dotty | not reported | no |
+| 212, 213 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3981,6 +3982,8 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `3` (#1441).
 
+<!-- -->
+
 212. **`Term.underlyingArgument` uses the definitions of an argument twice without copying them**:
      the macro's result defines the same lazy value as the value of the argument beside it.
      - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
@@ -4008,3 +4011,29 @@ the release binaries, run from the repository root:
      - **Evidence**: a crash; `val a` gives the expected output; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `6 6 24`, and `6 24` for `v: => Int` with `val a` (#1464).
+
+213. **`NotGiven[T]` and `NotGiven[NotGiven[T]]` are both given where `T` is itself a `NotGiven`**: the
+     search for a `NotGiven` inside another one is not negated, so its ambiguity counts as a failure.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Nested.scala`.
+
+       ```scala
+       // Nested.scala
+       import scala.util.NotGiven
+       trait P[R]
+       object P { given P[String] = new P[String] {} }
+       def ng[R](using n: NotGiven[R] = null): Boolean = n != null
+       @main def run(): Unit =
+         println((ng[P[String]], ng[NotGiven[P[String]]], ng[NotGiven[NotGiven[P[String]]]]))
+       ```
+
+     - **Expected**: `(false,true,false)`: `NotGiven[C]` is given exactly where the search for `C` fails.
+     - **Observed**: `(false,true,true)`: `NotGiven[NotGiven[P[String]]]` is given, and so is its negation.
+     - **Evidence**: a contradiction with the documentation of `scala.util.NotGiven`. The argument of
+       `NotGiven.amb1[T](using T)` is searched with the type variable `T <: NotGiven[...]` as expected
+       type, whose `wildProto` is a `WildcardType` without a class, so `ImplicitSearch.isNotGiven` is
+       false. The search then takes `default`, `amb1` and `amb2` for ordinary givens: `amb1` and `amb2` of
+       the innermost `NotGiven` are ambiguous, and `healAmbiguous` in `searchImplicit` passes that on
+       instead of trying `default`, so the middle `NotGiven` fails (traced with a `println` in
+       `tryImplicit`). No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `(false,true,false)` (#1508).
