@@ -93,6 +93,8 @@ from the universe, many MRs of work.
   and eight are slower than four.
 - Memory is N universes and N macro VMs.
 - A run left to one process costs up to a group's typing more than one process from the start.
+- The report's used names hold names of inline parameters (`assertion$proxy1`) numbered in another
+  order; no file defines one, so sbt recompiles the same files.
 - A body that one process does not type cannot refuse another's files: a refused file fails the
   run through its own group, and the parent refuses the whole run.
 - A run that defines macros it calls gains nothing. The output of macros expanded before it is

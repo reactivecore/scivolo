@@ -779,3 +779,13 @@ fn infers_the_result_a_jdk_method_gives_alike_beside_another_group() {
     let any = "class AnyArrays[N] extends scala.math.Ordering[Array[N]] {\n  def compare(x: Array[N], y: Array[N]) = ???\n}\n";
     assert_same_output("jdk-result", &[("A.scala", any), ("B.scala", int)]);
 }
+
+#[test]
+fn leaves_the_static_methods_of_a_jdk_class_out_of_the_api_of_a_subclass() {
+    let worker = "package t\nclass W extends Thread:\n  override def run(): Unit = ()\n";
+    let user = "package t\nobject B:\n  def cancel(): Boolean = Thread.interrupted()\n  def pad: Int = 1\n  \
+                def more: Int = 2\n";
+    assert_same_output("statics", &[("A.scala", worker), ("B.scala", user)]);
+    let report = records(&root().join("tmp/jvm-test/processes-statics/report-1.tsv"));
+    assert!(!report.iter().any(|r| r.starts_with("def\tinterrupted")), "{report:?}");
+}
