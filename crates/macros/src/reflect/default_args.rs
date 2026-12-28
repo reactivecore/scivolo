@@ -30,6 +30,7 @@ impl Host {
         };
         let ordered = self.ordered(&clause, terms)?;
         let adapted = self.adapted_args(&clause, &ordered)?;
+        self.check_annotation_args(&clause, &adapted)?;
         let complex = self.has_defaults(qual, m, info);
         let (mut qual, mut defs) = (qual, Vec::new());
         let lifted_fun = adapted.contains(&None);

@@ -4,10 +4,14 @@
 //! The arguments of `Select.overloaded` adapted to the parameters they are given for (dotty's
 //! `typedArg` of `ApplyToTyped`).
 
-use super::Fallible;
+use super::{Fallible, Refusal};
 use crate::host::Host;
 use tasty::{Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
+
+/// The refusal of an argument no later phase checks.
+const MISMATCH: Refusal =
+    Refusal::dotty_error("Select.overloaded with an argument that does not conform to its parameter");
 
 /// The first clause of the method applied.
 pub struct Clause {
@@ -67,6 +71,24 @@ impl Host {
             }
         }));
         Ok(adapted)
+    }
+
+    /// Checks that the adapted arguments `args` conform to the parameters of `clause` in a macro
+    /// annotation, as `'{ () => 1 }` does not to a `Runnable`; the result of another macro is typed
+    /// again.
+    pub fn check_annotation_args(&mut self, clause: &Clause, args: &[Option<TNodeId>]) -> Fallible<()> {
+        if !self.annotating {
+            return Ok(());
+        }
+        for (&arg, &formal) in args.iter().zip(&clause.formals) {
+            let Some(arg) = arg else { continue };
+            let formal = self.u.by_name(formal).unwrap_or(formal);
+            let tpe = self.tpd.tpe(arg);
+            if !self.u.is_subtype(tpe, formal) {
+                return Err(MISMATCH);
+            }
+        }
+        Ok(())
     }
 
     /// Adapts argument `arg`, also a named one, to parameter type `formal`.
