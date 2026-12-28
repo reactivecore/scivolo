@@ -5,6 +5,7 @@
 
 use super::super::super::Typer;
 use super::super::super::overloads::ArgMatch;
+use super::super::candidates::Candidate;
 use super::Goal;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -76,11 +77,12 @@ pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, args: &[Ty
     }
 }
 
-/// Tells whether a member `name` of `q` applies to arguments of types `args` without converting
-/// them, its result conforming to `pt` if it is a method of one clause; `None` if that is unknown.
+/// Tells whether a member `name` of `q`, the tree converted by `c`, applies to arguments of types
+/// `args` without converting them, its result conforming to `pt` if it is a method of one clause,
+/// also without what the scope of `c` does not know; `None` if that is unknown.
 pub fn member_fits(
     t: &mut Typer<'_>,
-    q: TNodeId,
+    (c, q): (Candidate, TNodeId),
     name: &str,
     args: &[TypeId],
     pt: Option<TypeId>,
@@ -105,7 +107,8 @@ pub fn member_fits(
         let Some(pt) = pt else { return Some(true) };
         match t.u.method(info).map(|m| m.result) {
             Some(result) if t.u.method(result).is_none() => {
-                if t.conforms(result, pt) {
+                let conforms = |t: &mut Typer<'_>| t.unconstrained(|t| t.conforms(result, pt));
+                if !t.fits_by_unseen_relations(c, conforms) && t.conforms(result, pt) {
                     return Some(true);
                 }
             }

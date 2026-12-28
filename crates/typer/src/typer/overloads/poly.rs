@@ -97,7 +97,7 @@ fn instantiable(u: &Universe, info: TypeId, n: usize) -> bool {
 }
 
 /// Gives the types of the arguments of poly proto `poly`, typed once.
-fn poly_arg_types(t: &mut Typer, poly: usize) -> Vec<TypeId> {
+pub fn poly_arg_types(t: &mut Typer, poly: usize) -> Vec<TypeId> {
     let typed = match t.poly_protos[poly].typed.clone() {
         Some(typed) => typed,
         None => {

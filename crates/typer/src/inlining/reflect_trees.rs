@@ -94,6 +94,12 @@ impl Reflect<'_> {
         self.tpd.node(tree, self.span, Some(tpe), None)
     }
 
+    /// `Return(expr, from)` from method `from`, of type `Nothing`.
+    pub fn return_(&mut self, expr: TNodeId, from: SymbolId) -> Result<TNodeId, Refusal> {
+        let span = self.span;
+        Ok(self.build()?.return_(expr, from, span))
+    }
+
     /// `CaseDef(pat, guard, body)`.
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> TNodeId {
         self.tpd.node(T::CaseDef { pat, guard, body }, self.span.to_synthetic(), None, None)
@@ -139,22 +145,41 @@ impl Reflect<'_> {
     /// `Block(stats, expr)`, of the type of `expr` widened if it refers to a definition of `stats`;
     /// refused if the widened type still does.
     pub fn block(&mut self, stats: &[TNodeId], expr: TNodeId) -> Result<TNodeId, Refusal> {
-        let span = self.span;
+        let tpe = self.avoiding(expr, stats).ok_or(Refusal::gap(
+            "Block.apply of an expression whose type refers to the block's definitions",
+        ))?;
+        let stats = self.tpd.list(stats);
+        Ok(self.tpd.node(T::Block { stats, expr }, self.span, Some(tpe), None))
+    }
+
+    /// `Inlined(call, bindings, expansion)`, without a `call` code inlined from the outer scope,
+    /// refused like `block` for an expansion whose type refers to the bindings.
+    pub fn inlined(
+        &mut self,
+        call: Option<TNodeId>,
+        bindings: &[TNodeId],
+        expansion: TNodeId,
+    ) -> Result<TNodeId, Refusal> {
+        let tpe = self
+            .avoiding(expansion, bindings)
+            .ok_or(Refusal::gap("Inlined of an expansion whose type refers to the bindings"))?;
+        let bindings = self.tpd.list(bindings);
+        Ok(self.tpd.node(T::Inlined { call, bindings, expansion }, self.span, Some(tpe), None))
+    }
+
+    /// The type of `expr`, widened if it refers to a symbol `stats` define; `None` if the widened
+    /// type does too.
+    fn avoiding(&mut self, expr: TNodeId, stats: &[TNodeId]) -> Option<TypeId> {
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.tpd.sym(s)).collect();
         let local = |u: &tasty::Universe, t: TypeId| {
             u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|s| defined.contains(&s)))
         };
-        let mut tpe = self.tpd.tpe(expr);
-        if local(self.u, tpe) {
-            tpe = self.u.widen(tpe);
-            if local(self.u, tpe) {
-                return Err(Refusal::gap(
-                    "Block.apply of an expression whose type refers to the block's definitions",
-                ));
-            }
+        let tpe = self.tpd.tpe(expr);
+        if !local(self.u, tpe) {
+            return Some(tpe);
         }
-        let stats = self.tpd.list(stats);
-        Ok(self.tpd.node(T::Block { stats, expr }, span, Some(tpe), None))
+        let widened = self.u.widen(tpe);
+        (!local(self.u, widened)).then_some(widened)
     }
 
     /// `Literal(constant)`.

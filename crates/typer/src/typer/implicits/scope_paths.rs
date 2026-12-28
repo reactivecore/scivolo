@@ -40,12 +40,12 @@ impl ImplicitScope {
     pub fn add_members(&mut self, t: &mut Typer<'_>, class: SymbolId, prefix: TypeId) {
         let key = static_form(t.u, prefix);
         for sym in implicit_members(t, class, true) {
-            self.add_implicit(t.u, Candidate { sym, prefix: Some(prefix) });
+            self.add_implicit(t.u, Candidate::of_type(sym, Some(prefix)));
         }
         let Some((p, sym)) = t.u.sym_ref(key) else { return };
         let static_object = t.u.is_module(sym) && t.u.is_static_symbol(sym);
         if !self.containers.iter().any(|d| d.sym == sym && (static_object || d.prefix == p)) {
-            self.containers.push(Candidate { sym, prefix: p });
+            self.containers.push(Candidate::of_type(sym, p));
         }
     }
 
@@ -134,8 +134,9 @@ fn static_form(u: &mut Universe, t: TypeId) -> TypeId {
     }
 }
 
-/// The classes of `tpe`, through the upper bounds of abstract types, type variables and
-/// intersections; `None` if a part of `tpe` has none.
+/// The classes of `tpe`, through the upper bounds of abstract types, type variables, intersections
+/// and singletons, as the self type of `this` in `K & this.type`; `None` if a part of `tpe` has
+/// none.
 fn bound_classes(ty: &mut TypeOps<'_>, tpe: TypeId, steps: u32) -> Option<Vec<SymbolId>> {
     let tpe = ty.zonk(tpe);
     if let Some(c) = ty.u.class_symbol(tpe) {
@@ -173,7 +174,7 @@ fn bound_classes(ty: &mut TypeOps<'_>, tpe: TypeId, steps: u32) -> Option<Vec<Sy
             };
             bound_classes(ty, info, steps)
         }
-        Type::Sym(..) | Type::TermRef(..) | Type::Constant(..) | Type::Str(_) => {
+        Type::Sym(..) | Type::TermRef(..) | Type::This(_) | Type::Constant(..) | Type::Str(_) => {
             let widened = ty.u.widen(tpe);
             if widened == tpe { None } else { bound_classes(ty, widened, steps) }
         }

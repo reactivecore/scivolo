@@ -13,4 +13,10 @@ impl Universe {
     pub fn super_accessors(&self, class: SymbolId) -> &[SymbolId] {
         self.super_accessors.get(&class).map_or(&[], Vec::as_slice)
     }
+
+    /// Tells whether the super accessors of `class` were recorded, also if it has none: a class
+    /// pickled in the run, unlike a copy of one an expansion made.
+    pub fn records_super_accessors(&self, class: SymbolId) -> bool {
+        self.super_accessors.contains_key(&class)
+    }
 }

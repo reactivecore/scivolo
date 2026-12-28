@@ -1,12 +1,24 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
-//! The children of a sealed class of the library, from its `@Child` annotations.
+//! The children of sealed classes: the library's from their `@Child` annotations, those of the
+//! sources as the typer records them.
 
 use super::entries::annotations;
 use super::{SymbolId, Universe};
+use crate::shared_map::{SharedMap, SharedSet};
 use crate::tags::{APPLY, TYPEAPPLY};
 use crate::types::{Decoder, TypeId};
 use crate::{Ast, NodeId, View, view};
+
+/// What the typer recorded of the children of the sealed classes defined in source.
+#[derive(Clone, Default)]
+pub struct SourceChildren {
+    /// The children of each sealed class.
+    of: SharedMap<SymbolId, Vec<SymbolId>>,
+    /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
+    /// `ChildrenQueried`).
+    queried: SharedSet<SymbolId>,
+}
 
 impl Universe {
     /// The types the `@Child` annotations of class `c` in its TASTy name, in the order of the
@@ -37,32 +49,32 @@ impl Universe {
     /// Records the children of sealed class `c` defined in source: classes, objects by their
     /// values, enum cases, `c` itself for an anonymous or local child (dotty's `Child` annotations).
     pub fn set_source_children(&mut self, c: SymbolId, children: Vec<SymbolId>) {
-        self.source_children.insert(c, children);
+        self.source_children.of.insert(c, children);
     }
 
     /// Adds `child`, found after the children of source class `c` were recorded, to them, `c`
     /// itself only once; `Some(true)` if a disjointness proof or a sum mirror used them (dotty's
     /// `ChildrenQueried`), `None` if none were recorded.
     pub fn add_source_child(&mut self, c: SymbolId, child: SymbolId) -> Option<bool> {
-        let children = self.source_children.get_mut(&c)?;
+        let children = self.source_children.of.get_mut(&c)?;
         if !children.contains(&child) {
             children.push(child);
         }
-        Some(child != c && self.children_queried.contains(&c))
+        Some(child != c && self.source_children.queried.contains(&c))
     }
 
     /// Tells whether the children of class `c` are known: recorded if it is defined in source,
     /// else in its TASTy.
     pub fn knows_children(&self, c: SymbolId) -> bool {
-        self.source_children.contains_key(&c) || self.symbol(c).tree.is_some()
+        self.source_children.of.contains_key(&c) || self.symbol(c).tree.is_some()
     }
 
     /// Lists the children of sealed class `c`, from its TASTy or as the typer recorded them, as
     /// symbols: classes, objects' and enum cases' values, `c` itself for an anonymous child; marks
     /// them used. `None` if they are unknown.
     pub fn queried_children(&mut self, c: SymbolId) -> Option<Vec<SymbolId>> {
-        if let Some(children) = self.source_children.get(&c).cloned() {
-            self.children_queried.insert(c);
+        if let Some(children) = self.source_children.of.get(&c).cloned() {
+            self.source_children.queried.insert(c);
             return Some(children);
         }
         let types = self.decoded_children(c)?;

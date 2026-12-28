@@ -20,7 +20,11 @@ mod applied_type_checks;
 mod applied_upper;
 mod apply;
 mod apply_insertion;
+mod param_origins;
+mod repeated_arg_errors;
+mod result_spans;
 mod retyped_arg_errors;
+mod retyped_mismatches;
 pub use tasty::approx;
 mod array_selects;
 mod ascriptions;
@@ -53,6 +57,7 @@ mod closure_arity;
 mod closure_params;
 mod closure_trees;
 mod closures;
+mod completed_bases;
 mod completion_diags;
 mod conflicting_bounds;
 mod const_fold;
@@ -122,6 +127,8 @@ mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;
+mod gadt_ahead;
+mod gadt_bodies;
 mod gadt_cases;
 mod gadt_cast;
 mod gadt_full_bounds;
@@ -165,6 +172,7 @@ mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
+mod local_class_tests;
 mod looping_implicits;
 mod macro_args;
 mod macro_calls;
@@ -218,7 +226,6 @@ mod param_substitution;
 mod param_vars;
 mod parent_conflicts;
 mod parent_param_refs;
-mod parent_prefixes;
 mod parent_refinements;
 mod parent_selves;
 mod parent_trees;
@@ -235,7 +242,9 @@ mod poly_function_values;
 mod poly_functions;
 mod protected_paths;
 mod protos;
+mod proxied_class;
 mod proxy_access;
+mod proxy_applies;
 mod pure_applies;
 mod purity;
 mod purity_warnings;
@@ -338,12 +347,14 @@ mod type_lambdas;
 mod type_member_completion;
 mod type_mismatch;
 mod type_ops;
-mod type_prefix;
+pub(crate) mod type_prefix;
 mod type_reductions;
 mod type_refinements;
+mod type_test_checks;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
+mod typed_callees;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;
@@ -385,7 +396,7 @@ use syntax::ast::{Ast, NodeId, Span};
 use syntax::config::{Config, Features, Lints, SourceVersion};
 use syntax::diag::Diagnostics;
 use syntax::names::{FreshNames, Names};
-use tasty::{Kind, SymbolId, Universe};
+use tasty::{Kind, OpaqueView, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
 pub use features::source_versions;
@@ -414,10 +425,14 @@ pub struct Typer<'a> {
     /// The errors, diagnostics and refusals reported after typing.
     pub late: deferred_errors::LateReports,
     pub pattern: pattern_state::PatternState,
+    /// The parents of the unit's anonymous and local classes, once a match on a sealed type asks.
+    unnamed_children: Option<exhaustivity::unnamed_children::UnnamedChildren>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
+    /// `Config::ignore_scala2_macros`.
+    pub ignore_scala2_macros: bool,
     /// `Config::max_inlines`.
     pub max_inlines: u32,
     pub nullables: nullables::Nullables,
@@ -454,6 +469,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The constructors that `C.apply` of constructor proxies refers to (`marked_proxy_apply`).
+    pub proxy_applies: FxHashMap<TNodeId, proxy_applies::ProxyApply>,
     /// Whether a lookup only asks if an extension method of a name is visible, and so completes
     /// no member to compare it with another.
     pub probing_extensions: bool,
@@ -499,9 +516,8 @@ pub struct Typer<'a> {
     /// Whether a transparent inline expansion in the code of `typeChecks` has a `summonFrom`
     /// without a `case _`.
     pub checked_summons: bool,
-    /// The outermost inline call around the `typeChecks` code being typed, if it is in an
-    /// expansion.
-    pub checked_call: Option<Span>,
+    /// The call of `typeChecks` whose code is being typed or expanded, empty for none.
+    pub checked_call: crate::inlining::CheckedCall,
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
@@ -611,8 +627,10 @@ impl<'a> Typer<'a> {
             diags: Diagnostics::default(),
             late: Default::default(),
             pattern: Default::default(),
+            unnamed_children: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
+            ignore_scala2_macros: cfg.ignore_scala2_macros,
             max_inlines: cfg.max_inlines,
             nullables: Default::default(),
             experimental: cfg.experimental,
@@ -630,6 +648,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            proxy_applies: FxHashMap::default(),
             probing_extensions: false,
             late_views: Default::default(),
             selection_protos: Vec::new(),
@@ -649,7 +668,7 @@ impl<'a> Typer<'a> {
             undone_unsupported: None,
             checked_code: None,
             checked_summons: false,
-            checked_call: None,
+            checked_call: Default::default(),
             retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),
@@ -696,7 +715,7 @@ impl<'a> Typer<'a> {
         self.depth += 1;
         let capture = self.unadapted_capture(id);
         self.type_uniques(id);
-        let outer = self.u.set_comparison_owner(Some(ctx.owner));
+        let outer = self.u.set_opaque_view(OpaqueView::of_source(ctx.owner));
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
         let site = Site { nesting: self.levels.nesting(ctx.level), span: self.ast.span(id) };
@@ -746,7 +765,7 @@ impl<'a> Typer<'a> {
         if let Err(what) = self.reinterpolate((tree, adapted), pt, vars) {
             self.unsupported(id, what);
         }
-        self.u.set_comparison_owner(outer);
+        self.u.set_opaque_view(outer);
         self.u.set_null_mode(outer_nulls);
         self.constraint.set_site(outer_site);
         self.depth -= 1;

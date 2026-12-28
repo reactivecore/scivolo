@@ -8,7 +8,37 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::OPAQUE;
 use crate::types::{Type, TypeId};
 
+/// What comparisons see opaque types from.
+#[derive(Clone, Copy)]
+pub struct OpaqueView {
+    /// The symbol whose definition the comparisons are made in.
+    pub owner: Option<SymbolId>,
+    /// Whether the right-hand sides are seen through the `this` of their owner also from outside it.
+    pub through_this: bool,
+}
+
+impl OpaqueView {
+    /// Makes the view of source code in the definition of `owner`: right-hand sides are seen only in
+    /// their scope, as a declared type may keep the `this` of its owner outside it.
+    pub fn of_source(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: false }
+    }
+
+    /// Makes the view of an expansion in the definition of `owner`.
+    pub fn of_expansion(owner: SymbolId) -> OpaqueView {
+        OpaqueView { owner: Some(owner), through_this: true }
+    }
+}
+
 impl Universe {
+    /// Makes comparisons see opaque types as `view` says; the previous view.
+    pub fn set_opaque_view(&mut self, view: OpaqueView) -> OpaqueView {
+        OpaqueView {
+            owner: self.set_comparison_owner(view.owner),
+            through_this: std::mem::replace(&mut self.modes.opaques_seen_through_this, view.through_this),
+        }
+    }
+
     /// Makes `owner` the symbol whose definition comparisons are made in; the previous one.
     pub fn set_comparison_owner(&mut self, owner: Option<SymbolId>) -> Option<SymbolId> {
         std::mem::replace(&mut self.dependencies.comparison_owner, owner)
@@ -127,23 +157,44 @@ impl Universe {
         }
     }
 
-    /// The right-hand side of opaque type `s`, defined outside TASTy, if a reference through
-    /// `prefix` sees it: through the `this` of its owner, through any prefix once elided.
+    /// The right-hand side of opaque type `s` if a reference through `prefix` sees it: through the
+    /// `this` of its owner or a path to it (`self.T` for `val self: this.type` or
+    /// `K & this.type`), through any prefix once elided; that of one read from TASTy only in an
+    /// expansion (`OpaqueView`).
     pub fn visible_opaque_alias(&mut self, s: SymbolId, prefix: Option<TypeId>) -> Option<TypeId> {
         if !self.symbol(s).flags.has(OPAQUE) {
             return None;
         }
-        let alias = *self.outside.opaque_aliases.get(&s)?;
-        if self.modes.opaques_elided {
-            return Some(alias);
+        let written = self.opaque_alias(s);
+        if self.modes.opaques_elided || written.is_none() && !self.modes.opaques_seen_through_this {
+            return written;
         }
-        let c = self.this_of(prefix?)?;
-        let owner = self.symbol(s).owner;
-        if self.class_symbol(c) != owner {
+        let owner = self.symbol(s).owner?;
+        if !self.is_this_behind(prefix?, owner) {
             return None;
         }
-        let inside = self.read_comparison_owner().is_none_or(|o| self.encloses(owner, o));
-        inside.then_some(alias)
+        let inside = self.modes.opaques_seen_through_this
+            || self.read_comparison_owner().is_none_or(|o| self.encloses(Some(owner), o));
+        inside.then(|| written.or_else(|| self.opaque_rhs(s))).flatten()
+    }
+
+    /// Determines the alias that type reference `t` stands for in a quote (dotty's
+    /// `HealType.NonSpliceAlias`): that of `referenced_alias`, and for an opaque type read from
+    /// TASTy, referred to through the `this` of its owner, its right-hand side, as `O` in
+    /// `object M { opaque type O = Int; def tag(using Quotes) = Type.of[O] }`. `None` through
+    /// another prefix: outside its scope, `M.O` stays opaque.
+    pub fn quoted_alias(&mut self, t: TypeId) -> Option<TypeId> {
+        if let Some(alias) = self.referenced_alias(t) {
+            return Some(alias);
+        }
+        let (prefix, s) = match *self.ty(t) {
+            Type::Sym(Some(p), s) => (p, s),
+            Type::TypeRef(p, _) => (p, self.resolve_ref(t)?),
+            _ => return None,
+        };
+        let class = self.this_of(prefix)?;
+        let own = self.is_hidden_opaque(s) && self.class_symbol(class) == self.symbol(s).owner;
+        own.then(|| self.opaque_rhs(s)).flatten()
     }
 
     /// Whether the owner of `s` declares opaque types, or is an object whose owner does so,

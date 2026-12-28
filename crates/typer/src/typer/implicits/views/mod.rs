@@ -7,6 +7,8 @@ mod call_arg_views;
 mod call_views;
 mod closed_targets;
 mod conversions;
+mod deepened;
+mod eligible;
 mod extension_containers;
 mod extension_or_view;
 mod extension_views;
@@ -24,6 +26,8 @@ mod retyped_args;
 pub(super) mod root_classes;
 mod root_members;
 mod shaped_args;
+mod suggested;
+mod unseen;
 mod view_kinds;
 mod view_scope;
 mod widened;
@@ -40,7 +44,6 @@ use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use view_kinds::{ViewKind, offers_extension, view_kind};
 use widened::{beats_widened, best_widened};
 
 /// The refusal of a view search that finds an implicit value with an extension method where it
@@ -95,7 +98,8 @@ impl<'a> ViewSearch<'a> {
     }
 
     /// Finds the conversion or extension container of the first group of candidates that gives
-    /// one; within a group the only one, else the most specific, a conversion of the constant
+    /// one, of those eligible by their types (dotty tries no other: a conversion of `"a" | "b"` takes no
+    /// `"a"`); within a group the only one, else the most specific, a conversion of the constant
     /// tree's own type above one of its widened type.
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let (goal, ctx) = (self.goal, self.ctx);
@@ -105,10 +109,7 @@ impl<'a> ViewSearch<'a> {
         {
             return Ok(None);
         }
-        let contextual = t.contextual_implicits(ctx, &mut |t, c| {
-            view_kind(t, c) != ViewKind::None
-                || goal.member().is_some_and(|name| offers_extension(t, c, name).unwrap_or(false))
-        })?;
+        let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
         let levels = contextual.len();
         let mut contextual = contextual.into_iter();
         let constant = t.constant_of_type(from).is_some();
@@ -133,11 +134,12 @@ impl<'a> ViewSearch<'a> {
                 })?;
                 widened.retain(|c| !found.contains(c));
             }
-            let ambiguous =
-                |t: &mut Typer, f: &[Candidate]| f.len() > 1 && most_specific(t, f, ctx).is_none();
+            found.retain(|&c| self.is_eligible(t, c));
+            widened.retain(|&c| self.is_eligible(t, c));
+
             found = match goal {
-                Goal::Call(name, proto) if ambiguous(t, &found) => self.applying(t, found, name, proto),
                 Goal::Applied(name, proto) if !found.is_empty() => self.applying_to(t, found, name, proto),
+                _ if self.is_ambiguous(t, &found) => self.deepened(t, found),
                 _ => found,
             };
             if goal.member().is_some() {

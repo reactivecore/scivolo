@@ -9,6 +9,7 @@ mod cases;
 mod implicit_binds;
 mod patterns;
 mod projection;
+mod projections;
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{List, TNodeId, Tree as T};
@@ -51,10 +52,7 @@ impl Inlining<'_> {
     ) -> Result<TNodeId, Unsupported> {
         let sel = sel.map(|s| self.sel_typed(s));
         let cases = self.tpd.items(cases).to_vec();
-        let (rhs_of, unusable, implicit) = (FxHashMap::default(), FxHashSet::default(), sel.is_none());
-        let type_bindings = Vec::new();
-        let mut r =
-            Reducer { i: self, args, owner, rhs_of, unusable, implicit, type_bindings, undecided: false };
+        let mut r = Reducer::new(self, args, owner, sel.is_none());
         match sel {
             Some(sel) => {
                 let sel_type = r.i.tpd.tpe(sel);

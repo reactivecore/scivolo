@@ -99,6 +99,7 @@ impl Config {
                     _ => unknown(arg),
                 },
                 "-Xcheck-macros" => cfg.check_macros = true,
+                "-Xignore-scala2-macros" => cfg.ignore_scala2_macros = true,
                 "-Xmax-inlines" => match value().parse() {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),
@@ -151,6 +152,7 @@ mod tests {
         assert!(Config::checked(&good).is_ok());
         let renamed = Config::checked(&["-Ykind-projector:underscores"]).unwrap();
         assert_eq!(renamed.kind_projector, super::KindProjector::Underscores);
+        assert!(Config::checked(&["-Xignore-scala2-macros"]).unwrap().ignore_scala2_macros);
         assert!(Config::checked(&["-Yexplicit-nulls"]).unwrap().explicit_nulls);
         assert!(!Config::checked(&["-Xmixin-force-forwarders:false"]).unwrap().force_forwarders);
         assert!(Config::checked(&["-Wnonunit-statement", "-source", "3.9"]).is_ok());

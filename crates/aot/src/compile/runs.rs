@@ -62,11 +62,11 @@ pub fn compile(
     cfg.semanticdb = options.semanticdb.is_some();
     let mut first = Some(opened);
     let mut open = |earlier: &[PathBuf]| {
-        if let Some(opened) = first.take() {
-            return opened;
-        }
-        let mut u = Universe::open(&[earlier, jars].concat())
-            .unwrap_or_else(|e| panic!("opening the class path: {e:?}"));
+        let mut u = first.take().unwrap_or_else(|| {
+            Universe::open(&[earlier, jars].concat())
+                .unwrap_or_else(|e| panic!("opening the class path: {e:?}"))
+        });
+        u.set_java_release(options.java_output_version);
         if !earlier.is_empty() {
             u.set_earlier_run_entry(0);
         }

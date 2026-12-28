@@ -8,7 +8,6 @@
 use crate::{Backend, Lower, Result};
 use syntax::ast::constant::Constant;
 use tasty::defn::PrimitiveClass;
-use tasty::tags::FINAL;
 use tasty::{Erased, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -98,7 +97,7 @@ fn must_use_any_comparator(
         return false;
     }
     let same_type = lc == rc && singleton(l, left) == singleton(l, right);
-    let same_finals = same_type && lc.is_some_and(|c| l.u.symbol(c).flags.has(FINAL));
+    let same_finals = same_type && lc.is_some_and(|c| l.u.is_class_final_as_in_jdk(c));
     !same_finals || (js && lc.is_some_and(|c| BOXED_FLOATS.contains(&l.u.binary_name(c).as_str())))
 }
 

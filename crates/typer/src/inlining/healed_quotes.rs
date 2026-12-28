@@ -7,7 +7,7 @@
 use super::Inlining;
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
-use crate::unpickle::{Quotes, called, class_evidence, evidence_type, level_zero_types};
+use crate::unpickle::{Quotes, called, class_evidence, evidence_type, import_evidence, level_zero_types};
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message};
 use tasty::tags::{GIVEN, IMPLICIT};
@@ -17,18 +17,27 @@ use tasty::{Type, TypeId, Universe};
 /// last.
 type Evidence = Vec<(TypeId, TypeId)>;
 
+/// The parts of a quote or quote pattern its tags are found from.
+struct QuoteParts {
+    /// The tree the tags are recorded on.
+    key: TNodeId,
+    body: TNodeId,
+    /// The definitions of a pattern's type variables.
+    bindings: Vec<TNodeId>,
+}
+
 impl Inlining<'_> {
     /// Heals the quotes at level 0 of `expansion`, the expansion of an outermost inline call after
     /// the typer, as dotty's `Staging` does after the inlining (`HealType.tryHeal`): each abstract
     /// type of level 0 a quote's body refers to (`level_zero_types`) gets as its tag the innermost
     /// implicit or given `Type` of it the expansion has in scope of the quote (parameters of a
-    /// method, values of a block, members of a class, the given of a quote pattern), else the
-    /// reference to a term an
-    /// implicit search of its `Type` at the call finds; reports dotty's `QuotedTypeMissing`
-    /// (E202) where that search finds none or another tree. The bindings of the call's parameters
-    /// (an explicitly passed `Type`) are not in scope. Leaves the tags as they are in a
-    /// transparent expansion of the typer and without the call's context, and leaves a type
-    /// without a tag where the search is refused, which the lowering then refuses.
+    /// method, values and imports of a block, members of a class, the given of a quote pattern),
+    /// else the reference to a term an implicit search of its `Type` at the call finds; reports
+    /// dotty's `QuotedTypeMissing` (E202) where that search finds none or another tree. The
+    /// bindings of the call's parameters (an explicitly passed `Type`) are not in scope. Leaves
+    /// the tags as they are in a transparent expansion of the typer and without the call's
+    /// context, and leaves a type without a tag where the search is refused, which the lowering
+    /// then refuses.
     pub fn heal_quotes(&mut self, expansion: TNodeId) {
         if self.transparent_only || self.ctx.is_none() {
             return;
@@ -44,6 +53,7 @@ impl Inlining<'_> {
             T::DefDef { .. } | T::Block { .. } => {
                 for c in self.tpd.children(t) {
                     self.given_evidence(c, evidence, quotes);
+                    evidence.extend(import_evidence(self.u, self.tpd, self.names, quotes.type_class, c));
                 }
             }
             T::TypeDef { .. } => {
@@ -78,10 +88,12 @@ impl Inlining<'_> {
         }
     }
 
-    /// Heals `t` as `heal_quotes` does if it is a quote `'{ e }(quotes)` or `Type.of[T](quotes)`.
+    /// Heals `t` as `heal_quotes` does if it is a quote `'{ e }(quotes)` or `Type.of[T](quotes)`,
+    /// or a quote pattern.
     fn heal_quote(&mut self, t: TNodeId, evidence: &Evidence, quotes: &Quotes) {
-        let Some((key, body)) = self.quote_parts(t, quotes) else { return };
-        let used = level_zero_types(self.u, self.tpd, quotes.splice, vec![body]);
+        let Some(QuoteParts { key, body, bindings }) = self.quote_parts(t, quotes) else { return };
+        let roots = [&[body][..], &bindings].concat();
+        let used = level_zero_types(self.u, self.tpd, quotes.splice, roots);
         let mut tags = self.tpd.quote_tags(key).to_vec();
         tags.retain(|&(t, _)| !used.iter().any(|u| u.tpe == t));
         for tagged in used {
@@ -124,9 +136,13 @@ impl Inlining<'_> {
         self.u.intern_applied(tycon, &[tpe])
     }
 
-    /// The tree the tags of quote `t` are recorded on and its body: the application itself for
-    /// `'{ e }(quotes)`, `Type.of[T]` for `Type.of[T](quotes)`.
-    fn quote_parts(&self, t: TNodeId, quotes: &Quotes) -> Option<(TNodeId, TNodeId)> {
+    /// Determines the tree the tags of quote or quote pattern `t` are recorded on, its body and
+    /// the bindings of its type variables: the tree is `t` itself for `'{ e }(quotes)` and a
+    /// pattern, `Type.of[T]` for `Type.of[T](quotes)`.
+    fn quote_parts(&self, t: TNodeId, quotes: &Quotes) -> Option<QuoteParts> {
+        if let T::QuotePattern { bindings, body, .. } = *self.tpd.tree(t) {
+            return Some(QuoteParts { key: t, body, bindings: self.tpd.items(bindings).to_vec() });
+        }
         let T::Apply { fun, .. } = *self.tpd.tree(t) else { return None };
         let (key, call) = match *self.tpd.tree(fun) {
             T::Select { qualifier, .. } => (t, qualifier),
@@ -141,7 +157,7 @@ impl Inlining<'_> {
             _ if m == quotes.type_of && key == fun => *self.tpd.items(targs).first()?,
             _ => return None,
         };
-        Some((key, body))
+        Some(QuoteParts { key, body, bindings: Vec::new() })
     }
 
     /// The spans of the type trees in `body` whose type refers to tag key `tagged`, in tree order.

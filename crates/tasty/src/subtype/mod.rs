@@ -240,6 +240,7 @@ const MAX_STEPS: u32 = 1_000_000;
 impl<'a> Cmp<'a> {
     fn new(u: &'a mut Universe, vars: &'a mut dyn TypeVars) -> Self {
         let inferring = u.gadt().inferring;
+        u.profile.counters.subtype_checks += 1;
         Cmp {
             u,
             vars,

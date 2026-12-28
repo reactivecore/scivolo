@@ -99,7 +99,7 @@ impl Universe {
     /// Whether `m` is a method, a value or a class parameter (`Date.milliseconds`) of a class's
     /// TASTy, neither an object, a trait's constructor nor `String.+`, which dotty adds to the
     /// JDK's `String`.
-    fn is_api_term(&mut self, m: SymbolId) -> bool {
+    pub fn is_api_term(&mut self, m: SymbolId) -> bool {
         let owner = self.symbol(m).owner.filter(|_| self.is_constructor(m));
         let trait_init = owner.is_some_and(|o| self.is_trait_as_in_jdk(o));
         let s = self.symbol(m);
@@ -110,13 +110,14 @@ impl Universe {
 
     /// Determines the declarations of class `c` as looking each up by name gives them: those of
     /// its JDK class file in place of the library's the JDK lacks (`Annotation.annotationType`,
-    /// javalib's of another type); all of the JDK's entered if `c` takes the class file's parents
-    /// (`Enum.describeConstable` of the JDK's `Constable`).
+    /// javalib's of another type), without those newer than the Java release given; all of the JDK's
+    /// entered if `c` takes the class file's parents (`Enum.describeConstable` of the JDK's
+    /// `Constable`).
     pub fn jdk_viewed_decls(&mut self, c: SymbolId) -> Vec<SymbolId> {
         if self.is_jdk_parented(c) {
             self.enter_jdk_members(c);
         }
-        if self.jdk_class_of(c).is_some() {
+        if self.jdk_class_of(c).is_some() || self.loaders.java_release.is_some() {
             let decls = self.symbol(c).decls.iter();
             let names: Vec<String> = decls.map(|&d| self.symbol(d).name.clone()).collect();
             for name in &names {
@@ -178,7 +179,7 @@ fn jdk_type(u: &mut Universe, m: SymbolId, member: &MemberInfo, info: &ClassInfo
 
 /// The member of JDK class `info` that member `m` of its library class stands for: public or
 /// protected, neither synthetic nor a bridge, of the name, staticness and erasure of `m`.
-fn declaration<'a>(u: &mut Universe, m: SymbolId, info: &'a ClassInfo) -> Option<&'a MemberInfo> {
+pub fn declaration<'a>(u: &mut Universe, m: SymbolId, info: &'a ClassInfo) -> Option<&'a MemberInfo> {
     let s = u.symbol(m);
     let name = s.name.clone();
     let method = s.kind == Kind::Def;

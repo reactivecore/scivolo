@@ -1,6 +1,7 @@
 //! The Scala 2 classes of the jars' pickles (ADR 0128): entered on lookup, refused whole or by
 //! member, and refused with a refused one they refer to.
 
+use super::super::super::encoded_names::decode;
 use super::super::super::scala2::{self, Footprint};
 use super::super::super::{Kind, SymbolId, Universe};
 use super::java_class;
@@ -85,7 +86,7 @@ impl Universe {
         for internal in &pickles {
             let (pkg, simple) = internal.rsplit_once('/').unwrap_or(("", internal));
             let pkg = self.package(&pkg.replace('/', ".")).unwrap_or(self.root());
-            scala2_class(self, pkg, simple, internal);
+            scala2_class(self, pkg, &decode(simple), internal);
         }
         let Some(classes) = self.loaders.java_classes.as_ref() else { return Vec::new() };
         let mut lines =

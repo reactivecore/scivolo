@@ -97,10 +97,22 @@ impl World {
     }
 
     /// Supplies the provider of missing names with the NIR files of its deferred file `file`, or
-    /// why it has none, and forgets the names looked up and not found, which it may now define.
-    pub fn supply_missing(&mut self, file: &str, lowered: Result<Vec<(String, Vec<u8>)>, String>) {
-        self.classpath.supply_missing(file, lowered);
+    /// why it has none, and the names `unresolved` it refers to that nothing defines; forgets the
+    /// names looked up and not found, which it may now define.
+    pub fn supply_missing(
+        &mut self,
+        file: &str,
+        lowered: Result<Vec<(String, Vec<u8>)>, String>,
+        unresolved: Vec<String>,
+    ) {
+        self.classpath.supply_missing(file, lowered, unresolved);
         self.forget_missed();
+    }
+
+    /// Lists the files of the provider of missing names that refer to names nothing defines, each
+    /// with those names (`MissingClasses::unresolved`).
+    pub fn unresolved_missing(&self) -> &[(String, Vec<String>)] {
+        self.classpath.unresolved_missing()
     }
 
     /// Whether a directory or jar before the library has a NIR file in one of `packages`.

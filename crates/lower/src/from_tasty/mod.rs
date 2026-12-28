@@ -33,12 +33,15 @@ pub enum Compiled {
 pub struct FromTasty<'a> {
     /// Opens a universe over the library and the jars the files are read from.
     open: &'a mut dyn FnMut() -> Universe,
+    /// The top-level names the file `compile_calling` read last refers to that its universe lacks
+    /// (`Universe::unresolved_names`).
+    pub unresolved: Vec<String>,
 }
 
 impl<'a> FromTasty<'a> {
     /// Creates the lowering of files read from the universes `open` gives.
     pub fn new(open: &'a mut dyn FnMut() -> Universe) -> Self {
-        FromTasty { open }
+        FromTasty { open, unresolved: Vec::new() }
     }
 
     /// Compiles the TASTy file of top-level name `top` (`a.B` for `a/B.tasty`) into the NIR files
@@ -64,6 +67,7 @@ impl<'a> FromTasty<'a> {
         let mut u = (self.open)();
         let run = catch_unwind(AssertUnwindSafe(|| lowered(&mut u, top, calls)));
         let lowered = run.unwrap_or_else(|panic| Err(crate::output::panicked(&*panic)));
+        self.unresolved = u.unresolved_names();
         lowered.map_err(|what| Refusal::new(format!("{what} ({top})")))
     }
 

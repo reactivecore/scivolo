@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //! What the context expects of a tree: a type, or an application to arguments not typed yet.
 
+use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
@@ -48,5 +49,18 @@ pub struct PolyProto {
     pub args: Vec<NodeId>,
     pub ctx: Ctx,
     pub pt: Pt,
+    /// The member selected of the type application and what is expected of it, as `get` of
+    /// `f[Int].get`.
+    pub member: Option<(syntax::names::Name, Pt)>,
     pub typed: Option<Vec<TNodeId>>,
+}
+
+impl Typer<'_> {
+    /// Enters the prototype of the function of type application `id`, to type arguments `args` and
+    /// expected to be `pt`, with the member being selected of `id`: its index.
+    pub fn poly_proto(&mut self, id: NodeId, args: Vec<NodeId>, pt: Pt, ctx: Ctx) -> usize {
+        let member = self.selected_members.get(&id).copied();
+        self.poly_protos.push(PolyProto { args, ctx, pt, member, typed: None });
+        self.poly_protos.len() - 1
+    }
 }

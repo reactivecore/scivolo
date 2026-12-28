@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Identifiers (dotty's `typedIdent`) and the references they make.
 
-use super::imported_proxies::{CONSTRUCTOR_PROXY, applied_name};
+use super::imported_proxies::{CONSTRUCTOR_PROXY, EXPORTED_PROXY, applied_name};
 use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
 use super::refined_self_names::REFINED_SELF;
 use super::{Pt, Typer};
@@ -77,6 +77,12 @@ impl Typer<'_> {
             Ok(None) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) && !name.is_type => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
+            Ok(None) | Err(CONSTRUCTOR_PROXY | EXPORTED_PROXY)
+                if !name.is_type
+                    && let Some(proxied) = self.proxy_as_apply(id, name, ctx) =>
+            {
+                return proxied;
+            }
             Ok(None) => {
                 if let Some(t) = self.unresolved_term(id, name, ctx) {
                     return t;
@@ -86,6 +92,7 @@ impl Typer<'_> {
             Err(CONSTRUCTOR_PROXY) if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) => {
                 return self.proxy_ident(id, name, pt, ctx);
             }
+            Err(CONSTRUCTOR_PROXY) if let Some(error) = self.proxy_not_value(id, &text, ctx) => return error,
             Err(REFINED_SELF) => return self.refined_self_ident(id, name, pt, ctx),
             Err(what) => return self.unsupported(id, what),
         };

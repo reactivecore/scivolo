@@ -1,0 +1,22 @@
+isscala.Option[scala.Int]1;notscala.Int;isscala.Option[scala.Int]1;notscala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Int]];notscala.Function1[scala.Int, scala.Int];notscala.Int | java.lang.String
+notscala.Option[scala.Int];isscala.Int1;notscala.Option[scala.Int];notscala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Int]];notscala.Function1[scala.Int, scala.Int];isscala.Int | java.lang.String1
+notscala.Option[scala.Predef.String];notscala.Predef.String;notscala.Option[scala.Int];isscala.collection.immutable.Map[scala.Predef.String, scala.collection.immutable.List[scala.Predef.String]]1;notscala.Function1[scala.Predef.String, scala.Int];notscala.Predef.String | java.lang.String
+notscala.Option[scala.Predef.String];isscala.Predef.String1;notscala.Option[scala.Int];notscala.collection.immutable.Map[scala.Predef.String, scala.collection.immutable.List[scala.Predef.String]];notscala.Function1[scala.Predef.String, scala.Int];isscala.Predef.String | java.lang.String1
+notscala.Option[scala.Predef.String];notscala.Predef.String;notscala.Option[scala.Int];notscala.collection.immutable.Map[scala.Predef.String, scala.collection.immutable.List[scala.Predef.String]];isscala.Function1[scala.Predef.String, scala.Int]1;notscala.Predef.String | java.lang.String
+none scala.Option[scala.Int];sub scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]notscala.Option[scala.Int];isscala.collection.immutable.List[scala.Int]1notscala.Int;none;none
+sub scala.Option[scala.Int];fun scala.Option[scala.Int];none;none;isscala.collection.immutable.List[scala.Option[scala.Int]]1notscala.Option[scala.Int];notscala.collection.immutable.List[scala.Int]notscala.Int;none;none
+none scala.Option[scala.Int];none scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]isscala.Option[scala.Int]1;notscala.collection.immutable.List[scala.Int]notscala.Int;1list;none
+none scala.Option[scala.Int];none scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]isscala.Option[scala.Int]1;notscala.collection.immutable.List[scala.Int]notscala.Int;1list;none
+none scala.Option[scala.Int];none scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]notscala.Option[scala.Int];notscala.collection.immutable.List[scala.Int]notscala.Int;none;none
+none scala.Option[scala.Int];fun java.lang.String;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]notscala.Option[scala.Int];notscala.collection.immutable.List[scala.Int]notscala.Int;none;none
+none scala.Option[scala.Int];sub scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]notscala.Option[scala.Int];isscala.collection.immutable.List[scala.Int]1notscala.Int;none;none
+none scala.Option[scala.Int];none scala.Int;none;none;notscala.collection.immutable.List[scala.Option[scala.Int]]notscala.Option[scala.Int];notscala.collection.immutable.List[scala.Int]notscala.Int;none;none
+same;no;no;no
+no;same;same;no
+map java.lang.String;no;no;no
+no;no;no;list
+hk;nohk;isscala.collection.immutable.List[scala.Int]1none scala.collection.immutable.List[scala.Int];notscala.Option[scala.Int]
+hk;nohk;isscala.collection.immutable.List[scala.Int]1none scala.collection.immutable.List[scala.Int];notscala.Option[scala.Option[scala.Int]]
+nohk;hk;notscala.collection.immutable.List[scala.Int]none scala.collection.immutable.List[scala.Int];notscala.Option[scala.Int]
+nohk;nohk;notscala.collection.immutable.List[scala.Int]none scala.collection.immutable.List[scala.Int];isscala.Option[scala.Int]1
+nohk;nohk;notscala.collection.immutable.List[scala.Int]sub scala.collection.immutable.List[scala.Int];notscala.Option[scala.Int]

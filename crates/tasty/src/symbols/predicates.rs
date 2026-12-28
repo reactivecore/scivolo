@@ -153,4 +153,11 @@ impl Universe {
             }
         }
     }
+
+    /// Tells whether class `class` is the same seen from every path to its owner: a package or a
+    /// static object without opaque types (the opposite of dotty's `membersNeedAsSeenFrom`).
+    pub fn is_same_from_every_path(&self, class: SymbolId) -> bool {
+        let owner = self.symbol(class).owner;
+        owner.is_some_and(|o| self.is_static_owner(o)) && !self.sees_opaques(class)
+    }
 }

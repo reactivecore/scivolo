@@ -103,7 +103,8 @@ trait ReflectTypeShapes extends reflectModule { self: reflect.type =>
         symbol >= 0 && ReflectOps.one("kind", symbol) == TypeShapes.TypeMemberKind &&
           (ReflectOps.flags(symbol).bits & TypeShapes.OpaqueFlag) != 0
       }
-      def translucentSuperType: TypeRepr = throw new Unsupported("TypeRef.translucentSuperType")
+      def translucentSuperType: TypeRepr =
+        QuoteHost.tpe(ReflectOps.one("translucentSuperType", ReflectOps.id(self))).asInstanceOf[TypeRepr]
     }
   }
 

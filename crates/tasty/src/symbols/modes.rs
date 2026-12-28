@@ -4,7 +4,11 @@ use std::hash::{Hash, Hasher};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SourceLanguage {
     Java,
+    /// Scala 2 as dotty erases it, a method's type parameter in an intersection by its bound.
     Scala2,
+    /// Scala 2 as its class files hold it, such a type parameter as an abstract type: the methods
+    /// of a Scala 2 pickle.
+    Scala2Pickle,
     Scala3,
 }
 
@@ -30,6 +34,9 @@ pub struct Modes {
     /// Whether the right-hand sides of opaque types defined outside TASTy are seen through every
     /// prefix (after dotty's `ElimOpaque`).
     pub opaques_elided: bool,
+    /// Whether the right-hand sides of opaque types are seen through the `this` of their owner also
+    /// from outside it.
+    pub opaques_seen_through_this: bool,
     /// How the cases of match types are matched, by the source version of the code at hand.
     pub match_type_rules: crate::MatchTypeRules,
     /// Whether an intersection of two applications of one constructor merges their arguments, by
@@ -58,6 +65,7 @@ impl Default for Modes {
             null_mode: Default::default(),
             checks_bounds_or_self_type: false,
             opaques_elided: false,
+            opaques_seen_through_this: false,
             match_type_rules: crate::MatchTypeRules::Spec,
             distributes_and: true,
             keeps_captures: false,
@@ -80,6 +88,7 @@ impl Hash for Modes {
             null_mode: crate::NullMode { explicit, safe },
             checks_bounds_or_self_type,
             opaques_elided,
+            opaques_seen_through_this,
             match_type_rules,
             distributes_and,
             keeps_captures,
@@ -102,10 +111,12 @@ impl Hash for Modes {
             safe,
             checks_bounds_or_self_type,
             opaques_elided,
+            opaques_seen_through_this,
             distributes_and,
             keeps_captures,
             following_eta_alias,
             erasure == SourceLanguage::Scala2,
+            erasure == SourceLanguage::Scala2Pickle,
             erasure == SourceLanguage::Java,
             pseudo_unions,
         ];

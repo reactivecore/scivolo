@@ -9,7 +9,7 @@ use names::nme;
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 
 /// The flag bit of `Method`.
-pub const METHOD: u32 = 2;
+pub const METHOD: u8 = 2;
 
 /// The symbols an expansion makes: the owner of its splice, the empty package and the root
 /// package's value; the packages and stubs `Symbol.required*` makes; the deferred local values
@@ -32,6 +32,15 @@ pub struct Made {
     /// The TASTy file of each quote unpickled, by the quote's root and the root of its copy with
     /// its holes filled, and by the copy of a quote filling a hole.
     pub quote_files: std::collections::HashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The TASTy files of the class path that define symbols whose position was asked for.
+    pub symbol_files: std::collections::HashSet<tasty::FileId>,
+    /// The TASTy file of the quotes that hold each tree in them, outside the fillings of their
+    /// holes; none for a tree in quotes of several files.
+    pub held_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, Option<tasty::FileId>>,
+    /// The TASTy file of the trees of the macro's arguments that a library's inline method gave.
+    pub inlined_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The trees of the macro's arguments written in the code of `typeChecks`.
+    pub checked_trees: rustc_hash::FxHashSet<typer::tpd::TNodeId>,
     /// The expressions of the quotes unpickled without holes and definitions, by their pickle.
     pub quote_cache: std::collections::HashMap<String, u32>,
     /// The copies of the trees filling quotes' holes.
@@ -79,15 +88,22 @@ impl Host {
         self.reflect().companion_module(s)
     }
 
-    /// `Symbol.declaredMethod`: none of a package, whose methods are those of its package
-    /// objects; refused as `completed` refuses.
+    /// `Symbol.declaredMethod`, of a type or value those of the class it stands for; none of a
+    /// package, whose methods are those of its package objects; refused as `completed` refuses.
     pub fn declared_method(&mut self, s: Option<SymbolId>, name: String) -> Fallible<Vec<SymbolId>> {
         let Some(s) = s else { return Ok(Vec::new()) };
         self.completed(s)?;
         if self.u.symbol(s).kind == Kind::Package {
             return Ok(Vec::new());
         }
-        Ok(self.reflect().declared_methods(s, &name))
+        let class = match self.u.is_class(s) || self.u.is_module(s) {
+            true => Some(s),
+            false => {
+                let info = self.declaring_info(s, "methods");
+                self.reflect().declaring_class(info)
+            }
+        };
+        Ok(class.map(|c| self.reflect().declared_methods(c, &name)).unwrap_or_default())
     }
 
     pub fn root(&self) -> SymbolId {

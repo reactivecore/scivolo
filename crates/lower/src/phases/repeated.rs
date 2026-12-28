@@ -4,7 +4,7 @@
 //! Java varargs parameter becomes an array, one passed to a Scala repeated parameter an array
 //! wrapped by `ScalaRunTime.wrapXArray`.
 
-use super::array_wraps::{array_of, repeated_array, seq_value, wrap_array, wrap_seq};
+use super::array_wraps::{array_of, repeated_array, seq_value, sequence_elem, wrap_array, wrap_seq};
 use super::walk::try_walk_class;
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -38,9 +38,26 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     })
 }
 
-/// Argument `a`, the `i`th of call `app`, rewritten if it is `seq: <repeated>[T]`.
+/// The argument `seq: <repeated>[T]` that `a` casts to another `<repeated>[U]`, with the type tree
+/// of that, else `a` with its own.
+fn cast_arg(l: &Lower, a: TNodeId) -> Option<(TNodeId, TNodeId)> {
+    match *l.tpd.tree(a) {
+        Tree::Typed { expr, tpt } => Some((expr, tpt)),
+        Tree::TypeApply { fun, args } if l.tpd.sym(fun) == Some(l.defs.type_cast) => {
+            let Tree::Select { qualifier, .. } = *l.tpd.tree(fun) else { return None };
+            let (Tree::Typed { expr, .. }, &[target]) = (l.tpd.tree(qualifier), l.tpd.items(args)) else {
+                return None;
+            };
+            Some((*expr, target))
+        }
+        _ => None,
+    }
+}
+
+/// Argument `a`, the `i`th of call `app`, rewritten if it is `seq: <repeated>[T]`, cast by the
+/// typer or not.
 fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNodeId> {
-    let Tree::Typed { expr: seq, tpt } = *l.tpd.tree(a) else { return Ok(a) };
+    let Some((seq, tpt)) = cast_arg(l, a) else { return Ok(a) };
     let ascribed = l.tpd.tpe(tpt);
     if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) {
         return Ok(a);
@@ -51,8 +68,8 @@ fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNo
     };
     let Tree::SeqLiteral { elemtpt, .. } = *l.tpd.tree(seq) else {
         let tpe = l.u.widen(l.tpd.tpe(seq));
-        let Some((_, elems)) = l.u.applied(ascribed) else { return Ok(seq) };
-        let elem = elems[0];
+        let own = if matches!(l.tpd.tree(a), Tree::Typed { .. }) { tpe } else { ascribed };
+        let elem = sequence_elem(l, own, ascribed);
         if java_varargs(l, method, clause, i).is_some() {
             return to_array(l, seq, elem, span);
         }

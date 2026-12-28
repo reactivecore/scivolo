@@ -13,9 +13,9 @@ use typer::tpd::{Mark, TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
-    /// a member of a Java source has those the typer kept, a definition of a quote those read
-    /// with it; `Any` and `Object` have none. Refused
-    /// as `completed` refuses.
+    /// a member of a Java source has those the typer kept, a definition of the unit not typed yet
+    /// too, last first as dotty lists them, a definition of a quote those read with it; `Any` and
+    /// `Object` have none. Refused as `completed` refuses.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         self.completed(s)?;
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
@@ -35,6 +35,10 @@ impl Host {
                 trees
             }
             (None, None) if self.is_constructor_proxy(s) => Vec::new(),
+            (None, None) if self.u.definition_point(s).is_some() => {
+                let written = self.typer.annotations.get(&s).cloned().unwrap_or_default();
+                written.into_iter().rev().collect()
+            }
             (None, None) => {
                 let d = self.u.defn();
                 let universal = |c: Option<SymbolId>| c.is_some_and(|c| [d.any, d.object].contains(&c));
@@ -153,16 +157,9 @@ impl Host {
 
     /// Finds the definition of `s` among the typer's trees (dotty's `Symbol.tree`), if it has one;
     /// one `definition_from_symbol` made is none.
-    pub fn definition(&self, s: SymbolId) -> Option<TNodeId> {
-        let defines = |d: TNodeId| {
-            self.tpd.sym(d) == Some(s)
-                && matches!(
-                    self.tpd.tree(d),
-                    T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Bind { .. }
-                )
-                && !self.tpd.has_mark(d, Mark::MadeFromSymbol)
-        };
-        (0..self.tpd.len()).rev().map(TNodeId::new).find(|&d| defines(d))
+    pub fn definition(&mut self, s: SymbolId) -> Option<TNodeId> {
+        let definitions = self.tpd.definitions(s);
+        definitions.into_iter().rev().find(|&d| !self.tpd.has_mark(d, Mark::MadeFromSymbol))
     }
 }
 

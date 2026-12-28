@@ -10,7 +10,7 @@ use crate::typer::errors::message;
 use syntax::ast::NodeId;
 use syntax::ast::flags as f;
 use syntax::diag::ErrorMessageId::{self, *};
-use tasty::tags::{CASE, ENUM, FINAL, LAZY, OBJECT, SEALED, TRAIT};
+use tasty::tags::{CASE, ENUM, LAZY, OBJECT, SEALED, TRAIT};
 use tasty::{Kind, SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -78,13 +78,13 @@ impl Typer<'_> {
         prefix.is_some_and(|pre| self.u.sym_of(pre).is_some_and(|s| self.u.symbol(s).kind == Kind::Class))
     }
 
-    /// Determines dotty's error for class `cls` extending `c`, a final class or object, or a sealed
-    /// class of another file.
+    /// Determines dotty's error for class `cls` extending `c`, a class final as dotty sees it
+    /// (`is_class_final_as_in_jdk`) or an object, or a sealed class of another file.
     fn closed_class_error(&mut self, cls: SymbolId, c: SymbolId) -> Option<(ErrorMessageId, String)> {
         let flags = self.u.symbol(c).flags;
         let enum_value = flags.has(ENUM) && self.is_derived_value_class(c);
         let shown = self.syms.described(self.u, c);
-        if flags.has(FINAL) && !enum_value || flags.has(OBJECT) {
+        if self.u.is_class_final_as_in_jdk(c) && !enum_value || flags.has(OBJECT) {
             let cls = self.syms.described(self.u, cls);
             return Some((ExtendFinalClass, format!("{cls} cannot extend final {shown}")));
         }

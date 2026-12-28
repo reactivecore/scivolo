@@ -106,3 +106,39 @@ fn macros_see_the_types_spliced_into_quotes() {
 fn inline_methods_that_match_quote_patterns_expand_in_macros() {
     prints_the_check("inlinequotepatterns");
 }
+
+/// `String.valueOf(x)` for an `x: T` or `Int` was an error in the VM.
+#[test]
+fn macros_pass_any_value_to_object_parameters_of_jdk_methods() {
+    prints_the_check("javaobjectargs");
+}
+
+/// `Inlined.apply` was refused (#1409).
+#[test]
+fn macros_build_inlined_calls_again() {
+    prints_the_check("rebuiltinlined");
+}
+
+/// `([V] => (v: V) => v).apply[Int](2)` in a quote was an E007 (#1410).
+#[test]
+fn quotes_apply_polymorphic_function_literals() {
+    prints_the_check("polyliteralquotes");
+}
+
+/// A list mapped through a method with a `Quotes` parameter was of a union type (#1412).
+#[test]
+fn results_that_refer_to_using_parameters_take_the_arguments_type() {
+    prints_the_check("dependentusing");
+}
+
+/// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
+#[test]
+fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {
+    prints_the_check("receivermembers");
+}
+
+/// Inside the object of an opaque type its class is that of its right-hand side (#1404).
+#[test]
+fn macros_see_the_class_of_an_opaque_type_in_its_object() {
+    prints_the_check("opaqueclasssymbol");
+}

@@ -96,14 +96,15 @@ pub fn in_jdk_package(u: &Universe, s: SymbolId) -> bool {
     u.full_name_starts_with(s, "java.") || u.full_name_starts_with(s, "javax.")
 }
 
-/// Determines whether member `m` of a `java.`/`javax.` class is javalib's alone: missing from
-/// the JDK's class file, or, without a JDK, named by no Java identifier, as `Integer`'s `+`.
+/// Determines whether protected member `m` of a `java.`/`javax.` class is javalib's alone: missing
+/// from the JDK's class file, or, without a JDK, named by no Java identifier, as `Integer`'s `+`,
+/// or declared by a class final in the JDK, as `Integer`'s `toDouble`.
 pub fn javalib_only(u: &mut Universe, m: SymbolId) -> bool {
     let s = u.symbol(m);
-    if !s.owner.is_some_and(|o| in_jdk_package(u, o)) {
-        return false;
-    }
-    !s.name.chars().all(is_java_identifier_part) || u.jdk_lacks(m)
+    let Some(owner) = s.owner.filter(|&o| in_jdk_package(u, o)) else { return false };
+    !s.name.chars().all(is_java_identifier_part)
+        || u.jdk_lacks(m)
+        || !u.has_jdk() && u.is_class_final_as_in_jdk(owner)
 }
 
 /// Whether `s` is `c` or defined in it.

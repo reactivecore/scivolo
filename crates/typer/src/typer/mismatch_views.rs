@@ -13,7 +13,7 @@ impl Typer<'_> {
     /// Tells whether no case of a match is being typed, where GADT bounds the typer may lack
     /// could make more types conform.
     pub fn outside_cases(&self) -> bool {
-        self.gadt.cases == 0 && !self.gadt.narrowing(self.u)
+        self.gadt.cases == 0 && !self.gadt.adds_conformance(self.u)
     }
 
     /// Determines the classes found type `t` is made of: its class, those of the operands of an
@@ -78,7 +78,7 @@ impl Typer<'_> {
         };
         scope.extend(to_scope);
         if self.checked_code.is_some() {
-            let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
+            let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| false) else { return true };
             scope.extend(visible.into_iter().flatten());
             return classes.into_iter().any(|q| scope.iter().any(|c| self.may_view(c.sym, q, goal)));
         }

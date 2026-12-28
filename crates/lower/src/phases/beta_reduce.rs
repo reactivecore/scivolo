@@ -77,8 +77,8 @@ fn is_function_type(l: &mut Lower, t: TNodeId) -> bool {
     l.u.class_symbol(tpe).and_then(|c| super::function_classes::function_class_arity(l, c)).is_some()
 }
 
-/// The reduction of the call of function `fun` to `args`, past ascriptions and blocks of pure
-/// bindings, those blocks kept around it.
+/// The reduction of the call of function `fun` to `args`, past ascriptions, casts and
+/// blocks of pure bindings, those blocks kept around it.
 fn recur(
     l: &mut Lower,
     fun: TNodeId,
@@ -88,6 +88,10 @@ fn recur(
 ) -> Result<Option<TNodeId>> {
     match *l.tpd.tree(fun) {
         Tree::Typed { expr, .. } => recur(l, expr, args, owner, bindings),
+        Tree::TypeApply { fun: cast, .. } if l.tpd.sym(cast) == Some(l.defs.type_cast) => {
+            let Tree::Select { qualifier, .. } = *l.tpd.tree(cast) else { return Ok(None) };
+            recur(l, qualifier, args, owner, bindings)
+        }
         Tree::Block { stats: list, expr } => {
             let stats = l.tpd.items(list).to_vec();
             if let (&[def], Tree::Closure { meth, .. }) = (&stats[..], l.tpd.tree(expr))

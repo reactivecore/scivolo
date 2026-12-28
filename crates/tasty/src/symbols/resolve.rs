@@ -19,6 +19,7 @@ impl Universe {
         }
         let s = match *self.types.get(t) {
             Type::TypeRef(p, n) => self.resolve(p, n, true)?,
+            Type::TermRef(p, n) if self.is_root_path(p, n) => self.root(),
             Type::TermRef(p, n) => self.resolve(p, n, false)?,
             _ => return None,
         };
@@ -35,6 +36,9 @@ impl Universe {
         self.resolving += 1;
         let found = self.resolve_in(prefix, name, ty);
         self.resolving -= 1;
+        if found.is_none() {
+            self.note_unresolved(prefix, name);
+        }
         found
     }
 
@@ -73,6 +77,7 @@ impl Universe {
             | Type::Super(_, c)
             | Type::Refined(c, ..)
             | Type::Skolem(_, c)
+            | Type::Annotated(c, _)
             | Type::Rec(_, c) => self.prefix_owner(c, wanted),
             Type::Sym(Some(p), s) => {
                 self.param_arg_owner(p, s, wanted).or_else(|| self.symbol_owner(s, wanted))

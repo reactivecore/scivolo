@@ -27,7 +27,9 @@ impl Typer<'_> {
         let mut pre: Vec<SymbolId> = self.u.gadt().symbols().collect();
         let mut narrowings = Vec::new();
         let mut typed = Vec::new();
+        let component = self.pattern.component.take();
         for &t in &ids {
+            self.pattern.component = component;
             typed.push(self.typed(t, pt, ctx));
             narrowings.push(self.gadt.undo_since(self.u, mark));
         }

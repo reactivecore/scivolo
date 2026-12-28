@@ -47,25 +47,40 @@ impl Typer<'_> {
     /// Constrains the result of the clause after the leading `using` clauses of `f`, applied in a
     /// context expecting `pt`, before their arguments are searched, unless the arguments are given
     /// (`using`): `new C()` of `class C[T](using T)` (dotty's `constrainResult` in
-    /// `adaptNoArgsImplicitMethod`).
+    /// `adaptNoArgsImplicitMethod`). A result that refers to the parameters, as `q.reflect.Term` of
+    /// `def f(using q: Quotes)(t: q.reflect.Term): q.reflect.Term`, does not constrain the type
+    /// variables of `pt`: the application does, with the arguments for the parameters.
     pub fn constrain_result_past_using(&mut self, f: crate::tpd::TNodeId, using: bool, pt: Pt) {
         if using || !self.takes_using(f) {
             return;
         }
         let tpe = self.tpd.tpe(f);
+        let meth = self.tpd.sym(self.tpd.meth_part(f));
         let mut info = self.method_info(tpe).unwrap_or(tpe);
+        let mut binders = Vec::new();
         while let Some(m) = self.u.method(info).filter(|m| m.contextual) {
+            binders.push(m.binder);
             info = m.result;
         }
-        let Some(result) = self.u.method(info).map(|m| m.result) else { return };
-        let meth = self.tpd.sym(self.tpd.meth_part(f));
+        let Some((binder, result)) = self.u.method(info).map(|m| (m.binder, m.result)) else { return };
+        binders.push(binder);
+
+        if let Pt::Type(p) = pt
+            && !self.is_fully_defined(p)
+        {
+            let value = self.wildcard_result(result, meth);
+            if binders.into_iter().any(|b| self.mentions_params(value, b, meth)) {
+                return;
+            }
+        }
         let _ = self.constrain_applied_result(meth, result, pt);
     }
 
     /// Constrains the result type `result` of an application of `meth` to conform to `pt`
-    /// (dotty's `constrainResult`), only necessary constraints kept: normalized against a fully
-    /// defined `pt`, not at all against `Unit`, else a value result after the implicit clauses,
-    /// approximated by wildcards where it refers to their parameters.
+    /// (dotty's `constrainResult`), only necessary constraints kept: normalized, a method as the
+    /// function it is eta-expanded to, not at all against `Unit`; under a `pt` with type
+    /// variables after the implicit clauses, approximated by wildcards where it refers to their
+    /// parameters.
     pub fn constrain_applied_result(
         &mut self,
         meth: Option<SymbolId>,
@@ -92,9 +107,7 @@ impl Typer<'_> {
                     }
                     false => stripped,
                 };
-                Some(value)
-                    .filter(|&r| !matches!(self.u.ty(r), Type::Method { .. } | Type::Poly { .. }))
-                    .map(|r| if follow { self.context_result(r) } else { r })
+                self.proto_normalized((value, meth), p, follow, 8)
             }
         };
         if let Some(value) = value {
@@ -105,7 +118,9 @@ impl Typer<'_> {
 
     /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose
     /// result, approximated by wildcards where it refers to the implicit parameters (as
-    /// `constrain_applied_result` constrains by it), selects a type member only a refinement has.
+    /// `constrain_applied_result` constrains by it), selects a type member only a refinement has;
+    /// not for one selected on the type variable of a value parameter (`result_type_approx`), as
+    /// `that.State` of `def *>(that: Schedule)(implicit t: T): WithState[that.State]`.
     pub fn refinement_result(
         &mut self,
         result: TypeId,
@@ -118,9 +133,10 @@ impl Typer<'_> {
         }
 
         let approx = self.wildcard_result(result, meth);
-        let found = self
-            .u
-            .any_part_mut(approx, &mut |u, part| u.type_ref(part).is_some() && u.resolve_ref(part).is_none());
+        let found = self.u.any_part_mut(approx, &mut |u, part| {
+            let prefix = u.type_ref(part).map(|(p, _)| p);
+            prefix.is_some_and(|p| u.var(p).is_none()) && u.resolve_ref(part).is_none()
+        });
         match found {
             true => {
                 Err(Refusal::gap("implicit method result selecting a refinement member under type variables"))
@@ -157,7 +173,7 @@ impl Typer<'_> {
             Type::Poly { binder, params, result } => {
                 let names: Vec<NameId> = self.u.params_of(params).iter().map(|&(n, _)| n).collect();
                 let vars: Vec<TypeId> = names.iter().map(|_| self.constraint.fresh(self.u)).collect();
-                let result = self.instantiate_poly(result, binder, &names, &vars, None);
+                let result = self.instantiate_poly(result, binder, &names, &vars, meth);
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { implicit: true, .. } => {
@@ -165,11 +181,12 @@ impl Typer<'_> {
                 self.proto_normalized((result, meth), pt, true, depth)
             }
             Type::Method { binder, params, result, .. } => {
-                if self.u.any_part(result, &mut |u, p| u.param_ref(p).is_some_and(|(b, _)| b == binder)) {
+                let (names, mut args): (Vec<NameId>, Vec<TypeId>) =
+                    self.u.params_of(params).iter().copied().unzip();
+                if self.mentions_clause_params(result, (binder, &names), meth) {
                     return None;
                 }
                 let rt = self.proto_normalized((result, meth), pt, true, depth)?;
-                let mut args: Vec<TypeId> = self.u.params_of(params).iter().map(|&(_, p)| p).collect();
                 let empty = args.is_empty();
                 args.push(rt);
                 let class = self.function_class(args.len() - 1)?;

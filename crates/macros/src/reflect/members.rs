@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //! The members, parameters, companions and children of symbols in `quotes.reflect`.
 
-use super::{Answer, Fallible, Refusal, unsupported};
+use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use names::nme;
 use tasty::tags::{CASE, CASEaccessor, ENUM, SEALED};
@@ -11,8 +11,14 @@ use tasty::{Kind, SymbolId, Type};
 use typer::tpd::Tree as T;
 
 impl Host {
+    /// `Symbol.primaryConstructor`: the first constructor of class `s`, a JDK class's by the order of
+    /// its class file.
     pub fn primary_constructor(&mut self, s: SymbolId) -> Option<SymbolId> {
-        self.u.is_class(s).then(|| self.u.decl(s, nme::CONSTRUCTOR).ok()?.first().copied()).flatten()
+        if !self.u.is_class(s) {
+            return None;
+        }
+        let java = self.u.first_java_constructor(s);
+        java.or_else(|| self.u.decl(s, nme::CONSTRUCTOR).ok()?.first().copied())
     }
 
     pub fn case_fields(&mut self, s: SymbolId) -> Vec<SymbolId> {
@@ -45,15 +51,10 @@ impl Host {
         self.methods_of(s, (!name.is_empty()).then_some(&name))
     }
 
-    pub fn symbol_pos(&mut self, s: SymbolId) -> Answer {
-        let span = self.def_name_span(s).ok_or("Symbol.pos of a symbol defined outside the unit")?;
-        self.located(span)
-    }
-
     /// `Symbol.paramSymss`: the number of clauses, their sizes and the parameters, a method's
     /// clauses of type and value parameters, none for other symbols; a secondary constructor
-    /// shares the type parameters of the primary one; a class-file method's are new on each call.
-    /// Refused as `completed` refuses.
+    /// shares the type parameters of the primary one; a class-file method's are new on each call,
+    /// those of a method the macro made the ones its `DefDef` gets. Refused as `completed` refuses.
     pub fn param_symss(&mut self, s: SymbolId) -> Fallible<Vec<i32>> {
         self.completed(s)?;
         if self.u.symbol(s).kind != Kind::Def {
@@ -72,11 +73,15 @@ impl Host {
         if params.is_empty() && self.u.is_java_defined(s) {
             params = self.u.classfile_params(s);
         }
+        if let Some(made) = self.made_params.get(&s).filter(|_| params.is_empty()) {
+            params = made.iter().flatten().filter_map(|&p| self.tpd.sym(p)).collect();
+        }
         let constructor = self.u.symbol(s).name == nme::CONSTRUCTOR;
         let primary =
             self.u.symbol(s).owner.filter(|_| constructor).and_then(|c| self.primary_constructor(c));
         let primary = primary.filter(|&p| p != s);
         if let Some(primary) = primary.filter(|_| sizes.iter().sum::<usize>() > params.len()) {
+            self.known(primary)?;
             let mut shared = self.u.symbol(primary).decls.clone();
             shared.retain(|&p| self.u.symbol(p).kind == Kind::TypeParam);
             params.splice(0..0, shared);
@@ -133,6 +138,9 @@ impl Host {
             return Ok(Vec::new());
         }
         if enum_class {
+            if let Some(companion) = self.companion_module(Some(s)) {
+                self.known(companion)?;
+            }
             return Ok(typer::sealed::enum_cases(&mut self.u, s));
         }
         if let Some(types) = self.u.decoded_children(s) {
@@ -156,16 +164,5 @@ impl Host {
             .filter(|&(_, c)| self.u.is_class(c))
             .collect();
         Ok(typer::sealed::named_children(&mut self.u, s, &classes))
-    }
-
-    /// The span of the name in the definition of `s` in the unit's trees (dotty's `nameSpan`).
-    fn def_name_span(&self, s: SymbolId) -> Option<syntax::ast::Span> {
-        let def = (0..self.tpd.len()).map(typer::tpd::TNodeId::new).find(|&t| {
-            self.tpd.sym(t) == Some(s)
-                && matches!(self.tpd.tree(t), T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. })
-        })?;
-        let span = self.tpd.span(def);
-        let name = self.u.symbol(s).name.trim_end_matches('$').len() as u32;
-        span.exists().then(|| syntax::ast::Span::new(span.point(), span.point() + name, span.point()))
     }
 }

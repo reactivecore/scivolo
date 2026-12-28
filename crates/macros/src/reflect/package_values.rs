@@ -96,13 +96,14 @@ impl Host {
 
     /// `Symbol.flags`: a package value's those of its class with `Lazy` and `StableRealizable`
     /// (dotty's `ModuleValCreationFlags`), but for `defn.RootPackage`'s, which are those of the
-    /// class (`PackageCreationFlags`).
-    pub fn seen_flags(&mut self, s: Seen) -> u64 {
+    /// class (`PackageCreationFlags`); refused until the typer has completed `s`.
+    pub fn seen_flags(&mut self, s: Seen) -> Fallible<u64> {
+        self.known(s.sym)?;
         let flags = self.flags(s.sym);
-        match s.package_value && !self.is_root_package(s.sym) {
+        Ok(match s.package_value && !self.is_root_package(s.sym) {
             true => flags | 1 << LAZY | 1 << STABLE,
             false => flags,
-        }
+        })
     }
 
     /// Determines whether `Symbol.flags` of `s` are all of dotty's: a package's are.

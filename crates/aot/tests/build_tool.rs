@@ -367,3 +367,23 @@ fn the_scalac_options_of_a_build_apply() {
     assert_eq!(severities("fatal.tsv"), ["warning", "error"]);
     assert!(!dir.join("fatal").exists());
 }
+
+/// Under `-release:17` a class of several files extends `ArrayList` with a `getFirst` of its own,
+/// and API of a later release is refused, also what `ExecutorService` inherits only since 19.
+#[test]
+fn java_output_version_sets_the_jdk_api() {
+    let own = "class L extends java.util.ArrayList[String]:\n  def getFirst(): String = \"mine\"\n";
+    let uses = "def use(l: L): String = l.getFirst()\n";
+    let first = "def f(l: java.util.List[Int]) = l.getFirst()\n";
+    let close = "def g(e: java.util.concurrent.ExecutorService) = e.close()\n";
+    let files = [("L.scala", own), ("Use.scala", uses), ("First.scala", first), ("Close.scala", close)];
+    let dir = sources("release", &files);
+    let args = ["--scalac-option=-release:17", "-d", "out"];
+    assert_success(&run(&aot(), &dir, &[&args[..], &["L.scala", "Use.scala"]].concat()));
+    for (file, member) in [("First.scala", "getFirst"), ("Close.scala", "close")] {
+        let refused = run(&aot(), &dir, &[&args[..], &[file]].concat());
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(stderr.contains(&format!("value {member} is not a member of")), "{file}: {stderr}");
+        assert_success(&run(&aot(), &dir, &["-d", "out", file]));
+    }
+}

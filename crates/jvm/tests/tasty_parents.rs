@@ -61,6 +61,16 @@ fn classes_read_from_tasty_extend_aliases_of_applied_classes() {
 }
 
 #[test]
+fn inherited_type_members_of_lambda_parameters_read_from_tasty_are_avoided() {
+    runs_against_tasty("inheritedtypemembers", "inheritedtypemembers");
+}
+
+#[test]
+fn type_parameters_of_partially_applied_extensions_read_from_tasty_are_instantiated() {
+    runs_against_tasty("polyresults", "polyresults");
+}
+
+#[test]
 fn macros_naming_jdk_classes_javalib_lacks_run() {
     runs_against_tasty("jdkmacros", "Main");
 }
@@ -127,6 +137,13 @@ fn pattern_definitions_read_from_tasty_keep_the_names_of_their_pairs() {
 #[test]
 fn aliases_read_from_tasty_applied_to_wildcards_bound_the_members_they_refine() {
     runs_against_tasty("tastywildcards", "tastywildcards");
+}
+
+/// #1408: `forever *> recurs(1)`, whose result type names the type member `State` of both, as an
+/// argument of a generic method.
+#[test]
+fn results_naming_type_members_of_arguments_read_from_tasty_infer_type_variables() {
+    runs_against_tasty("schedulestates", "schedulestates");
 }
 
 #[test]
@@ -286,4 +303,11 @@ fn alias_refinements_of_tasty_parameters_keep_siblings_and_wildcards() {
 #[test]
 fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
     runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
+}
+
+/// A class of a block in an inline method or a quote read from TASTy has no companion for an
+/// implicit search in the expansion, as with dotty; the classes of the arguments keep theirs (#1360).
+#[test]
+fn classes_of_library_blocks_have_no_companions_in_their_expansions() {
+    runs_against_tasty("libraryblocks", "libraryblocks");
 }

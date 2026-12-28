@@ -4,6 +4,7 @@
 //! `isSubspace` of `Typ` spaces).
 
 use super::super::Typer;
+use super::literals::{CoveredType, Literals};
 use super::projection::Projected;
 use super::{Prev, Verdict};
 use tasty::{Type, TypeId};
@@ -28,7 +29,7 @@ impl Typer<'_> {
             Projected::Wildcard => {
                 let verdict = self.wildcard_verdict(target, nullable, prev);
                 if !partial {
-                    prev.types.push(target);
+                    prev.types.push(CoveredType::new(self, target));
                     prev.null = true;
                 }
                 return verdict;
@@ -48,7 +49,7 @@ impl Typer<'_> {
             Verdict::Reachable
         };
         match covered {
-            Some(Projected::Typed(k)) if !partial => prev.types.push(k),
+            Some(Projected::Typed(k)) if !partial => prev.types.push(CoveredType::new(self, k)),
             Some(Projected::Prod(p)) if !partial => prev.prods.push(p),
             _ => {}
         }
@@ -62,7 +63,7 @@ impl Typer<'_> {
         if !self.is_covered_by(target, &prev.types) {
             return Verdict::Reachable;
         }
-        let typed_null = self.explicit_nulls && prev.types.iter().any(|&p| self.has_null_explicitly(p));
+        let typed_null = self.explicit_nulls && prev.types.iter().any(|p| self.has_null_explicitly(p.tpe));
         if prev.null || typed_null || !nullable {
             Verdict::Unreachable
         } else if !prev.had_null_only {
@@ -110,8 +111,9 @@ impl Typer<'_> {
     }
 
     /// Whether type `k` is covered by one of `prevs`, a union by covering each operand.
-    pub fn is_covered_by(&mut self, k: TypeId, prevs: &[TypeId]) -> bool {
-        if prevs.iter().any(|&p| self.u.is_subtype(k, p)) {
+    pub fn is_covered_by(&mut self, k: TypeId, prevs: &[CoveredType]) -> bool {
+        let literals = Literals::of_type(self, k);
+        if prevs.iter().any(|p| p.literals.may_overlap(&literals) && self.u.is_subtype(k, p.tpe)) {
             return true;
         }
         let dealiased = self.dealiased(k);

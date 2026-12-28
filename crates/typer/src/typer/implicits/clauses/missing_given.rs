@@ -6,6 +6,7 @@
 
 use super::super::super::implicit_suppliers::Suppliers;
 use super::super::super::{Refusal, Typer, errors};
+use super::super::explanation::located;
 use super::super::misfits::OTHER_ELEMENTS;
 use super::super::unsettled::is_underspecified;
 use super::ImplicitClause;
@@ -189,12 +190,7 @@ pub fn candidate_shown(t: &mut Typer<'_>, sym: SymbolId) -> Option<String> {
     if t.u.is_annotated(sym, IMPLICIT_AMBIGUOUS) {
         return None;
     }
-    let s = t.u.symbol(sym);
-    let (name, owner) = (s.name.clone(), s.owner?);
-    let shown = match t.u.is_module(sym) {
-        true => format!("object {name}"),
-        false => t.syms.described(t.u, sym),
-    };
-    let location = t.location(owner).filter(|l| !l.is_empty())?;
-    Some(format!("{shown}{location}"))
+    let owner = t.u.symbol(sym).owner?;
+    t.location(owner).filter(|l| !l.is_empty())?;
+    located(t, sym)
 }

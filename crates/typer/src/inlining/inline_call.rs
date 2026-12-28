@@ -7,18 +7,34 @@ use super::{Inlining, Unsupported, expand};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, OpaqueView, SymbolId, Type};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
-    /// outside the subset in another source reported at the call.
+    /// outside the subset in another source reported at the call. Types are compared in `owner`,
+    /// which sees the opaque types of the objects around it through their paths, and all others through
+    /// the `this` of their owner.
     pub fn inline_call(
         &mut self,
         call: TNodeId,
         def: TNodeId,
         owner: SymbolId,
     ) -> Result<TNodeId, Unsupported> {
+        let outer = self.u.set_opaque_view(OpaqueView::of_expansion(owner));
+        let expanded = self.expand_lifted(call, def, owner);
+        self.u.set_opaque_view(outer);
+        expanded
+    }
+
+    /// Expands `call` as `inline_call` does, in the comparison owner set.
+    fn expand_lifted(
+        &mut self,
+        call: TNodeId,
+        def: TNodeId,
+        owner: SymbolId,
+    ) -> Result<TNodeId, Unsupported> {
         let span = self.tpd.span(call);
+        self.u.profile.counters.inline_expansions += 1;
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
         let made_from = self.tpd.len();
@@ -104,7 +120,6 @@ impl Inlining<'_> {
         }
         if self.depth == 0 {
             self.outermost_span = self.typer_calls.first().map_or(span, |&(s, _)| s);
-            self.reported = false;
             self.after_typer = false;
             self.enter_outermost_call(call);
         }
@@ -127,7 +142,9 @@ impl Inlining<'_> {
         self.local_implicits |= self.defines_implicit(def);
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
         let expanding = self.enter_library_body(def);
+        let outer_errors = self.enter_expansion_errors();
         let expanded = expand::Expansion::new(self, call, owner).inlined(def);
+        let failed = self.leave_expansion_errors(outer_errors, span);
         self.expanding.truncate(expanding);
         self.calls.pop();
         (self.local_implicits, self.in_macro_result, self.after_typer) =
@@ -138,7 +155,7 @@ impl Inlining<'_> {
         if op.as_deref() == Some(names::nme::ERROR_METHOD) {
             self.issue_error(call)?;
         }
-        self.finish(expansion)?;
+        self.finish(expansion, failed)?;
         let locals: Vec<SymbolId> = bindings.iter().filter_map(|&b| self.tpd.sym(b)).collect();
         let tpe = self.tpd.tpe(expansion);
         let declared = Some(self.tpd.tpe(call))
@@ -156,10 +173,10 @@ impl Inlining<'_> {
         self.sealed_opaques(inlined, call, &locals, expanded)
     }
 
-    /// Refuses `expansion` if an inline call is left in it, else heals its quotes if it is the
-    /// expansion of the outermost call (`heal_quotes`).
-    fn finish(&mut self, expansion: TNodeId) -> Result<(), Unsupported> {
-        if let Some(inner) = self.inline_ref_in(expansion, 0) {
+    /// Refuses `expansion` if an inline call is left in it, unless it `failed` with an error, else
+    /// heals its quotes if it is the expansion of the outermost call (`heal_quotes`).
+    fn finish(&mut self, expansion: TNodeId, failed: bool) -> Result<(), Unsupported> {
+        if let Some(inner) = self.inline_ref_in(expansion, 0).filter(|_| !failed) {
             return Err((self.tpd.span(inner), "inline call in an inline expansion").into());
         }
         if self.depth == 0 {

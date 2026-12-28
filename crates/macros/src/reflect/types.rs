@@ -14,7 +14,8 @@ impl Host {
     /// `TypeRepr.typeSymbol`, refused as `completed_in` refuses.
     pub fn type_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
         self.completed_in(t)?;
-        Ok(self.reflect().type_symbol(t))
+        let lambdas = self.outer_lambdas(t);
+        Ok(self.reflect().type_symbol(t, lambdas))
     }
 
     pub fn term_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
@@ -34,8 +35,8 @@ impl Host {
     /// `TypeRepr.classSymbol`, refused as `completed_in` refuses.
     pub fn class_symbol(&mut self, t: TypeId) -> Fallible<Option<SymbolId>> {
         self.completed_in(t)?;
-        let t = self.u.widen(t);
-        Ok(self.u.class_symbol(t).filter(|&c| self.u.is_class(c)))
+        let lambdas = self.outer_lambdas(t);
+        self.reflect().class_symbol(t, lambdas)
     }
 
     /// `TypeRepr.baseType`, `NO_TYPE` for a symbol that is no class or a class `t` does not derive
@@ -115,6 +116,7 @@ impl Host {
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
         self.completed_parts(a)?;
         self.completed_parts(b)?;
+        self.known_refined(a, b)?;
         if let Some(holds) = self.is_subtype_of_none(a, b) {
             return holds;
         }
@@ -189,15 +191,26 @@ impl Host {
     }
 
     /// `holds` of a type check of `types`; a `false` is refused if a type has a part the universe
-    /// may not decide: a type variable, a wildcard, an unresolved reference, a match type, a
-    /// lambda's type parameter or a type not represented.
+    /// may not decide: a type variable, a wildcard, an unresolved reference other than to a
+    /// refinement's member, a match type, a type parameter of a lambda or method not in the type
+    /// or a type not represented.
     pub fn decided(&mut self, holds: bool, types: [TypeId; 2]) -> Fallible<bool> {
         let undecided = types.into_iter().any(|t| {
+            let mut binders = Vec::new();
             self.u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
-                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } | Type::Local(..) => true,
+                Type::Lambda { binder, .. } | Type::Poly { binder, .. } | Type::Rec(binder, _) => {
+                    binders.push(binder);
+                    false
+                }
+                Type::Local(binder, _) => !binders.contains(&binder),
+                Type::Var(_) | Type::Wildcard(_) | Type::Match { .. } => true,
                 Type::Other(_) => true,
                 Type::PackageName(name) => u.package_or_jdk(name).is_none(),
-                Type::TypeRef(..) | Type::TermRef(..) => u.resolve_ref(part).is_none(),
+                Type::TypeRef(p, n) => {
+                    let bound = matches!(*u.ty(p), Type::RecThis(b) if binders.contains(&b));
+                    !bound && u.resolve_ref(part).is_none() && u.refinement_named(p, n).is_none()
+                }
+                Type::TermRef(..) => u.resolve_ref(part).is_none(),
                 _ => false,
             })
         });

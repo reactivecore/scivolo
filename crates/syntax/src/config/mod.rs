@@ -147,6 +147,8 @@ pub struct Config {
     pub max_inlines: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
     pub check_macros: bool,
+    /// `-Xignore-scala2-macros`: a call of a Scala 2 macro warns and throws when run.
+    pub ignore_scala2_macros: bool,
     /// The lowered trees are checked once, after the last phase, and a finding refuses the unit;
     /// no option sets it (`-Ycheck` is ignored).
     pub check_trees: bool,
@@ -178,6 +180,7 @@ impl Default for Config {
             needs_every_file: false,
             max_inlines: MAX_INLINES,
             check_macros: false,
+            ignore_scala2_macros: false,
             check_trees: false,
         }
     }

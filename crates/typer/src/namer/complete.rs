@@ -8,7 +8,7 @@ use crate::symbols::Completion;
 use crate::typer::{InlineDef, Typer};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
-use tasty::{Kind, NameId, SymbolId, Type, TypeId};
+use tasty::{Kind, NameId, OpaqueView, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// Completes the info of `sym` if it is a script symbol not completed yet.
@@ -32,7 +32,9 @@ impl Typer<'_> {
         self.syms.completing.push(self.needed(sym));
         let naming = self.syms.naming.take();
         let probing = std::mem::take(&mut self.probing_extensions);
+        let outer = self.profile_completion(sym, tree);
         self.outside_gadt_cases(ctx.level, |t| t.complete_pending(sym, tree, ctx));
+        self.u.profile_at(outer);
         self.probing_extensions = probing;
         self.syms.naming = naming;
         self.syms.completing.pop();
@@ -48,7 +50,7 @@ impl Typer<'_> {
         self.set_provisional_info(sym, tree, ctx);
         let open = std::mem::take(&mut self.history.open);
         let start = self.constraint.attempt();
-        let outer = self.u.set_comparison_owner(Some(ctx.owner));
+        let outer = self.u.set_opaque_view(OpaqueView::of_source(ctx.owner));
         let nulls = self.null_mode(ctx);
         let outer_nulls = self.u.set_null_mode(nulls);
         self.add_annotations(sym, tree, ctx);
@@ -83,7 +85,7 @@ impl Typer<'_> {
             _ => {}
         }
         self.avoid_private_leaks(sym, span);
-        self.u.set_comparison_owner(outer);
+        self.u.set_opaque_view(outer);
         self.u.set_null_mode(outer_nulls);
         self.syms.completions.insert(sym, Completion::Done);
         if !object_val {

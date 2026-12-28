@@ -42,7 +42,9 @@ impl Typer<'_> {
         }
     }
 
-    /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`.
+    /// `sequence_arg` of `a`, or `pre` if overload resolution typed it with elements of `elem`; cast
+    /// to `<repeated>[elem]` if it conforms only by the bounds of a case or method body, as
+    /// `a*.$asInstanceOf$[CharSequence*]` for a `List[T]` passed to `String.join` where `T` is `String`.
     pub fn pretyped_sequence_arg(
         &mut self,
         a: NodeId,
@@ -50,11 +52,18 @@ impl Typer<'_> {
         elem: TypeId,
         ctx: Ctx,
     ) -> TNodeId {
-        let Some(pre) = pre else { return self.sequence_arg(a, Some(elem), ctx) };
-        match self.repeated_elem(self.tpd.tpe(pre)) {
-            Some(e) if self.conforms(e, elem) => pre,
-            _ => self.unsupported(a, "sequence argument of an overload"),
+        let arg = match pre {
+            None => self.sequence_arg(a, Some(elem), ctx),
+            Some(pre) => match self.repeated_elem(self.tpd.tpe(pre)) {
+                Some(e) if self.conforms(e, elem) => pre,
+                _ => return self.unsupported(a, "sequence argument of an overload"),
+            },
+        };
+        if self.is_error(arg) {
+            return arg;
         }
+        let formal = self.repeated_type(elem);
+        self.gadt_adapted(arg, formal)
     }
 
     /// Sequence argument `a`, `xs*`, passed to a repeated parameter of element type `elem`:
@@ -120,21 +129,28 @@ impl Typer<'_> {
     }
 
     /// Finds the element type of sequence `tpe`, an instance of class `from`: that of each side
-    /// of a union or intersection, a side of a bottom type dropped, an argument's upper bound
-    /// (dotty's `elemType` in `translateParameterized`); `None` if `tpe` is no instance of `from`.
+    /// of a union or intersection, a side of a bottom type dropped, `Nothing` of a side that is no
+    /// instance of `from`, an argument's upper bound (dotty's `elemType` in
+    /// `translateParameterized`); `None` if `tpe` is no instance of `from`.
     fn sequence_elem(&mut self, tpe: TypeId, from: SymbolId) -> Option<TypeId> {
+        self.u.base_type(tpe, from)?;
+        self.part_elem(tpe, from)
+    }
+
+    /// Finds the element type of part `tpe` of a sequence (`sequence_elem`).
+    fn part_elem(&mut self, tpe: TypeId, from: SymbolId) -> Option<TypeId> {
         let tpe = self.u.widen(tpe);
         let tpe = self.u.dealias(tpe);
         let ty = *self.u.ty(tpe);
         match ty {
-            Type::Or(a, b, _) if self.is_bottom_type(a) => self.sequence_elem(b, from),
-            Type::Or(a, b, _) if self.is_bottom_type(b) => self.sequence_elem(a, from),
+            Type::Or(a, b, _) if self.is_bottom_type(a) => self.part_elem(b, from),
+            Type::Or(a, b, _) if self.is_bottom_type(b) => self.part_elem(a, from),
             Type::Or(a, b, soft) => {
-                let (x, y) = (self.sequence_elem(a, from)?, self.sequence_elem(b, from)?);
+                let (x, y) = (self.part_elem(a, from)?, self.part_elem(b, from)?);
                 Some(if x == y { x } else { self.u.union(x, y, soft) })
             }
             Type::And(a, b) => {
-                let (x, y) = (self.sequence_elem(a, from)?, self.sequence_elem(b, from)?);
+                let (x, y) = (self.part_elem(a, from)?, self.part_elem(b, from)?);
                 match self.source_version.is_at_least(SourceVersion::FUTURE_VERSION) {
                     _ if x == y => Some(x),
                     true => Some(self.u.union(x, y, false)),
@@ -142,7 +158,7 @@ impl Typer<'_> {
                 }
             }
             _ => {
-                let base = self.u.base_type(tpe, from)?;
+                let Some(base) = self.u.base_type(tpe, from) else { return Some(NOTHING) };
                 let (_, args) = self.u.applied(base)?;
                 Some(self.u.bounds(args[0]).map_or(args[0], |(_, hi)| hi))
             }

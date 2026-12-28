@@ -5,7 +5,7 @@
 
 use super::Erased;
 use crate::types::{Type, TypeId};
-use crate::{Kind, SymbolId, Universe};
+use crate::{Kind, MAX_STEPS, SymbolId, Universe};
 
 impl Erased {
     /// The erasure Scala Native's backend sees: a value class's value as its underlying value.
@@ -31,7 +31,7 @@ impl Universe {
             Type::ByName(_) => return self.erase(t),
             _ => {}
         }
-        let widened = self.widen(t);
+        let widened = self.widen_annotated(t);
         match self.erased_value_class(widened) {
             Some(c) => Erased::Value(self.erased_class_name(c), Box::new(self.erase(widened))),
             None => self.erase(t),
@@ -44,7 +44,7 @@ impl Universe {
         let widened = match *self.ty(t) {
             Type::This(c) => return self.erase_self_type(c).unwrap_or_else(|| self.erase_boxed(c)),
             Type::ByName(_) => t,
-            _ => self.widen(t),
+            _ => self.widen_annotated(t),
         };
         match self.erased_value_class(widened) {
             Some(c) => Erased::Class(self.erased_class_name(c)),
@@ -88,8 +88,10 @@ impl Universe {
         }
     }
 
-    /// The value class `t` refers to, if any; of an intersection, that of either side (dotty's
-    /// `erasedGlb` ranks value classes first); of a union with `Nothing`, that of the other side
+    /// The value class `t` refers to, if any; of a refinement, that of its parent; of an abstract
+    /// type or type parameter bounded by one, as `T <: K { type V = Int }`, that of its bound; of an
+    /// intersection, that of either side (dotty's `erasedGlb` ranks value classes first), as
+    /// `Meters` of `m.type & A` for `m: Meters`; of a union with `Nothing`, that of the other side
     /// (dotty's `erasedLub`).
     pub fn value_class(&mut self, t: TypeId) -> Option<SymbolId> {
         self.value_class_seen(t, Universe::dealias)
@@ -101,7 +103,7 @@ impl Universe {
         self.value_class_seen(t, Universe::dealias_opaque)
     }
 
-    /// Finds the value class of `t` with `t` and its sides dealiased by `dealias`.
+    /// Finds the value class of `t` with `t` and its sides, widened, dealiased by `dealias`.
     fn value_class_seen(
         &mut self,
         t: TypeId,
@@ -110,10 +112,16 @@ impl Universe {
         let dealiased = dealias(self, t);
         match *self.ty(dealiased) {
             Type::And(a, b) => {
+                let (a, b) = (self.widen_annotated(a), self.widen_annotated(b));
                 let left = self.value_class_seen(a, dealias);
                 return left.or_else(|| self.value_class_seen(b, dealias));
             }
+            Type::Refined(parent, ..) | Type::Rec(_, parent) => {
+                let parent = self.widen_annotated(parent);
+                return self.value_class_seen(parent, dealias);
+            }
             Type::Or(a, b, _) => {
+                let (a, b) = (self.widen_annotated(a), self.widen_annotated(b));
                 return match (self.erases_to_nothing(a), self.erases_to_nothing(b)) {
                     (_, true) => self.value_class_seen(a, dealias),
                     (true, _) => self.value_class_seen(b, dealias),
@@ -122,7 +130,28 @@ impl Universe {
             }
             _ => {}
         }
-        self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
+        match self.class_symbol(dealiased) {
+            Some(c) => self.underlying(c).is_some().then_some(c),
+            None => {
+                let upper = self.upper_step(dealiased).filter(|&u| u != dealiased)?;
+                let upper = self.widen_annotated(upper);
+                self.value_class_seen(upper, dealias)
+            }
+        }
+    }
+
+    /// Widens `t` (`widen`), also under annotations, as `m.type @uncheckedStable` to `Meters`.
+    fn widen_annotated(&mut self, mut t: TypeId) -> TypeId {
+        for _ in 0..MAX_STEPS {
+            t = match *self.ty(t) {
+                Type::Annotated(annotated, _) => annotated,
+                _ => match self.widen(t) {
+                    widened if widened == t => return t,
+                    widened => widened,
+                },
+            };
+        }
+        t
     }
 
     /// Whether `t` erases to `Nothing`, a union if both sides do.

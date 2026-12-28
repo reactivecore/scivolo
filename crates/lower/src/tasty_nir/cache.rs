@@ -1,5 +1,6 @@
 //! The cache of one jar's NIR files lowered from TASTy, `cache_dir()/tasty-nir/<key>`: `a/B$.nir`
-//! for each file of `a/B.tasty`, then `a/B.lowered`; or `a/B.refused` holding why not.
+//! for each file of `a/B.tasty`, then `a/B.lowered`; or `a/B.refused` holding why not;
+//! and `a/B.unresolved`, the names it refers to that no entry defines, if any.
 
 use super::TastyFiles;
 use libimage::cache;
@@ -9,6 +10,9 @@ use std::path::{Path, PathBuf};
 
 /// The name of the file of an entry that holds the path of its jar.
 pub const SOURCE: &str = "source";
+
+/// The extension of the files that list the names a TASTy file refers to and its universe lacks.
+const UNRESOLVED: &str = "unresolved";
 
 /// What the cache holds for a TASTy file.
 pub enum Cached {
@@ -87,6 +91,20 @@ impl Cache {
     /// Records why `tasty` is not lowered.
     pub fn refused(&self, tasty: &str, why: &str) {
         put(&self.path(tasty, "refused"), why.as_bytes());
+    }
+
+    /// Records the top-level names `names` that `tasty` refers to and its universe lacks, before
+    /// `lowered` or `refused`.
+    pub fn note_unresolved(&self, tasty: &str, names: &[String]) {
+        if !names.is_empty() {
+            put(&self.path(tasty, UNRESOLVED), names.join("\n").as_bytes());
+        }
+    }
+
+    /// Reads the names `note_unresolved` recorded for `tasty`.
+    pub fn unresolved(&self, tasty: &str) -> Vec<String> {
+        let names = std::fs::read_to_string(self.path(tasty, UNRESOLVED)).unwrap_or_default();
+        names.lines().map(str::to_owned).collect()
     }
 
     /// The path of the file of top-level name `top` with extension `ext`.

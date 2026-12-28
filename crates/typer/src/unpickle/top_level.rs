@@ -58,7 +58,7 @@ pub fn top_level(
     let pid = p.package_ident(root, names::nme::ROOT_PKG);
     let tree = p.package_def(pid, &stats);
     let stubbed = p.stubs.map(|s| s.stubbed).unwrap_or_default();
-    super::heal::quote_tags(u, tpd, tree);
+    super::heal::quote_tags(u, tpd, names, tree);
     Ok(TopLevel { tree, stubbed })
 }
 
@@ -138,7 +138,7 @@ impl Unpickler<'_> {
     /// `member` refuses it where leaving it out changes what the code does (`is_separable`).
     pub fn member_kept(&mut self, id: NodeId) -> Result<Option<TNodeId>, Refusal> {
         match self.member(id) {
-            Err(reason) if self.stubs.is_some() => {
+            Err(reason) if self.stubs_members() => {
                 let Some(member) = self.u.defined_at(self.file, id) else { return Err(reason) };
                 let info = self.u.info(member);
                 if self.check(info).is_ok() || !self.is_separable(id, member) {

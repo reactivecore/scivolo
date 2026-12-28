@@ -195,6 +195,23 @@ fn quotes_with_filled_holes_own_their_fillings() {
     assert_eq!(stdout, expected, "{stderr}");
 }
 
+const LAMBDA_IN_MACRO_ARGUMENT: &str = "import macrolib.Macros.*
+def byName[A](x: => A): A = x
+def one(f: Int => Int): Int = f(1)
+@main def run(): Unit = println(byName(one(n => twice(List(1, 2).map(x => x + n).sum))))
+";
+
+/// A lambda in the argument of a macro belongs to the definition around the macro's call, not to
+/// that around the by-name argument the call is in, so it captures `n` (#1390).
+#[test]
+fn lambdas_in_macro_arguments_belong_to_the_definition_around_the_call() {
+    if libs_missing() {
+        return;
+    }
+    let (stdout, stderr) = run_script("lambda_in_macro_argument", LAMBDA_IN_MACRO_ARGUMENT);
+    assert_eq!(stdout, "10\n", "{stderr}");
+}
+
 const PARAM_ANNOTATIONS: &str = "import macrolib.Searches.*
 class V[T](val x: T)
 class poly[T](val v: V[T]) extends scala.annotation.StaticAnnotation

@@ -4,7 +4,6 @@
 //! Named type arguments `f[T = A]` (dotty's `typedNamedArgs` and the named case of
 //! `assignType` of a `TypeApply`): the parameters not named get type variables.
 
-use super::protos::PolyProto;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -52,8 +51,7 @@ impl Typer<'_> {
             };
             named.push((self.text(name.name).to_owned(), arg));
         }
-        let poly = self.poly_protos.len();
-        self.poly_protos.push(PolyProto { args: Vec::new(), ctx, pt, typed: None });
+        let poly = self.poly_proto(id, Vec::new(), pt, ctx);
         let f = self.typed(fun, Pt::PolyFun(poly), ctx);
         let f = match self.with_apply(f, Pt::PolyFun(poly), ctx) {
             Ok(f) => f,
@@ -102,7 +100,8 @@ impl Typer<'_> {
             return self.error_tree(span);
         }
         if !outside.is_empty() {
-            return self.unsupported(id, super::implicits::OUTSIDE_BOUNDS);
+            let refusal = self.outside_bounds(info, &types);
+            return self.unsupported(id, refusal);
         }
         let named_list = self.tpd.list(&named_trees);
         if gaps.is_empty() {

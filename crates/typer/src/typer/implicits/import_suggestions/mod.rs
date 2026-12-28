@@ -63,7 +63,7 @@ impl ImportSuggestions {
                 if !self.may_fit(t, sym) {
                     continue;
                 }
-                match self.fit(t, Candidate { sym, prefix: Some(root.prefix?) })? {
+                match self.fit(t, Candidate::new(sym, Some(root.prefix?)))? {
                     Fit::No => {}
                     _ if !root.certain => return None,
                     Fit::Full => full.push(sym),

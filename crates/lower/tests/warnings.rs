@@ -394,6 +394,10 @@ trait T { @deprecatedOverriding def g: Int }
 trait U { def g: Int = 3 }
 object E4 extends T, U
 object E5 extends B, D { @deprecated def old = 1; def k = old }
+trait R { @deprecatedOverriding(\"old p\") def p: Int; @deprecatedOverriding(\"old q\") def q: Int }
+trait N { def p: Int }
+trait M { def q: Int = 1 }
+abstract class E6 extends R with M with N
 ";
     let f = "- overriding method f in class B of type => Int is deprecated;
   method f in trait D of type => Int should be removed or renamed.";
@@ -405,6 +409,7 @@ object E5 extends B, D { @deprecated def old = 1; def k = old }
         "- overriding method g in trait T of type => Int is deprecated;
   method g in trait U of type => Int should be removed or renamed.",
         f,
+        "- overriding method q in trait R of type => Int is deprecated;\n  old q",
         "- method old in object E5 is deprecated",
     ];
     assert_eq!(shown(&["-deprecation"], text).0, warnings);
@@ -762,6 +767,7 @@ object UWarn:
     assert_eq!(
         warnings(&mut u, text),
         [
+            (7, "Unreachable case".to_owned()),
             (5, format!("{never} type Unit is not a subclass of class Int")),
             (9, format!("{never} type M and class K are unrelated")),
             (10, format!("{never} type M | F is not a subclass of class K")),

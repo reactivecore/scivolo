@@ -4,27 +4,20 @@
 //! `SelectionProto.isMatchedBy`).
 
 use super::Resolution;
-use super::applicability::ArgMatch;
-use super::named::applicable_to_proto;
-use super::normalized::normalized;
 use super::poly_instances::poly_instance;
+use super::term_member::{UNDECIDED, has_member, has_term_member};
 use crate::ctx::Ctx;
 use crate::tpd::Tree as T;
 use crate::typer::implicits::Goal;
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::Span;
 use syntax::names::Name;
-use tasty::{SymbolId, Type, TypeId, TypeVars};
+use tasty::{SymbolId, TypeId};
 
 /// Why a qualifier is not resolved when its values and its methods taking parameters have the
 /// member selected, which dotty tells apart by what is expected of the member.
 const MEMBER_OF_BOTH: Refusal =
     Refusal::gap("overloaded qualifier whose values and methods have the selected member");
-/// Why a qualifier is not resolved when whether its member applies to the arguments is undecided.
-const UNDECIDED: Refusal = Refusal::gap("overloaded qualifier whose member's applicability is undecided");
-
-/// The arguments a selected member is applied to: the index of their `FunProto` and their types.
-type Applied<'a> = Option<(usize, &'a [TypeId])>;
 
 impl Resolution {
     /// Keeps the alternatives of `alts` whose types, normalized, have term member `name`, as
@@ -44,7 +37,7 @@ impl Resolution {
         let mut found = Vec::new();
         for &s in alts {
             let tp = self.alt_type(t, s);
-            if has_member(t, (s, tp), &text, None, self.ctx)? {
+            if has_member(t, (s, tp), &text, None, true, self.ctx)? {
                 found.push((s, takes_params(t, tp)));
             }
         }
@@ -55,7 +48,7 @@ impl Resolution {
             let mut applying = Vec::new();
             for &(s, takes) in found.iter().filter(|a| !a.1) {
                 let tp = self.alt_type(t, s);
-                if has_member(t, (s, tp), &text, Some((proto, &arg_types)), self.ctx)? {
+                if has_member(t, (s, tp), &text, Some((proto, &arg_types)), true, self.ctx)? {
                     applying.push((s, takes));
                 }
             }
@@ -123,73 +116,6 @@ fn view_member(t: &mut Typer, result: TypeId, text: &str, expected: Pt, ctx: Ctx
 /// Checks whether alternative type `tp` is a method whose first clause takes explicit parameters.
 pub fn takes_params(t: &Typer, tp: TypeId) -> bool {
     t.u.method(t.u.strip_poly(tp)).is_some_and(|m| !m.implicit && !m.params.is_empty())
-}
-
-/// Checks whether alternative `alt` of type `tp`, normalized, has a term member named `text`,
-/// applicable to the arguments `applied` if given: a method with an empty parameter list as a
-/// function, else its result (dotty's `normalize` against a `SelectionProto`).
-fn has_member(
-    t: &mut Typer,
-    (alt, tp): (SymbolId, TypeId),
-    text: &str,
-    applied: Applied,
-    ctx: Ctx,
-) -> Result<bool, Refusal> {
-    if has_term_member(t, (alt, tp), text, applied, true, ctx)? {
-        return Ok(true);
-    }
-    match t.u.method(tp) {
-        Some(m) if m.params.is_empty() && !m.implicit => {
-            has_term_member(t, (alt, m.result), text, applied, true, ctx)
-        }
-        _ => Ok(false),
-    }
-}
-
-/// Checks whether type `tp` of `alt`, normalized, has a term member named `text`, applicable
-/// to the arguments `applied` if given, through implicit conversions if `views` (dotty's
-/// `normalizedCompatible` with the member's `FunProto`), or has unknown members; refuses an
-/// undecided applicability.
-fn has_term_member(
-    t: &mut Typer,
-    (alt, tp): (SymbolId, TypeId),
-    text: &str,
-    applied: Applied,
-    views: bool,
-    ctx: Ctx,
-) -> Result<bool, Refusal> {
-    t.unconstrained(|t| {
-        let norm = normalized(t, tp, alt, Pt::Any)?;
-        let norm = t.zonk(norm);
-        if has_unknown_members(t, norm) {
-            return Ok(true);
-        }
-        let members: Vec<SymbolId> =
-            t.type_members(norm, text).into_iter().filter(|&m| !t.u.is_type_symbol(m)).collect();
-        let applies = match applied {
-            None => Some(!members.is_empty()),
-            Some(args) => members.iter().try_fold(false, |any, &m| {
-                Some(any | applicable_to_proto(t, m, Some(norm), args, views, ArgMatch::Compatible, ctx)?)
-            }),
-        };
-        applies.ok_or(UNDECIDED)
-    })
-}
-
-/// Checks whether the members of `tp` are not known yet: of `Nothing`, a wildcard, or a type
-/// variable, applied or not, whose lower bound's are not (dotty's `hasUnknownMembers`).
-fn has_unknown_members(t: &mut Typer, tp: TypeId) -> bool {
-    let tp = t.zonk(tp);
-    let tp = t.u.dealias(tp);
-    match *t.u.ty(tp) {
-        Type::Var(v) => {
-            let (lo, _) = t.constraint.bounds(v);
-            has_unknown_members(t, lo)
-        }
-        Type::Applied(tycon, _) => has_unknown_members(t, tycon),
-        Type::Wildcard(_) => true,
-        _ => t.u.sym_of(tp) == Some(t.u.defn().nothing),
-    }
 }
 
 /// Checks whether `Any`, `AnyRef` or `Object` declares a term named `text`.

@@ -12,7 +12,7 @@ pub use order::Unification;
 pub use update::Registered;
 
 use crate::subtype::Mark;
-use crate::{Kind, SymbolId, Type, TypeId, Universe};
+use crate::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, Universe};
 
 /// Holds the symbols a case may narrow with their bounds and ordering (dotty's
 /// `GadtConstraint` over an `OrderingConstraint`, keyed by symbol). Every change is logged so
@@ -102,6 +102,14 @@ impl GadtConstraint {
     /// Tells whether a bound was narrowed (dotty's `isNarrowing`).
     pub fn is_narrowing(&self) -> bool {
         self.narrowed
+    }
+
+    /// Tells whether a registered symbol is known to be above one type and below another, which
+    /// relates the two beyond their own declared bounds: `L <: In` for `M >: L <: In`.
+    pub fn relates_types(&self) -> bool {
+        self.entries
+            .iter()
+            .any(|(_, e)| (e.lo != NOTHING || !e.lower.is_empty()) && (e.hi != ANY || !e.upper.is_empty()))
     }
 
     /// Records that a bound was narrowed (dotty's `withWasConstrained`).

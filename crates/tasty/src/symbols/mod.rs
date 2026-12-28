@@ -15,8 +15,10 @@ mod class_access;
 mod classes;
 mod classfiles;
 mod companions;
+mod completed_bases;
 mod context_memo;
 mod define;
+mod definition_points;
 pub mod defn;
 mod encoded_names;
 mod enter;
@@ -56,6 +58,7 @@ mod packages;
 mod param_args;
 mod pending;
 mod predicates;
+mod profile;
 mod refined_variances;
 mod repeated;
 mod resolve;
@@ -70,7 +73,9 @@ mod subst_approx;
 mod super_accessors;
 mod symbol;
 mod table;
+mod this_values;
 mod type_params;
+mod unresolved;
 mod varargs;
 mod variance;
 mod wildcard_apply;
@@ -90,8 +95,8 @@ pub use bodies::BodyInfo;
 pub use budgets::{BETAS_TOO_DEEP, Budgets};
 pub use builtin::{ANY, NOTHING};
 pub use classfiles::{
-    JavaSources, NestedClass, PackageFiles, Retention, SourceAnnotation, SourceArg, WrittenSignatures,
-    WrittenType, descriptor_erasure,
+    JavaClassAccess, JavaSources, NEWER_API, NEWER_PARENTS, NestedClass, NewerApi, PackageFiles, Retention,
+    SourceAnnotation, SourceArg, WrittenSignatures, WrittenType, descriptor_erasure,
 };
 pub use companions::{module_class_name, module_name};
 pub use define::SymbolView;
@@ -101,9 +106,11 @@ pub use function_classes::MAX_IMPLEMENTED_ARITY;
 pub use jdk::{defined_name, defined_nested_name, jdk_name, jdk_nested_name, jdk_type_param};
 pub use lookup::LookupName;
 pub use modes::{Modes, SourceLanguage};
+pub use opaques::OpaqueView;
 pub use origins::ClassOrigin;
 pub use packages::{PACKAGE_TABLE, package_table, package_table_version};
 pub use predicates::is_package_object_name;
+pub use profile::{Counters, Place, Profile, ProfileRow};
 pub use symbol::{FileId, Flags, Kind, NameKind, Symbol, SymbolId};
 pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
@@ -138,7 +145,7 @@ pub struct Universe {
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
     parents: SharedMap<SymbolId, Vec<TypeId>>,
-    linearizations: SharedMap<SymbolId, Vec<SymbolId>>,
+    linearizations: completed_bases::Linearizations,
     /// The type of `this` of each class `this_type` was asked for.
     this_types: SharedMap<SymbolId, TypeId>,
     /// The base types found, by type and base class.
@@ -170,6 +177,8 @@ pub struct Universe {
     dependencies: context_memo::Dependencies,
     /// The counters and refusals of the bounded computations.
     pub budgets: Budgets,
+    /// The counters of the run and, if it is profiled, the self time of its places.
+    pub profile: Profile,
     /// The roles of the JDK's, same-run and earlier-run class path entries.
     class_path: origins::ClassPathRoles,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).
@@ -178,6 +187,8 @@ pub struct Universe {
     resolving: u32,
     /// The abstract types and aliases whose owners of members are being found (`symbol_owner`).
     resolving_bounds: Vec<SymbolId>,
+    /// The members of packages referred to that no class path entry defines.
+    unresolved: SharedSet<(TypeId, NameId)>,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
     merging_bases: SharedSet<(TypeId, SymbolId)>,
     /// The base class of a cycle through the parents of a source class, until it is reported.
@@ -193,11 +204,7 @@ pub struct Universe {
     pub wildcard_aliasing: Vec<(TypeId, SymbolId)>,
     /// The source classes whose parents are being typed (dotty's `TempClassInfo`).
     pub completing_parents: Vec<SymbolId>,
-    /// The children of the sealed classes defined in source that the typer recorded.
-    source_children: SharedMap<SymbolId, Vec<SymbolId>>,
-    /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
-    /// `ChildrenQueried`).
-    children_queried: SharedSet<SymbolId>,
+    source_children: children::SourceChildren,
     /// How many units the typer typed into the universe.
     typed_units: u32,
     /// The super accessors pickling made for each source class, outside its declarations.
@@ -339,7 +346,7 @@ impl Universe {
 
     /// Whether `erase` erases as Scala 2 does.
     pub fn scala2_erasure(&self) -> bool {
-        self.modes.erasure == SourceLanguage::Scala2
+        matches!(self.modes.erasure, SourceLanguage::Scala2 | SourceLanguage::Scala2Pickle)
     }
 
     /// Makes `erase` follow the rules of `language`, returning the previous one.

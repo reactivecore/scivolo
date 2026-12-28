@@ -4,7 +4,8 @@
 //! selected on open ones.
 
 use super::super::{At, Constraint};
-use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
+use crate::typer::avoid::is_path;
+use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
     /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
@@ -48,6 +49,22 @@ impl Constraint {
     /// to avoid.
     pub fn avoided_one_of(&self, v: VarId, syms: &[SymbolId]) -> bool {
         self.vars[v.0 as usize].avoided.is_some_and(|s| syms.contains(&s))
+    }
+
+    /// Gives type member `t` of an open variable that stands for a parameter in a dependent result,
+    /// applied or not, selected on the argument, a path, that is the variable's lower bound: `k.T`
+    /// for `?k.T` with `?k >: k.type`; `None` for another type.
+    pub fn member_of_argument(&self, u: &mut Universe, t: TypeId) -> Option<TypeId> {
+        if let Type::Applied(tycon, args) = *u.ty(t) {
+            let tycon = self.member_of_argument(u, tycon)?;
+            return Some(u.intern_type(Type::Applied(tycon, args)));
+        }
+        let Type::Sym(Some(pre), s) = *u.ty(t) else { return None };
+        if u.symbol(s).kind != Kind::Type || !self.is_open_var(u, pre) {
+            return None;
+        }
+        let argument = self.vars[u.var(pre)?.0 as usize].lo;
+        is_path(u, argument).then(|| u.intern_type(Type::Sym(Some(argument), s)))
     }
 
     /// Tells whether `t` is a type member selected on a variable without instance.

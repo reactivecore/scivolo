@@ -4,13 +4,14 @@
 //! Constructor proxies: `C(args)` typed as `new C(args)` when `C` names a class but no value with
 //! an `apply` member (dotty's `addConstructorProxies`, `newExpr`).
 
+use super::paths::MAX_PATH_DEPTH;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::tags::{ABSTRACT, CASE, INVISIBLE, OBJECT, PROTECTED, SYNTHETIC, TRAIT};
-use tasty::{Flags, Kind, Symbol, SymbolId, Type, Universe};
+use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
 /// Whether class `c` gets constructor proxies (dotty's `needsConstructorProxies`).
 pub fn needs_constructor_proxies(u: &Universe, c: SymbolId) -> bool {
@@ -54,22 +55,12 @@ impl Typer<'_> {
     /// `new C` for the constructor proxy `C` that identifier `id` named `name` refers to.
     pub fn proxy_ident(&mut self, id: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
         let text = self.text(name.name).to_owned();
-        let found = match self.find_ref(&text, true, ctx) {
-            Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
-            Ok(None) => return self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx),
-            Err(_) => None,
+        let Some((prefix, class)) = self.proxied_class(&text, ctx) else {
+            return match self.find_ref(&text, true, ctx) {
+                Ok(None) => self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx),
+                _ => self.no_proxy(id, name, ctx),
+            };
         };
-        let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {
-            true if !self.is_exported_class(s) => {
-                self.package_class_alias(s).map(|c| (None, c)).or_else(|| self.proxy_class(&text, ctx))
-            }
-            _ if !self.needs_constructor_proxies(s) && !self.is_exported_class(s) => {
-                self.proxy_class(&text, ctx)
-            }
-            _ => Some((prefix, s)),
-        });
-        let found = found.filter(|&(_, c)| self.needs_constructor_proxies(c) || self.is_exported_class(c));
-        let Some((prefix, class)) = found else { return self.no_proxy(id, name, ctx) };
         if let Err(what) = self.check_reference(class, prefix, ctx) {
             return self.unsupported(id, what);
         }
@@ -121,7 +112,7 @@ impl Typer<'_> {
             return Some(self.unsupported(id, what));
         }
         let span = self.ast.span(id);
-        let tpe = if self.u.is_static_owner(owner) {
+        let tpe = if self.u.is_same_from_every_path(class) {
             crate::defn::type_ref(self.u, class)
         } else {
             self.ref_type(Some(qual_tpe), class)
@@ -131,36 +122,12 @@ impl Typer<'_> {
         Some(self.proxy_new(tpt, pt, ctx))
     }
 
-    /// The class of a package without a companion object that type alias `s`, a class member,
-    /// stands for, such as `java.lang.Exception` for `scala.Exception`.
-    fn package_class_alias(&mut self, s: SymbolId) -> Option<SymbolId> {
-        let alias_owner = self.u.symbol(s).owner?;
-        if self.u.symbol(alias_owner).kind != Kind::Class {
-            return None;
-        }
-        let tpe = self.u.intern_type(Type::Sym(None, s));
-        let dealiased = self.u.dealias(tpe);
-        if !matches!(self.u.ty(dealiased), Type::Sym(..) | Type::TypeRef(..)) {
-            return None;
-        }
-        let c = self.u.class_symbol(dealiased)?;
-        let owner = self.u.symbol(c).owner?;
-        if self.u.symbol(c).kind != Kind::Class || self.u.symbol(owner).kind != Kind::Package {
-            return None;
-        }
-        let name = self.u.symbol(c).name.clone();
-        let decls = self.u.decls_named(owner, &name);
-        let companion = decls.iter().any(|&d| self.u.symbol(d).flags.has(OBJECT));
-        (!companion).then_some(c)
-    }
-
     /// `new C` for `f`, a reference to the companion object of class `C` without an `apply`
     /// member, `None` if `C` gets no constructor proxies or `ctx` may not use them.
     pub fn proxy_companion(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let tpe = self.tpd.tpe(f);
         let widened = self.u.widen(tpe);
         let module_class = self.u.class_symbol(widened).filter(|&m| self.u.symbol(m).flags.has(OBJECT))?;
-        let owner = self.u.symbol(module_class).owner?;
         let class = self.u.companion_class(module_class)?;
         if !self.needs_constructor_proxies(class)
             || !self.companion_proxies_accessible(class, module_class, ctx)
@@ -170,10 +137,13 @@ impl Typer<'_> {
         let module = self.tpd.sym(f)?;
         let is_module = self.u.module_class(module) == Some(module_class);
         let tpe = match *self.u.ty(tpe) {
-            _ if self.u.is_static_owner(owner) => crate::defn::type_ref(self.u, class),
+            _ if self.u.is_same_from_every_path(class) => crate::defn::type_ref(self.u, class),
             Type::Sym(prefix, _) if is_module => self.ref_type(prefix, class),
             Type::This(_) => crate::defn::type_ref(self.u, class),
-            _ if self.u.is_static_owner(module_class) => crate::defn::type_ref(self.u, class),
+            _ if self.u.is_static_owner(module_class) => {
+                let prefix = self.object_prefix(tpe, module_class);
+                self.ref_type(prefix, class)
+            }
             _ => return None,
         };
         let span = self.tpd.span(f);
@@ -188,6 +158,20 @@ impl Typer<'_> {
         };
         let tpt = self.tpd.node(tree, span, Some(tpe), Some(class));
         Some(self.proxy_new(tpt, pt, ctx))
+    }
+
+    /// Finds the prefix object class `object` is selected from in what `tpe` widens to, `Ids` for
+    /// `Exp.C` of `object Exp { export Ids.C }`; `None` without one.
+    fn object_prefix(&mut self, mut tpe: TypeId, object: SymbolId) -> Option<TypeId> {
+        for _ in 0..MAX_PATH_DEPTH {
+            if let Some((prefix, s)) = self.u.sym_ref(tpe)
+                && (s == object || self.u.module_class(s) == Some(object))
+            {
+                return prefix;
+            }
+            tpe = self.u.by_name(tpe).or_else(|| self.u.widen_once(tpe))?;
+        }
+        None
     }
 
     /// `new tpt` selecting its constructor (dotty's `newExpr`).

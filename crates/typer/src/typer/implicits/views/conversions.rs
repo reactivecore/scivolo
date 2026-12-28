@@ -4,9 +4,9 @@
 //! view).
 
 use super::super::super::{Pt, Refusal, Typer};
-use super::super::candidates::{Candidate, candidate_ref};
+use super::super::candidates::{Candidate, macro_candidate_ref};
 use super::super::misfits::{
-    CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION,
+    CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
 use super::member_fits::{lacks_member, refines_member};
 use super::param_classes::takes_other_class;
@@ -47,9 +47,12 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
+        if self.is_unseen_view(t, c) {
+            return Err(OF_OTHER);
+        }
         t.history.count_try()?;
         let span = t.tpd.span(tree);
-        let fun = candidate_ref(t, c, span.start_pos(), ctx)?;
+        let fun = macro_candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
         let fun_tpe = t.tpd.tpe(fun);
@@ -111,6 +114,7 @@ impl ViewSearch<'_> {
         }
         let spans = (span.end_pos(), span.to_synthetic());
         let converted = t.viewing(c, goal, |t| t.with_implicit_args(converted, spans, ctx, 1))?;
+        t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
         let result = t.tpd.tpe(converted);
         let pt = match goal {
             Goal::Conform(pt) if t.conforms(result, pt) => Pt::Type(pt),
@@ -185,10 +189,10 @@ impl ViewSearch<'_> {
     }
 }
 
-/// Whether member `m` of a conversion's `result` lets the conversion serve its selection: not
+/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
 /// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
 /// protected member that javalib adds to a JDK class only where it is accessible.
-fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
+pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
     let s = t.u.symbol(m);
     if s.is_private() {
         return false;

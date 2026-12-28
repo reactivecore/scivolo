@@ -85,7 +85,7 @@ fn as_good_value(
 
 /// `a <: b`, or numeric widening between value classes (dotty's `relaxed_<:<`).
 pub fn relaxed_conforms(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
-    ty.conforms(a, b) || ty.u.sym_of(b).is_some() && ty.widens_to(a, b)
+    ty.conforms(a, b) || ty.referenced(b).is_some() && ty.widens_to(a, b)
 }
 
 /// `tpe` at variance `v` with each argument of a contravariant parameter in a covariant

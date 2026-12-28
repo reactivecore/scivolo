@@ -13,9 +13,9 @@ use crate::tpd::{Mark, TNodeId, Tree as T};
 use names::nme;
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
+use tasty::SymbolId;
 use tasty::defn::{CHILD, EXPERIMENTAL, SOURCE_FILE};
 use tasty::tags::{ENUM, SEALED};
-use tasty::{Kind, SymbolId};
 
 impl Typer<'_> {
     /// Collects the annotation trees of each definition for its TASTy: a sealed class under
@@ -125,17 +125,25 @@ impl Typer<'_> {
                 .collect();
         };
         let file = self.file_of(self.ast.span(def));
-        let defs: Vec<(SymbolId, syntax::ast::NodeId)> =
-            self.syms.def_trees.iter().map(|(&k, &v)| (k, v)).collect();
-        let mut classes = Vec::new();
-        for (c, node) in defs {
-            let span = self.ast.span(node);
-            if self.u.symbol(c).kind == Kind::Class && self.file_of(span) == file {
-                self.complete(c);
-                classes.push((span.start(), c));
+        let classes = loop {
+            let entered = self.syms.def_trees.len();
+            let classes = self.completed_classes(file);
+            if self.syms.def_trees.len() == entered {
+                break classes;
             }
-        }
+        };
         Ok(sealed::direct_children(self.u, s, &classes))
+    }
+
+    /// Completes the classes of file `file` that have symbols, which enters those nested in them,
+    /// and lists them with their starts.
+    fn completed_classes(&mut self, file: usize) -> Vec<(u32, SymbolId)> {
+        let mut classes = Vec::new();
+        for (c, node) in self.syms.class_trees.get(&file).cloned().unwrap_or_default() {
+            self.complete(c);
+            classes.push((self.ast.span(node).start(), c));
+        }
+        classes
     }
 
     /// Lists the children of sealed class `s` that only a typed tree defines, a copy an inlined

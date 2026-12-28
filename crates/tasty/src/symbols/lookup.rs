@@ -50,6 +50,9 @@ impl Universe {
             if self.has_jdk() && !(constructor && self.enter_jdk_annotation(owner)) {
                 self.jdk_view(owner, name);
             }
+            if self.loaders.java_release.is_some() {
+                self.hide_newer_api(owner, name);
+            }
             if self.is_pickled(owner) {
                 self.look_up_refused_member(owner, name);
             }
@@ -149,7 +152,7 @@ impl Universe {
     }
 
     /// The declarations of `owner` named `name`, through its name index, built on first use.
-    fn named(&mut self, owner: SymbolId, name: NameId) -> &[SymbolId] {
+    pub fn named(&mut self, owner: SymbolId, name: NameId) -> &[SymbolId] {
         let Universe { by_name, symbols, types, .. } = self;
         let index = by_name.get_or_insert_with(owner, || {
             let mut index: FxHashMap<NameId, Vec<SymbolId>> = FxHashMap::default();

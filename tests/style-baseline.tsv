@@ -93,7 +93,6 @@ crates/macros/src/host/mod.rs	pub-tuple	new
 crates/macros/src/host/mod.rs	pub-tuple	restore
 crates/macros/src/reflect/copies.rs	fn-lines	copied
 crates/macros/src/reflect/default_args.rs	fn-lines	applied_with_defaults
-crates/macros/src/reflect/positions.rs	pub-tuple	span_of
 crates/macros/src/reflect/tree_kinds.rs	fn-lines	kind
 crates/macros/src/reflect/tree_parts.rs	fn-lines	parts
 crates/macros/src/show_code/classes.rs	fn-lines	class_def
@@ -161,7 +160,6 @@ crates/typer/src/constraint/avoid/mod.rs	fn-lines	avoided
 crates/typer/src/finish.rs	fn-lines	finish
 crates/typer/src/inlining/code_of.rs	fn-lines	code
 crates/typer/src/inlining/copy.rs	fn-lines	copy
-crates/typer/src/inlining/expand.rs	fn-lines	bind_clause
 crates/typer/src/inlining/expand.rs	fn-lines	inlined
 crates/typer/src/inlining/macro_impls.rs	fn-lines	macro_call
 crates/typer/src/inlining/opaque_proxies.rs	fn-lines	bind_opaque_this

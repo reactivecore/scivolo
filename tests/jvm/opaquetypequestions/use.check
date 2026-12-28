@@ -1,0 +1,580 @@
+Id typeSymbol: Ids$.Id
+Id classSymbol: Some(scala.Int)
+Id termSymbol: val <none>
+Id baseClasses: Int,AnyVal,Matchable,Any
+Id baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+Id derivesFrom: true,true,true,false
+Id dealias: scala.Int
+Id keepOpaques: Ids.Id
+Id widen: Ids.Id Ids.Id Ids.Id
+Id simplified: Ids.Id
+Id show: Ids.Id
+Id typeArgs: 
+Id conforms: true,true,true,true,false,false
+Id same: true,true,true,true
+Id members: toDouble;;109;falsetruefalsetrue
+Id classMembers: Some(toDouble;)
+Id asType: Int
+Id tag: Int
+Id ref: TypeRef Ids Id
+Id opaque: true
+Ids.Id typeSymbol: Ids$.Id
+Ids.Id classSymbol: Some(scala.Any)
+Ids.Id termSymbol: val <none>
+Ids.Id baseClasses: Any
+Ids.Id baseType: scala.Any;-;-;-;-
+Ids.Id derivesFrom: true,false,false,false
+Ids.Id dealias: Ids.Id
+Ids.Id keepOpaques: Ids.Id
+Ids.Id widen: Ids.Id Ids.Id Ids.Id
+Ids.Id simplified: Ids.Id
+Ids.Id show: Ids.Id
+Ids.Id typeArgs: 
+Ids.Id conforms: true,true,true,true,false,false
+Ids.Id same: true,true,true,true
+Ids.Id members: toDouble;;109;falsetruefalsetrue
+Ids.Id classMembers: Some(;)
+Ids.Id asType: Int
+Ids.Id tag: Int
+Ids.Id ref: TypeRef Ids Id
+Ids.Id opaque: true
+Sub typeSymbol: Ids$.Sub
+Sub classSymbol: Some(scala.Int)
+Sub termSymbol: val <none>
+Sub baseClasses: Int,AnyVal,Matchable,Any
+Sub baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+Sub derivesFrom: true,true,true,false
+Sub dealias: scala.Int
+Sub keepOpaques: Ids.Sub
+Sub widen: Ids.Sub Ids.Sub Ids.Sub
+Sub simplified: Ids.Sub
+Sub show: Ids.Sub
+Sub typeArgs: 
+Sub conforms: true,true,true,true,false,false
+Sub same: true,true,true,true
+Sub members: toDouble;;109;falsetruefalsetrue
+Sub classMembers: Some(toDouble;)
+Sub asType: Int
+Sub tag: Int
+Sub ref: TypeRef Ids Sub
+Sub opaque: true
+Ids.Sub typeSymbol: Ids$.Sub
+Ids.Sub classSymbol: Some(scala.AnyVal)
+Ids.Sub termSymbol: val <none>
+Ids.Sub baseClasses: AnyVal,Matchable,Any
+Ids.Sub baseType: scala.Any;scala.AnyVal;-;-;-
+Ids.Sub derivesFrom: true,true,false,false
+Ids.Sub dealias: Ids.Sub
+Ids.Sub keepOpaques: Ids.Sub
+Ids.Sub widen: Ids.Sub Ids.Sub Ids.Sub
+Ids.Sub simplified: Ids.Sub
+Ids.Sub show: Ids.Sub
+Ids.Sub typeArgs: 
+Ids.Sub conforms: true,true,true,true,false,false
+Ids.Sub same: true,true,true,true
+Ids.Sub members: toDouble;;109;falsetruefalsetrue
+Ids.Sub classMembers: Some(;)
+Ids.Sub asType: Int
+Ids.Sub tag: Int
+Ids.Sub ref: TypeRef Ids Sub
+Ids.Sub opaque: true
+Al typeSymbol: Ids$.Al
+Al classSymbol: Some(scala.Int)
+Al termSymbol: val <none>
+Al baseClasses: Int,AnyVal,Matchable,Any
+Al baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+Al derivesFrom: true,true,true,false
+Al dealias: scala.Int
+Al keepOpaques: Ids.Id
+Al widen: Ids.Al Ids.Al Ids.Al
+Al simplified: Ids.Al
+Al show: Ids.Al
+Al typeArgs: 
+Al conforms: true,true,true,true,false,false
+Al same: true,true,true,true
+Al members: toDouble;;109;truefalsefalsefalse
+Al classMembers: Some(toDouble;)
+Al asType: Int
+Al tag: Int
+Al ref: TypeRef Ids Al
+Al opaque: false
+L typeSymbol: Ids$.L
+L classSymbol: Some(scala.collection.immutable.List)
+L termSymbol: val <none>
+L baseClasses: List,DefaultSerializable,Serializable,StrictOptimizedSeqOps,StrictOptimizedLinearSeqOps,StrictOptimizedSeqOps,StrictOptimizedIterableOps,LinearSeq,LinearSeqOps,LinearSeq,LinearSeqOps,AbstractSeq,Seq,SeqOps,Iterable,AbstractSeq,Seq,Pure,Equals,SeqOps,PartialFunction,Function1,AbstractIterable,Iterable,IterableFactoryDefaults,IterableOps,IterableOnceOps,IterableOnce,Object,Matchable,Any
+L baseType: scala.Any;-;-;scala.collection.Iterable[scala.Int];scala.collection.immutable.List[scala.Int]
+L derivesFrom: true,false,false,true
+L dealias: scala.collection.immutable.List[scala.Int]
+L keepOpaques: Ids.L[scala.Int]
+L widen: Ids.L[scala.Int] Ids.L[scala.Int] Ids.L[scala.Int]
+L simplified: Ids.L[scala.Int]
+L show: Ids.L[scala.Int]
+L typeArgs: scala.Int
+L conforms: false,false,false,false,true,true
+L same: true,true,true,true
+L members: ;head;37;falsetruefalsetrue
+L classMembers: Some(;head)
+L asType: List scala.Int
+L tag: List
+L ref: Applied Ids.L List(scala.Int)
+L opaque: -
+Ids.L typeSymbol: Ids$.L
+Ids.L classSymbol: Some(scala.Any)
+Ids.L termSymbol: val <none>
+Ids.L baseClasses: Any
+Ids.L baseType: scala.Any;-;-;-;-
+Ids.L derivesFrom: true,false,false,false
+Ids.L dealias: Ids.L[scala.Int]
+Ids.L keepOpaques: Ids.L[scala.Int]
+Ids.L widen: Ids.L[scala.Int] Ids.L[scala.Int] Ids.L[scala.Int]
+Ids.L simplified: Ids.L[scala.Int]
+Ids.L show: Ids.L[scala.Int]
+Ids.L typeArgs: scala.Int
+Ids.L conforms: false,false,false,false,true,true
+Ids.L same: true,true,true,true
+Ids.L members: ;head;37;falsetruefalsetrue
+Ids.L classMembers: Some(;)
+Ids.L asType: List scala.Int
+Ids.L tag: List
+Ids.L ref: Applied Ids.L List(scala.Int)
+Ids.L opaque: -
+B typeSymbol: Ids$.B
+B classSymbol: Some(scala.collection.immutable.List)
+B termSymbol: val <none>
+B baseClasses: List,DefaultSerializable,Serializable,StrictOptimizedSeqOps,StrictOptimizedLinearSeqOps,StrictOptimizedSeqOps,StrictOptimizedIterableOps,LinearSeq,LinearSeqOps,LinearSeq,LinearSeqOps,AbstractSeq,Seq,SeqOps,Iterable,AbstractSeq,Seq,Pure,Equals,SeqOps,PartialFunction,Function1,AbstractIterable,Iterable,IterableFactoryDefaults,IterableOps,IterableOnceOps,IterableOnce,Object,Matchable,Any
+B baseType: scala.Any;-;-;scala.collection.Iterable[scala.Int];scala.collection.immutable.List[scala.Int]
+B derivesFrom: true,false,false,true
+B dealias: scala.collection.immutable.List[scala.Int]
+B keepOpaques: Ids.B[scala.Int]
+B widen: Ids.B[scala.Int] Ids.B[scala.Int] Ids.B[scala.Int]
+B simplified: Ids.B[scala.Int]
+B show: Ids.B[scala.Int]
+B typeArgs: scala.Int
+B conforms: false,false,false,false,true,true
+B same: true,true,true,true
+B members: ;head;37;falsetruefalsetrue
+B classMembers: Some(;head)
+B asType: List scala.Int
+B tag: List
+B ref: Applied Ids.B List(scala.Int)
+B opaque: -
+Ids.B typeSymbol: Ids$.B
+Ids.B classSymbol: Some(scala.collection.Iterable)
+Ids.B termSymbol: val <none>
+Ids.B baseClasses: Iterable,IterableFactoryDefaults,IterableOps,IterableOnceOps,IterableOnce,Object,Matchable,Any
+Ids.B baseType: scala.Any;-;-;scala.collection.Iterable[scala.Int];-
+Ids.B derivesFrom: true,false,false,true
+Ids.B dealias: Ids.B[scala.Int]
+Ids.B keepOpaques: Ids.B[scala.Int]
+Ids.B widen: Ids.B[scala.Int] Ids.B[scala.Int] Ids.B[scala.Int]
+Ids.B simplified: Ids.B[scala.Int]
+Ids.B show: Ids.B[scala.Int]
+Ids.B typeArgs: scala.Int
+Ids.B conforms: false,false,false,false,true,true
+Ids.B same: true,true,true,true
+Ids.B members: ;head;37;falsetruefalsetrue
+Ids.B classMembers: Some(;head)
+Ids.B asType: List scala.Int
+Ids.B tag: List
+Ids.B ref: Applied Ids.B List(scala.Int)
+Ids.B opaque: -
+Two typeSymbol: Ids$.Two
+Two classSymbol: Some(scala.collection.immutable.List)
+Two termSymbol: val <none>
+Two baseClasses: List,DefaultSerializable,Serializable,StrictOptimizedSeqOps,StrictOptimizedLinearSeqOps,StrictOptimizedSeqOps,StrictOptimizedIterableOps,LinearSeq,LinearSeqOps,LinearSeq,LinearSeqOps,AbstractSeq,Seq,SeqOps,Iterable,AbstractSeq,Seq,Pure,Equals,SeqOps,PartialFunction,Function1,AbstractIterable,Iterable,IterableFactoryDefaults,IterableOps,IterableOnceOps,IterableOnce,Object,Matchable,Any
+Two baseType: scala.Any;-;-;scala.collection.Iterable[scala.Int];scala.collection.immutable.List[scala.Int]
+Two derivesFrom: true,false,false,true
+Two dealias: scala.collection.immutable.List[scala.Int]
+Two keepOpaques: Ids.Two
+Two widen: Ids.Two Ids.Two Ids.Two
+Two simplified: Ids.Two
+Two show: Ids.Two
+Two typeArgs: 
+Two conforms: false,false,false,false,true,true
+Two same: true,true,true,true
+Two members: ;head;37;falsetruefalsetrue
+Two classMembers: Some(;head)
+Two asType: List scala.Int
+Two tag: List
+Two ref: TypeRef Ids Two
+Two opaque: true
+Up typeSymbol: Ids$.Up
+Up classSymbol: Some(scala.Int)
+Up termSymbol: val <none>
+Up baseClasses: Int,AnyVal,Matchable,Any
+Up baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+Up derivesFrom: true,true,true,false
+Up dealias: Ids.Up
+Up keepOpaques: Ids.Up
+Up widen: Ids.Up Ids.Up Ids.Up
+Up simplified: Ids.Up
+Up show: Ids.Up
+Up typeArgs: 
+Up conforms: true,false,false,true,false,false
+Up same: true,true,true,true
+Up members: toDouble;;109;falsetruefalsefalse
+Up classMembers: Some(toDouble;)
+Up asType: Int
+Up tag: Int
+Up ref: TypeRef Ids Up
+Up opaque: false
+v typeSymbol: Ids$.Id
+v classSymbol: Some(scala.Int)
+v termSymbol: val v
+v baseClasses: Int,AnyVal,Matchable,Any
+v baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+v derivesFrom: true,true,true,false
+v dealias: Ids.v
+v keepOpaques: Ids.v
+v widen: Ids.Id Ids.Id Ids.v
+v simplified: Ids.v
+v show: Ids.v
+v typeArgs: 
+v conforms: true,false,false,true,false,false
+v same: true,true,true,true
+v members: toDouble;;109;falsetruefalsetrue
+v classMembers: Some(toDouble;)
+v asType: Int
+v tag: Int
+v ref: other
+v opaque: -
+In.I typeSymbol: Ids$.In$.I
+In.I classSymbol: Some(scala.Any)
+In.I termSymbol: val <none>
+In.I baseClasses: Any
+In.I baseType: scala.Any;-;-;-;-
+In.I derivesFrom: true,false,false,false
+In.I dealias: Ids.In.I
+In.I keepOpaques: Ids.In.I
+In.I widen: Ids.In.I Ids.In.I Ids.In.I
+In.I simplified: Ids.In.I
+In.I show: Ids.In.I
+In.I typeArgs: 
+In.I conforms: false,false,false,false,false,false
+In.I same: true,true,true,true
+In.I members: toDouble;;109;falsetruefalsetrue
+In.I classMembers: Some(;)
+In.I asType: other
+In.I tag: other
+In.I ref: TypeRef Ids.In I
+In.I opaque: true
+nested Id typeSymbol: Ids$.Id
+nested Id classSymbol: Some(scala.Int)
+nested Id termSymbol: val <none>
+nested Id baseClasses: Int,AnyVal,Matchable,Any
+nested Id baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+nested Id derivesFrom: true,true,true,false
+nested Id dealias: scala.Int
+nested Id keepOpaques: Ids.Id
+nested Id widen: Ids.Id Ids.Id Ids.Id
+nested Id simplified: Ids.Id
+nested Id show: Ids.Id
+nested Id typeArgs: 
+nested Id conforms: true,true,true,true,false,false
+nested Id same: true,true,true,true
+nested Id members: toDouble;;109;falsetruefalsetrue
+nested Id classMembers: Some(toDouble;)
+nested Id asType: Int
+nested Id tag: Int
+nested Id ref: TypeRef Ids Id
+nested Id opaque: true
+nested Ids.Id typeSymbol: Ids$.Id
+nested Ids.Id classSymbol: Some(scala.Any)
+nested Ids.Id termSymbol: val <none>
+nested Ids.Id baseClasses: Any
+nested Ids.Id baseType: scala.Any;-;-;-;-
+nested Ids.Id derivesFrom: true,false,false,false
+nested Ids.Id dealias: Ids.Id
+nested Ids.Id keepOpaques: Ids.Id
+nested Ids.Id widen: Ids.Id Ids.Id Ids.Id
+nested Ids.Id simplified: Ids.Id
+nested Ids.Id show: Ids.Id
+nested Ids.Id typeArgs: 
+nested Ids.Id conforms: true,true,true,true,false,false
+nested Ids.Id same: true,true,true,true
+nested Ids.Id members: toDouble;;109;falsetruefalsetrue
+nested Ids.Id classMembers: Some(;)
+nested Ids.Id asType: Int
+nested Ids.Id tag: Int
+nested Ids.Id ref: TypeRef Ids Id
+nested Ids.Id opaque: true
+nested I typeSymbol: Ids$.In$.I
+nested I classSymbol: Some(scala.Int)
+nested I termSymbol: val <none>
+nested I baseClasses: Int,AnyVal,Matchable,Any
+nested I baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+nested I derivesFrom: true,true,true,false
+nested I dealias: scala.Int
+nested I keepOpaques: Ids.In.I
+nested I widen: Ids.In.I Ids.In.I Ids.In.I
+nested I simplified: Ids.In.I
+nested I show: Ids.In.I
+nested I typeArgs: 
+nested I conforms: true,true,true,true,false,false
+nested I same: true,true,true,true
+nested I members: toDouble;;109;falsetruefalsetrue
+nested I classMembers: Some(toDouble;)
+nested I asType: Int
+nested I tag: Int
+nested I ref: TypeRef Ids.In I
+nested I opaque: true
+nested Ids.In.I typeSymbol: Ids$.In$.I
+nested Ids.In.I classSymbol: Some(scala.Any)
+nested Ids.In.I termSymbol: val <none>
+nested Ids.In.I baseClasses: Any
+nested Ids.In.I baseType: scala.Any;-;-;-;-
+nested Ids.In.I derivesFrom: true,false,false,false
+nested Ids.In.I dealias: Ids.In.I
+nested Ids.In.I keepOpaques: Ids.In.I
+nested Ids.In.I widen: Ids.In.I Ids.In.I Ids.In.I
+nested Ids.In.I simplified: Ids.In.I
+nested Ids.In.I show: Ids.In.I
+nested Ids.In.I typeArgs: 
+nested Ids.In.I conforms: true,true,true,true,false,false
+nested Ids.In.I same: true,true,true,true
+nested Ids.In.I members: toDouble;;109;falsetruefalsetrue
+nested Ids.In.I classMembers: Some(;)
+nested Ids.In.I asType: Int
+nested Ids.In.I tag: Int
+nested Ids.In.I ref: TypeRef Ids.In I
+nested Ids.In.I opaque: true
+K T1 typeSymbol: K.T1
+K T1 classSymbol: Some(scala.Int)
+K T1 termSymbol: val <none>
+K T1 baseClasses: Int,AnyVal,Matchable,Any
+K T1 baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+K T1 derivesFrom: true,true,true,false
+K T1 dealias: scala.Int
+K T1 keepOpaques: K.this.T1
+K T1 widen: K.this.T1 K.this.T1 K.this.T1
+K T1 simplified: K.this.T1
+K T1 show: K.this.T1
+K T1 typeArgs: 
+K T1 conforms: true,true,true,true,false,false
+K T1 same: true,true,true,true
+K T1 members: toDouble;;109;falsetruefalsetrue
+K T1 classMembers: Some(toDouble;)
+K T1 asType: Int
+K T1 tag: Int
+K T1 ref: TypeRef K.this T1
+K T1 opaque: true
+K self.T1 typeSymbol: K.T1
+K self.T1 classSymbol: Some(scala.Int)
+K self.T1 termSymbol: val <none>
+K self.T1 baseClasses: Int,AnyVal,Matchable,Any
+K self.T1 baseType: scala.Any;scala.AnyVal;scala.Int;-;-
+K self.T1 derivesFrom: true,true,true,false
+K self.T1 dealias: scala.Int
+K self.T1 keepOpaques: K.this.self.T1
+K self.T1 widen: K.this.self.T1 K.this.self.T1 K.this.self.T1
+K self.T1 simplified: K.this.self.T1
+K self.T1 show: K.this.self.T1
+K self.T1 typeArgs: 
+K self.T1 conforms: true,true,true,true,false,false
+K self.T1 same: true,true,true,true
+K self.T1 members: toDouble;;109;falsetruefalsetrue
+K self.T1 classMembers: Some(toDouble;)
+K self.T1 asType: Int
+K self.T1 tag: Int
+K self.T1 ref: TypeRef K.this.self T1
+K self.T1 opaque: true
+K other.T1 typeSymbol: K.T1
+K other.T1 classSymbol: Some(scala.Any)
+K other.T1 termSymbol: val <none>
+K other.T1 baseClasses: Any
+K other.T1 baseType: scala.Any;-;-;-;-
+K other.T1 derivesFrom: true,false,false,false
+K other.T1 dealias: K.this.other.T1
+K other.T1 keepOpaques: K.this.other.T1
+K other.T1 widen: K.this.other.T1 K.this.other.T1 K.this.other.T1
+K other.T1 simplified: K.this.other.T1
+K other.T1 show: K.this.other.T1
+K other.T1 typeArgs: 
+K other.T1 conforms: false,false,false,false,false,false
+K other.T1 same: true,true,true,true
+K other.T1 members: toDouble;;109;falsetruefalsetrue
+K other.T1 classMembers: Some(;)
+K other.T1 asType: other
+K other.T1 tag: other
+K other.T1 ref: TypeRef K.this.other T1
+K other.T1 opaque: true
+out Id typeSymbol: Ids$.Id
+out Id classSymbol: Some(scala.Any)
+out Id termSymbol: val <none>
+out Id baseClasses: Any
+out Id baseType: scala.Any;-;-;-;-
+out Id derivesFrom: true,false,false,false
+out Id dealias: Ids.Id
+out Id keepOpaques: Ids.Id
+out Id widen: Ids.Id Ids.Id Ids.Id
+out Id simplified: Ids.Id
+out Id show: Ids.Id
+out Id typeArgs: 
+out Id conforms: false,false,false,false,false,false
+out Id same: true,true,true,true
+out Id members: toDouble;;109;falsetruefalsetrue
+out Id classMembers: Some(;)
+out Id asType: other
+out Id tag: other
+out Id ref: TypeRef Ids Id
+out Id opaque: true
+out Sub typeSymbol: Ids$.Sub
+out Sub classSymbol: Some(scala.AnyVal)
+out Sub termSymbol: val <none>
+out Sub baseClasses: AnyVal,Matchable,Any
+out Sub baseType: scala.Any;scala.AnyVal;-;-;-
+out Sub derivesFrom: true,true,false,false
+out Sub dealias: Ids.Sub
+out Sub keepOpaques: Ids.Sub
+out Sub widen: Ids.Sub Ids.Sub Ids.Sub
+out Sub simplified: Ids.Sub
+out Sub show: Ids.Sub
+out Sub typeArgs: 
+out Sub conforms: false,false,false,true,false,false
+out Sub same: true,true,true,true
+out Sub members: toDouble;;109;falsetruefalsetrue
+out Sub classMembers: Some(;)
+out Sub asType: AnyVal
+out Sub tag: AnyVal
+out Sub ref: TypeRef Ids Sub
+out Sub opaque: true
+out Al typeSymbol: Ids$.Al
+out Al classSymbol: Some(scala.Any)
+out Al termSymbol: val <none>
+out Al baseClasses: Any
+out Al baseType: scala.Any;-;-;-;-
+out Al derivesFrom: true,false,false,false
+out Al dealias: Ids.Id
+out Al keepOpaques: Ids.Id
+out Al widen: Ids.Al Ids.Al Ids.Al
+out Al simplified: Ids.Al
+out Al show: Ids.Al
+out Al typeArgs: 
+out Al conforms: false,false,false,false,false,false
+out Al same: true,true,true,true
+out Al members: toDouble;;109;truefalsefalsefalse
+out Al classMembers: Some(;)
+out Al asType: other
+out Al tag: other
+out Al ref: TypeRef Ids Al
+out Al opaque: false
+out L typeSymbol: Ids$.L
+out L classSymbol: Some(scala.Any)
+out L termSymbol: val <none>
+out L baseClasses: Any
+out L baseType: scala.Any;-;-;-;-
+out L derivesFrom: true,false,false,false
+out L dealias: Ids.L[scala.Int]
+out L keepOpaques: Ids.L[scala.Int]
+out L widen: Ids.L[scala.Int] Ids.L[scala.Int] Ids.L[scala.Int]
+out L simplified: Ids.L[scala.Int]
+out L show: Ids.L[scala.Int]
+out L typeArgs: scala.Int
+out L conforms: false,false,false,false,false,false
+out L same: true,true,true,true
+out L members: ;head;37;falsetruefalsetrue
+out L classMembers: Some(;)
+out L asType: other
+out L tag: other
+out L ref: Applied Ids.L List(scala.Int)
+out L opaque: -
+out B typeSymbol: Ids$.B
+out B classSymbol: Some(scala.collection.Iterable)
+out B termSymbol: val <none>
+out B baseClasses: Iterable,IterableFactoryDefaults,IterableOps,IterableOnceOps,IterableOnce,Object,Matchable,Any
+out B baseType: scala.Any;-;-;scala.collection.Iterable[scala.Int];-
+out B derivesFrom: true,false,false,true
+out B dealias: Ids.B[scala.Int]
+out B keepOpaques: Ids.B[scala.Int]
+out B widen: Ids.B[scala.Int] Ids.B[scala.Int] Ids.B[scala.Int]
+out B simplified: Ids.B[scala.Int]
+out B show: Ids.B[scala.Int]
+out B typeArgs: scala.Int
+out B conforms: false,false,false,false,true,false
+out B same: true,true,true,true
+out B members: ;head;37;falsetruefalsetrue
+out B classMembers: Some(;head)
+out B asType: Iterable scala.Int
+out B tag: other
+out B ref: Applied Ids.B List(scala.Int)
+out B opaque: -
+out Two typeSymbol: Ids$.Two
+out Two classSymbol: Some(scala.Any)
+out Two termSymbol: val <none>
+out Two baseClasses: Any
+out Two baseType: scala.Any;-;-;-;-
+out Two derivesFrom: true,false,false,false
+out Two dealias: Ids.Two
+out Two keepOpaques: Ids.Two
+out Two widen: Ids.Two Ids.Two Ids.Two
+out Two simplified: Ids.Two
+out Two show: Ids.Two
+out Two typeArgs: 
+out Two conforms: false,false,false,false,false,false
+out Two same: true,true,true,true
+out Two members: ;head;37;falsetruefalsetrue
+out Two classMembers: Some(;)
+out Two asType: other
+out Two tag: other
+out Two ref: TypeRef Ids Two
+out Two opaque: true
+out v typeSymbol: Ids$.Id
+out v classSymbol: Some(scala.Any)
+out v termSymbol: val v
+out v baseClasses: Any
+out v baseType: scala.Any;-;-;-;-
+out v derivesFrom: true,false,false,false
+out v dealias: Ids.v
+out v keepOpaques: Ids.v
+out v widen: Ids.Id Ids.Id Ids.v
+out v simplified: Ids.v
+out v show: Ids.v
+out v typeArgs: 
+out v conforms: false,false,false,false,false,false
+out v same: true,true,true,true
+out v members: toDouble;;109;falsetruefalsetrue
+out v classMembers: Some(;)
+out v asType: other
+out v tag: other
+out v ref: other
+out v opaque: -
+out I typeSymbol: Ids$.In$.I
+out I classSymbol: Some(scala.Any)
+out I termSymbol: val <none>
+out I baseClasses: Any
+out I baseType: scala.Any;-;-;-;-
+out I derivesFrom: true,false,false,false
+out I dealias: Ids.In.I
+out I keepOpaques: Ids.In.I
+out I widen: Ids.In.I Ids.In.I Ids.In.I
+out I simplified: Ids.In.I
+out I show: Ids.In.I
+out I typeArgs: 
+out I conforms: false,false,false,false,false,false
+out I same: true,true,true,true
+out I members: toDouble;;109;falsetruefalsetrue
+out I classMembers: Some(;)
+out I asType: other
+out I tag: other
+out I ref: TypeRef Ids.In I
+out I opaque: true
+out k.T1 typeSymbol: K.T1
+out k.T1 classSymbol: Some(scala.Any)
+out k.T1 termSymbol: val <none>
+out k.T1 baseClasses: Any
+out k.T1 baseType: scala.Any;-;-;-;-
+out k.T1 derivesFrom: true,false,false,false
+out k.T1 dealias: k.T1
+out k.T1 keepOpaques: k.T1
+out k.T1 widen: k.T1 k.T1 k.T1
+out k.T1 simplified: k.T1
+out k.T1 show: k.T1
+out k.T1 typeArgs: 
+out k.T1 conforms: false,false,false,false,false,false
+out k.T1 same: true,true,true,true
+out k.T1 members: toDouble;;109;falsetruefalsetrue
+out k.T1 classMembers: Some(;)
+out k.T1 asType: other
+out k.T1 tag: other
+out k.T1 ref: TypeRef k T1
+out k.T1 opaque: true

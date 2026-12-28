@@ -1,0 +1,10 @@
+scala.collection.immutable.List[scala.Int]; scala.collection.immutable.List[scala.Double]; scala.collection.immutable.List[scala.collection.immutable.List[scala.Double]]; scala.collection.immutable.List[java.lang.String]; scala.Int; scala.Double; java.lang.String; scala.List.apply[scala.Int](1); scala.List.apply[scala.Double](1.5); scala.collection.immutable.Map[scala.Double, scala.collection.immutable.List[scala.Int]]; scala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[scala.Double]]; scala.collection.immutable.Map[scala.Double, scala.collection.immutable.List[scala.Double]]; int; scala.Double; {
+  val l: [A >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[A][scala.Double] = scala.List.apply[scala.Double](1.5)
+
+  (l: scala.collection.immutable.List[scala.Double])
+}List(1.5)List(3)
+scala.collection.immutable.List[scala.Int]; scala.collection.immutable.List[java.lang.String]; scala.collection.immutable.List[scala.collection.immutable.List[java.lang.String]]; scala.collection.immutable.List[java.lang.String]; scala.Int; java.lang.String; java.lang.String; scala.List.apply[scala.Int](1); scala.List.apply[java.lang.String]("s"); scala.collection.immutable.Map[java.lang.String, scala.collection.immutable.List[scala.Int]]; scala.collection.immutable.Map[scala.Int, scala.collection.immutable.List[java.lang.String]]; scala.collection.immutable.Map[java.lang.String, scala.collection.immutable.List[java.lang.String]]; int; java.lang.String; {
+  val l: [A >: scala.Nothing <: scala.Any] =>> scala.collection.immutable.List[A][java.lang.String] = scala.List.apply[java.lang.String]("s")
+
+  (l: scala.collection.immutable.List[java.lang.String])
+}List(s)List(3)

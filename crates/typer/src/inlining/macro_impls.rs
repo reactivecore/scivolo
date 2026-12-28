@@ -65,7 +65,7 @@ impl Inlining<'_> {
         }
         let (method, receiver) = self.macro_method(t).ok_or(refused)?;
         let erased = self.erased_params(method);
-        let mut args = Vec::new();
+        let (mut args, mut checked_args) = (Vec::new(), Vec::new());
         let clauses = clauses.into_iter().rev().flatten();
         for (arg, _) in clauses.zip(erased.into_iter().chain(std::iter::repeat(false))).filter(|a| !a.1) {
             let refused = (self.tpd.span(arg), "a macro argument other than a quote, a type or the Quotes");
@@ -80,12 +80,16 @@ impl Inlining<'_> {
                 _ => arg,
             };
             let arg = self.macro_arg(arg, quotes).ok_or(refused)?;
-            args.push(self.prepared_arg(arg)?);
+            let exprs = MacroArg::exprs(std::slice::from_ref(&arg));
+            let prepared = self.prepared_arg(arg)?;
+            let of_call = exprs.iter().zip(MacroArg::exprs(std::slice::from_ref(&prepared)));
+            checked_args.extend(of_call.filter(|&(&e, _)| self.is_checked_arg(e)).map(|(_, p)| p));
+            args.push(prepared);
         }
         args.extend((0..context).map(|_| MacroArg::Quotes));
+        let checked = self.host.checked_call();
         let expansion = self.enclosing_call.unwrap_or(self.outermost_span);
-        let expansion =
-            self.host.checked_call().filter(|_| expansion.is_in_other_source()).unwrap_or(expansion);
+        let expansion = checked.within.filter(|_| expansion.is_in_other_source()).unwrap_or(expansion);
         let while_typing = self.transparent_only;
         let fixed_type = !self.in_transparent && !self.checked && self.typer_calls.is_empty();
         Ok(MacroCall {
@@ -96,6 +100,9 @@ impl Inlining<'_> {
             owner,
             span,
             expansion,
+            checked_code: checked.code,
+            checked_args,
+            in_checked_code: self.outermost_span.is_in_other_source(),
             searched: Vec::new(),
             while_typing,
             fixed_type,
@@ -103,6 +110,15 @@ impl Inlining<'_> {
             abandon: false,
             completing: self.host.completing(),
         })
+    }
+
+    /// Determines whether quoted argument `t` is an argument of the outermost inline call, one in
+    /// code of `typeChecks`.
+    fn is_checked_arg(&self, t: TNodeId) -> bool {
+        self.depth == 1
+            && self.typer_calls.is_empty()
+            && self.outermost_span.is_in_other_source()
+            && matches!(self.tpd.tree(t), T::Inlined { call: None, .. })
     }
 
     /// The macro implementation reference `t` names and the static object it is called on: the

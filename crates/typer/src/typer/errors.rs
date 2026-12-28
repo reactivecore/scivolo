@@ -144,6 +144,11 @@ pub fn missing_implicit(text: String) -> Message {
     message(MissingImplicitArgument, "Type", false, text)
 }
 
+/// `NotConstant` for `constValue` of the type shown as `tpe`.
+pub fn not_constant(tpe: &str) -> Message {
+    message(NotConstant, "Type", false, format!("{tpe} is not a constant type; cannot take constValue"))
+}
+
 /// The text of `MissingImplicitArgument` for candidates `a` and `b`, shown with location, both of
 /// the type shown as `tpe`, searched for `place`, with no `implicitAmbiguous` message.
 pub fn ambiguous_givens(a: &str, b: &str, tpe: &str, place: &str) -> String {

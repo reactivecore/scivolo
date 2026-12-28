@@ -18,6 +18,7 @@ mod code_errors;
 mod code_of;
 mod code_of_refs;
 mod compiletime;
+mod compiletime_errors;
 mod const_fold;
 mod constants;
 mod copied_quote_tags;
@@ -28,6 +29,7 @@ mod error_sources;
 mod escaped_variables;
 mod expand;
 mod expanded_classes;
+mod expansion_errors;
 mod healed_quotes;
 mod host;
 mod implicit_args;
@@ -37,7 +39,7 @@ mod inline_call;
 mod inner_opaque_this;
 mod local_implicits;
 mod macro_annotations;
-mod macro_args;
+mod macro_answers;
 mod macro_definitions;
 mod macro_impls;
 mod macro_runs;
@@ -59,6 +61,7 @@ mod reduce;
 mod reflect;
 mod reflect_applies;
 mod reflect_beta;
+mod reflect_class_symbol;
 mod reflect_classes;
 mod reflect_constructors;
 mod reflect_defs;
@@ -67,6 +70,7 @@ mod reflect_methods;
 mod reflect_positions;
 mod reflect_term_symbol;
 mod reflect_trees;
+mod reflect_type_shapes;
 mod reflect_vals;
 mod repeated_definitions;
 mod repeated_errors;
@@ -74,6 +78,7 @@ mod reselect;
 mod result_args;
 mod retype;
 mod retyped;
+mod retyped_if;
 mod skolems;
 mod splice;
 mod spliced_types;
@@ -90,7 +95,7 @@ mod unsupported;
 mod unused;
 
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
-pub use code_errors::{CodeError, ErrorKind, code_errors};
+pub use code_errors::{CHECKED_SOURCE, CheckedCall, CodeError, ErrorKind, code_errors};
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
@@ -103,6 +108,7 @@ pub use purity::Purity;
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
+pub use reflect_type_shapes::Lambdas;
 pub use spliced_types::SplicedQuote;
 pub use unsupported::Unsupported;
 
@@ -142,9 +148,10 @@ pub struct Inlining<'a> {
     pub ctx: Option<Ctx>,
     /// The span of the outermost call being expanded.
     pub outermost_span: Span,
-    /// Whether the expansion of the outermost call reported a missing `summonInline` or a
-    /// `compiletime.error`.
-    pub reported: bool,
+    /// Where the innermost expansion counts its errors.
+    errors: expansion_errors::ErrorScope,
+    /// The span of the first call whose expansion reported an error.
+    failed_at: Option<Span>,
     /// Whether the code being expanded is the code of `typeChecks`.
     pub checked: bool,
     /// The span of the outermost inline call around the code of `typeChecks` being expanded, if
@@ -213,6 +220,7 @@ impl<'a> Inlining<'a> {
         host: &'a mut dyn Host,
         transparent_only: bool,
     ) -> Self {
+        let errors = expansion_errors::ErrorScope::outside(host.error_count().0);
         Inlining {
             u,
             tpd,
@@ -230,7 +238,8 @@ impl<'a> Inlining<'a> {
             host,
             ctx: None,
             outermost_span: Span::NONE,
-            reported: false,
+            errors,
+            failed_at: None,
             checked: false,
             enclosing_call: None,
             after_typer: false,

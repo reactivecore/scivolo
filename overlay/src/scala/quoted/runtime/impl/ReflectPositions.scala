@@ -10,7 +10,7 @@ trait ReflectPositions extends reflectModule { self: reflect.type =>
   object Position extends PositionModule {
     def ofMacroExpansion: Position = ReflectOps.position("expansionPos").asInstanceOf[Position]
     def apply(sourceFile: SourceFile, start: Int, end: Int): Position =
-      new PositionImpl(sourceFile.asInstanceOf[SourceFileImpl].file, start, end).asInstanceOf[Position]
+      new PositionImpl(sourceFile.asInstanceOf[SourceFileImpl].file, start, end, start).asInstanceOf[Position]
   }
 
   object SourceFile extends SourceFileModule {

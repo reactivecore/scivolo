@@ -22,23 +22,11 @@ impl Expansion<'_, '_> {
         &mut self,
         p: SymbolId,
         formal: TypeId,
-        mut arg: TNodeId,
+        arg: TNodeId,
         skolem: Option<TypeId>,
     ) -> Result<TypeId, Unsupported> {
+        let (arg, arg_tpe) = self.unrepeated(arg)?;
         let i = &mut *self.i;
-        let mut arg_tpe = i.tpd.tpe(arg);
-        if let T::Typed { expr, .. } = *i.tpd.tree(arg)
-            && let Some(seq) = i.seq_of_repeated(arg_tpe)
-        {
-            match i.tpd.get(expr).tpe {
-                Some(_) => {}
-                None if matches!(i.tpd.tree(expr), T::SeqLiteral { .. }) => {
-                    i.tpd.get_mut(expr).tpe = Some(seq)
-                }
-                None => return Err(self.err("untyped repeated inline argument")),
-            }
-            (arg, arg_tpe) = i.spread_binding(arg, seq)?;
-        }
         let by_name = i.u.by_name(formal).is_some();
         let inline = i.u.symbol(p).flags.has(INLINE) || i.is_inline_param_type(formal);
         let mut widened = i.u.widen(arg_tpe);
@@ -103,6 +91,22 @@ impl Expansion<'_, '_> {
         };
         self.bindings.push(i.tpd.node(def, span, None, Some(s)));
         Ok(i.u.intern_type(Type::Sym(None, s)))
+    }
+
+    /// Determines the value a proxy binds for argument `arg` and its type: a `Seq[T]` for the
+    /// arguments of a repeated parameter `T*`.
+    pub fn unrepeated(&mut self, arg: TNodeId) -> Result<(TNodeId, TypeId), Unsupported> {
+        let i = &mut *self.i;
+        let tpe = i.tpd.tpe(arg);
+        let T::Typed { expr, .. } = *i.tpd.tree(arg) else { return Ok((arg, tpe)) };
+        let Some(seq) = i.seq_of_repeated(tpe) else { return Ok((arg, tpe)) };
+
+        match i.tpd.get(expr).tpe {
+            Some(_) => {}
+            None if matches!(i.tpd.tree(expr), T::SeqLiteral { .. }) => i.tpd.get_mut(expr).tpe = Some(seq),
+            None => return Err(self.err("untyped repeated inline argument")),
+        }
+        i.spread_binding(arg, seq)
     }
 }
 
@@ -172,7 +176,7 @@ impl Inlining<'_> {
             if let Some(s) = self.tpd.sym(n).filter(|_| defines)
                 && self.u.symbol(s).owner == Some(old)
             {
-                self.u.set_owner(s, new);
+                self.u.move_with_block(s, new);
             }
             stack.extend(self.tpd.traversed(n));
         }
@@ -180,7 +184,7 @@ impl Inlining<'_> {
     }
 
     /// `Seq[T]` if `t` is `<repeated>[T]` (dotty's `translateFromRepeated(toArray = false)`).
-    fn seq_of_repeated(&mut self, t: TypeId) -> Option<TypeId> {
+    pub fn seq_of_repeated(&mut self, t: TypeId) -> Option<TypeId> {
         let (c, args) = self.u.applied(t).map(|(c, a)| (c, a.to_vec()))?;
         if args.len() != 1
             || self.u.class_symbol(c) != Some(self.scala_member(nme::REPEATED_PARAM_CLASS, Kind::Class)?)

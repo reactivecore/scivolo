@@ -100,9 +100,15 @@ fn warnings_fail_a_run_only_under_werror_or_a_wconf_error_rule() {
 }
 
 #[test]
-fn java_output_version_is_refused() {
+fn java_output_version_sets_the_jdk_api() {
+    if classfile::Jdk::of_release(17).is_err() {
+        return eprintln!("no JDK of release 17 or later: skipped");
+    }
     let (run, wrote) = compile("release", &["-release:17"]);
+    assert!(run.status.success() && wrote, "{}", String::from_utf8_lossy(&run.stderr));
+
+    let newer = "object New {\n  def f(l: java.util.List[Int]) = l.getFirst()\n}\n";
+    let (run, _) = compile_files("release-newer", &["-release:17"], &[("New.scala", newer)]);
     let stderr = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success() && !wrote, "{stderr}");
-    assert!(stderr.contains(lower::UNSUPPORTED_JAVA_OUTPUT_VERSION), "{stderr}");
+    assert!(!run.status.success() && stderr.contains("value getFirst is not a member of"), "{stderr}");
 }

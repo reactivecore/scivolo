@@ -1,0 +1,7 @@
+scala.Intscala.collection.immutable.List[scala.Int]int{
+  val x: scala.Int = 1
+  x.+(1)
+} | scala.Intscala.collection.immutable.List[scala.Int]int{
+  val x: scala.Int = 1
+  x.+(1)
+}

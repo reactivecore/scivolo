@@ -29,6 +29,7 @@ impl Typer<'_> {
             .tpd
             .sym(self.tpd.meth_part(tree))
             .map_or_else(String::new, |s| self.u.symbol(s).name.clone());
+        let name = if self.is_proxy_apply(tree) { names::nme::APPLY.to_owned() } else { name };
         let parent = self.zonk(parent);
         let parent = self.u.show_user(parent);
         let msg = format!(

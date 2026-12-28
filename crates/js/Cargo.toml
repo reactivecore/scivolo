@@ -21,6 +21,7 @@ jvmgen.workspace = true
 libs.workspace = true
 lower.workspace = true
 macros.workspace = true
+mimalloc.workspace = true
 names.workspace = true
 sjsir.workspace = true
 syntax.workspace = true

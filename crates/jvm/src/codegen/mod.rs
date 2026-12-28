@@ -108,16 +108,18 @@ pub fn tasty_only(l: &mut Lower, _: TNodeId, pickles: Pickles) -> Result<Vec<Cla
 }
 
 fn unit_with(l: &mut Lower, root: TNodeId, pickles: Pickles, zinc: bool) -> Result<Vec<ClassBytes>> {
-    class_bytes::check_super_accessors(l, &pickles.classes)?;
+    let accessors: Vec<_> = pickles.classes.iter().flat_map(|p| p.super_accessors.clone()).collect();
     let tasty = pickles.classes.into_iter().map(|p| (p.class, p.tasty)).collect();
     let (out, lambdas, classes, jdk) = (Vec::new(), Vec::new(), HashMap::new(), classfile::Jdk::default());
     let mut g = Gen { l, out, lambdas, classes, tasty, jdk, zinc, enum_uses: None, tops: HashMap::new() };
     g.collect_classes(root);
+    g.check_super_accessors(&accessors)?;
     let mut todo = vec![root];
     while let Some(t) = todo.pop() {
         match *g.l.tpd.tree(t) {
             Tree::PackageDef { stats, .. } => todo.extend(g.l.tpd.items(stats).iter().rev()),
             Tree::TypeDef { rhs, .. } if matches!(g.l.tpd.tree(rhs), Tree::Template { .. }) => {
+                g.l.at("codegen", t);
                 lower::refusing_panics(g.l.tpd.span(t), "this class", || g.gen_class(t))?
             }
             _ => {}

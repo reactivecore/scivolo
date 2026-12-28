@@ -4,15 +4,71 @@
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //! `Select.overloaded` (dotty's `applyOverloaded`): the only member of the name, else the
 //! alternative applicable to the arguments and more specific than the other applicable ones,
-//! without implicit conversions.
+//! without implicit conversions; `Select.unique`.
 
-use super::Fallible;
+use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::Span;
+use tasty::tags::PRIVATE;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::TNodeId;
 
 impl Host {
+    /// `Select.unique(qual, name)`; none if `qual` has several members named `name`, for which
+    /// dotty's assertion fails; refused for no such member, which dotty reports as an error, and
+    /// for members alike only in the type of `qual`, as `def m(x: T)` and `def m(x: Int)` of a
+    /// `G[Int]`, or that `selected_member` refuses.
+    pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<Vec<TNodeId>> {
+        let tpe = self.tpd.tpe(qual);
+        self.known_parts(tpe)?;
+        let terms = match self.package_of_type(tpe) {
+            Some(p) => self.package_members(p, &name, false)?,
+            None => self.denoted_terms(tpe, &name, true)?,
+        };
+        for (i, &m) in terms.iter().enumerate() {
+            if terms[..i].iter().any(|&n| self.same_member(tpe, n, m)) {
+                return unsupported("Select.unique of overloads alike in the qualifier's type");
+            }
+        }
+        match terms[..] {
+            [] => unsupported("Select.unique of a member its qualifier lacks"),
+            [m] => {
+                let m = self.selected_member(tpe, m)?;
+                self.known(m)?;
+                Ok(vec![self.reflect().select(qual, m)?])
+            }
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    /// Finds the member a selection of `m`, the only one of its name in `tpe`, gives: `m`, but for a
+    /// private one outside its class the inherited one it hides (dotty's `accessibleType`), as the
+    /// `a` of `A` for `class B(a: Int) extends A(a + 1)`. Refused for an `A & B` whose other side has
+    /// a member of a type `m` does not conform to: dotty's selection has both types.
+    fn selected_member(&mut self, tpe: TypeId, m: SymbolId) -> Fallible<SymbolId> {
+        let (name, private) = (self.u.symbol(m).name.clone(), self.u.symbol(m).flags.has(PRIVATE));
+        let class = self.u.symbol(m).owner.filter(|&o| private && self.u.is_class(o));
+        if let Some(class) = class {
+            let owner = self.owner;
+            let companion = self.companion_module(Some(class)).and_then(|c| self.u.module_class(c));
+            let linked = companion.or_else(|| self.u.companion_class(class));
+            let within = |c| typer::sealed::is_contained_in(&self.u, owner, c);
+            if !within(class) && !linked.is_some_and(within) {
+                let inherited = self.denoted_terms(tpe, &name, false)?;
+                return Ok(if let [other] = inherited[..] { other } else { m });
+            }
+        }
+
+        let own = self.member_type(tpe, m)?;
+        for other in self.met_terms(tpe, &name)? {
+            let met = self.member_type(tpe, other)?;
+            if other != m && !self.u.is_subtype(own, met) {
+                return unsupported("Select.unique of a member of both sides of an intersection");
+            }
+        }
+        Ok(m)
+    }
+
     /// `Select.overloaded(qual, name, targs, args)`, `rest` the `n` type arguments and the
     /// arguments.
     pub fn select_overloaded(
@@ -50,7 +106,7 @@ impl Host {
         let targs = targs.iter().map(|&t| self.type_of(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let terms = terms.iter().map(|&t| self.seen_tree(t as u32)).collect::<Result<Vec<_>, _>>()?;
         let tpe = self.tpd.tpe(qual);
-        let members = self.denoted_terms(tpe, &name)?;
+        let members = self.denoted_terms(tpe, &name, true)?;
         let chosen = match members[..] {
             [m] => m,
             _ => self.most_specific(qual, &members, (&targs, &terms), to)?,
@@ -58,20 +114,9 @@ impl Host {
         self.applied_with_defaults(qual, chosen, &targs, &terms)
     }
 
-    /// The term members named `name` of `tpe`, inherited overloads included, as `andThen(Lens)`
-    /// beside `andThen(Iso)` of a subclass (dotty's `Type.member`).
-    fn denoted_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
-        let widened = self.u.widen(tpe);
-        if let Some(c) = self.u.class_symbol(widened).filter(|&c| self.u.is_class(c)) {
-            return self.members_by_name(c, name, false);
-        }
-        let mut members = self.u.member_of_type(tpe, name);
-        members.retain(|&m| self.u.symbol(m).kind.is_term());
-        Ok(members)
-    }
-
     /// `qual.m[targs]`, at the start of the expansion.
     pub fn selected(&mut self, qual: TNodeId, m: SymbolId, targs: &[TypeId]) -> Fallible<TNodeId> {
+        self.known(m)?;
         let sel = self.reflect().select(qual, m)?;
         let fun = match targs.is_empty() {
             true => sel,

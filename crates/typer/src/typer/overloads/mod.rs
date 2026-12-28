@@ -22,14 +22,18 @@ mod refinements;
 mod resolve;
 mod selection;
 mod shapes;
+mod skipped_clause;
 mod specific;
+mod term_member;
 mod told_apart;
 mod tupled_args;
 mod unmatched_select;
 
 pub use applicability::ArgMatch;
 pub use errors::method_text;
+pub use normalized::normalized_compatible;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
+pub use term_member::has_member;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};

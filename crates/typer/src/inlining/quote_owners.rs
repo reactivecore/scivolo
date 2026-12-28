@@ -46,7 +46,7 @@ pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let defined: FxHashSet<SymbolId> = defs.iter().copied().collect();
     for s in defs {
         if u.owner_past_dummy(s).is_some_and(|o| !defined.contains(&o)) {
-            u.set_owner(s, owner);
+            u.move_with_block(s, owner);
         }
     }
 }

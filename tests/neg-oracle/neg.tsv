@@ -8,7 +8,7 @@
 14034.scala	passed			
 16463.scala	refused	the typer does not support match type that may reduce	typer	gap
 17077.scala	refused	the typer does not support extractor result type	typer	gap
-17211.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
+17211.scala	refused	the typer does not support constValue of a match type that is not constant	typer	gap
 17579.scala	passed			
 18031.scala	passed			
 19087.scala	missing errors	19087.scala:13 19087.scala:3		
@@ -129,7 +129,7 @@ conflicting-inst-basetypes.scala	passed
 constrParams.scala	passed			
 constructor-only.scala	refused	the lowering does not support a `@constructorOnly` parameter retained as a field	lowering	
 constructor-proxy-shadowing.scala	refused	the typer does not support constructor proxy shadowing a term	typer	gap
-constructor-proxy-values.scala	refused	the typer does not support function parameter without a type	typer	gap
+constructor-proxy-values.scala	passed			
 context-bounds-migration-3.5.scala	passed			
 context-bounds-migration-future.scala	passed			
 context-function-syntax.scala	missing errors	context-function-syntax.scala:2 context-function-syntax.scala:2 context-function-syntax.scala:5		
@@ -268,7 +268,7 @@ experimentalTypeRHS.scala	passed
 experimentalTypes2.scala	passed			
 experimentalUnapply.scala	passed			
 export-extension-in-extension.scala	passed			
-export-in-extension.scala	refused	the typer does not support constructor proxy	typer	gap
+export-in-extension.scala	refused	the typer does not support unresolved name missing	typer	gap
 export-leaks.scala	missing errors	export-leaks.scala:14		
 exports.scala	refused	the typer does not support wildcard export from a path whose type is not a class	typer	gap
 exports1.scala	passed			
@@ -407,7 +407,7 @@ i11614.scala	passed
 i11616	passed			
 i11637.scala	passed			
 i1169.scala	passed			
-i11694.scala	refused	the typer does not support function parameter without a type	typer	gap
+i11694.scala	passed			
 i11719.scala	passed			
 i11719a.scala	passed			
 i11761.scala	missing errors	i11761.scala:4		
@@ -417,7 +417,7 @@ i1181c.scala	passed
 i11859.scala	refused	the typer does not support case class element of a context function type	typer	gap
 i11897.scala	missing errors	i11897.scala:16 i11897.scala:17 i11897.scala:18 i11897.scala:19 i11897.scala:20		
 i11938.scala	passed			
-i11985.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
+i11985.scala	refused	the typer does not support constValue of a match type that is not constant	typer	gap
 i11994.scala	passed			
 i12049.scala	refused	the typer does not support match type that may reduce	typer	gap
 i12049d.scala	refused	the typer does not support match type that may reduce	typer	gap
@@ -518,7 +518,7 @@ i13946	passed
 i13960.scala	refused	the typer does not support extractor result type	typer	gap
 i13991.scala	passed			
 i13997.scala	passed			
-i14013.scala	refused	the typer does not support constructor proxy	typer	gap
+i14013.scala	passed			
 i14025.scala	passed			
 i14039.scala	passed			
 i14062.scala	passed			
@@ -664,7 +664,7 @@ i17002.scala	refused	the lowering does not support reference to a @compileTimeOn
 i1701.scala	passed			
 i17021.ext-java	refused	the typer does not support pickling protected Java members on `this` in concrete trait methods into TASTy	typer	gap
 i1703.scala	passed			
-i1706.scala	refused	the typer does not support constructor proxy	typer	gap
+i1706.scala	passed			
 i1707.scala	missing errors	i1707.scala:22 i1707.scala:24		
 i1708.scala	passed			
 i17089.scala	refused	the typer does not support inaccessible trait constructor	typer	gap
@@ -673,7 +673,7 @@ i17121.scala	refused	the typer does not support match type pattern outside the s
 i17122.scala	passed			
 i17123.scala	passed			
 i17132.min.scala	refused	the typer does not support match type reduction over the reduction budget	typer	gap
-i17132.scala	refused	the lowering does not support match type reduction over the reduction budget	lowering	
+i17132.scala	refused	the typer does not support match type reduction over the reduction budget	typer	gap
 i17149.scala	passed			
 i1716.scala	passed			
 i17168.scala	passed			
@@ -836,7 +836,7 @@ i21303	refused	the typer does not support implicit priority change between Scala
 i21321.scala	missing errors	i21321.scala:2 i21321.scala:4		
 i21335.scala	passed			
 i21351.scala	missing errors	i21351.scala:9		
-i21359.scala	refused	the typer does not support constValue of a type that is not constant	typer	gap
+i21359.scala	passed			
 i2142.scala	passed			
 i2146.scala	passed			
 i2151.scala	passed			
@@ -1421,8 +1421,8 @@ inline-unstable-accessors.scala	missing errors	inline-unstable-accessors.scala:1
 inline-val-in-inline-method.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inline-val.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inlineAccess	passed			
-inlinevals-2.scala	refused	the typer does not support inline if whose condition is not a constant value	typer	gap
-inlinevals-3.scala	refused	the typer does not support inline if whose condition is not a constant value	typer	gap
+inlinevals-2.scala	passed			
+inlinevals-3.scala	passed			
 inlinevals-4.scala	refused	the typer does not support inline value of a type that is not constant or impure	typer	gap
 inlinevals.scala	missing errors	inlinevals.scala:10 inlinevals.scala:10 inlinevals.scala:17 inlinevals.scala:3		
 inner-classes-of-universal-traits.scala	passed			

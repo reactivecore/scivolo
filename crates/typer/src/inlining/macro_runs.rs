@@ -3,6 +3,7 @@
 
 use super::macros::{Expanded, MacroCall, MacroError};
 use super::{Inlining, Unsupported};
+use tasty::OpaqueView;
 
 /// The implicit searches of one expansion whose run cannot park, each a run of the macro.
 const MAX_SEARCHES: usize = 64;
@@ -11,8 +12,19 @@ impl Inlining<'_> {
     /// Runs the expansion of `call` until it returns, answering the implicit searches and
     /// questions of sealed children it makes; `MacroError::Search` once a macro whose run cannot
     /// park (in the browser build, a search off the macro's main thread) made `MAX_SEARCHES` of
-    /// them. A question the typer refuses refuses the expansion, its parked run given up.
+    /// them. A question the typer refuses refuses the expansion, its parked run given up. The types
+    /// the macro compares are compared in the owner of `call`, which sees the opaque types of the
+    /// objects around it through their paths (dotty's `Splicer.splice`), and from anywhere those named
+    /// through the `this` of their owner, as `typeSymbol.typeRef` does.
     pub fn run_macro(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
+        let outer = self.u.set_opaque_view(OpaqueView::of_expansion(call.owner));
+        let expanded = self.run_answering(call);
+        self.u.set_opaque_view(outer);
+        expanded
+    }
+
+    /// Runs the expansion of `call` as `run_macro` does, in the comparison owner set.
+    fn run_answering(&mut self, call: &mut MacroCall) -> Result<Result<Expanded, MacroError>, Unsupported> {
         loop {
             let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
             match self.host.expand_macro(lent, call) {

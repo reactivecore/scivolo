@@ -8,36 +8,37 @@ mod evidence;
 mod quotes;
 mod used_types;
 
-pub use evidence::{class_evidence, evidence_type};
+pub use evidence::{class_evidence, evidence_type, import_evidence};
 pub use quotes::Quotes;
 pub use used_types::{called, level_zero_types};
 
 use crate::tpd::{TNodeId, TaggedType, Tpd, Tree as T};
+use syntax::names::Names;
 use tasty::{SymbolId, TypeId, Universe};
 
 /// Records the tags of the quotes at level 0 of unit `root` read from TASTy (`Tpd::quote_tags`):
 /// for each abstract type `T` or `p.T` (`tagged_type`) of level 0 a quote's body refers to
 /// outside its splices, aliases dealiased, the `Type` parameter of an enclosing method, the
 /// implicit or given value of an enclosing block before the quote, the implicit or given member
-/// of an enclosing class or the given of an enclosing quote pattern standing for it, its type
-/// dealiased.
+/// of an enclosing class or that an import before the quote names, or the given of an enclosing
+/// quote pattern standing for it, its type dealiased.
 /// A type without one gets no tag, which the lowering refuses.
-pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, root: TNodeId) {
+pub fn quote_tags(u: &mut Universe, tpd: &mut Tpd, names: &Names, root: TNodeId) {
     let Some(quotes) = Quotes::of(u) else { return };
-    let mut healer = Healer { u, tpd, quotes, evidence: Vec::new(), level: 0 };
+    let mut healer = Healer { u, tpd, names, quotes, evidence: Vec::new(), level: 0 };
     healer.walk(root);
 }
 
 /// Records the tags of the quotes at level 0 of definition `def` of member `meth` read from TASTy
 /// alone, as `quote_tags` does in its unit: with the implicit and given members of the classes
-/// enclosing `meth`.
-pub fn member_quote_tags(u: &mut Universe, tpd: &mut Tpd, def: TNodeId, meth: SymbolId) {
+/// enclosing `meth`, but not those imported outside `def`.
+pub fn member_quote_tags(u: &mut Universe, tpd: &mut Tpd, names: &Names, def: TNodeId, meth: SymbolId) {
     let Some(quotes) = Quotes::of(u) else { return };
     let mut classes: Vec<SymbolId> = std::iter::successors(u.symbol(meth).owner, |&o| u.symbol(o).owner)
         .filter(|&o| u.is_class(o))
         .collect();
     classes.reverse();
-    let mut healer = Healer { u, tpd, quotes, evidence: Vec::new(), level: 0 };
+    let mut healer = Healer { u, tpd, names, quotes, evidence: Vec::new(), level: 0 };
     for c in classes {
         healer.member_evidence(c);
     }
@@ -47,6 +48,7 @@ pub fn member_quote_tags(u: &mut Universe, tpd: &mut Tpd, def: TNodeId, meth: Sy
 struct Healer<'a> {
     u: &'a mut Universe,
     tpd: &'a mut Tpd,
+    names: &'a Names,
     quotes: Quotes,
     /// The `Type` of each type (`TaggedType::tpe`) in scope that has one, innermost last.
     evidence: Vec<(TypeId, TypeId)>,
@@ -94,6 +96,7 @@ impl Healer<'_> {
         let block = matches!(self.tpd.tree(t), T::Block { .. });
         for c in self.tpd.children(t) {
             self.walk(c);
+            self.imported_evidence(c);
             if block {
                 self.local_evidence(c);
             }

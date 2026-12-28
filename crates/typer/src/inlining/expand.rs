@@ -121,6 +121,9 @@ impl<'i, 'a> Expansion<'i, 'a> {
                 })
                 .or_else(|| replace_class_tparam(i, m, &this, t))
         })?;
+        for b in &mut self.bindings {
+            *b = self.i.normalized_binding(*b)?;
+        }
         let inline_args: FxHashMap<SymbolId, TNodeId> = self
             .bindings
             .iter()
@@ -196,19 +199,7 @@ impl<'i, 'a> Expansion<'i, 'a> {
             syms.iter().zip(&args).zip(formals).zip(skolems).zip(spans)
         {
             self.arg_span.insert(p, span);
-            let cast = self.opaque_args.iter().find(|&&(a, _)| a == arg).map(|&(_, t)| t);
-            let arg = match cast.filter(|_| !self.i.u.symbol(p).flags.has(INLINE)) {
-                Some(t) => {
-                    let cast = self.i.cast(arg, t)?;
-                    if let T::TypeApply { args, .. } = *self.i.tpd.tree(cast) {
-                        let tpt = self.i.tpd.items(args)[0];
-                        self.i.tpd.get_mut(tpt).span = span.end_pos();
-                    }
-                    self.arg_span.insert(p, self.i.tpd.span(cast));
-                    cast
-                }
-                None => arg,
-            };
+            let arg = self.opaque_cast(p, arg, span)?;
             let skolem = self.i.arg_skolem(arg, skolem, retyped)?;
             let tpe = self.i.tpd.tpe(arg);
             let bound = if self.i.is_singleton_path(tpe) && self.i.pure().is_idempotent_path(arg) {

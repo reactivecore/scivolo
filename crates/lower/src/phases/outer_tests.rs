@@ -68,6 +68,7 @@ pub fn outer_test(l: &mut Lower, target: TypeId) -> Option<OuterTest> {
         (None, Some((pre, name))) => (pre, l.u.resolve(pre, name, true)?),
         _ => return None,
     };
+    let pre = l.u.dealias(pre);
     if !l.u.is_class(c) || outer_class(l, c).is_none() {
         return None;
     }

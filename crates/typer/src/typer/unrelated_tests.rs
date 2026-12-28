@@ -124,7 +124,7 @@ impl Typer<'_> {
 
     /// The classes a value of type `x` may have (dotty's `foundClasses`): each operand of a
     /// union, each combination of an intersection's operands' classes.
-    fn tested_classes(&mut self, x: TypeId) -> Vec<Option<SymbolId>> {
+    pub fn tested_classes(&mut self, x: TypeId) -> Vec<Option<SymbolId>> {
         let x = self.dealiased(x);
         match *self.u.ty(x) {
             Type::Or(a, b, _) => {

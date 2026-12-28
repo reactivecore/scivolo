@@ -29,8 +29,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             let pickled = library || l.u.is_deferred(acc);
             if l.super_accessors.contains_key(&acc) {
                 defs.push(implementation(l, class, acc, at)?);
-            } else if pickled && has(l.u, acc, ARTIFACT) && decompose(l, acc, &l.u.symbol(acc).name).is_some()
-            {
+            } else if pickled && is_super_accessor(l, acc) {
                 defs.push(library_implementation(l, class, acc, at)?);
             }
         }
@@ -104,16 +103,27 @@ pub fn decompose<'a>(l: &Lower, acc: SymbolId, name: &'a str) -> Option<(&'a str
     name_kinds::decompose_super(unexpanded)
 }
 
-/// The implementation in `class` of super accessor `acc` of a library trait, at `span`; an
-/// artifact unless the trait is read from a Scala 2 pickle, whose accessors are no artifacts.
-fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> Result<TNodeId> {
+/// Tells whether `acc` is a super accessor by its name.
+pub fn is_super_accessor(l: &Lower, acc: SymbolId) -> bool {
+    has(l.u, acc, ARTIFACT) && decompose(l, acc, &l.u.symbol(acc).name).is_some()
+}
+
+/// Determines the member super accessor `acc`, read from TASTy, calls in `class` by its name.
+pub fn accessed_member(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> Result<SymbolId> {
     let (expanded, renamed) = (l.u.symbol(acc).name.clone(), l.u.symbol(acc).target.clone());
     let (name, mix) = decompose(l, acc, &expanded).expect("a super accessor name");
     let target = match &renamed {
         Some(t) => decompose(l, acc, t).map_or(t.as_str(), |(m, _)| m),
         None => name,
     };
-    let target = rebind_super(l, class, acc, Wanted { name, mix, target }, span)?;
+    rebind_super(l, class, acc, Wanted { name, mix, target }, span)
+}
+
+/// The implementation in `class` of super accessor `acc` of a library trait, at `span`; an
+/// artifact unless the trait is read from a Scala 2 pickle, whose accessors are no artifacts.
+fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> Result<TNodeId> {
+    let target = accessed_member(l, class, acc, span)?;
+    let (expanded, renamed) = (l.u.symbol(acc).name.clone(), l.u.symbol(acc).target.clone());
     let owner = l.u.symbol(target).owner.expect("a member's owner");
     let this = l.u.this_type(class);
     let info = l.u.member_info(this, acc);

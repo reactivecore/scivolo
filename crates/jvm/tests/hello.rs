@@ -75,6 +75,14 @@ fn type_check_errors_list_mismatched_functions_of_open_types() {
     runs_on_the_jvm("listedpipes", "test");
 }
 
+/// `typeCheckErrors` lists a mismatch inside an argument once or twice as dotty does, and that a
+/// call with an erroneous argument lacks an argument for a parameter with a default (#1334);
+/// `typeChecks` is false for an inferred type argument outside its bounds (#1347).
+#[test]
+fn type_check_errors_list_errors_inside_arguments_as_often_as_dotty() {
+    runs_on_the_jvm("typecheckerrorsretyped", "Test");
+}
+
 /// `typeChecks` is false where the one given of a type needs a `NotGiven` of an implicit in
 /// scope; `typeCheckErrors` lists the search that failed, as dotty words it.
 #[test]
@@ -800,6 +808,13 @@ fn variables_with_target_names_are_assigned() {
 #[test]
 fn synchronized_returns_value_classes() {
     runs_on_the_jvm("syncvalue", "syncvalue");
+}
+
+/// A cast to a refinement of a value class unboxes the class: `new K(s).asInstanceOf[K { type V = Int }]`
+/// threw a `ClassCastException` (found by jsoniter-scala's tests).
+#[test]
+fn refined_value_classes_are_unboxed_by_casts() {
+    runs_on_the_jvm("refinedvalueclass", "Test");
 }
 
 /// Boxed value classes under a `try`, at the end of a block or ascribed among them (#1114).
@@ -1751,6 +1766,18 @@ fn a_scala_3_3_1_infix_quote_pattern_matches() {
     let expected = "infix java.lang.String / scala.*:[scala.Double, scala.Tuple$package.EmptyTuple]; \
                     list scala.Tuple2[scala.Predef.String, scala.Double]; either scala.Int\n";
     assert!(out.as_deref().is_none_or(|o| o == expected), "{out:?}");
+}
+
+/// The calls of constructors with using clauses in tests/macros/lib/legacy31.jar, built by Scala
+/// 3.1.3, have a leading `()` that Scala 3.2 no longer pickles: `new Only()(using env)`, as in
+/// verify 1.0.0's `RecorderMacro`. Macro implementations and inline methods with them expand as
+/// dotty's (#1307).
+#[test]
+fn constructor_calls_of_scala_3_1_with_using_clauses_are_read() {
+    let expr = "{ given legacy31.Env = new legacy31.Env(4); given String = \"t\"; \
+                legacy31.Calls.recorded(1 + 1) + \"; \" + legacy31.Calls.inlined }";
+    let out = run_inlined("legacy31.jar", "legacy31-using", expr);
+    assert!(out.as_deref().is_none_or(|o| o == "2; 1 1 1 3 1 1 7s; 4 t 3 7\n"), "{out:?}");
 }
 
 /// A type variable in a contravariant position of a quote pattern read from the TASTy of Scala
@@ -2922,6 +2949,9 @@ fn javalib_classes_an_older_jdk_lacks_are_not_found() {
     let imported = "//> using options -java-output-version 17\nimport java.util.*\n\
                     object Seq17b:\n  def f(s: SequencedCollection[Int]) = s.size\n";
     refuses("javaoutputversionsequencedimport", imported, "unresolved name SequencedCollection");
+    let nested = "//> using options -java-output-version 17\n\
+                  object Nested17:\n  def f(b: Thread.Builder) = b\n";
+    refuses("javaoutputversionnested", nested, "type Builder is not a member of object Thread");
     let source = root().join("tmp/jvm-test/javaoutputversionarraylist.scala");
     let code = "//> using options -java-output-version 17\n\
                 object List17:\n  def n = new java.util.ArrayList[Int]().size\n";
@@ -2938,6 +2968,39 @@ fn classes_extending_javalib_classes_skip_members_of_classes_an_older_jdk_lacks(
         return eprintln!("no java of release 21 or later on the PATH: skipped");
     }
     runs_on_the_jvm("javaoutputversioninherit", "javaoutputversioninherit");
+}
+
+/// `AccessControlException`, final in javalib only, has subclasses and the JDK's constructors.
+#[test]
+fn classes_final_in_javalib_only_are_extended() {
+    runs_on_the_jvm("jdkfinality", "jdkfinality");
+}
+
+/// The type a pattern binds below `AccessControlException`, final in javalib only, is not that class.
+#[test]
+fn types_bound_below_a_class_final_in_javalib_only_stay_abstract() {
+    let code = "import java.security.AccessControlException as E\n\
+                class Cell[T](var value: T)\ncase class Box[T <: E](cell: Cell[T])\n\
+                def put(b: Any): Unit = b match\n  case Box(cell) => cell.value = new E(\"base\")\n  case _ =>\n";
+    refuses("finalinjavalibbound", code, "5:33: Found");
+}
+
+/// Classes final in the JDK only (`Character`) or in both are not extended.
+#[test]
+fn classes_final_in_the_jdk_are_not_extended() {
+    if java_release().is_none_or(|r| r < 21) {
+        return eprintln!("no java of release 21 or later on the PATH: skipped");
+    }
+    for (class, parent) in [
+        ("Character", "java.lang.Character('a')"),
+        ("WrongThreadException", "java.lang.WrongThreadException(\"a\")"),
+        ("MathContext", "java.math.MathContext(1)"),
+        ("String", "java.lang.String(\"a\")"),
+    ] {
+        let code = format!("class Sub extends {parent}\n");
+        let message = format!("class Sub cannot extend final class {class}");
+        refuses(&format!("finalinjdk{class}"), &code, &message);
+    }
 }
 
 #[test]
@@ -3019,4 +3082,40 @@ fn classes_of_one_binary_name_are_refused() {
 #[test]
 fn clauses_selecting_wildcard_alias_refinements_take_the_alias() {
     runs_on_the_jvm("onerunrefinementaliases", "onerunrefinementaliases");
+}
+
+/// `Symbol.flags` has `JavaDefined` on a Java class and its object, no `Synthetic` on that object, and
+/// `Deferred` on a class type parameter read from TASTy (#871).
+#[test]
+fn flags_tell_java_classes_and_type_parameters_of_tasty() {
+    let lib = r#"package r3
+import scala.quoted.*
+class Box[A]
+object M:
+  inline def f[T]: String = ${ fImpl[T] }
+  def fImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    val o = c.companionModule
+    val tp = c.typeMember("A")
+    Expr(
+      s"class JavaDefined=${c.flags.is(Flags.JavaDefined)} " +
+        s"object JavaDefined=${o.flags.is(Flags.JavaDefined)} Synthetic=${o.flags.is(Flags.Synthetic)} " +
+        s"type param A Deferred=${tp.flags.is(Flags.Deferred)}"
+    )
+"#;
+    let user = r"object U:
+  def main(args: Array[String]): Unit =
+    println(r3.M.f[java.util.ArrayList[Int]])
+    println(r3.M.f[r3.Box[Int]])
+";
+    let (compiled, printed) = macro_use("javaflags", lib, user, "U");
+    assert!(compiled.status.success(), "{}", String::from_utf8_lossy(&compiled.stderr));
+    if let Some(printed) = printed {
+        assert_eq!(
+            printed,
+            "class JavaDefined=true object JavaDefined=true Synthetic=false type param A Deferred=false\n\
+             class JavaDefined=false object JavaDefined=false Synthetic=true type param A Deferred=true\n"
+        );
+    }
 }

@@ -23,6 +23,10 @@ struct Healer<'t> {
     /// The tags used, each with the tree order of its first use and the order of the uses there.
     used: Vec<(TypeId, (usize, usize))>,
     at: (usize, usize),
+    /// Each use of a tag with the tree whose type has it.
+    uses: Vec<(TypeId, TNodeId)>,
+    /// The tree whose type is healed, a definition's type tree for its symbol's info.
+    node: TNodeId,
     /// The definitions of the body, where references of an earlier level without a tag are checked.
     defined: Option<&'t FxHashSet<SymbolId>>,
     /// The first definition of an earlier level a healed type refers to without a tag.
@@ -34,7 +38,8 @@ struct Healer<'t> {
 /// definition and a pattern variable get their symbol's info healed, a wildcard, an extractor
 /// pattern and a splice their type, a splice's without the types of level 0; the other trees
 /// keep theirs. Returns the tags `tags` of the types of level 0 the body uses, in the order
-/// dotty records them; refuses a healed type referring to a definition of level 0 without one.
+/// dotty records them; refuses a healed type referring to a definition of level 0 without one,
+/// and reports a tag that is not a stable path where the body uses it.
 pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(TypeId, TypeId)]) -> Result<Vec<TypeId>> {
     let (mut order, mut todo, mut defined) = (Vec::new(), vec![body], FxHashSet::default());
     while let Some(t) = todo.pop() {
@@ -48,10 +53,14 @@ pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(TypeId, TypeId)]) -> Result<V
             todo.extend(children(l.tpd, t).into_iter().rev());
         }
     }
-    let mut h = Healer { tags, used: Vec::new(), at: (0, 0), defined: Some(&defined), missing: None };
+    let mut h = Healer::new(tags, body);
+    h.defined = Some(&defined);
     let mut changed = FxHashSet::default();
     for (at, &t) in order.iter().enumerate().rev() {
-        h.at = (at, 0);
+        (h.at, h.node) = ((at, 0), t);
+        if let Tree::ValDef { tpt, .. } | Tree::DefDef { tpt, .. } = *l.tpd.tree(t) {
+            h.node = tpt;
+        }
         if let Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::Bind { .. } = l.tpd.tree(t)
             && let Some(s) = l.tpd.sym(t)
         {
@@ -65,9 +74,7 @@ pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(TypeId, TypeId)]) -> Result<V
             _ if staged(l, t, SPLICE).is_some() => {
                 let widened = l.u.widen(tpe);
                 h.healed(l.u, widened);
-                let mut hole =
-                    Healer { tags: &[], used: Vec::new(), at: (at, 0), defined: None, missing: None };
-                let healed = hole.healed(l.u, widened);
+                let healed = Healer::new(&[], t).healed(l.u, widened);
                 avoided(l.u, healed)
             }
             Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::Bind { .. } => continue,
@@ -101,10 +108,20 @@ pub fn heal(l: &mut Lower, body: TNodeId, tags: &[(TypeId, TypeId)]) -> Result<V
     }
     let mut used = h.used;
     used.sort_by_key(|&(_, at)| at);
+    for (tag, at) in h.uses.into_iter().rev() {
+        if let Some(message) = typer::unstable_type_witness(l.u, tag) {
+            l.report_error(l.tpd.span(at), message);
+        }
+    }
     Ok(used.into_iter().map(|(tag, _)| tag).collect())
 }
 
-impl Healer<'_> {
+impl<'t> Healer<'t> {
+    /// Creates the healer of the types with `tags`, of tree `node` first, that checks no references.
+    fn new(tags: &'t [(TypeId, TypeId)], node: TNodeId) -> Self {
+        Healer { tags, used: Vec::new(), at: (0, 0), uses: Vec::new(), node, defined: None, missing: None }
+    }
+
     /// The healed type of type tree `t` of type `tpe`, `t` made a `TypeTree` if it changes.
     fn retyped(&mut self, l: &mut Lower, t: TNodeId, tpe: TypeId) -> TypeId {
         let healed = self.healed(l.u, tpe);
@@ -128,12 +145,12 @@ impl Healer<'_> {
                         None => self.used.push((tag, self.at)),
                     }
                     self.at.1 += 1;
+                    self.uses.push((tag, self.node));
                     let underlying = u.intern_name(UNDERLYING);
                     Some(u.intern_type(Type::TypeRef(tag, underlying)))
                 }
                 Type::Sym(..) | Type::TypeRef(..) => {
-                    let aliased =
-                        u.referenced_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
+                    let aliased = u.quoted_alias(x).filter(|&a| !u.is_match(a)).map(|a| self.healed(u, a));
                     if aliased.is_none()
                         && self.missing.is_none()
                         && let Some(defined) = self.defined

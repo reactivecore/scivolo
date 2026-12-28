@@ -1,14 +1,17 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Checking.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! Prefixes of type selections `p.T` and imports, which are stable paths (dotty's `checkStable`).
+//! Prefixes of type selections `p.T` and imports and the tags of quotes, which are stable paths
+//! (dotty's `checkStable`).
 
 use super::Typer;
+use super::mismatch_text::term_symbol;
 use super::stability::is_stable_path;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::{NodeId, TName};
-use tasty::{Kind, Type, TypeId};
+use syntax::diag::Message;
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 /// The use of a prefix in the `NotAPath` message of a type selection `p.T`.
 pub const TYPE_PREFIX: &str = "type prefix";
@@ -48,6 +51,22 @@ impl Typer<'_> {
         None
     }
 
+    /// Gives `pre`, the type of the qualifier of a selection of `name`, as the prefix of the
+    /// selected type: `x.type` for `x.type @unchecked` in `(x.type @unchecked)#C`, a capture set
+    /// kept; `pre` for a term `name` and other types.
+    pub fn type_selection_prefix(&mut self, pre: TypeId, name: TName) -> TypeId {
+        let mut path = pre;
+        while let Some((inner, annot)) = self.u.annotated(path)
+            && !self.u.is_capture_set(annot)
+        {
+            path = inner;
+        }
+        match name.is_type && is_stable_path(self.u, path) {
+            true => path,
+            false => pre,
+        }
+    }
+
     /// Whether `qual` is not a stable path, as `checkStable` checks it.
     pub fn is_unstable_prefix(&mut self, qual: TNodeId, ctx: Ctx) -> bool {
         let tpe = self.tpd.tpe(qual);
@@ -72,36 +91,55 @@ impl Typer<'_> {
             self.u.by_name(info).is_some() || self.u.symbol(s).kind == Kind::Def
         });
         let found = if by_name { None } else { self.found_text(tpe) };
-        let shown = found.unwrap_or_else(|| self.singleton_text(tpe));
+        let shown = found.unwrap_or_else(|| singleton_text(self.u, tpe));
         let span = self.tpd.span(qual);
         self.error_at(span, super::errors::not_a_path(&shown, usage, name.as_deref()));
     }
+}
 
-    /// Singleton `t` shown with the type of the term it refers to, `(z : => Box)`, a member
-    /// selected on a class type as `(Outer#b : Box)`, or `t` as `show_user` shows it if not a
-    /// singleton.
-    fn singleton_text(&mut self, t: TypeId) -> String {
-        let shown = self.u.show_user(t);
-        let Some(path) = shown.strip_suffix(".type") else { return shown };
-        let class_prefix = match *self.u.ty(t) {
-            Type::Sym(Some(p), s) => match *self.u.ty(p) {
-                Type::Sym(_, c) if self.u.is_class(c) && !self.u.is_module_class(c) => Some((p, s)),
-                _ => None,
-            },
+/// Checks the reference `tag` to the `Type` of a type a quote refers to: dotty's `NotAPath` message
+/// where it is not a stable path, as `b.t` of an abstract `given t: Type[A]` or a local
+/// `implicit def`, which dotty calls anew for each use (`checkStable` in `HealType.tryHeal`).
+pub fn unstable_type_witness(u: &mut Universe, tag: TypeId) -> Option<Message> {
+    if is_stable_path(u, tag) {
+        return None;
+    }
+    let shown = singleton_text(u, tag);
+    Some(super::errors::not_a_path(&shown, "type witness", None))
+}
+
+/// Singleton `t` shown with the type of the term it refers to as seen from its prefix,
+/// `(z : => Box)`, a member selected on a class type as `(Outer#b : Box)`, or `t` as `show_user`
+/// shows it if not a singleton.
+fn singleton_text(u: &mut Universe, t: TypeId) -> String {
+    let shown = u.show_user(t);
+    let Some(path) = shown.strip_suffix(".type") else { return shown };
+    let class_prefix = match *u.ty(t) {
+        Type::Sym(Some(p), s) => match *u.ty(p) {
+            Type::Sym(_, c) if u.is_class(c) && !u.is_module_class(c) => Some((p, s)),
             _ => None,
-        };
-        let path = match class_prefix {
-            Some((p, s)) => format!("{}#{}", self.u.show_user(p), self.u.symbol(s).name),
-            None => path.to_string(),
-        };
-        let (underlying, def) = match self.term_symbol(t) {
-            Some(s) => (self.u.info(s), self.u.symbol(s).kind == Kind::Def),
-            None => (self.u.widen(t), false),
-        };
-        let shown = self.u.show_user(underlying);
-        match def && !matches!(self.u.ty(underlying), Type::Method { .. } | Type::Poly { .. }) {
-            true => format!("({path} : => {shown})"),
-            false => format!("({path} : {shown})"),
-        }
+        },
+        _ => None,
+    };
+    let path = match class_prefix {
+        Some((p, s)) => format!("{}#{}", u.show_user(p), u.symbol(s).name),
+        None => path.to_string(),
+    };
+    let (underlying, def) = match term_symbol(u, t) {
+        Some(s) => (term_info(u, t, s), u.symbol(s).kind == Kind::Def),
+        None => (u.widen(t), false),
+    };
+    let shown = u.show_user(underlying);
+    match def && !matches!(u.ty(underlying), Type::Method { .. } | Type::Poly { .. }) {
+        true => format!("({path} : => {shown})"),
+        false => format!("({path} : {shown})"),
+    }
+}
+
+/// The type of term `s` that `t` refers to, as seen from the prefix of `t`.
+fn term_info(u: &mut Universe, t: TypeId, s: SymbolId) -> TypeId {
+    match *u.ty(t) {
+        Type::Sym(Some(p), _) | Type::TermRef(p, _) if u.package_of(p).is_none() => u.member_info(p, s),
+        _ => u.info(s),
     }
 }

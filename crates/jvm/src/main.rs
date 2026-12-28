@@ -17,6 +17,10 @@ use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::timings::{Stage, Started};
 
+/// Allocates the memory of the Rust code; C code keeps the C library's `malloc` (ADR 0209).
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 /// The JVM backend's generation of a lowered unit's class files.
 type Generate =
     fn(&mut lower::Lower, typer::tpd::TNodeId, lower::output::Pickles) -> lower::Result<Vec<ClassBytes>>;
@@ -36,7 +40,7 @@ fn main() {
         tasty_only,
         leave_out_refused,
         scala2_report,
-        print_timings,
+        timings: timing_outputs,
         threads,
         processes,
         file_group,
@@ -61,20 +65,17 @@ fn main() {
     let java_sources = javac::parse(&java).unwrap_or_else(|e| fail(&e));
     let sources = driver::read_sources(&files, &mut options).unwrap_or_else(|e| fail(&e));
     let options: Vec<&str> = options.iter().map(String::as_str).collect();
-    let mut checked = driver::checked_options(&options).unwrap_or_else(|e| fail(&e));
+    let mut checked = driver::checked_options_of_build(&options, zinc_api).unwrap_or_else(|e| fail(&e));
     let (mut config, java_output_version) = (checked.config, checked.java_output_version);
     let mut settings = std::mem::take(&mut checked.macros);
     settings.quirks = quirks;
-    let jdk = || match java_output_version {
-        Some(release) => classfile::Jdk::of_release(release)
-            .unwrap_or_else(|e| fail(&format!("the typer does not support `-java-output-version`: {e}"))),
-        None => classfile::Jdk::default(),
-    };
     let mut open = |earlier: &[PathBuf]| {
         let jars = [&library[..], earlier, &cp].concat();
         let on_the_jvm: Vec<usize> = (0..scala_library).chain(library.len()..jars.len()).collect();
+        let start = timing_outputs.profile_start();
         let mut u = Universe::open(&jars).unwrap_or_else(|e| fail(&format!("opening the library: {e:?}")));
-        u.set_jdk(jdk());
+        driver::use_jdk(&mut u, java_output_version).unwrap_or_else(|e| fail(&e));
+        u.start_profile(start);
         u.use_java_classfiles(&on_the_jvm)
             .unwrap_or_else(|e| fail(&format!("reading the class files of {jars:?}: {e}")));
         u.use_java_sources(java_sources.clone()).unwrap_or_else(|e| fail(&e));
@@ -184,9 +185,7 @@ fn main() {
             timings.add(Stage::Writing, start);
         }
     }
-    if print_timings {
-        timings.lines(begun.elapsed()).iter().for_each(|line| eprintln!("{line}"));
-    }
+    output::timings(&timing_outputs, &timings, begun.elapsed(), &sources).unwrap_or_else(|e| fail(&e));
     let run = Refused { refused: &refused, typings, leave_out_refused };
     let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
     processes::print(&shown, group.as_ref());
