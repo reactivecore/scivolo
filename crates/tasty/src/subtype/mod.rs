@@ -231,6 +231,8 @@ pub struct Cmp<'a> {
     compared_methods: Vec<Binder>,
     /// Whether type parameters fit any type (dotty's `Mode.TypevarsMissContext`).
     assumes_params: bool,
+    /// Whether the comparison held something true only because `assumes_params` is set.
+    assumed: bool,
     /// The GADT constraint set aside outside match type reductions (`is_subtype_gadt_unused_in`).
     hidden_gadt: Option<crate::gadt::GadtConstraint>,
     /// Whether the comparison took a step that needs the set aside GADT constraint.
@@ -266,6 +268,7 @@ impl<'a> Cmp<'a> {
             compared_bounds: Vec::new(),
             compared_methods: Vec::new(),
             assumes_params: false,
+            assumed: false,
             hidden_gadt: None,
             gadt_needed: false,
             left_root: None,

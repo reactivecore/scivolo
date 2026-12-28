@@ -47,13 +47,25 @@ impl ViewSearch<'_> {
     }
 
     /// Gives the container of extension method `name` that candidate `c` is for the tree as
-    /// receiver (`fitting_container`), unless it takes the receiver only by what the search knows
-    /// and the scope of `c` does not.
+    /// receiver (`fitting_container`), unless `check_seen` refuses it: a refusal of `c` that is no
+    /// misfit counts only for one it does not.
     pub fn try_extension(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
+        let found = self.fitting_container(t, c, name);
+        if matches!(found, Err(r) if !r.is_misfit()) {
+            self.check_seen(t, c, name)?;
+        }
+        found
+    }
+
+    /// Refuses candidate `c` if an extension method `name` of it takes the tree as its receiver only
+    /// by what the search knows and the scope of `c` does not. Costs more than comparing the receiver,
+    /// so `fitting_container` asks it once that fits, before it searches an implicit argument or
+    /// expands a call, which may complete definitions and run macros.
+    pub fn check_seen(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<(), Refusal> {
         let takes = |t: &mut Typer<'_>| t.unconstrained(|t| self.takes_receiver(t, c, name));
         match t.fits_by_unseen_relations(c, takes) {
             true => Err(OTHER_TYPE),
-            false => self.fitting_container(t, c, name),
+            false => Ok(()),
         }
     }
 

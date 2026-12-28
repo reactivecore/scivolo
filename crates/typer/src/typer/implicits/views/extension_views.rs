@@ -91,7 +91,7 @@ impl ViewSearch<'_> {
         let methods = extension_members(t, value, name)?;
         if let [_, _, ..] = methods[..] {
             for m in methods {
-                let (fits, clean, _) = t.speculatively(|t| self.receiver_fits(t, container, m));
+                let (fits, clean, _) = t.speculatively(|t| self.receiver_fits(t, (c, name), container, m));
                 if clean && fits.is_ok() {
                     return self.expanded_container(t, container);
                 }
@@ -99,7 +99,7 @@ impl ViewSearch<'_> {
             return Err(OTHER_TYPE);
         }
         let [method] = methods[..] else { return Err(OTHER_TYPE) };
-        self.receiver_fits(t, container, method)?;
+        self.receiver_fits(t, (c, name), container, method)?;
         self.expanded_container(t, container)
     }
 
@@ -138,7 +138,9 @@ impl ViewSearch<'_> {
         };
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
-            if clean && fit? && fits(t, method)? {
+            if clean && fit? {
+                self.check_seen(t, c, name)?;
+                fits(t, method)?;
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
                     Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
                     found => self.expanded_container(t, found?),
@@ -148,9 +150,15 @@ impl ViewSearch<'_> {
         Err(OTHER_TYPE)
     }
 
-    /// Checks that extension method `method` of implicit value `container` takes the tree as its
-    /// receiver; `Err` says why not.
-    fn receiver_fits(&self, t: &mut Typer<'_>, container: TNodeId, method: SymbolId) -> Result<(), Refusal> {
+    /// Checks that extension method `method`, named `name`, of implicit value `container`, a reference
+    /// to candidate `c`, takes the tree as its receiver; `Err` says why not.
+    fn receiver_fits(
+        &self,
+        t: &mut Typer<'_>,
+        (c, name): (Candidate, &str),
+        container: TNodeId,
+        method: SymbolId,
+    ) -> Result<(), Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let select = t.build().select(container, method, at);
         let mut select = t.with_type_vars(select)?;
@@ -171,7 +179,9 @@ impl ViewSearch<'_> {
         let from = t.tpd.tpe(self.tree);
         let from = t.zonk(from);
         let from = t.u.normalized(from);
-        if t.conforms(from, receiver) {
+        if t.unconstrained(|t| t.conforms(from, receiver)) {
+            self.check_seen(t, c, name)?;
+            t.conforms(from, receiver);
             return self.using_args_exist(t, (binder, result), method);
         }
         if t.constant_of(self.tree).is_some() && t.types().widens_to(from, receiver) {

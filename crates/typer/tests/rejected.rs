@@ -7576,6 +7576,12 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
          object Sh { given ops: Ops = Ops() }\n\
          def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
     );
+    let undecided_container = with(
+        "class Ev\nobject Ev { given a: Ev = Ev(); given b: Ev = Ev() }\n\
+         class Ops { extension (s: Sh[Int]) def foo: String = \"ops\" }\n\
+         object Sh { given ops: (e: Ev) => Ops = Ops() }\n\
+         def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
+    );
     let deepened = with(
         "class R1 { def bar(x: Int): Int = 1 }\nclass R2 { def bar(x: Int): String = \"\" }\n\
          object Sh {\n  implicit def c1[T](s: Sh[T]): R1 = R1()\n  implicit def c2[T](s: Sh[T]): R2 = R2()\n}\n\
@@ -7596,6 +7602,7 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
         (&member, &[(8, "length")]),
         (&extension, &[(8, "foo }")]),
         (&container, &[(8, "foo }")]),
+        (&undecided_container, &[(8, "foo }")]),
     ]);
 }
 

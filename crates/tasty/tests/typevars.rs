@@ -224,6 +224,36 @@ fn constructor_variables_take_constructors() {
     assert!(!u.is_subtype_in(option_int, f_bool, &mut Bounds::default()));
 }
 
+/// `((P, V, W), Int) <: ((Int, Boolean, Any) | (Any, Any, Boolean), V)` for a type parameter `P` holds by
+/// the second alternative; the first, which `P` fits only by assumption, bounds `V` by `Boolean`.
+#[test]
+fn what_is_a_subtype_may_be_one() {
+    let Some(mut u) = stdlib() else { return };
+    let (int, boolean) = (t(&mut u, "scala.Int", &[]), t(&mut u, "scala.Boolean", &[]));
+    let (v, w) = (VarId(0), VarId(1));
+    let (tv, tw) = (u.intern_type(Type::Var(v)), u.intern_type(Type::Var(w)));
+    let binder = u.fresh_binder();
+    let p = u.intern_type(Type::Param(binder, 0));
+    let given = t(&mut u, "scala.Tuple3", &[p, tv, tw]);
+    let assumed = t(&mut u, "scala.Tuple3", &[int, boolean, ANY]);
+    let certain = t(&mut u, "scala.Tuple3", &[ANY, ANY, boolean]);
+    let union = u.intern_type(Type::Or(assumed, certain, false));
+    let (a, b) = (t(&mut u, "scala.Tuple2", &[given, int]), t(&mut u, "scala.Tuple2", &[union, tv]));
+
+    let mut vars = Bounds::default();
+    assert!(u.is_subtype_in(a, b, &mut vars));
+    assert_eq!(vars.added, [(w, boolean, true), (v, int, false)]);
+
+    let mut vars = Bounds::default();
+    assert!(u.may_be_subtype_in(a, b, &mut vars));
+    assert_eq!(vars.added, [(w, boolean, true), (v, int, false)]);
+
+    let only_assumed = t(&mut u, "scala.Tuple2", &[assumed, tv]);
+    let mut vars = Bounds::default();
+    assert!(!u.may_be_subtype_in(a, only_assumed, &mut vars));
+    assert_eq!(vars.added, []);
+}
+
 #[test]
 fn class_constructors_compare_as_type_lambdas() {
     let Some(mut u) = stdlib() else { return };
