@@ -121,6 +121,8 @@ pub enum Phase {
     PatternMatcher,
     /// Erasure or a later phase, after SemanticDB's `AppendDiagnostics`.
     Erasure,
+    /// The end of the run, after all phases.
+    RunEnd,
 }
 
 impl Diagnostic {

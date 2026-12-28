@@ -458,3 +458,19 @@ fn orders_the_constants_of_a_jdk_enum_by_the_references_of_all_files() {
     ];
     assert_same_output_in("jdk-enum-order", &files, [1, 2, 2], &[]);
 }
+
+#[test]
+fn counts_the_warnings_not_shown_after_those_of_all_phases() {
+    let deprecated = "package w\nobject D { @deprecated(\"x\", \"1\") def d = 1 }\n";
+    let user = |name: &str| {
+        format!(
+            "package w\nobject {name} {{\n  def f = D.d\n  \
+             def g(a: Int): Int = {{ List(a).foreach(i => return i); 3 }}\n}}\n"
+        )
+    };
+    let (e, f) = (user("E"), user("F"));
+    let files = [("D.scala", deprecated), ("E.scala", e.as_str()), ("F.scala", f.as_str())];
+    let stderr = assert_same_stderr("warning-count", &files, &[]);
+    let last = stderr.lines().last().expect("a warning");
+    assert!(last.contains("there were 2 deprecation warnings"), "{stderr}");
+}

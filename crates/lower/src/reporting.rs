@@ -7,7 +7,7 @@
 
 use crate::wconf::{Action, Filter, WConf, parse_filters};
 use syntax::config::{Lint, Warnings};
-use syntax::diag::{Category, Diagnostic, Diagnostics, Level, Nowarn};
+use syntax::diag::{Category, Diagnostic, Diagnostics, Level, Nowarn, Phase};
 use syntax::source::{Offset, SourceFile, Sources};
 
 /// Dotty's warning on a `@nowarn` that silences no warning, under `-Wunused:nowarn`.
@@ -73,14 +73,17 @@ impl<'a> Reporting<'a> {
             self.issue(d, &mut out, &mut counted);
         }
         if UNUSED_NOWARN_REPORTED && !out.has_errors() && self.warnings.lints.has(Lint::UnusedNowarn) {
-            for d in unused_nowarns(&suppressions).items {
+            for mut d in unused_nowarns(&suppressions).items {
+                d.phase = Phase::RunEnd;
                 self.issue(d, &mut out, &mut Vec::new());
             }
         }
         for (category, n) in counted {
             let mut summary = Diagnostics::default();
             summary.warning_unpositioned(summary_text(category, n));
-            self.issue(summary.items.remove(0), &mut out, &mut Vec::new());
+            let mut summary = summary.items.remove(0);
+            summary.phase = Phase::RunEnd;
+            self.issue(summary, &mut out, &mut Vec::new());
         }
         out
     }
