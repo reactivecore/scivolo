@@ -32,7 +32,7 @@ impl ImplicitClause {
         formal: TypeId,
         place: &str,
     ) -> Option<String> {
-        self.not_found_text_shown(t, (param, place), formal, |t| t.message_text(formal))
+        self.not_found_text_shown(t, (param, place), formal, |t| t.given_text(formal))
     }
 
     /// `not_found_text` with `formal` shown by `shown` where no `implicitNotFound` message

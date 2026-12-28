@@ -9,6 +9,7 @@ use super::super::type_ops::TypeOps;
 use super::super::{Pt, Typer};
 use super::UnapplyPattern;
 use super::extractor::{Extractor, MORE_PARAMETERS, MethodShape};
+use super::fun::ERRONEOUS_EXTRACTOR;
 use crate::ctx::Mode;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::constant::Constant;
@@ -17,8 +18,9 @@ use tasty::{SymbolId, Type, TypeId, Universe};
 impl UnapplyPattern {
     /// Applies `extractor` to a value of the pattern's own type `own` and to the arguments the
     /// search finds for its implicit clauses after the scrutinee, as `unapply(x)(using Ord[T])`;
-    /// the simplified result type, and those arguments in one list. Refuses lifted implicit
-    /// arguments and further explicit parameter lists.
+    /// the simplified result type, and those arguments in one list. Fails with
+    /// `ERRONEOUS_EXTRACTOR` where the search of an argument reported an error; refuses lifted
+    /// implicit arguments and further explicit parameter lists.
     pub fn applied_extractor(
         &self,
         t: &mut Typer<'_>,
@@ -53,6 +55,10 @@ impl UnapplyPattern {
         let mut implicits = Vec::new();
         loop {
             let applied = t.implicit_clause_applied(app, Pt::Any, self.ctx.with_mode(Mode::NONE))?;
+            if t.is_error(applied) {
+                t.unlisted_messages();
+                return Err(ERRONEOUS_EXTRACTOR);
+            }
             let T::Apply { fun, args } = *t.tpd.tree(applied) else {
                 return Err(Refusal::gap("extractor with implicits"));
             };

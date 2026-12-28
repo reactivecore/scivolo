@@ -5,6 +5,7 @@
 
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
+use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
 use super::fallback::receiver_type;
@@ -65,7 +66,10 @@ impl ViewSearch<'_> {
         let info = t.method_info(tpe).unwrap_or(tpe);
         match *t.u.ty(info) {
             Type::Method { .. } | Type::Poly { .. } => self.conditional_container(t, c, name),
-            _ => Ok(candidate_ref(t, c, at, self.ctx)?),
+            _ => {
+                let container = candidate_ref(t, c, at, self.ctx)?;
+                self.expanded_container(t, container)
+            }
         }
     }
 
@@ -89,13 +93,21 @@ impl ViewSearch<'_> {
             for m in methods {
                 let (fits, clean, _) = t.speculatively(|t| self.receiver_fits(t, container, m));
                 if clean && fits.is_ok() {
-                    return Ok(container);
+                    return self.expanded_container(t, container);
                 }
             }
             return Err(OTHER_TYPE);
         }
         let [method] = methods[..] else { return Err(OTHER_TYPE) };
-        self.receiver_fits(t, container, method).map(|()| container)
+        self.receiver_fits(t, container, method)?;
+        self.expanded_container(t, container)
+    }
+
+    /// Expands container `container` if it is a call of an inline given that dotty's search expands
+    /// after the typer.
+    fn expanded_container(&self, t: &mut Typer<'_>, container: TNodeId) -> Result<TNodeId, Refusal> {
+        t.record_inline_call(container, self.ctx);
+        expanded_after_typer(t, container, self.ctx)
     }
 
     /// Applies implicit method `c` to type variables and to its implicit arguments, if its result
@@ -129,7 +141,7 @@ impl ViewSearch<'_> {
             if clean && fit? && fits(t, method)? {
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
                     Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
-                    found => found,
+                    found => self.expanded_container(t, found?),
                 };
             }
         }

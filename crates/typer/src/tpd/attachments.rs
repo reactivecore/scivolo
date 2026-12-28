@@ -123,8 +123,9 @@ impl Tpd {
     }
 
     /// Adds a copy of tree `t` as `tree` of type `tpe` and symbol `sym`, at `t`'s span, with `t`'s
-    /// sticky attachments: its sticky marks, its inlined span, and its path type if the copy has
-    /// `t`'s type (dotty's `TreeCopier` and `withAttachmentsFrom`). The children are `tree`'s.
+    /// sticky attachments: its sticky marks, its inlined span, the source of its quote, and its
+    /// path type if the copy has `t`'s type (dotty's `TreeCopier` and `withAttachmentsFrom`). The
+    /// children are `tree`'s.
     pub fn copy_node(
         &mut self,
         t: TNodeId,
@@ -140,6 +141,7 @@ impl Tpd {
     /// Gives tree `to` the sticky attachments of tree `from` as `copy_node` gives them to a copy,
     /// beside its own: for `to` made `from` in place.
     pub fn add_sticky_attachments(&mut self, from: TNodeId, to: TNodeId) {
+        self.copy_quote_source(from, to);
         let same_type = self.get(from).tpe == self.get(to).tpe;
         let a = &mut self.attachments;
         let sticky = a.marks.get(&from).map_or(0, |&bits| bits & Mark::sticky_bits());
