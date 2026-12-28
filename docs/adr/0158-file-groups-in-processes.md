@@ -47,6 +47,9 @@ from the universe, many MRs of work.
   uncached, so a trait's implementing class has no lazy val of it), imports and exports; a
   template with statements keeps one, so its class still initializes something (`NoInits`). A
   derived instance (`derives`) gets the body `???`.
+- **Other files are neither pickled nor generated**: their classes leave the lowering once lambdas
+  and local classes are lifted, but for the base classes of the group's own, whose members mixin
+  copies; their class files count by name only, for clashes and `InnerClasses`.
 - **Macros of the same run**: a group's run that suspends files for a macro implementation of
   the run starts over with all bodies, as the classes of its earlier run would hold left-out
   implementations.
