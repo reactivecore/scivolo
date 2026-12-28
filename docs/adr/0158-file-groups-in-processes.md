@@ -25,31 +25,41 @@ from the universe, many MRs of work.
   - `$N$` names (`val (a, b) = …`): by keys every process knows; all number the merged list,
     which is one process's order;
   - other names made while typing (`x$proxy1`, `contextual$1`, macros' `x$macro$1`): a hash of
-    those one file made while another was typed; a group whose files made them in another order
-    starts over with all bodies;
-  - inline accessors of one name in a file (`inline$x$i2`) and macro annotations in a file whose
-    bodies are left out: the group starts over with all bodies without asking.
+    those of each prefix one file made while another was typed; a group whose files made them in
+    another order leaves the run to one process, unless the file has names of that prefix for inline
+    parameters only (`assertion$proxy1`), whose bindings inlining always drops;
+  - inline accessors that take their receiver (`inline$x$i2`): as `$N$`, by where they are asked
+    for, numbered per file and accessed name;
+  - macro annotations in a file whose bodies are left out: the group leaves the run to one
+    process without asking.
 
   Names made after typing are numbered per file in tree order, from the file's own bodies.
 - **Other facts of the whole run come from what the processes tell**, not from the trees, as those
   are incomplete: with its verdict each process tells the Java enums its trees seal (a match on
   `Thread.State` in one file makes dotty mark it abstract in the `InnerClasses` of all class files),
   and marks those of all in its class files before it writes them. The sum mirror of a JDK enum has
-  its constants in the order the bodies of all files refer to them: a group that asks for it starts
-  over with all bodies if a file it left the bodies out of names one of the constants.
+  its constants in the order the bodies of all files refer to them: a group that asks for it leaves
+  the run to one process if a file it left the bodies out of names one of the constants.
 - **Every process parses and indexes all files** and types its group's files whole. In the other
   files it replaces each member body by `_root_.scala.Predef.???` and a template's statements by
   one `???` before typing, so macros and inlining run only for its own bodies. Kept are what
   another file's output reads: inline and macro members, members with an inferred type,
   annotated and synthetic members, default getters, constructors, bodies and statements that
-  call `super` (super accessors) or define a class (a sealed class's children), `js.native`,
+  call `super` (super accessors) or, in a file with a sealed class or an enum, define a class (its
+  children; a sealed class has none in another file), `js.native`,
   `js.undefined`, `deferred` and `uninitialized` bodies, a given alias of `this` or a name (left
   uncached, so a trait's implementing class has no lazy val of it), imports and exports; a
   template with statements keeps one, so its class still initializes something (`NoInits`). A
   derived instance (`derives`) gets the body `???`.
-- **Macros of the same run**: a group's run that suspends files for a macro implementation of
-  the run starts over with all bodies, as the classes of its earlier run would hold left-out
-  implementations.
+- **Other files are neither checked, hashed, pickled nor generated**: override checks, unused
+  checks, SemanticDB and Zinc's dependencies and hashes take the group's own files only; the classes of the others leave the lowering once lambdas
+  and local classes are lifted, but for the base classes of the group's own, whose members mixin
+  copies; their class files count by name only, for clashes and `InnerClasses`.
+- **A run is left to one process** where a group's output depends on bodies it left out. The group
+  stops and tells the parent, which ends all processes and compiles the files itself. So it is for
+  macros of the same run: a group stops at the first file suspended for a macro implementation of
+  the run, as its classes hold left-out implementations.
+  Under `-Yretain-trees` macros may read any body, so each group stops at its start.
 - **A process writes its group's output only**, a class counted to the file of the top-level
   class it is in or lifted out of, also a class of inlined code (dotty's compilation unit):
   class files, TASTy, Scala.js IR, SemanticDB, and
@@ -83,10 +93,15 @@ from the universe, many MRs of work.
 - Four processes take the web application's units from 6.4–10.2 s to 2.8–4.1 s each; two, six
   and eight are slower than four.
 - Memory is N universes and N macro VMs.
-- A group that starts over costs a whole run on top of its first typing.
+- A run left to one process costs up to a group's typing more than one process from the start.
+- The report's used names hold names of inline parameters (`assertion$proxy1`) numbered in another
+  order; no file defines one, so sbt recompiles the same files.
 - A body that one process does not type cannot refuse another's files: a refused file fails the
   run through its own group, and the parent refuses the whole run.
-- A run that defines macros it calls gains nothing: each process types all bodies.
+- Each process has its macros' state of its own: a macro that counts its calls in a `var` starts at
+  zero in every group, so its expansions differ from those of one process.
+- A run that defines macros it calls gains nothing. The output of macros expanded before it is
+  left to one process comes twice.
 - Messages come in one process's order where it reports them by pass and file; where it does
   not, the order differs: warnings of the lowering at inlined code of another file, and those of
   files compiled in a later run as they call macros of the run, and of an anonymous class in an
@@ -99,8 +114,10 @@ from the universe, many MRs of work.
   once where one process prints it twice. The output of a macro of the run comes from each
   process that types the bodies calling it. The stage timings of `--timings` come per group,
   unlabelled.
-- The processes' stdin carries the parent's answers, so a macro that reads stdin waits for ever in
-  a run of several processes; a process a macro leaves running keeps the run open until it closes
-  its stdout.
+- The processes' stdin carries the parent's answers; each moves it away at its start, so a macro
+  that reads stdin finds its end, whatever the run's stdin holds (on Windows it waits for ever). A
+  process that ends without a verdict or a message, killed or by a macro's `System.exit`, gets a line
+  of the parent with its group and status; the run's status is 1. A process a macro leaves running
+  keeps the run open until it closes its stdout.
 - Classes whose names differ only in case, from different groups, are written by different
   processes, so which one a case-insensitive file system keeps is not fixed.

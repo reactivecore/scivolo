@@ -1,4 +1,4 @@
-use super::forced::Forced;
+use super::forced::{Forced, PrefixHash};
 use super::{Name, Names};
 use names::name_kinds::UNIQUE;
 use std::sync::Arc;
@@ -17,6 +17,8 @@ pub struct FreshNames {
     pub typing: Option<usize>,
     /// The names made in one file while another was typed, shared between copies until changed.
     pub forced: Arc<Vec<Forced>>,
+    /// The files and prefixes of names the output may read, in a run of a file group.
+    pub read: rustc_hash::FxHashSet<(usize, PrefixHash)>,
 }
 
 /// How `FreshNames::next_unique` made a name: the name it is made of, the separator of its kind

@@ -232,6 +232,14 @@ impl<'a> Inlining<'a> {
         self.fresh.next_unique(file, self.names, under, sep)
     }
 
+    /// Makes a name as `fresh_name` for the binding of an inline parameter `under`, which is always
+    /// dropped (dotty's `dropUnusedDefs`).
+    fn dropped_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
+        let own = self.host.file_of(self.outermost_span);
+        let file = self.fresh.counting_file_unread(self.outermost_span, own, under);
+        self.fresh.next_unique(file, self.names, under, sep)
+    }
+
     pub fn new(
         (u, tpd): (&'a mut Universe, &'a mut Tpd),
         (names, fresh): (&'a mut Names, &'a mut FreshNames),

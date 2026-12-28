@@ -9,6 +9,7 @@ use lower::Lower;
 use names::nme;
 use tasty::tags::{ABSTRACT, PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified, TRAIT};
 use tasty::{Kind, SymbolId};
+use typer::protected_access::is_java_static;
 
 /// The descriptor of a `main` method the JVM starts.
 pub const MAIN_DESCRIPTOR: &str = "([Ljava/lang/String;)V";
@@ -95,15 +96,20 @@ pub fn is_local(l: &Lower, sym: SymbolId) -> bool {
 }
 
 /// The methods of class `c` of kind `kind`, declared and inherited from bases not of Scala 2,
-/// that carry annotations or are a `main`, but an object's constructor (dotty's
+/// that carry annotations or are a `main`, but an object's constructor and Java's `static` ones (dotty's
 /// `apiClassStructure`).
 fn api_defs(l: &mut Lower, c: SymbolId, kind: ApiKind) -> Vec<DefApi> {
     let declared = l.u.symbol(c).decls.clone();
     let mut members = declared.clone();
-    for base in l.u.linearization(c).into_iter().skip(1).filter(|&b| !l.u.is_scala2(b)) {
+    for base in l.u.linearization(c).into_iter().skip(1) {
+        if l.u.is_scala2(base) {
+            continue;
+        }
         let inherited = l.u.symbol(base).decls.clone();
         let kept = inherited.into_iter().filter(|&m| !l.u.symbol(m).flags.has(PRIVATE));
-        members.extend(kept.filter(|m| !declared.contains(m)));
+        let kept: Vec<SymbolId> = kept.filter(|m| !declared.contains(m)).collect();
+        let java = l.u.may_be_java(base);
+        members.extend(kept.into_iter().filter(|&m| !java || !is_java_static(l.u, m)));
     }
     let mut out = Vec::new();
     for m in members {

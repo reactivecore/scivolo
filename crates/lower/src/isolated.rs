@@ -56,17 +56,16 @@ pub fn compile_sources_isolated(
 }
 
 /// Compiles `files`, of which an earlier run met the `$N$` names `met`, as `compile_units` does,
-/// each attempt in a universe from `open`; the
-/// refusals of an attempt that lie in some files leave them out, blanked so that the others keep
-/// their offsets, and the rest is compiled again, so that a file needing a refused one is
-/// refused in turn. An attempt whose only refusals suspend some files for macros of the run they
+/// each attempt in a universe from `open`; the refusals of an attempt that lie in some files leave
+/// them out, blanked so that the others keep their offsets, and the rest is compiled again, so that
+/// a file needing a refused one is refused in turn. An attempt whose only refusals suspend some files for macros of the run they
 /// call compiles the others without them, not typed again, as dotty's run goes on without its
 /// suspended units. Refuses the whole unit where it has one file, or no refusal of an attempt
 /// lies in a file not left out already, naming the first file refused before, if any; with
 /// `cfg.needs_every_file` also at the first refusal if no file is suspended. Refuses the unit of a
-/// file group without all bodies at the first suspension, as it starts over. The warnings
-/// of the files left out come before those of the outcome, in the unit's warnings or the whole
-/// unit's refusal.
+/// file group at the first suspension, as one process compiles all files then. The
+/// warnings of the files left out come before those of the outcome, in the unit's warnings or the
+/// whole unit's refusal.
 pub fn compile_isolated<R>(
     open: &mut dyn FnMut() -> Universe,
     files: &[SourceFile],
@@ -109,21 +108,16 @@ pub fn compile_isolated<R>(
             }
             Err(refusals) => refusals,
         };
-        let leaves_bodies_out = cfg.file_group.is_some_and(|g| !g.all_bodies);
-        if leaves_bodies_out && let Some(at) = refusals.iter().position(|a| suspends_file(&a.refusal)) {
+        if cfg.file_group.is_some()
+            && let Some(at) = refusals.iter().position(|a| suspends_file(&a.refusal))
+        {
             return Err(refusals.swap_remove(at).refusal);
         }
         let before = left.refused.len();
         let whole = cfg.needs_every_file && !left.suspends(&refusals);
         let mut refusals = if whole { refusals } else { left.leave_out((refusals, false), typings) };
         if left.refused.len() == before {
-            let mut refusal = refusals.swap_remove(0).refusal;
-            if let Some(first) = left.refused.first() {
-                refusal.what =
-                    format!("{}, after refusing {}: {}", refusal.what, first.file, first.refusal.what);
-            }
-            refusal.warnings.items.splice(0..0, left.warnings);
-            return Err(refusal);
+            return Err(left.whole_unit(refusals.swap_remove(0).refusal));
         }
     }
 }
@@ -140,6 +134,16 @@ struct LeftOut<'a> {
 }
 
 impl LeftOut<'_> {
+    /// Makes `refusal` that of the whole unit: names the first file refused before, if any, and adds
+    /// the warnings of the files left out.
+    fn whole_unit(self, mut refusal: Refusal) -> Refusal {
+        if let Some(first) = self.refused.first() {
+            refusal.what = format!("{}, after refusing {}: {}", refusal.what, first.file, first.refusal.what);
+        }
+        refusal.warnings.items.splice(0..0, self.warnings);
+        refusal
+    }
+
     /// Determines whether `files` are some files, all left out.
     fn covers(&self, files: &[usize]) -> bool {
         !files.is_empty() && files.iter().all(|&i| self.left_out[i])

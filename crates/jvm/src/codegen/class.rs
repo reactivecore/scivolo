@@ -21,6 +21,9 @@ impl Gen<'_, '_> {
         let Some(Template { constr, body, .. }) = self.l.tpd.class_template(td) else {
             return unsupported(self.l.tpd.span(td), "a type definition that is not a class");
         };
+        if self.l.is_left_out(sym) {
+            return self.name_left_out(td, sym);
+        }
         self.check_annotations(sym, self.l.tpd.span(td))?;
         self.check_scala2_bases(sym, self.l.tpd.span(td))?;
         let name = internal(&self.l.u.binary_name(sym));
@@ -113,7 +116,7 @@ impl Gen<'_, '_> {
             declared.extend(self.member_classes(companion));
         }
         self.nested_attributes(&mut cf, sym, &declared);
-        let mirror = module && top && self.l.u.companion_class(sym).is_none();
+        let mirror = self.has_mirror(sym);
         let tasty = self.tasty.remove(&sym);
         let (own, mirrored) = if mirror { (None, tasty) } else { (tasty, None) };
         scala_markers(&mut cf, false);
@@ -129,6 +132,38 @@ impl Gen<'_, '_> {
             self.gen_mirror_class(td, (sym, &name), &declared, mirrored)?;
         }
         nested.into_iter().try_for_each(|n| self.gen_class(n))
+    }
+
+    /// Names the class files of class `sym`, defined by `td` in a file another process compiles,
+    /// and of the classes nested in it, without their bytes.
+    fn name_left_out(&mut self, td: TNodeId, sym: SymbolId) -> Result<()> {
+        let name = internal(&self.l.u.binary_name(sym));
+        let source = self.source_index(td);
+        let named = |name: &str| ClassBytes {
+            name: name.to_owned(),
+            bytes: Vec::new(),
+            tasty: None,
+            source,
+            non_local: None,
+        };
+        self.out.push(named(&name));
+        if self.has_mirror(sym) {
+            self.out.push(named(name.strip_suffix('$').unwrap_or(&name)));
+        }
+        let body = self.l.tpd.class_template(td).map_or(Vec::new(), |t| self.l.tpd.items(t.body).to_vec());
+        for stat in body {
+            if self.l.tpd.class_template(stat).is_some() {
+                self.gen_class(stat)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether class `sym` is that of a top-level object without a companion class, whose
+    /// forwarders are in a class of its own.
+    fn has_mirror(&mut self, sym: SymbolId) -> bool {
+        let top = self.l.u.symbol(sym).owner.is_some_and(|o| self.l.u.symbol(o).kind == tasty::Kind::Package);
+        top && self.l.u.is_static_module(sym) && self.l.u.companion_class(sym).is_none()
     }
 
     /// The superclass and interfaces of class `c`, as internal names: no interface another parent

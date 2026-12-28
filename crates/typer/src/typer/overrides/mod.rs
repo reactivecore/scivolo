@@ -75,8 +75,12 @@ pub struct WaitingChecks {
 
 impl Typer<'_> {
     /// Reports or refuses class `cls`, defined at `span`, if dotty's override checks reject it,
-    /// as for `class A { def f = 1 }; class B extends A { def f = 2 }` without `override`.
+    /// as for `class A { def f = 1 }; class B extends A { def f = 2 }` without `override`; not if
+    /// another process compiles its file.
     pub fn check_overrides(&mut self, cls: SymbolId, span: Span) {
+        if self.files.is_left_out(self.files.current) {
+            return;
+        }
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
         self.without_body_relations(|t| OverrideChecks { cls, span, site, bases }.run(t));

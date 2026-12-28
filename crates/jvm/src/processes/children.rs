@@ -2,12 +2,12 @@
 
 use super::group::REFUSED;
 use super::messages;
-use super::talk::{Talk, answer, forward, outcome};
+use super::talk::{Talk, Verdict, answer, forward, outcome};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::channel;
 use std::thread::JoinHandle;
 
@@ -21,11 +21,11 @@ const FILE_GROUP: &str = "--file-group";
 /// The tag of a problem record, which several groups may report alike.
 const PROBLEM: &str = "problem\t";
 
-/// A started process of one group, and the threads that forward its stdout and collect its
-/// stderr.
+/// A started process of one group, and the threads that forward its stdout, determining whether it
+/// told its verdict, and collect its stderr.
 struct Started {
     child: Child,
-    stdout: JoinHandle<()>,
+    stdout: JoinHandle<bool>,
     stderr: JoinHandle<Vec<u8>>,
 }
 
@@ -34,8 +34,10 @@ struct Started {
 /// and `--repository`, and, if the run has the report `report`, a report of its own;
 /// when all groups' files are accepted each writes its output, else none does. Forwards the
 /// processes' stdout, prints their stderr as `messages::merge` does, and merges their reports
-/// into `report`, a problem an earlier one reported left out. Determines whether the run fails.
-pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<bool, String> {
+/// into `report`, a problem an earlier one reported left out. Ends this process with
+/// the run's status; returns if it has to compile all files itself, of which nothing is written or
+/// printed on stderr yet.
+pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|e| format!("finding this program: {e}"))?;
     let args = passed_on(std::env::args_os().skip(1).collect());
     let (mut started, mut talks): (Vec<Started>, Vec<Talk>) = Default::default();
@@ -53,23 +55,36 @@ pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result
                 talks.push(talk);
             }
             Err(e) => {
-                for s in &mut started {
-                    let _ = s.child.kill();
-                    let _ = s.child.wait();
-                }
+                end(started);
                 return Err(e);
             }
         }
     }
 
-    let accepted = outcome(&mut talks);
-    talks.iter_mut().for_each(|talk| answer(talk, accepted.as_deref().unwrap_or(REFUSED)));
+    let line = match outcome(&mut talks) {
+        Verdict::Accepted(line) => Some(line),
+        Verdict::Refused => None,
+        Verdict::Alone => {
+            end(started);
+            return Ok(());
+        }
+    };
+    talks.iter_mut().for_each(|talk| answer(talk, line.as_deref().unwrap_or(REFUSED)));
     drop(talks);
     let failed = finish(started)?;
     if let Some(report) = report {
         merge(report, count)?;
     }
-    Ok(failed || accepted.is_none())
+    std::process::exit(i32::from(failed || line.is_none()))
+}
+
+/// Ends the `started` processes and waits until their stdout is forwarded.
+fn end(started: Vec<Started>) {
+    for mut s in started {
+        let _ = s.child.kill();
+        let _ = s.child.wait();
+        let _ = s.stdout.join();
+    }
 }
 
 /// Determines the number of processes of a run of `scala_files` Scala files for which `asked`
@@ -96,17 +111,35 @@ fn start(command: &mut Command) -> Result<(Started, Talk), String> {
     Ok((Started { child, stdout, stderr }, Talk { stdin, told }))
 }
 
-/// Waits for the `started` processes and prints their stderr; determines whether one fails.
+/// Waits for the `started` processes and prints their stderr, then a line for each that ended
+/// without saying why; determines whether one fails.
 fn finish(started: Vec<Started>) -> Result<bool, String> {
+    let count = started.len();
     let mut failed = false;
-    let mut printed = Vec::new();
-    for mut s in started {
-        failed |= !s.child.wait().map_err(|e| format!("running a group: {e}"))?.success();
-        let _ = s.stdout.join();
-        printed.push(messages::parse(&s.stderr.join().unwrap_or_default()));
+    let (mut printed, mut died) = (Vec::new(), Vec::new());
+    for (index, mut s) in started.into_iter().enumerate() {
+        let status = s.child.wait().map_err(|e| format!("running a group: {e}"))?;
+        failed |= !status.success();
+        let told = s.stdout.join().unwrap_or_default();
+        let stderr = s.stderr.join().unwrap_or_default();
+        if is_unexplained(status, told, &stderr) {
+            died.push(format!("the process of file group {index}/{count} ended unexpectedly: {status}"));
+        }
+        printed.push(messages::parse(&stderr));
     }
     messages::merge(printed);
+    died.iter().for_each(|line| eprintln!("{line}"));
     Ok(failed)
+}
+
+/// Whether a group's process that ended with `status` does not say why on `stderr`: a signal ended
+/// it, or a macro did before it `told` its verdict.
+fn is_unexplained(status: ExitStatus, told: bool, stderr: &[u8]) -> bool {
+    match status.code() {
+        None => true,
+        Some(1) => !told && stderr.is_empty(),
+        Some(_) => !told,
+    }
 }
 
 /// Leaves out of `args` the options of `LEFT_OUT`, written as `--option VALUE` or `--option=VALUE`.

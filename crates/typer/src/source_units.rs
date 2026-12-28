@@ -35,7 +35,8 @@ impl<S: SyntheticMembers> Units<S> {
     /// Types `units`, the source files of one `ast` in increasing order of their starts, as
     /// dotty's namer and typer do: enters the symbols of all, then types each, under its file's
     /// features and source version, expanding macro calls through `macros`. The result's root is
-    /// a package clause of the root package holding the typed units.
+    /// a package clause of the root package holding the typed units. Refuses the units of a file
+    /// group at the first file suspended, as one process types all bodies then.
     pub fn type_units(
         &mut self,
         u: &mut Universe,
@@ -114,7 +115,7 @@ impl<S: SyntheticMembers> Units<S> {
         let start = Started::now();
         let mut typed = Vec::new();
         self.own_file_suspensions = 0;
-        let leaving_group = self.file_group.filter(|g| !g.all_bodies);
+        let leaving_group = self.file_group;
         let leaves_bodies = leaving_group.is_some();
         if let Some(group) = leaving_group {
             stub_other_groups(&mut typer, group, &file_roots);
@@ -128,7 +129,11 @@ impl<S: SyntheticMembers> Units<S> {
             typer.u.profile_at(Place::file("bodies", file));
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
             typer.diags.mark_reported(from, ReportedAt { pass: Pass::Typer, file });
-            let refusals = typer.take_refusals();
+            let mut refusals = typer.take_refusals();
+            let suspension = refusals.iter().position(|r| suspends(&typer, r, file));
+            if leaves_bodies && let Some(at) = suspension {
+                return Err(refusals.swap_remove(at).into());
+            }
             self.own_file_suspensions += refusals.iter().filter(|r| suspends(&typer, r, file)).count();
             self.refused.extend(refusals);
         }

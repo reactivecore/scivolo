@@ -17,7 +17,8 @@ use typer::tpd::{TNodeId, Tree};
 
 /// Drops the inline and erased definitions of the class bodies and blocks in unit `root`, the
 /// erased parameters of its methods and the arguments of erased parameters, `inits` the unit's
-/// objects with initialization code; the definitions dropped, whose trees are not checked.
+/// objects with initialization code; the definitions dropped, whose trees are not checked. The value
+/// of an erased definition must be pure, but for the `???` it has in a file another process compiles.
 pub fn drop(l: &mut Lower, root: TNodeId, inits: &FxHashSet<SymbolId>) -> Result<Vec<TNodeId>> {
     let (mut dropped, mut skipped) = (Vec::new(), FxHashSet::default());
     for t in subtrees(l.tpd, root) {
@@ -33,7 +34,8 @@ pub fn drop(l: &mut Lower, root: TNodeId, inits: &FxHashSet<SymbolId>) -> Result
                 }
                 for &s in &erased {
                     let Tree::ValDef { rhs: Some(rhs), .. } = *l.tpd.tree(s) else { continue };
-                    if is_erased(l, s) && !is_pure_arg(l, rhs, inits) {
+                    let left_out = l.tpd.sym(s).is_some_and(|sym| l.is_left_out(sym));
+                    if !left_out && is_erased(l, s) && !is_pure_arg(l, rhs, inits) {
                         let why = "right-hand side of an erased value that is not pure";
                         return unsupported(l.tpd.span(rhs), why);
                     }

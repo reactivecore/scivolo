@@ -190,10 +190,11 @@ impl Typer<'_> {
     }
 
     /// Refuses each type application with errors recorded that the check after typing did not
-    /// reach.
+    /// reach, but for those in files another process compiles, which checks them.
     pub fn refuse_unreached_out_of_bounds(&mut self) {
         let mut spans: Vec<Span> =
             self.out_of_bounds.pending.drain().flat_map(|(_, e)| e).map(|(at, _)| at).collect();
+        spans.retain(|&at| at.is_in_other_source() || !self.files.is_left_out(self.file_of(at)));
         spans.sort_by_key(|s| s.start());
         if let Some(&at) = spans.first() {
             self.unsupported_at(at, super::implicits::OUTSIDE_BOUNDS);

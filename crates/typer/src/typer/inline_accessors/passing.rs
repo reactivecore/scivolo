@@ -43,14 +43,12 @@ impl MakeInlineable {
         let name = t.u.symbol(sym).name.clone();
         let unique = t.fresh_name(span, &name, name_kinds::UNIQUE_INLINE);
         let suffix = t.names.text(unique)[name.len()..].to_owned();
-        if suffix != format!("{}1", name_kinds::UNIQUE_INLINE) {
-            t.accessors.numbered.push(span);
-        }
         let getter = name_kinds::inline_accessor(&format!("{name}{suffix}"));
         let access = Access { member: sym, setter: false };
         let Some(getter) = self.passing_accessor(t, host, &getter, access, &receiver, span) else {
             return false;
         };
+        t.defined_accessor((unique, &name), getter, span);
         let at = Span::at(span.start());
         let Some((fun, info)) = passing_fun(t, getter, &receiver.locals, &targs, at) else {
             t.unsupported_at(span, "inline accessor outside the bounds of its type parameters");
@@ -86,6 +84,10 @@ impl MakeInlineable {
         let span = t.tpd.span(lhs);
         let access = Access { member: var, setter: true };
         let Some(setter) = self.passing_accessor(t, host, &setter, access, &receiver, span) else { return };
+        let accessed = t.u.symbol(var).name.clone();
+        let unique = t.u.symbol(getter).name[name_kinds::inline_accessor("").len()..].to_owned();
+        let unique = t.name(&unique);
+        t.defined_accessor((unique, &accessed), setter, span);
         let Some((fun, info)) = passing_fun(t, setter, &receiver.locals, &[], Span::at(span.start())) else {
             return;
         };

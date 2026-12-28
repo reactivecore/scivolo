@@ -27,6 +27,7 @@ impl Gen<'_, '_> {
             .l
             .super_accessors()
             .filter_map(|a| Some((u.symbol(a).owner?, u.symbol(a).name.clone())))
+            .filter(|a| !self.l.is_left_out(a.0))
             .filter(|a| u.records_super_accessors(a.0) && defined(a.0))
             .collect();
         if made.iter().any(|a| !pickled.contains(a)) {

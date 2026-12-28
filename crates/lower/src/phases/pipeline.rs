@@ -120,6 +120,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     let pending = local_classes::transform(l.at("local_classes", root), root, &classes)?;
     lambda_lift::transform(l.at("lambda_lift", root), &classes, pending, &in_match_values)?;
+    left_out::hollow(l.at("left_out", root), &mut classes);
     for &td in &classes {
         local_ctors::own_params(l.at("local_ctors", td), td)?;
         erasure::transform(l.at("erasure", td), td)?;

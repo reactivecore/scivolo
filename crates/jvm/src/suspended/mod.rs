@@ -87,13 +87,13 @@ pub type Generate<'a, R> =
 /// this process beside output `out`, emptied first and written on `threads` threads, on the class
 /// path of the universe and of the macro runner `runner`; that directory is removed afterwards. A
 /// later run numbers the `$N$` names of a file as the run that suspended it. The timings of the runs
-/// add up, and so does what Zinc learns of them, as dotty's runs tell one callback. A run of a file
-/// group (ADR 0158) that suspends starts over with all bodies, as its output depends on those it
-/// left out.
+/// add up, and so does what Zinc learns of them, as dotty's runs tell one callback. Refuses a
+/// run of a file group (ADR 0158) that suspends a file, as its output depends on the bodies it left
+/// out.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
-    (mut config, (backend, generate)): (Config, (lower::Backend, &mut Generate<'_, R>)),
+    (config, (backend, generate)): (Config, (lower::Backend, &mut Generate<'_, R>)),
     runner: &mut dyn LaterMacros,
     (out, threads): (&Path, usize),
 ) -> Result<(Isolated<R>, Learned), Refusal> {
@@ -118,12 +118,8 @@ pub fn compile<R: Output>(
         let backend = (backend, &mut generate_run);
         let run = lower::compile_isolated(&mut open_run, &kept, (config, &met), macros, backend);
         let suspended = suspends(&run);
-        let leaving_out = config.file_group.as_mut().filter(|g| !g.all_bodies);
-        if let Some(group) = leaving_out.filter(|_| suspended) {
-            group.all_bodies = true;
-            continue;
-        }
         let run = match run {
+            Ok(run) if suspended && config.file_group.is_some() => break Err(first_suspension(run)),
             Ok(run) => run,
             Err(mut refusal) => {
                 refusal.warnings.preceded_by(&std::mem::take(&mut done.diags));
@@ -151,12 +147,22 @@ pub fn compile<R: Output>(
     outcome.map(|()| (done, learned))
 }
 
+/// Takes the refusal that suspends a file out of `run`, which has one.
+fn first_suspension<R>(run: Isolated<R>) -> Refusal {
+    let mut refusals = run.refused.into_iter().map(|r| r.refusal);
+    refusals.find(is_suspension).expect("a suspended file")
+}
+
+/// Determines whether `r` suspends the file it lies in.
+pub fn is_suspension(r: &Refusal) -> bool {
+    r.kind == Some(typer::RefusalKind::Suspended)
+}
+
 /// Determines whether `run` suspends a file.
 fn suspends<R>(run: &Result<Isolated<R>, Refusal>) -> bool {
-    let suspended = |r: &Refusal| r.kind == Some(typer::RefusalKind::Suspended);
     match run {
-        Ok(run) => run.refused.iter().any(|r| suspended(&r.refusal)),
-        Err(refusal) => suspended(refusal),
+        Ok(run) => run.refused.iter().any(|r| is_suspension(&r.refusal)),
+        Err(refusal) => is_suspension(refusal),
     }
 }
 

@@ -109,6 +109,17 @@ pub struct Diagnostic {
     pub category: Option<Category>,
     /// The full name of the deprecated definition a deprecation warning is about.
     pub origin: Option<String>,
+    /// The warnings a summary counts.
+    pub counted: Option<Counted>,
+}
+
+/// The warnings a summary counts.
+#[derive(Clone, Debug)]
+pub struct Counted {
+    /// The option that shows them.
+    pub option: &'static str,
+    /// How often each was reported, by the hash of its position and message.
+    pub warnings: std::collections::BTreeMap<u64, usize>,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -215,6 +226,7 @@ impl Diagnostics {
             reported,
             category: None,
             origin: None,
+            counted: None,
         };
         self.items.push(d);
     }

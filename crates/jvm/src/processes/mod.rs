@@ -4,8 +4,9 @@
 mod children;
 mod group;
 mod messages;
+mod parent;
 mod talk;
 
 pub use children::{count, fan_out};
-pub use group::{Group, exchange_names};
+pub use group::Group;
 pub use messages::print;

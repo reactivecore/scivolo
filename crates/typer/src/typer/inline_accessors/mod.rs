@@ -18,7 +18,7 @@ use super::Typer;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
-use syntax::ast::{NodeId, Span};
+use syntax::ast::NodeId;
 use tasty::{SymbolId, Type};
 
 /// Makes the body of one inline method inlineable (dotty's `PrepareInlineable.makeInlineable`):
@@ -51,8 +51,6 @@ pub struct Accessors {
     closed: FxHashSet<SymbolId>,
     /// The selections of the accessed members from the receivers of passing accessors.
     receiver_selects: FxHashSet<NodeId>,
-    /// Where the passing accessors made after the first of their name in a file are asked for.
-    pub numbered: Vec<Span>,
 }
 
 /// The definition of an accessor still to type, the context to type it in, and what is passed if it

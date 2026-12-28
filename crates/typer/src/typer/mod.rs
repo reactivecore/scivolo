@@ -21,6 +21,7 @@ mod applied_upper;
 mod apply;
 mod apply_insertion;
 mod param_origins;
+mod renumber_uniques;
 mod repeated_arg_errors;
 mod rescoped_calls;
 mod result_spans;
