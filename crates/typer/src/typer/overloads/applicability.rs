@@ -4,7 +4,7 @@
 //! Whether an alternative applies to arguments of given types (dotty's `isApplicableMethodRef`),
 //! and the parameter types it is compared by.
 
-use super::compatible::{compatible, wildcard_arg_ok};
+use super::compatible::{compatible, sam_takes, wildcard_arg_ok};
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
 use crate::typer::Typer;
@@ -20,6 +20,9 @@ pub enum ArgMatch {
     /// Its type is compatible, or is so once its wildcards are captured, as when the
     /// alternatives that apply to a call are found.
     CompatibleCap,
+    /// As `CompatibleCap`, or it is a function's and the parameter a `PartialFunction`, as when
+    /// the members a call could still apply to are found before it is tried.
+    Callable,
 }
 
 /// Checks whether arguments of types `args`, their wildcards within the parameter's or, by
@@ -91,7 +94,8 @@ pub fn applicable_with_vars(
         let p = t.from_java_object(Some(alt), p);
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
         let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);
-        let capture = arg_match == ArgMatch::CompatibleCap;
+        let fits = fits || arg_match == ArgMatch::Callable && sam_takes(t, a, p).ok()? == Some(true);
+        let capture = arg_match != ArgMatch::Compatible;
         all &= fits || capture && t.captured_args(a).is_some_and(|c| t.conforms(c, p));
     }
     Some(all)
