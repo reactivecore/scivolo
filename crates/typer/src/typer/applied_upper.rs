@@ -76,10 +76,13 @@ impl Typer<'_> {
     /// Finds the upper bound of `t` as a member lookup sees it: `F[args]` for an abstract type `F`
     /// bounded by a type lambda, applied to `args`; for `p.F`, the bounds of `F` and of the members
     /// overriding it in `p`'s class met, as `md.ThisTree[U]` of an `md: MemberDef[U]` is bounded by
-    /// `MemberDef[U]`; for a `p.F` a refinement of `p`'s type declares or bounds, as `t.F[Int]`
-    /// for `t: T { type F[x] <: List[x] }`, `Universe::expand_upper`'s bound; for an `F`
-    /// whose declared bound is no type lambda, `Universe::expand_upper`'s bound, as
-    /// `List[Int]` of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
+    /// `MemberDef[U]`; for a class type parameter `p.F` that `p`'s type gives an argument with a
+    /// wildcard in it, that argument, as `[X] =>> Def[?, X]` for `d.F` of `d: Def[?, Int]` and
+    /// `class Def[O, G] extends Dsl[[X] =>> Def[O, X]]` (dotty's `argDenot`); for a `p.F` a
+    /// refinement of `p`'s type declares or bounds, as `t.F[Int]` for
+    /// `t: T { type F[x] <: List[x] }`, `Universe::expand_upper`'s bound; for an `F` whose declared
+    /// bound is no type lambda, `Universe::expand_upper`'s bound, as `List[Int]` of `u.Y[Int]`
+    /// for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
     pub fn abstract_applied_upper(&mut self, t: TypeId) -> Option<TypeId> {
         let (tycon, args) = self.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))?;
         let Some(s) = self.u.referenced(tycon) else { return self.u.expand_upper(tycon, &args) };
@@ -95,6 +98,9 @@ impl Typer<'_> {
         };
         if prefix.is_some_and(|p| self.u.refinement_info(p, s).is_some()) {
             return self.u.expand_upper(tycon, &args);
+        }
+        if let Some(given) = prefix.and_then(|p| self.u.wildcard_arg_applied(p, s, &args)) {
+            return Some(given);
         }
         let info = match *self.u.ty(tycon) {
             Type::Sym(Some(p), _) => self.u.overriding_bounds(p, s),

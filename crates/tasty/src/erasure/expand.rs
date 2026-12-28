@@ -5,7 +5,7 @@
 
 use crate::tags::OPAQUE;
 use crate::types::{NameId, Type, TypeId};
-use crate::{Kind, Universe};
+use crate::{ANY, Kind, SymbolId, Universe};
 
 /// How many opaque types `dealias_opaque` follows.
 const MAX_STEPS: u32 = 64;
@@ -59,6 +59,9 @@ impl Universe {
             };
         }
 
+        if upper && let Some(given) = prefix.and_then(|p| self.wildcard_arg_applied(p, alias, args)) {
+            return Some(given);
+        }
         let own = match prefix {
             Some(p) if upper && let Some(met) = self.overriding_bounds(p, alias) => met,
             Some(p) => self.member_info(p, alias),
@@ -72,6 +75,25 @@ impl Universe {
             }
             (r, o) => o.or(r),
         }
+    }
+
+    /// Determines the upper bound of `prefix.p[args]` for a higher-kinded class type parameter `p`
+    /// that the type of `prefix` gives an argument with a wildcard in it: that argument and the
+    /// bound of `p`, each applied, intersected, as `Def[?, Int]` for `d.U[Int]` of `d: Def[?, Int]`,
+    /// `class Def[O, G] extends Dsl[[X] =>> Def[O, X]]` and `trait Dsl[U[_]]` (dotty's `argDenot`).
+    pub fn wildcard_arg_applied(&mut self, prefix: TypeId, p: SymbolId, args: &[TypeId]) -> Option<TypeId> {
+        let info = self.class_param_info(prefix, p)?;
+        let (_, hi) = self.bounds(info)?;
+        let parts = match *self.ty(hi) {
+            Type::And(a, b) => vec![a, b],
+            _ => vec![hi],
+        };
+        let applied: Option<Vec<TypeId>> =
+            parts.into_iter().map(|part| self.lambda_applied(part, args, true)).collect();
+        let any = self.defn().any;
+        let mut applied = applied?;
+        applied.retain(|&t| !self.is_exactly(t, any));
+        Some(applied.into_iter().reduce(|a, b| self.intern_type(Type::And(a, b))).unwrap_or(ANY))
     }
 
     /// Expands `tycon[args]`, `tycon` an opaque type, whatever the scope: the body of its

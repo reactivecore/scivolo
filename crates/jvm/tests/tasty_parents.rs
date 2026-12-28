@@ -139,6 +139,13 @@ fn aliases_read_from_tasty_applied_to_wildcards_bound_the_members_they_refine() 
     runs_against_tasty("tastywildcards", "tastywildcards");
 }
 
+/// #1408: `forever *> recurs(1)`, whose result type names the type member `State` of both, as an
+/// argument of a generic method.
+#[test]
+fn results_naming_type_members_of_arguments_read_from_tasty_infer_type_variables() {
+    runs_against_tasty("schedulestates", "schedulestates");
+}
+
 #[test]
 fn implicits_of_an_object_in_an_object_read_from_tasty_are_candidates_once() {
     runs_against_tasty("nestedscopes", "nestedscopes");

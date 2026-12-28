@@ -42,6 +42,7 @@ jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
 jvm/boundbounds	same		
+jvm/boundedcallees	same		
 jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
@@ -53,6 +54,7 @@ jvm/boxedunitlubs	same
 jvm/bridgesignatures	same		
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
+jvm/calleeparams	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
 jvm/capturedmatches	differ	capturedmatches$.class	#729
@@ -422,6 +424,7 @@ jvm/resultapplyoverloads	same
 jvm/sambridgesgeneric	same		
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
+jvm/schedulestates	scalac failed		compiles against its lib
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
 jvm/selfboundtasty	scalac failed		compiles against its lib
@@ -564,6 +567,7 @@ jvm/wildcardmembers	same
 jvm/wildcardoverloads	same		
 jvm/wildcardproxies	same		
 jvm/wildcardtrees	same		
+jvm/wildcardtycons	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		
 jvm/wrappedcandidates	same		

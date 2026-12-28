@@ -105,6 +105,8 @@ fn function_parameters_without_a_type() {
         ("def f: (Int => Int) | (Int => String) = x => ???\n", &[(81, "x =>")]),
         ("trait F { def apply(a: Int)(using Int): Int }\nval f: F = a => 1\n", &[(81, "a =>")]),
         ("val f = { case 1 => 2 }\n", &[(81, "case")]),
+        ("val f = x => \"\" + x\n", &[(81, "x =>")]),
+        ("val f: (Int => String) | (String => Int) | Null = x => \"\" + x\n", &[(81, "x =>")]),
         ("val f: Int => Int = (x, y) => x\n", &[(86, "=> x\n")]),
         ("val f = List((1, 2)).map((x, y, z) => x)\n", &[(86, "=> x)")]),
         ("val f: (a: Int, b: Int) => Int = x => 1\n", &[(86, "=> 1")]),
@@ -112,26 +114,27 @@ fn function_parameters_without_a_type() {
     ]);
     check(
         &[],
-        &["def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
+        &[
+            "def ov(f: Int => Int): Int = 1\ndef ov(f: (Int, Int) => Int): Int = 2\n\
            def ow(x: Int, f: Int => String): Int = 1\ndef ow(x: Int, f: (Int, String) => String): Int = 2\n\
            extension (n: Int) def each(f: Int => Int): Int = f(n)\n\
            extension (n: Int) def each(f: (Int, Int) => Int): Int = f(n, n)\n\
            val a = ov(x => x) + ov((x, y) => x) + ov(_ + _) + ow(1, _.toString) + ow(1, (a, b) => b)\n\
            val b = 1.each(x => x) + 1.each((x, y) => x + y) + List((1, 2)).map((a, b) => a + b).head\n\
-           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n"],
+           val c: (Int => Int) | Null = x => x\ndef neg(n: Int) = -n\nval d = x => neg(x)\nval e: ((Int, Int)) => Int = (x, y) => x\n",
+            "val f = [R] => () => [A] => (a: A => R, b: A) => a(b)\nval x = f[Int]()(_, 3)\n",
+        ],
     );
 }
 
 /// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: from the method the body applies, in a block passed to an overloaded method, and of a
-/// tuple that a match type gives.
+/// error: in a block passed to an overloaded method, and of a tuple that a match type gives.
 #[test]
 fn function_parameters_dotty_infers_are_refused() {
     if universe().is_none() {
         return;
     }
     for text in [
-        "val f = [R] => () => [A] => (a: A => R, b: A) => a(b)\nval x = f[Int]()(_, 3)\n",
         "val s = collection.immutable.SortedSet.empty[String]\n\
          val a = s.collect { val n = 0; { case m => m } }\n",
         "def foo[T <: Tuple : Tuple.IsMappedBy[Option]](t: T)(f: Tuple.InverseMap[T, Option] => Int) = null\n\

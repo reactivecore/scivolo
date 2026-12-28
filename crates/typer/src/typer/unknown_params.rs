@@ -6,7 +6,7 @@
 
 use super::{Pt, Refusal, Typer};
 use crate::tpd::TNodeId;
-use syntax::ast::{NodeId, Tree};
+use syntax::ast::{Attrs, NodeId, Tree};
 
 /// The refusal of a function parameter without a type that dotty may infer.
 pub const UNTYPED_PARAM: Refusal = Refusal::gap("function parameter without a type");
@@ -56,8 +56,8 @@ impl Typer<'_> {
         self.error(p, super::errors::missing_parameter_type(&name, shown.as_deref()))
     }
 
-    /// Whether `body` applies a callee to arguments among which every parameter is (dotty's
-    /// `calleeType` may then give their types).
+    /// Whether `body` applies a callee, not as an infix operation, to arguments among which every
+    /// parameter is (dotty's `calleeType` may then give their types).
     pub fn may_infer_from_callee(&self, params: &[NodeId], body: NodeId) -> bool {
         if self.splices.contains_key(&body) {
             return true;
@@ -67,6 +67,9 @@ impl Typer<'_> {
             b = inner;
         }
         let Tree::Apply { args, .. } = *self.ast.tree(b) else { return false };
+        if self.ast.attrs(b).contains(Attrs::WAS_TYPED_INFIX) {
+            return false;
+        }
         let args = self.ast.items(args);
         params.iter().all(|&p| {
             let Tree::ValDef { name, .. } = *self.ast.tree(p) else { return true };
