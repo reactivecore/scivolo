@@ -1650,4 +1650,9 @@ pub const PROGRAMS: &[Program] = &[
         "iarrayspreads",
         "immutable arrays and arrays of opaque types passed as `xs*`, also to Java varargs (#1429)",
     ),
+    program(
+        "intersectionimports",
+        "intersectionimports",
+        "givens imported from values of intersection, union and refinement types (#1439)",
+    ),
 ];

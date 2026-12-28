@@ -184,6 +184,7 @@ jvm/innerdependentresults	differ	Test$.class	#1032
 jvm/innerextensions	same		
 jvm/inscopeextensionfallback	same		
 jvm/intersectiongivens	same		
+jvm/intersectionimports	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
