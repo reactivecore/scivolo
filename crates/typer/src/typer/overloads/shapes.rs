@@ -53,13 +53,14 @@ impl Resolution {
     /// Checks whether the shapes of the arguments of `proto` exclude all methods `alts`, as
     /// `_ + 1` excludes `def w[T](x: String)`, leaving only the `apply` members of parameterless
     /// alternatives' results (dotty's `narrowByShapes` over the alternatives `applyMembers`
-    /// expands).
+    /// expands), leading implicit clauses not compared (`applied_members`).
     pub fn shapes_exclude(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Result<bool, Refusal> {
         let args = t.protos[proto].args.clone();
         if alts.is_empty() || !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(false);
         }
-        Ok(self.narrow_by_shapes(t, &self.members(alts), proto, false)?.is_empty())
+        let members = self.applied_members(t, alts, proto);
+        Ok(!members.is_empty() && self.narrow_by_shapes(t, &members, proto, false)?.is_empty())
     }
 
     /// Checks whether function argument `arg` at position `i` takes its parameters as one tuple:

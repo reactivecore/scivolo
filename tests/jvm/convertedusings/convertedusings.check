@@ -1,0 +1,52 @@
+before St2
+before St2
+before St2
+before St2
+after St2
+between St24
+bound Int2
+bound Strings1
+old Int2
+curried St3
+named St27
+named St23
+two StInt3
+two StInt2
+plain a
+in 2
+in 1
+tupled 3
+over function 2over b
+poly 2poly 2
+cases 5
+1
+plain a
+before St2
+before St2
+A1 IntB1
+A1 IntB1 3
+A1 IntA1 Int
+A1 IntA1 BooleanB1B1
+A1 IntA1 Int3B1 1B1 2
+A1 IntB1
+Direct IntDirect Int
+false
+Found:    ("a" : String)
+Found:    ("a" : String)
+Found:    ("a" : String)
+false
+false
+No given instance of type
+No given instance of type
+false
+false
+Found:    ("a" : String)
+Found:    (true : Boolean)
+Found:    (1.5d : Double)
+Found:    (1 : Int)
+Found:    (1 : Int)
+Found:    (1 : Int)
+false
+Found:    (x : String)
+ststststst
+boxboxboxboxbox
