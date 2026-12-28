@@ -89,6 +89,7 @@ jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
+jvm/dependentusing	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib
@@ -345,6 +346,7 @@ jvm/patterntypecases	same
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
 jvm/polyinlineaccessors	same		
+jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
@@ -380,6 +382,7 @@ jvm/quotepathtags	same
 jvm/quotepatterns	differ	Calls$.class Selections$.class Variances$.class	sharing of types in the pickled quote patterns, a line number (cosmetic)
 jvm/quotesbound	same		
 jvm/quotetypevariables	differ	Macros$.class	no position of a type variable used again in a pickled quote pattern (cosmetic)
+jvm/rebuiltinlined	same		
 jvm/receivermembers	differ	receivermembers$package$Made$1.class receivermembers$package$Made$2.class receivermembers$package$Made$3.class receivermembers$package$Made$4.class receivermembers$package$Own$1.class	the line of the constructor of a class a macro makes (cosmetic)
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib

@@ -143,7 +143,7 @@ impl ImplicitClause {
             let formal = self.substituted(t, p, &before);
             let mut arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
             if self.may_profit_from_constraints(t, &arg, i, formal)
-                && t.deepened_selection(self.tree, self.result)
+                && (t.deepened_selection(self.tree, self.result) || t.deepened_call(self.tree, self.pt))
             {
                 arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
             }
@@ -183,8 +183,9 @@ impl ImplicitClause {
     }
 
     /// Whether the failed search `arg` for parameter `i` of type `formal` may succeed once the
-    /// call the tree is the qualifier of constrains its type variables: if it is ambiguous, or
-    /// `formal` is not fully defined and has no default (dotty's `canProfitFromMoreConstraints`).
+    /// call the tree is the qualifier or the function of constrains its type variables: if it is
+    /// ambiguous, or `formal` is not fully defined and has no default (dotty's
+    /// `canProfitFromMoreConstraints`).
     fn may_profit_from_constraints(
         &self,
         t: &mut Typer<'_>,

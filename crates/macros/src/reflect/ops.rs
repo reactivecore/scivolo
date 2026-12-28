@@ -198,6 +198,7 @@ ops! {
     "let" => let_(owner: Sym, rhs: Tree, flags: Bits, name: Name) -> Fallible<[TNodeId; 2]>;
     "betaReduce" => beta_reduce(t: Tree) -> Fallible<Option<TNodeId>>;
     "block" => block(trees: Rest<Tree>) -> Fallible<TNodeId>;
+    "inlined" => inlined(call: OptTree, expansion: Tree, bindings: Rest<Tree>) -> Fallible<TNodeId>;
     // types
     "typeSymbol" => type_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
     "termSymbol" => seen_term_symbol(t: Ty) -> Fallible<Option<Seen>>;

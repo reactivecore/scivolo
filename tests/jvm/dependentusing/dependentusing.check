@@ -1,0 +1,12 @@
+(List(a, b),List(a, b),List((s,2), (s,3)),List((s,5), (s,5)),Some(Right(s)),y,List(p))
+string
+Right(s)
+string
+s
+string
+s
+string
+List(s)
+string
+Right(s)
+1, "a", scala.List.apply[scala.Int](2).head, scala.Int, java.lang.String, scala.Int, "a"

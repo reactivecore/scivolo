@@ -113,6 +113,24 @@ fn macros_pass_any_value_to_object_parameters_of_jdk_methods() {
     prints_the_check("javaobjectargs");
 }
 
+/// `Inlined.apply` was refused (#1409).
+#[test]
+fn macros_build_inlined_calls_again() {
+    prints_the_check("rebuiltinlined");
+}
+
+/// `([V] => (v: V) => v).apply[Int](2)` in a quote was an E007 (#1410).
+#[test]
+fn quotes_apply_polymorphic_function_literals() {
+    prints_the_check("polyliteralquotes");
+}
+
+/// A list mapped through a method with a `Quotes` parameter was of a union type (#1412).
+#[test]
+fn results_that_refer_to_using_parameters_take_the_arguments_type() {
+    prints_the_check("dependentusing");
+}
+
 /// `x.select(m)` with `m` of a subclass of `x`'s type that the macro makes cast `x` to that class (#1399).
 #[test]
 fn macros_select_members_of_a_made_subclass_on_a_value_of_the_parent() {

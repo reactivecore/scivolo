@@ -1141,6 +1141,13 @@ pub const PROGRAMS: &[Program] = &[
         "receivermembers",
         "macros that select a member of a subclass they make on a value of the parent",
     ),
+    program("rebuiltinlined", "rebuiltinlined", "macros that build inlined calls again"),
+    program("polyliteralquotes", "polyliteralquotes", "quotes that apply polymorphic function literals"),
+    program(
+        "dependentusing",
+        "dependentusing",
+        "results that refer to `using` parameters under an open expected type",
+    ),
     program(
         "javaobjectargs",
         "javaobjectargs",

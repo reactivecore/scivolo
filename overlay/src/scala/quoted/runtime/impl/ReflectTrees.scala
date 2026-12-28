@@ -116,7 +116,10 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   }
 
   object Inlined extends InlinedModule {
-    def apply(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined = refused("Inlined.apply")
+    def apply(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined = {
+      val ids = call.fold(-1)(ReflectOps.id) :: (expansion :: bindings).map(ReflectOps.id)
+      ReflectOps.term(ReflectOps.one("inlined", ids*)).asInstanceOf[Inlined]
+    }
     def copy(original: Tree)(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined =
       ReflectOps.copyAs(8, original, null, call, expansion, bindings).asInstanceOf[Inlined]
     def unapply(x: Inlined): (Option[Tree], List[Definition], Term) = {
@@ -188,7 +191,5 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   private def built(op: String, trees: List[Tree]): Any = ReflectOps.term(ReflectOps.one(op, trees.map(ReflectOps.id)*))
 
   private def test[T](kinds: Int*): T = new KindTest(kinds*).asInstanceOf[T]
-
-  private def refused(what: String): Nothing = throw new Unsupported(what)
 }
 }
