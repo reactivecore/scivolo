@@ -3840,6 +3840,7 @@ the release binaries, run from the repository root:
      - **Expected**: `3`.
      - **Observed**: the compiler crashes: `java.lang.AssertionError: Unexpected tree in genLoad:
        Hole(true,0,List(),EmptyTree)`.
-     - **Evidence**: a crash; no upstream report searched.
+     - **Evidence**: a crash; the same tree without a hole, `'{ val r = "ab".length; r + 1 }`, gives
+       `3`; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `3` (#1441).
