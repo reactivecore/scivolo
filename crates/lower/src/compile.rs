@@ -93,6 +93,7 @@ pub fn compile_with(
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered = lower_sources(u, trees, unit, (p.s.names, &mut p.fresh), sources);
     if typed.diags.has_errors() {
+        typed.diags.drop_hidden();
         return Err(Refusal { diags: typed.diags, ..Refusal::new("type errors".into()) });
     }
     let files = lowered.map_err(|e| {

@@ -267,4 +267,11 @@ impl Diagnostics {
         }
         shown
     }
+
+    /// Drops the diagnostics `unique` hides, keeping those dotty's reporter shows: of a phase
+    /// repeating what an earlier one reported, as erasure's unreachable case of a type test the
+    /// typer checked already, only the first stays.
+    pub fn drop_hidden(&mut self) {
+        self.items = self.unique().into_iter().cloned().collect();
+    }
 }
