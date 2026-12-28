@@ -105,7 +105,7 @@ pub fn emitted(
 }
 
 impl ImplicitSearch {
-    /// Candidate `c` tried within the history, unless it diverges; a successful result defines
+    /// Candidate `c`, one `Eligibility` accepts, tried within the history, unless it diverges; a successful result defines
     /// the by-name implicit of `pt` if there is one (dotty's `tryImplicit`). If `shallow`, only
     /// whether its type fits, without its implicit arguments.
     pub fn tried(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
