@@ -7,6 +7,7 @@ jvm/aliasextractorobjects	same
 jvm/aliasextractors	same		
 jvm/aliasimplements	same		
 jvm/aliaslambdanesting	same		
+jvm/aliaslambdas	scalac failed		compiles against its lib
 jvm/aliasoverrides	scalac failed		compiles against its lib
 jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
@@ -43,6 +44,7 @@ jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
 jvm/boundbounds	same		
+jvm/boundclasstags	same		
 jvm/boundedcallees	same		
 jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
 jvm/boundedoverloads	same		
@@ -84,10 +86,13 @@ jvm/contextnamedargs	same
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
+jvm/convertedqualifiers	same		
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
 jvm/cyclicbounds	same		
+jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
+jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
 jvm/deepenedviews	same		
@@ -126,6 +131,7 @@ jvm/foldedinlinevals	same
 jvm/foldedselectors	same		
 jvm/forwardcompare	same		
 jvm/frames	same		
+jvm/functionparamgivens	same		
 jvm/gadtalternatives	same		
 jvm/gadtblockcasts	same		
 jvm/gadtmatchtypes	same		
@@ -221,6 +227,7 @@ jvm/lambdaargviews	same
 jvm/lambdaavoidance	same		
 jvm/lambdaclassnames	same		
 jvm/lambdaenclosingmethods	same		
+jvm/lambdaparamgivens	same		
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
@@ -237,6 +244,7 @@ jvm/lazysuperargs	differ	SuperVarargs.class ThisMatch.class ThisVarargs.class la
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/libraryblocks	scalac failed		compiles against its lib
+jvm/librarymembergivens	scalac failed		compiles against its lib
 jvm/libraryrefinements	scalac failed		compiles against its lib
 jvm/librarystatics	scalac failed		compiles against its lib
 jvm/librarytopoverride	scalac failed		compiles against its lib
@@ -328,7 +336,9 @@ jvm/opaquegivens	same
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
 jvm/opaquepathinlines	same		
+jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
+jvm/opaquepathviews	same		
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
@@ -355,6 +365,7 @@ jvm/paramsintraitargs	same
 jvm/parentrefinements	same		
 jvm/partialapply	same		
 jvm/partialouters	same		
+jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
@@ -535,6 +546,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typemembergivens	same
 jvm/typeonlymethods	differ	typeonlymethods$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/typescopegivens	same		
 jvm/typevarmismatches	same		

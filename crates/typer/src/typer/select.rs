@@ -71,7 +71,7 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
-        let (mut completed, mut deferred, mut instantiated) = (false, None, false);
+        let (mut completed, mut deferred, mut instantiated, mut retried) = (false, None, false, false);
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
@@ -98,12 +98,12 @@ impl Typer<'_> {
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text, name.is_type) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
-            let late = forced.is_none() && !converted && !name.is_type && self.late_views.is_call(id);
+            let late = forced.is_none() && !retried && !name.is_type && self.late_views.is_call(id);
             if late && !syms.is_empty() {
                 deferred = self.deferred_view((qual, qual_tpe), &syms, &text, pt, ctx);
             }
             if !syms.is_empty()
-                && !converted
+                && !retried
                 && !name.is_type
                 && let Some(view) = match forced.take() {
                     Some(view) => Some(view),
@@ -117,7 +117,7 @@ impl Typer<'_> {
                 }
             {
                 match view {
-                    QualifierView::Converted(q) => (qual, converted) = (q, true),
+                    QualifierView::Converted(q) => (qual, converted, retried) = (q, true, true),
                     QualifierView::Implicit(c) => {
                         return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                     }

@@ -5,7 +5,7 @@
 //! are not eligible (`fits_by_unseen_relations`).
 
 use super::super::super::{Refusal, Typer};
-use super::super::as_good::relaxed_conforms;
+use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
 use super::super::misfits::OTHER_TYPE;
 use super::super::unseen::eligible_instance;
@@ -75,14 +75,14 @@ impl ViewSearch<'_> {
     fn takes_tree(&self, t: &mut Typer<'_>, param: TypeId) -> bool {
         let arg = t.tpd.tpe(self.tree);
         let arg = t.types().wild_approx(arg);
-        relaxed_conforms(&mut t.types(), arg, param)
+        may_conform(&mut t.types(), arg, param)
     }
 
     /// Tells whether the result type `result` of a view fits the goal if that is a type.
     fn gives_goal(&self, t: &mut Typer<'_>, result: TypeId) -> bool {
         let Goal::Conform(pt) = self.goal else { return true };
         let pt = t.types().wild_approx(pt);
-        t.u.method(result).is_some() || relaxed_conforms(&mut t.types(), result, pt)
+        t.u.method(result).is_some() || may_conform(&mut t.types(), result, pt)
     }
 }
 

@@ -11,6 +11,7 @@ mod direction;
 mod lambda_params;
 mod levels;
 mod unify;
+mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
@@ -67,6 +68,8 @@ pub struct Constraint {
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
+    /// The variables that stand for a parameter of a method in its expected result.
+    dependents: rustc_hash::FxHashSet<u32>,
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
     /// upper bound `Any` stands for `FromJavaObject`.
     java_object_bounded: rustc_hash::FxHashSet<u32>,
@@ -284,8 +287,9 @@ impl TypeVars for Constraint {
 
     fn add_lower(&mut self, u: &mut Universe, v: VarId, lo: TypeId) -> bool {
         let e = self.vars[v.0 as usize];
-        if let Some(t) = e.instance {
-            return self.satisfiable(u, lo, t);
+        if e.instance.is_some() {
+            let v = u.intern_type(Type::Var(v));
+            return self.satisfiable(u, lo, v);
         }
         if u.var(lo) == Some(v) {
             return true;
@@ -317,7 +321,7 @@ impl TypeVars for Constraint {
             let lub = u.lub(e.lo, lo);
             (lub, lub)
         };
-        if self.propagating && lo == e.lo && self.is_open_var(u, e.hi) {
+        if self.propagating && lo == e.lo && u.has_var(e.hi) {
             return true;
         }
         if !self.add_bound(u, v, (lo, true), e.hi, (lo, e.hi), unchecked) {
@@ -339,8 +343,9 @@ impl TypeVars for Constraint {
 
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool {
         let e = self.vars[v.0 as usize];
-        if let Some(t) = e.instance {
-            return self.satisfiable(u, t, hi);
+        if e.instance.is_some() {
+            let v = u.intern_type(Type::Var(v));
+            return self.satisfiable(u, v, hi);
         }
         if u.var(hi) == Some(v) || self.is_above_java_object(u, v, hi) {
             return true;

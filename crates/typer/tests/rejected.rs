@@ -2635,6 +2635,11 @@ object Ids:
   opaque type Id = Int
   opaque type S = String
 ";
+    let extending = "trait Mon[A] { extension (a: A) def add(b: A): A }
+given Mon[Int] { extension (a: Int) def add(b: Int) = a + b }
+object Ids:
+  opaque type Id = Int
+";
     let both_scopes = "class TC[A]
 object O:
   given TC[(Int, String)] = new TC[(Int, String)]
@@ -2651,6 +2656,9 @@ object O:
             (&format!("{of_class}class Q(val k: K):\n  val x: Int = k.v\n"), "Required: Int"),
             (&format!("{given}  val a = summon[TC[Ids.Id]]\n"), "No given instance of type TC[Ids.Id]"),
             (&format!("{given}  val a = summon[TC[Ids.S]]\n"), "No given instance of type TC[Ids.S]"),
+            (&format!("{extending}  def a(i: Ids.Id) = i.add(2)\n"), "value add is not a member of Ids.Id"),
+            (&format!("{extending}  def a(i: Ids.Id) = i.max(3)\n"), "value max is not a member of Ids.Id"),
+            (&format!("{extending}  def a(i: Ids.Id): Integer = i\n"), "Required: Integer"),
         ],
         &[
             applied,
@@ -2658,6 +2666,7 @@ object O:
             &format!("{given}  val a = summon[TC[Id]]\n  val b = summon[Ids.Id =:= Int]\n"),
             &format!("{given}  given TC[Int] = new TC[Int]\n  val a = summon[TC[Ids.Id]]\n"),
             both_scopes,
+            &format!("{extending}  def a(i: Id) = i.add(2)\n  def b(i: Id): Integer = i.max(3)\n"),
         ],
     );
 }

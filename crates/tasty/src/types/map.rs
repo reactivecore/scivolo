@@ -55,7 +55,7 @@ impl Universe {
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
     /// for, if `args` has no wildcard, as `class_eta_alias` does (dotty's `followAlias` in
     /// `appliedTo`).
-    fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
+    pub fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }

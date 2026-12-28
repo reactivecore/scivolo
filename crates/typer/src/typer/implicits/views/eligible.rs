@@ -5,7 +5,7 @@
 
 use super::super::super::Typer;
 use super::super::alt_types::alt_type;
-use super::super::as_good::relaxed_conforms;
+use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
 use super::conversions::selectable_after_view;
 use super::member_fits::lacks_member;
@@ -65,7 +65,7 @@ impl ViewSearch<'_> {
         let Goal::Conform(pt) = self.goal else { return self.may_select(t, value) };
         let value = captured(t, value);
         let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(pt));
-        relaxed_conforms(&mut t.types(), value, pt)
+        may_conform(&mut t.types(), value, pt)
     }
 
     /// Tells whether a conversion's result `value` may have the member the goal names, not one
@@ -112,11 +112,11 @@ impl Conversion {
     fn may_take(&self, t: &mut Typer<'_>, from: TypeId) -> bool {
         let from = t.types().wild_approx(from);
         let assumed = t.types().vars_assumed(self.param);
-        if !relaxed_conforms(&mut t.types(), from, assumed) {
+        if !may_conform(&mut t.types(), from, assumed) {
             return false;
         }
         let bounded = t.types().wild_approx(self.param);
-        !self.bounded || relaxed_conforms(&mut t.types(), from, bounded)
+        !self.bounded || may_conform(&mut t.types(), from, bounded)
     }
 }
 

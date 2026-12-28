@@ -86,7 +86,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
-| 205–207 | dotty | not reported | no |
+| 204–207 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3833,6 +3833,41 @@ the release binaries, run from the repository root:
      - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
+
+204. **A search for a type member of a call without type arguments overflows the stack, and the
+     candidate is dropped without an error**: the type variable of `of` ends up in its own bound, as
+     a member of the value the call stands for; `isFullyDefined` instantiates it without end.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Members.scala`.
+
+       ```scala
+       // Members.scala
+       trait N[T] { def n: String }
+       trait Lo { given low: [T] => N[T] = new N[T] { def n = "low" } }
+       object N extends Lo { given bool: N[Boolean] = new N[Boolean] { def n = "Boolean" } }
+       class S[O] { type St }
+       type W[T, O] = S[O] { type St = T }
+       class In[T]
+       def of[T, O](t: T, o: O): W[T, O] = new S[O] { type St = T }
+       def q(s: S[Int]): In[s.St] = new In[s.St]
+       def p[O](s: S[O]): In[s.St] = new In[s.St]
+       def g[T](s: In[T])(using n: N[T]): String = n.n
+       @main def Test(): Unit = println(g(q(of(true, 1))) + " " + g(p(of(true, 1))))
+       ```
+
+     - **Expected**: prints `Boolean Boolean`, as dotty does with `of[Boolean, Int](true, 1)`, and
+       `Boolean` for `{ val w = of(true, 1); g(q(w)) }`.
+     - **Observed**: prints `low Boolean`. With `-Xno-enrich-error-messages` the compiler dies with
+       `java.lang.StackOverflowError`. `g(if true then q(of(true, 1)) else q(of(true, 1)))` is
+       refused, `Recursion limit exceeded`.
+     - **Evidence**: `isFullyDefined`, called for the candidate `bool`, instantiates `T` to its lower
+       bound `(true : Boolean) | (?1 : W[T, Int])#St`, a part of which is `T`, and
+       `ConstraintHandling.instanceType` calls itself without end. `handleRecursive` makes the
+       `StackOverflowError` a `RecursionOverflow`, a `TypeError`, which `Typer.adapt` catches as an
+       error of the candidate, so the search takes `low`. A larger stack (`-Xss64m`) only takes
+       longer. No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no: prints `Boolean Boolean` on the VM and the JVM, and `Boolean` for the
+       variant with `if`.
 
 205. **An inline argument `new C(x).a` becomes an argument of another parameter**: the inliner takes
      the arguments of the call by the positions of the class's fields, also for a secondary

@@ -1,0 +1,36 @@
+import membergivens.*
+class Dep(val s: S[Int]) { def m: In[s.St] = null }
+def mk(s: S[Int]): Dep { val s: S[Int] } = Dep(s)
+@main def librarymembergivens(): Unit = {
+  println("2 " + g(f(of3(true))))
+  println("3 " + g(f(ofP(1))))
+  println("4 " + g(f(SB())))
+  println("6 " + g(f3(of3(true))))
+  println("10 " + id4(two(of(true, 1), of(true, 1))))
+  println("12 " + ov(q(of(true, 1))))
+  println("13 " + ov(q(of2(true))))
+  println("14 " + ov(q(SB())))
+  println("15 " + ord(q(of[Boolean, Int](true, 1))))
+  println("16 " + tag(q(of[Boolean, Int](true, 1))))
+  println("17 " + id4(of(true, 1).in))
+  println("18 " + id4(f(of(true, 1)).in))
+  println("19 " + q(of(true, 1)).ext)
+  println("20 " + q(of2(true)).ext)
+  println("22 " + id4[Boolean](q(of(true, 1))))
+  println("25 " + List(of(true, 1)).map(x => id4(q(x))))
+  val n: Nest[Boolean] = Nest()
+  val p: n.P = new S[Int] { type St = Boolean }
+  println("26 " + g(f(p)))
+  println("27 " + id4(q(null: n.P)))
+  val r = q(of(true, 1))
+  println("29 " + id4(r) + r.ext)
+  def loc[T](t: T) = id4(q(of(t, 1)))
+  println("30 " + loc(true))
+  println("40 " + id4(qg(ofG(1, true))))
+  println("42 " + id4(qg(funG((x: Int) => x > 1))))
+  println("44 " + qg(funG((x: Int) => x > 1)).ext)
+  println("45 " + id6(List(qg(ofG(1, true)))))
+  println("46 " + runG(funG((x: Int) => x > 1), 2))
+  println("32 " + mk(of(true, 1)).m.ext)
+}
+def args0 = true

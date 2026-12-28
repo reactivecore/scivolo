@@ -11,7 +11,9 @@ impl TypeOps<'_> {
     /// Determines the variance of each type variable of id `from` or later occurring in `t` or in
     /// the final result type of `pt`, or in the bounds of such a variable: 1 covariant, -1
     /// contravariant, 0 both or invariant; a variable's bounds pass its variance on to the
-    /// variables in them, until no variance changes.
+    /// variables in them, until no variance changes. The argument below a variable that stands for
+    /// a method's parameter passes none on: dotty adds it after this
+    /// (`constrainIfDependentParamRef`).
     pub fn variances(&mut self, t: TypeId, pt: Option<TypeId>, from: usize) -> FxHashMap<u32, i8> {
         let mut out = FxHashMap::default();
         self.collect_variances(t, 1, &mut out);
@@ -26,7 +28,9 @@ impl TypeOps<'_> {
             let (lo, hi) = self.constraint.bounds(VarId(var));
             let mut found = FxHashMap::default();
             if v >= 0 {
-                self.collect_variances(lo, v, &mut found);
+                if !self.constraint.is_dependent(VarId(var)) {
+                    self.collect_variances(lo, v, &mut found);
+                }
                 for &w in below.get(&var).into_iter().flatten() {
                     found.insert(w, v);
                 }

@@ -311,3 +311,16 @@ fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
 fn classes_of_library_blocks_have_no_companions_in_their_expansions() {
     runs_against_tasty("libraryblocks", "libraryblocks");
 }
+
+/// The library's result types select type members of parameters, for which givens are searched
+/// (#1436).
+#[test]
+fn givens_for_type_members_of_arguments_read_from_tasty_are_those_of_dotty() {
+    runs_against_tasty("librarymembergivens", "librarymembergivens");
+}
+
+/// The class parameters stand for type lambdas over aliases of classes (#1437).
+#[test]
+fn aliases_in_type_lambdas_read_from_tasty_take_wildcards() {
+    runs_against_tasty("aliaslambdas", "aliaslambdas");
+}

@@ -50,6 +50,7 @@ impl Cmp<'_> {
         if tycon == var {
             return false;
         }
+        let v = self.u.var(var);
         let adapted = match fixed {
             0 => tycon,
             _ => {
@@ -63,6 +64,7 @@ impl Cmp<'_> {
         };
         let mark = self.vars.mark();
         let constructor = match from_below {
+            _ if v.is_some_and(|v| self.is_assumed_constructor(v, adapted)) => true,
             true => self.recur_fresh(adapted, var),
             false => self.recur_fresh(var, adapted),
         };

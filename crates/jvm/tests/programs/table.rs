@@ -33,6 +33,7 @@ pub const ALONE: &[&str] = &[
     "superaccessors",
     "superargclasses",
     "bridgesignatures",
+    "boundclasstags",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -1585,6 +1586,26 @@ pub const PROGRAMS: &[Program] = &[
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
     program(
+        "lambdaparamgivens",
+        "lambdaparamgivens",
+        "givens that a type lambda's ignored parameter makes eligible (#1449)",
+    ),
+    program(
+        "opaquepathviews",
+        "opaquepathviews",
+        "conversions of opaque types named by path inside their object (#1406)",
+    ),
+    program(
+        "opaquepathmembers",
+        "opaquepathmembers",
+        "members of opaque types named by path by conversions and given extensions (#1406)",
+    ),
+    program(
+        "convertedqualifiers",
+        "convertedqualifiers",
+        "calls whose qualifier is converted once more for their arguments (#1450)",
+    ),
+    program(
         "etaresultimplicits",
         "etaresultimplicits",
         "implicits of partial applications searched with the expected function result (#1350)",
@@ -1634,4 +1655,34 @@ pub const PROGRAMS: &[Program] = &[
         "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
     ),
     program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
+    program(
+        "typemembergivens",
+        "typemembergivens",
+        "givens searched for a type member of an argument (#1436)",
+    ),
+    program(
+        "cyclicmembergivens",
+        "cyclicmembergivens",
+        "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
+    ),
+    program(
+        "pathresultargs",
+        "pathresultargs",
+        "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
+    program(
+        "boundclasstags",
+        "boundclasstags",
+        "class tags of applied class type parameters and abstract types (#1438)",
+    ),
+    program(
+        "functionparamgivens",
+        "functionparamgivens",
+        "givens for type members of arguments not settled before the search (#1453)",
+    ),
+    program(
+        "cyclicfunctiongivens",
+        "cyclicfunctiongivens",
+        "givens for functions over a type member of an argument on which dotty overflows (#1453)",
+    ),
 ];
