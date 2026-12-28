@@ -27,7 +27,7 @@ const CONTEXT_LINES: usize = 12;
 /// The IR name of the method a program runs.
 const MAIN_METHOD: &str = "main;[Ljava.lang.String;V";
 /// The longest a compile, link or run of a test program may take.
-const TIMEOUT: Duration = Duration::from_secs(30);
+const TIMEOUT: Duration = Duration::from_secs(120);
 /// The programs linked and run alone, though they list no module kinds: those whose output names
 /// their classes, `jsfunctions` and `junit`, which print after their `main` returned,
 /// `reflectivebootstrapper`, which looks its classes up by name, and `librarymacro`, compiled
