@@ -414,7 +414,8 @@ jvm/refinedselves	same
 jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedviews	same		
 jvm/refinementaliases	scalac failed		compiles against its lib
-jvm/refinementprojections	same		
+jvm/refinementparamrefs	same
+jvm/refinementprojections	same
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
 jvm/refused	ours failed		a refusal test

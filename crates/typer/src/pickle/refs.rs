@@ -202,7 +202,10 @@ impl TreePickler<'_> {
         {
             return self.sym_ref(Some(prefix), s);
         }
-        let info = (!is_type).then(|| self.u.refinement_or_bound_named(prefix, name));
+        let info = (!is_type).then(|| {
+            let opened = self.rec_this_opened(prefix);
+            self.u.refinement_or_bound_named(opened, name)
+        });
         if let Some(info) = info
             && info.is_none_or(|i| matches!(self.u.ty(i), Type::Method { .. } | Type::Poly { .. }))
         {

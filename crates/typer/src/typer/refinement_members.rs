@@ -75,6 +75,7 @@ impl Typer<'_> {
         }
         for clause in value_clauses {
             let (mut trees, mut params, mut kind) = (Vec::new(), Vec::new(), (false, false));
+            let mut syms = Vec::new();
             for p in self.ast.items(clause).to_vec() {
                 let Tree::ValDef { name, tpt, mods, .. } = *self.ast.tree(p) else {
                     return Err(POLYMORPHIC);
@@ -105,9 +106,10 @@ impl Typer<'_> {
                 let pspan = self.ast.span(p);
                 trees.push(self.build().val_def(psym, typed, None, pspan));
                 params.push((self.u.intern_name(&ptext), self.with_repeated_param_class(tpe)));
+                syms.push(psym);
             }
             clause_trees.push(trees);
-            clause_params.push((params, kind));
+            clause_params.push(((syms, params), kind));
         }
         let result = self.typed_type(tpt, mctx);
         let mut info = self.tpd.tpe(result);
@@ -119,9 +121,13 @@ impl Typer<'_> {
                 info = self.u.intern_type(Type::ByName(info))
             }
             _ => {
-                for (params, (implicit, contextual)) in clause_params.into_iter().rev() {
+                for ((syms, mut params), (implicit, contextual)) in clause_params.into_iter().rev() {
                     let binder = self.u.fresh_binder();
-                    info = self.u.intern_method(binder, &params, info, implicit, contextual);
+                    for (_, tpe) in &mut params {
+                        *tpe = self.value_param_refs(*tpe, &syms, binder);
+                    }
+                    let result = self.value_param_refs(info, &syms, binder);
+                    info = self.u.intern_method(binder, &params, result, implicit, contextual);
                 }
             }
         }

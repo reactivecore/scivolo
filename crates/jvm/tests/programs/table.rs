@@ -1640,4 +1640,9 @@ pub const PROGRAMS: &[Program] = &[
         "nothingarrayupdates",
         "elements of type Nothing stored in primitive arrays (#1459, upstream bug 210)",
     ),
+    program(
+        "refinementparamrefs",
+        "refinementparamrefs",
+        "refinement methods whose types refer to their parameters or to other members (#1474)",
+    ),
 ];
