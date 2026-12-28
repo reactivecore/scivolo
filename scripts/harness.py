@@ -132,6 +132,17 @@ def each(fn, items, jobs=JOBS):
         return list(pool.map(fn, items))
 
 
+def each_row(fn, names, jobs=JOBS):
+    """{name: row} of `fn`, a row an outcome and its details; the names that timed out run once more, two at
+    once, as a machine that stalls stops all its programs."""
+    rows = dict(zip(names, each(fn, names, jobs)))
+    late = [n for n, row in rows.items() if "timeout" in row[:2]]
+    if late:
+        print("timed out, run again:", *late, file=sys.stderr, flush=True)
+        rows |= zip(late, each(fn, late, 2))
+    return rows
+
+
 def read_tsv(path):
     """The rows of `path`, none if it is missing."""
     return [l.split("\t") for l in path.read_text().splitlines()] if path.exists() else []
