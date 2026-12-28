@@ -7653,3 +7653,36 @@ fn classes_of_parents_with_the_self_type_singleton() {
     let object = format!("{parent}object O extends Named {{ def name = \"O\" }}\n");
     check(&[(&class, "illegal inheritance: self type C of class C")], &[&object]);
 }
+
+/// A conversion to a context function is tried with its implicit arguments, an ambiguous one of which
+/// ends the search, and with the wildcards of its result not captured before they are applied; a
+/// value whose `apply` a conversion gives is called by that, not by the extension of a given of its
+/// name; a call no extension method of a given takes keeps its first error (#1454, #1462).
+#[test]
+fn conversions_and_extensions_of_givens_that_do_not_fit() {
+    let types = "import scala.language.implicitConversions
+class M(val n: String)
+object M { implicit def any[A](a: A): M = M(\"companion\") }
+class X
+class Inv[T](val v: T)
+def m(x: M) = x.n
+def inv[T](x: Inv[T]) = x.v
+class A1 { def foo(i: Int) = i; val name = \"a\" }
+given ops: AnyRef with { extension (a: A1) { def foo(s: String): String = s; def name(s: String): String = s } }
+object O { implicit def x(a: Int): X ?=> M = M(\"context\"); implicit def w(a: X): DummyImplicit ?=> Inv[?] = Inv(1)
+";
+    let ambiguous = format!("{types}  given a: X = X(); given b: X = X(); val s = m(1) }}\n");
+    let uncaptured = format!("{types}  val s = inv(X()) }}\n");
+    let applied = format!("{types}  val s = A1().name(\"b\") }}\n");
+    let unfitting = format!("{types}  val s = A1().foo(true) }}\n");
+    let fits = format!("{types}  given a: X = X(); val s = m(1); val t = A1().foo(\"b\") }}\n");
+    check(
+        &[
+            (&ambiguous, "ambiguous"),
+            (&uncaptured, "Required: Inv[T]"),
+            (&applied, "Required: Int"),
+            (&unfitting, "Required: Int"),
+        ],
+        &[&fits],
+    );
+}

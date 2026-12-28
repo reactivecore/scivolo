@@ -84,6 +84,7 @@ const JVM_PROGRAMS: [(&str, &str); 73] = [
     ("cyclicmembergivens", "cyclicmembergivens"),
     ("pathresultargs", "pathresultargs"),
     ("adaptedviews", "adaptedviews"),
+    ("givenextensionargs", "givenextensionargs"),
     ("functionparamgivens", "functionparamgivens"),
     ("cyclicfunctiongivens", "cyclicfunctiongivens"),
 ];

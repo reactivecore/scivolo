@@ -136,6 +136,7 @@ jvm/gadtmembers	same
 jvm/generatorfilters	same		
 jvm/genericlazies	differ	Genericlazies$.class	#954
 jvm/givenclassmembers	same		
+jvm/givenextensionargs	same		
 jvm/guardclasses	differ	guardclasses$$anon$6.class guardclasses$$anon$7.class guardclasses$O$2$.class guardclasses$O$3$.class guardclasses$O$4$.class guardclasses$P$3$.class guardclasses$P$4$.class guardclasses$P$4.class guardclasses$P$5.class guardclasses$P$6$.class guardclasses$T$1.class guardclasses$T$2.class	numbers of local classes in copied guards (cosmetic); members of capturing local traits (#1271), their fresh names (#1276)
 jvm/handlershapes	same		
 jvm/hardunionvars	same		

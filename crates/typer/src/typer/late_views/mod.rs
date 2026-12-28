@@ -148,12 +148,45 @@ impl Typer<'_> {
 
         let pt = Pt::Fun(call.proto);
         let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) else {
-            return self.typed_call(call, f);
+            return match self.applied_value(f) {
+                Some(value) => self.viewed_value(call, f, value),
+                None => self.typed_call(call, f),
+            };
         };
-        self.late_views.forced.insert(call.fun, (d.qual, view));
-        self.refusing_only(|t| {
-            let f = t.typed(call.fun, pt, call.fun_ctx);
-            t.typed_call(call, f)
-        })
+        self.viewed_call(call, f, d.qual, view)
+    }
+
+    /// Types `call` with the view `view` of its qualifier `qual`, or with its first errors, those of
+    /// function `f`, if the extension method of an implicit value fails too.
+    fn viewed_call(&mut self, call: Call, f: TNodeId, qual: TNodeId, view: QualifierView) -> TNodeId {
+        let implicit = matches!(view, QualifierView::Implicit(_));
+        self.late_views.forced.insert(call.fun, (qual, view));
+        let viewed = |t: &mut Self| {
+            t.refusing_only(|t| {
+                let f = t.typed(call.fun, Pt::Fun(call.proto), call.fun_ctx);
+                t.typed_call(call, f)
+            })
+        };
+        if implicit { self.call_or_first_errors(call, f, viewed) } else { viewed(self) }
+    }
+
+    /// Types `call` by `viewed`, the call of an extension method of an implicit value; if that fails
+    /// too, by its function `f` again for its first errors, as `A1().foo(true)` for `class A1 { def
+    /// foo(i: Int) }` beside a given `extension (a: A1) def foo(s: String)` (dotty's
+    /// `tryWithImplicitOnQualifier` failing).
+    fn call_or_first_errors(
+        &mut self,
+        call: Call,
+        f: TNodeId,
+        viewed: impl FnOnce(&mut Self) -> TNodeId,
+    ) -> TNodeId {
+        let trial = CallTrial::start(self, call.proto);
+        let tree = viewed(self);
+        if !trial.failed(self, tree) || trial.refused(self) {
+            trial.succeed(self, call.proto);
+            return tree;
+        }
+        trial.undo(self, call.proto);
+        self.typed_call(call, f)
     }
 }

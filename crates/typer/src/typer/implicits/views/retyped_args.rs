@@ -3,6 +3,7 @@
 
 use super::super::super::Typer;
 use super::plain_args::is_retypable_arg;
+use super::qualifier::QualifierView;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
@@ -19,7 +20,7 @@ impl Typer<'_> {
         name: &str,
         (proto, args): (usize, &[NodeId]),
         ctx: Ctx,
-    ) -> Option<TNodeId> {
+    ) -> Option<QualifierView> {
         if !args.iter().all(|&a| is_retypable_arg(self.ast, a)) {
             return None;
         }
