@@ -58,7 +58,7 @@ impl Typer<'_> {
 
 impl ViewSearch<'_> {
     /// Gives the container of the extension method `name` of implicit value `c` for the tree as
-    /// receiver: a reference to `c`, an implicit method applied as for `try_extension`.
+    /// receiver: a reference to `c`, an implicit method applied as for `fitting_container`.
     fn container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let tpe = t.ref_type(c.prefix, c.sym);

@@ -5,7 +5,7 @@
 
 use super::super::super::{Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
-use super::super::rank::fitting;
+use super::super::fitting::fitting_eligible;
 use super::super::ranking::most_specific;
 use super::view_kinds::extension_members;
 use super::{Goal, ViewSearch};
@@ -25,7 +25,8 @@ impl ViewSearch<'_> {
         group: &[Candidate],
     ) -> Result<Option<Candidate>, Refusal> {
         let Some(name) = self.goal.member() else { return Ok(None) };
-        let found = fitting(t, group, |t, c| self.try_extension(t, c, name))?;
+        let fits = |t: &mut Typer<'_>, c| self.fitting_container(t, c, name);
+        let found = fitting_eligible(t, group, fits, |t, c| !self.is_unseen_extension(t, c, name))?;
         match found[..] {
             [] => Ok(None),
             [c] => Ok(Some(c)),

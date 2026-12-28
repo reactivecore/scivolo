@@ -4,75 +4,17 @@
 //! (dotty's `rank`, `healAmbiguous`, `compareEligibles`).
 
 use super::super::{Typer, refusal::Refusal};
-use super::attempts::complete_candidate;
 use super::candidates::Candidate;
+use super::fitting::{Trial, trial};
 use super::history::STALE;
 use super::ranking::compare;
 use super::scope_paths::same_static_member;
 use super::search::{AMBIGUOUS, ImplicitSearch};
-use crate::tpd::TNodeId;
 use std::cmp::Reverse;
 use tasty::SymbolId;
 
 /// The refusal of a ranking that depends on a comparison of candidates the typer cannot decide.
 const UNDECIDED: Refusal = Refusal::gap("implicit candidates whose ranking is undecided");
-
-/// What `attempt` on one candidate gave.
-pub enum Trial {
-    /// It succeeded; `linked` if it changed the dictionary.
-    Fits {
-        linked: bool,
-    },
-    Misfit,
-    /// A nested search found ambiguous candidates.
-    Ambiguous,
-}
-
-/// The candidates of `group` that `attempt` accepts, each tried with the constraint, the
-/// recorded fallback and the dictionary restored afterwards; `Err` if one fails other than by
-/// not fitting, or if the dictionary depends on which of several candidates dotty tries.
-pub fn fitting<'a>(
-    t: &mut Typer<'a>,
-    group: &[Candidate],
-    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
-) -> Result<Vec<Candidate>, Refusal> {
-    let mut found = Vec::new();
-    let mut linked_any = false;
-    for &c in group {
-        match trial(t, c, &mut attempt)? {
-            Trial::Fits { linked } => {
-                found.push(c);
-                linked_any |= linked;
-            }
-            Trial::Misfit => {}
-            Trial::Ambiguous => return Err(AMBIGUOUS),
-        }
-    }
-    if linked_any && found.len() > 1 {
-        return Err(STALE);
-    }
-    Ok(found)
-}
-
-/// `attempt` on candidate `c` with the constraint, the recorded fallback and the dictionary
-/// restored afterwards; `Err` if it fails other than by not fitting or by a nested ambiguity, or
-/// fails having changed the dictionary.
-fn trial<'a>(
-    t: &mut Typer<'a>,
-    c: Candidate,
-    attempt: &mut impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
-) -> Result<Trial, Refusal> {
-    complete_candidate(t, c)?;
-    let (result, clean, linked) = t.speculatively(|t| attempt(t, c));
-    match result {
-        _ if !clean => Err(super::attempts::CANDIDATE_OUTSIDE),
-        Ok(_) => Ok(Trial::Fits { linked }),
-        Err(r) if (r.is_misfit() || r == AMBIGUOUS) && linked => Err(STALE),
-        Err(r) if r.is_misfit() => Ok(Trial::Misfit),
-        Err(AMBIGUOUS) => Ok(Trial::Ambiguous),
-        Err(r) => Err(r),
-    }
-}
 
 /// The successes of trying the candidates of a group in dotty's order.
 pub struct Ranked {

@@ -1,0 +1,107 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Implicits.scala
+//! Trying candidates, each as a trial that is undone, and collecting those that fit.
+
+use super::super::{Typer, refusal::Refusal};
+use super::attempts::{CANDIDATE_OUTSIDE, complete_candidate};
+use super::candidates::Candidate;
+use super::history::STALE;
+use super::search::AMBIGUOUS;
+use crate::tpd::TNodeId;
+
+/// What `attempt` on one candidate gave.
+pub enum Trial {
+    /// It succeeded; `linked` if it changed the dictionary.
+    Fits {
+        linked: bool,
+    },
+    Misfit,
+    /// A nested search found ambiguous candidates.
+    Ambiguous,
+}
+
+/// The candidates of `group` that `attempt` accepts, each tried with the constraint, the
+/// recorded fallback and the dictionary restored afterwards; `Err` if one fails other than by
+/// not fitting, or if the dictionary depends on which of several candidates dotty tries.
+pub fn fitting<'a>(
+    t: &mut Typer<'a>,
+    group: &[Candidate],
+    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
+) -> Result<Vec<Candidate>, Refusal> {
+    collected(t, group, |t, c| trial(t, c, &mut attempt))
+}
+
+/// Finds the candidates of `group` that are `eligible` and that `attempt` accepts, as `fitting`. Asks
+/// for `eligible`, the more expensive test, after the attempt and only where that did not just fail to
+/// fit; what the attempt on a candidate that is not eligible reported or refused is dropped.
+pub fn fitting_eligible<'a>(
+    t: &mut Typer<'a>,
+    group: &[Candidate],
+    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
+    eligible: impl Fn(&mut Typer<'a>, Candidate) -> bool,
+) -> Result<Vec<Candidate>, Refusal> {
+    collected(t, group, |t, c| {
+        complete_candidate(t, c)?;
+        let (reported, names) = (t.diags.items.len(), t.fresh.counters());
+        let tried = trial(t, c, &mut attempt);
+        let silent = t.diags.items.len() == reported && t.fresh.counters().is_copy_of(&names);
+        if silent && matches!(tried, Ok(Trial::Misfit)) {
+            return tried;
+        }
+
+        let (eligible, clean, _) = t.speculatively(|t| eligible(t, c));
+        match eligible {
+            _ if !clean => Err(CANDIDATE_OUTSIDE),
+            true => tried,
+            false => {
+                t.retract_diags(reported);
+                t.fresh.reset_counters(names);
+                Ok(Trial::Misfit)
+            }
+        }
+    })
+}
+
+/// Collects the candidates of `group` that fit by `tried`.
+fn collected<'a>(
+    t: &mut Typer<'a>,
+    group: &[Candidate],
+    mut tried: impl FnMut(&mut Typer<'a>, Candidate) -> Result<Trial, Refusal>,
+) -> Result<Vec<Candidate>, Refusal> {
+    let mut found = Vec::new();
+    let mut linked_any = false;
+    for &c in group {
+        match tried(t, c)? {
+            Trial::Fits { linked } => {
+                found.push(c);
+                linked_any |= linked;
+            }
+            Trial::Misfit => {}
+            Trial::Ambiguous => return Err(AMBIGUOUS),
+        }
+    }
+    if linked_any && found.len() > 1 {
+        return Err(STALE);
+    }
+    Ok(found)
+}
+
+/// Runs `attempt` on candidate `c` with the constraint, the recorded fallback and the dictionary
+/// restored afterwards; `Err` if it fails other than by not fitting or by a nested ambiguity, or
+/// fails having changed the dictionary.
+pub fn trial<'a>(
+    t: &mut Typer<'a>,
+    c: Candidate,
+    attempt: &mut impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
+) -> Result<Trial, Refusal> {
+    complete_candidate(t, c)?;
+    let (result, clean, linked) = t.speculatively(|t| attempt(t, c));
+    match result {
+        _ if !clean => Err(CANDIDATE_OUTSIDE),
+        Ok(_) => Ok(Trial::Fits { linked }),
+        Err(r) if (r.is_misfit() || r == AMBIGUOUS) && linked => Err(STALE),
+        Err(r) if r.is_misfit() => Ok(Trial::Misfit),
+        Err(AMBIGUOUS) => Ok(Trial::Ambiguous),
+        Err(r) => Err(r),
+    }
+}
