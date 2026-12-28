@@ -47,15 +47,15 @@ impl Gen<'_, '_> {
         let got = self.expr(b, t)?;
         let nothing = got == 1 && self.erased_nothing(t);
         match got - slots {
-            _ if !b.code.live() => b.code.set_stack(depth + slots),
+            _ if !b.code.live() => nothing_operand(b, t, depth, slots),
             0 if adapt && nothing && self.is_join(t) => {
                 b.code.insn(classfile::ATHROW);
-                b.code.set_stack(depth + slots);
+                nothing_operand(b, t, depth, slots);
             }
             0 => {}
             _ if nothing => {
                 b.code.insn(classfile::ATHROW);
-                b.code.set_stack(depth + slots);
+                nothing_operand(b, t, depth, slots);
             }
             1 if slots == 0 => b.code.insn(classfile::POP),
             2 if slots == 0 => b.code.insn(classfile::POP2),
@@ -182,4 +182,11 @@ impl Gen<'_, '_> {
         });
         bodies.collect::<Option<Vec<_>>>().unwrap_or_default()
     }
+}
+
+/// Records `t`, which does not fall through, as a value of `slots` slots at stack depth `depth`, for
+/// the dead code after it.
+fn nothing_operand(b: &mut Body, t: TNodeId, depth: i32, slots: i32) {
+    b.code.set_stack(depth + slots);
+    b.operand(depth, slots, Operand::Of(t));
 }

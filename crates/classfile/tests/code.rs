@@ -25,7 +25,7 @@ fn jumps_reach_labels_forward_and_backward() {
     code.ret("V");
     assert_eq!(code.bytes, [0x1a, 0x99, 0, 9, 0x84, 0, 0xff, 0xa7, 0xff, 0xf9, 0xb1]);
     assert_eq!((code.offset(out), code.problem()), (Some(10), None));
-    assert_eq!((code.max_stack, code.max_locals), (1, 1));
+    assert_eq!(code.max_locals, 1);
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn calls_and_fields_change_the_stack_by_their_descriptors() {
     let [i0, i1] = pool.member(classfile::Ref::InterfaceMethod, "a/I", "m", "(JI)V").to_be_bytes();
     assert_eq!((&code.bytes[..], code.stack()), (&[0xb9, i0, i1, 4, 0][..], 0));
     code.invoke(Invoke::Static, &mut pool, "a/C", "f", "()J");
-    assert_eq!((code.stack(), code.max_stack), (2, 4));
+    assert_eq!(code.stack(), 2);
     code.set_stack(1);
     code.field(FieldOp::GetField, &mut pool, "a/C", "x", "D");
     assert_eq!(code.stack(), 2);
@@ -229,9 +229,7 @@ fn set_stack_starts_a_label_after_code_that_does_not_fall_through() {
     assert_eq!((code.live(), code.stack()), (false, 0));
     code.place(after);
     code.set_stack(3);
-    assert_eq!((code.live(), code.stack(), code.max_stack), (true, 3, 3));
-    code.set_stack(1);
-    assert_eq!(code.max_stack, 3);
+    assert_eq!((code.live(), code.stack()), (true, 3));
 }
 
 #[test]

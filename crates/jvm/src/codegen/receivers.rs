@@ -79,12 +79,11 @@ impl Gen<'_, '_> {
         Ok(!static_)
     }
 
-    /// Loads receiver `q` at its own type, a `Null$` value as it is (dotty's `genLoadQualifier`);
-    /// returns its slots.
+    /// Loads receiver `q` at its own type, a `Null$` or `Nothing$` value as it is (dotty's
+    /// `genLoadQualifier`); returns its slots.
     pub fn qualifier(&mut self, b: &mut Body, q: TNodeId) -> lower::Result<i32> {
-        if self.desc_of(q) == NULL {
-            self.expect_null(b, q);
-        }
+        let desc = self.desc_of(q);
+        self.own_type(b, q, &desc);
         self.expr(b, q)
     }
 
@@ -102,6 +101,7 @@ impl Gen<'_, '_> {
     pub fn own_type(&mut self, b: &mut Body, t: TNodeId, desc: &str) {
         match (desc, self.l.tpd.tree(t)) {
             (NULL, _) => self.expect_null(b, t),
+            (NOTHING, &Tree::Typed { expr, .. }) => self.own_type(b, expr, desc),
             (NOTHING, &Tree::Apply { fun, .. }) => b.sent_phantom = Some(fun),
             (NOTHING, Tree::TypeApply { .. }) => b.sent_phantom = Some(t),
             _ => {}

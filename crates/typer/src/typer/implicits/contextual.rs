@@ -170,7 +170,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
         }
         Level::Members(_) => return Ok(None),
         &Level::Import(i) => {
-            let mut cands = imported_implicits(t, i)?;
+            let mut cands = imported_implicits(t, i, ctx)?;
             cands.retain(|c| c.prefix.is_none_or(|p| t.is_selectable(c.sym, p, ctx)));
             let Some(info) = t.import_info(i) else { return Ok(None) };
             let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.name.is_empty());

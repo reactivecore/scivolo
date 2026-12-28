@@ -298,7 +298,11 @@ pub const PROGRAMS: &[Program] = &[
         "valthistype",
         "value class methods returning this type return the underlying value",
     ),
-    program("valtrystash", "valtrystash", "boxed value class arguments are stashed as objects around tries"),
+    program(
+        "valtrystash",
+        "valtrystash",
+        "boxed value class arguments and converted literals are stashed around tries",
+    ),
     program(
         "nestedobjlocals",
         "nestedobjlocals",
@@ -1694,6 +1698,32 @@ pub const PROGRAMS: &[Program] = &[
         "cyclicfunctiongivens",
         "cyclicfunctiongivens",
         "givens for functions over a type member of an argument on which dotty overflows (#1453)",
+    ),
+    program("nothingoperands", "nothingoperands", "operands of type Nothing in calls and trys (#1459)"),
+    program(
+        "nothingarrayupdates",
+        "nothingarrayupdates",
+        "elements of type Nothing stored in primitive arrays (#1459, upstream bug 210)",
+    ),
+    program(
+        "refinementparamrefs",
+        "refinementparamrefs",
+        "refinement methods whose types refer to their parameters or to other members (#1474)",
+    ),
+    program(
+        "iarrayspreads",
+        "iarrayspreads",
+        "immutable arrays and arrays of opaque types passed as `xs*`, also to Java varargs (#1429)",
+    ),
+    program(
+        "intersectionimports",
+        "intersectionimports",
+        "givens imported from values of intersection, union and refinement types (#1439)",
+    ),
+    program(
+        "nestedopaqueinlines",
+        "nestedopaqueinlines",
+        "inline methods calling others of their object inside an object with opaque types (#1463)",
     ),
     program(
         "convertedusings",

@@ -29,6 +29,14 @@ impl<S> Units<S> {
         self.refused[..typed].iter().all(is_suspension) && typed == self.own_file_suspensions
     }
 
+    /// Lists the files suspended, none if nothing is refused; `None` if a refusal suspends no file or
+    /// the files left are not compiled on.
+    pub fn suspended_files(&self, typer: &Typer) -> Option<Vec<usize>> {
+        let compiled_on = self.refused.is_empty() || self.keeps_suspended;
+        (compiled_on && self.refused.iter().all(is_suspension))
+            .then(|| self.refused.iter().map(|r| typer.file_of(r.at)).collect())
+    }
+
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
     /// a file, there are no type errors and some file of `files` is left or has an outline; with
     /// the package clause of the files left of unit `typed`. Else `typed` and none. A file left out

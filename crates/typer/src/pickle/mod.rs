@@ -72,6 +72,8 @@ pub struct TreePickler<'a> {
     /// Whether the buffer is a scratch one that a sharing key is written to.
     keying: bool,
     binders: FxHashMap<Binder, Addr>,
+    /// The recursive types being pickled, without their binders.
+    recs: Vec<(Binder, TypeId)>,
     /// The parameter names of each binder pickled.
     params: FxHashMap<Binder, Vec<NameId>>,
     holes: FxHashMap<TNodeId, (u32, Vec<TNodeId>)>,
@@ -254,6 +256,7 @@ fn pickle_trees<'a>(
         keys: FxHashMap::default(),
         keying: false,
         binders: FxHashMap::default(),
+        recs: Vec::new(),
         params: FxHashMap::default(),
         holes,
         defs: FxHashMap::default(),

@@ -95,7 +95,7 @@ jvm/cyclicbounds	same
 jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
 jvm/deadbranchclasses	same		
-jvm/deadoperands	differ	deadoperands$.class	#1034
+jvm/deadoperands	same		
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
@@ -153,6 +153,7 @@ jvm/hkrefinedpatterns	same
 jvm/hkrefinedtasty	scalac failed		compiles against its lib
 jvm/hkwildcardpatterns	same		
 jvm/iarraymaps	same		
+jvm/iarrayspreads	same		
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
@@ -189,6 +190,7 @@ jvm/innerdependentresults	differ	Test$.class	#1032
 jvm/innerextensions	same		
 jvm/inscopeextensionfallback	same		
 jvm/intersectiongivens	same		
+jvm/intersectionimports	same		
 jvm/invariantintersection	same		
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
@@ -314,6 +316,7 @@ jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		
 jvm/nestedobjlocals	same		
+jvm/nestedopaqueinlines	differ	nestedopaqueinlines$package$.class	order of the locals of inline proxies (cosmetic)
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
@@ -324,8 +327,10 @@ jvm/nextclauseoverloads	same
 jvm/notgivenfunctions	same		
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
+jvm/nothingarrayupdates	scalac failed		upstream bug 210 (case 3)
 jvm/nothingcaptures	same		
 jvm/nothingconstructors	same		
+jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in dead code (cosmetic)
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
@@ -340,6 +345,7 @@ jvm/opaquepathinlines	same
 jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
 jvm/opaquepathviews	same		
+jvm/opaqueproxyclasses	differ	Use$package$.class	lines of code inlined from another file (cosmetic)
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
@@ -370,6 +376,7 @@ jvm/partialmembers	same
 jvm/partialouters	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
+jvm/pathtypetags	same		
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
@@ -431,6 +438,7 @@ jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedvalueclass	same		
 jvm/refinedviews	same		
 jvm/refinementaliases	scalac failed		compiles against its lib
+jvm/refinementparamrefs	same		
 jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
@@ -714,7 +722,7 @@ programs/erasedjoins	same
 programs/erasedshapes	same		
 programs/evidence	same		
 programs/exports	differ	Facade$.class	export forwarder order (case 1)
-programs/exprforms	differ	Nothings.class	#1031
+programs/exprforms	same		
 programs/exprforms2	same		
 programs/extensionfallback	same		
 programs/extensionviews	same		

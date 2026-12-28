@@ -35,6 +35,7 @@ pub enum FieldOp {
 pub struct Code {
     pub bytes: Vec<u8>,
     stack: i32,
+    /// The slots the stack needs, set with the frames.
     pub max_stack: u16,
     pub max_locals: u16,
     /// The offset of each label, once placed.
@@ -86,7 +87,6 @@ impl Code {
     /// fall through.
     pub fn set_stack(&mut self, slots: i32) {
         self.stack = slots;
-        self.max_stack = self.max_stack.max(u16::try_from(slots).unwrap_or(0));
     }
 
     /// Whether the code after the last instruction is reached by falling through it.
@@ -101,7 +101,6 @@ impl Code {
         self.bytes.extend_from_slice(operands);
         self.stack += delta;
         debug_assert!(self.stack >= 0, "stack underflow at opcode {opcode:#x}");
-        self.max_stack = self.max_stack.max(u16::try_from(self.stack).unwrap_or(u16::MAX));
     }
 
     /// The load of local `slot` holding a value of descriptor `desc`.

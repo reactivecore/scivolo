@@ -101,7 +101,7 @@ impl Typer<'_> {
         while let Some(l) = level {
             match *self.levels.get(l) {
                 Level::Import(i) => {
-                    if !imported_implicits(self, i)?.is_empty() {
+                    if !imported_implicits(self, i, ctx)?.is_empty() {
                         return Ok(true);
                     }
                 }

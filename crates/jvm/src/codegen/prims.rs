@@ -2,9 +2,10 @@
 //   compiler/src/dotty/tools/backend/jvm/BCodeBodyBuilder.scala
 //! Operations of the primitive classes (dotty's `genPrimitiveOp`, `genArithmeticOp`).
 
-use super::body::Body;
+use super::body::{Body, Operand};
 use super::cond::{Test, kind};
 use super::conversions::convert;
+use super::descriptors::NOTHING;
 use super::{Gen, unsupported};
 use classfile::{
     GOTO, IADD, IAND, ICONST_0, ICONST_1, ICONST_M1, IDIV, IMUL, INEG, IOR, IREM, ISHL, ISHR, ISUB, IUSHR,
@@ -33,7 +34,10 @@ impl Gen<'_, '_> {
 
     /// The kind both operands of a binary operation are converted to (dotty's `maxType`).
     pub fn operation_kind(&mut self, left: TNodeId, right: TNodeId) -> Kind {
-        let (l, r) = (self.kind_of(left), self.kind_of(right));
+        let [l, r] = [left, right].map(|t| match self.desc_of(t) == NOTHING {
+            true => Kind::Int,
+            false => self.kind_of(t),
+        });
         [Kind::Reference, Kind::Double, Kind::Float, Kind::Long]
             .into_iter()
             .find(|&k| l == k || r == k)
@@ -45,17 +49,30 @@ impl Gen<'_, '_> {
         kind(&lower::erased_type(self.l, t))
     }
 
-    /// Loads `t` converted to kind `to`; a `t` of type `Nothing` is not converted.
+    /// Loads `t` converted to kind `to`; a value of type `Nothing` is thrown.
     pub fn operand(&mut self, b: &mut Body, t: TNodeId, to: Kind) -> Result<()> {
+        if self.desc_of(t) == NOTHING {
+            return self.expr_as(b, t, to.slots());
+        }
+        let at = b.code.stack();
         match (self.l.tpd.tree(t), to) {
-            (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => b.code.long(b.pool, v.into()),
-            (&Tree::Literal { value: Constant::Float(v) }, Kind::Double) => b.code.double(b.pool, v.into()),
+            (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => {
+                b.code.long(b.pool, v.into());
+                b.operand(at, 2, Operand::Desc("J"));
+            }
+            (&Tree::Literal { value: Constant::Float(v) }, Kind::Double) => {
+                b.code.double(b.pool, v.into());
+                b.operand(at, 2, Operand::Desc("D"));
+            }
             _ => {
                 self.expr(b, t)?;
                 let from = Kind::of(&self.desc_of(t));
                 match b.code.live() {
                     true => convert(b, from, to),
-                    false => b.code.set_stack(b.code.stack() - from.slots() + to.slots()),
+                    false => {
+                        b.code.set_stack(at + to.slots());
+                        b.operand(at, to.slots(), Operand::Desc(to.descriptor()));
+                    }
                 }
             }
         }
