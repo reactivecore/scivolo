@@ -1,5 +1,6 @@
 use std::path::Path;
 use syntax::config::Config;
+use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -782,10 +783,11 @@ object UWarn:
     let Err(refusal) = lower::compile_with(&mut u, &source, Config::from_options(&[]), None) else {
         panic!("compiled: {in_match}")
     };
-    let mut errors: Vec<(u32, &str)> =
-        refusal.diags.items.iter().map(|d| (d.start, d.message.as_str())).collect();
-    errors.dedup();
-    assert_eq!(errors, [(in_match.find("_: K").unwrap() as u32, "Unreachable case")]);
+    let at = in_match.find("_: K").unwrap() as u32;
+    let reported: Vec<(u32, Level, &str)> =
+        refusal.diags.items.iter().map(|d| (d.start, d.level, d.message.as_str())).collect();
+    let unreachable = "Unreachable case";
+    assert_eq!(reported, [(at, Level::Warning, unreachable), (at, Level::Error, unreachable)]);
 }
 
 #[test]

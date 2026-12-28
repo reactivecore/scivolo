@@ -126,6 +126,14 @@ def first_line(text, length=DETAIL):
     return next((l.strip() for l in text.splitlines() if l.strip()), "").replace("\t", " ")[:length]
 
 
+def refusal_line(err, length=DETAIL):
+    """The first line of a compile's error output `err` that says why it refused, after the warnings
+    printed before it; the first line if none does."""
+    says_why = re.compile(r"(?:.*?: )?(the (typer|lowering|JVM backend) does not support |type errors: )|.*syntax error")
+    line = next((l for l in err.splitlines() if not l.startswith("warning: ") and says_why.match(l)), err)
+    return first_line(line, length)
+
+
 def each(fn, items, jobs=JOBS):
     """The results of `fn` for `items` in order, `jobs` at once; raises what `fn` raises."""
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:

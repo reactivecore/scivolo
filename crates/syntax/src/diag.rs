@@ -117,10 +117,12 @@ pub enum Phase {
     /// The parser, the typer or a phase before the pattern matcher.
     #[default]
     Typer,
-    /// The pattern matcher.
+    /// The pattern matcher or a later phase before erasure.
     PatternMatcher,
-    /// Erasure or a later phase, after SemanticDB's `AppendDiagnostics`.
+    /// Erasure, after SemanticDB's `AppendDiagnostics`.
     Erasure,
+    /// A phase after erasure, as `TailRec`, or the backend.
+    AfterErasure,
     /// The end of the run, after all phases.
     RunEnd,
 }
@@ -222,6 +224,14 @@ impl Diagnostics {
         self.items.sort_by_key(|d| d.phase);
     }
 
+    /// Drops, of diagnostics sorted by phase, those of the phases after the first with an error,
+    /// which dotty does not run (`Phase.isRunnable`).
+    pub fn stop_after_errors(&mut self) {
+        if let Some(last) = self.items.iter().find(|d| d.level == Level::Error).map(|d| d.phase) {
+            self.items.retain(|d| d.phase <= last);
+        }
+    }
+
     /// Puts copies of `earlier` before these diagnostics.
     pub fn preceded_by(&mut self, earlier: &Diagnostics) {
         self.items.splice(0..0, earlier.items.iter().cloned());
@@ -268,5 +278,12 @@ impl Diagnostics {
             shown.push(d);
         }
         shown
+    }
+
+    /// Drops the diagnostics `unique` hides, keeping those dotty's reporter shows: of a phase
+    /// repeating what an earlier one reported, as erasure's unreachable case of a type test the
+    /// typer checked already, only the first stays.
+    pub fn drop_hidden(&mut self) {
+        self.items = self.unique().into_iter().cloned().collect();
     }
 }
