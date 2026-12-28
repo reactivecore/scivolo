@@ -22,7 +22,7 @@ const FORCED: char = '=';
 impl Typer<'_> {
     /// Numbers the names other files see as one process does, if this one leaves bodies out.
     pub fn agree_on_names(&mut self, group: Option<FileGroup>, exchange: Option<NamesExchange>) {
-        if group.is_none_or(|g| g.all_bodies) {
+        if group.is_none() {
             return;
         }
         self.suspend_left_out_references();

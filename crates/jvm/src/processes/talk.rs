@@ -1,7 +1,7 @@
 //! What the process that starts a run's processes and these tell each other: the names their files
 //! met, and whether their files are accepted with the Java enums they seal.
 
-use super::group::{ACCEPTED, NAMES, REFUSED};
+use super::group::{ACCEPTED, ALONE, NAMES, REFUSED};
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::ChildStdin;
@@ -14,8 +14,15 @@ pub enum Told {
     Verdict(Verdict),
 }
 
-/// The Java enums the files of a group seal if they are accepted, `None` if they are refused.
-type Verdict = Option<String>;
+/// What becomes of the files of a group, or of all.
+#[derive(Debug, PartialEq)]
+pub enum Verdict {
+    /// Accepted, with the Java enums they seal; of all files, the line that tells so.
+    Accepted(String),
+    Refused,
+    /// One process has to compile all files.
+    Alone,
+}
 
 /// The two ends of the talk with a group's process: its stdin and what it tells on its stdout.
 pub struct Talk {
@@ -23,15 +30,22 @@ pub struct Talk {
     pub told: Receiver<Told>,
 }
 
-/// Lets the processes of `talks` agree on their names and waits for the verdicts of all; if all
-/// accept their files, makes the line that tells each so, with the Java enums all seal.
-pub fn outcome(talks: &mut [Talk]) -> Option<String> {
-    let verdicts = share_names(talks);
-    let told: Vec<Verdict> =
-        verdicts.into_iter().zip(talks).map(|(v, talk)| v.unwrap_or_else(|| verdict(talk))).collect();
-    let sealed = told.into_iter().collect::<Option<Vec<String>>>()?.join(" ");
+/// Lets the processes of `talks` agree on their names and waits for the verdicts of all, or for the
+/// first `Verdict::Alone`; if all accept their files, makes the line that tells each so, with the
+/// Java enums all seal.
+pub fn outcome(talks: &mut [Talk]) -> Verdict {
+    let mut verdicts = share_names(talks);
+    let mut sealed = Some(String::new());
+    for (told, talk) in verdicts.iter_mut().zip(talks) {
+        match told.take().unwrap_or_else(|| verdict(talk)) {
+            Verdict::Accepted(enums) => sealed = sealed.map(|all| all + " " + &enums),
+            Verdict::Refused => sealed = None,
+            Verdict::Alone => return Verdict::Alone,
+        }
+    }
+    let Some(sealed) = sealed else { return Verdict::Refused };
     let sealed: BTreeSet<&str> = sealed.split_whitespace().collect();
-    Some(format!("{ACCEPTED} {}", sealed.into_iter().collect::<Vec<_>>().join(" ")))
+    Verdict::Accepted(format!("{ACCEPTED} {}", sealed.into_iter().collect::<Vec<_>>().join(" ")))
 }
 
 /// Answers the names each process of `talks` tells with those of all, or with none once some
@@ -49,7 +63,7 @@ fn share_names(talks: &mut [Talk]) -> Vec<Option<Verdict>> {
             None
         }
         Some(Told::Verdict(verdict)) => Some(verdict),
-        None => Some(None),
+        None => Some(Verdict::Refused),
     });
     answered.collect()
 }
@@ -67,7 +81,7 @@ fn verdict(talk: &mut Talk) -> Verdict {
         match talk.told.recv() {
             Ok(Told::Names(_)) => answer(talk, REFUSED),
             Ok(Told::Verdict(verdict)) => return verdict,
-            Err(_) => return None,
+            Err(_) => return Verdict::Refused,
         }
     }
 }
@@ -107,19 +121,22 @@ pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) -> b
 /// Finds in `line` where what a group's process tells starts, and that, if the line ends with it.
 fn told_in(line: &[u8]) -> Option<(usize, Told)> {
     if line.ends_with(REFUSED.as_bytes()) {
-        return Some((line.len() - REFUSED.len(), Told::Verdict(None)));
+        return Some((line.len() - REFUSED.len(), Told::Verdict(Verdict::Refused)));
+    }
+    if line.ends_with(ALONE.as_bytes()) {
+        return Some((line.len() - ALONE.len(), Told::Verdict(Verdict::Alone)));
     }
     let after = |tag: &str| {
         let start = line.windows(tag.len()).rposition(|w| w == tag.as_bytes())?;
         Some((start, std::str::from_utf8(&line[start + tag.len()..]).ok()?.to_owned()))
     };
-    let verdict = after(ACCEPTED).map(|(start, sealed)| (start, Told::Verdict(Some(sealed))));
+    let verdict = after(ACCEPTED).map(|(start, sealed)| (start, Told::Verdict(Verdict::Accepted(sealed))));
     verdict.or_else(|| after(NAMES).map(|(start, names)| (start, Told::Names(names))))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Told, forward, merged_names, told_in};
+    use super::{Told, Verdict, forward, merged_names, told_in};
     use crate::processes::group::{ACCEPTED, NAMES, REFUSED};
 
     #[test]
@@ -130,7 +147,7 @@ mod tests {
         assert!(forward(stdout.as_bytes(), &mut out, tell));
         assert_eq!(String::from_utf8_lossy(&out), "a\nbmacrob\nunterminated");
         assert_eq!(told.recv(), Ok(Told::Names(" 0:0:1".to_owned())));
-        assert_eq!(told.recv(), Ok(Told::Verdict(Some(" E".to_owned()))));
+        assert_eq!(told.recv(), Ok(Told::Verdict(Verdict::Accepted(" E".to_owned()))));
     }
 
     #[test]
@@ -142,8 +159,8 @@ mod tests {
     #[test]
     fn finds_the_verdict_after_output_without_a_line_feed() {
         let accepted = told_in(format!("macro says hi{ACCEPTED}").as_bytes());
-        assert_eq!(accepted, Some((13, Told::Verdict(Some(String::new())))));
-        assert_eq!(told_in(REFUSED.as_bytes()), Some((0, Told::Verdict(None))));
+        assert_eq!(accepted, Some((13, Told::Verdict(Verdict::Accepted(String::new())))));
+        assert_eq!(told_in(REFUSED.as_bytes()), Some((0, Told::Verdict(Verdict::Refused))));
         assert_eq!(told_in(b"accepted"), None);
     }
 }

@@ -50,8 +50,7 @@ pub fn compile_sources_isolated(
 /// suspended units. Refuses the whole unit where it has one file, or no refusal of an attempt
 /// lies in a file not left out already, naming the first file refused before, if any; with
 /// `cfg.needs_every_file` also at the first refusal if no file is suspended. Refuses the unit of a
-/// file group without all bodies at the first suspension, as it starts over. The warnings
-/// of the files left out come before those of the outcome, in the unit's warnings or the whole
+/// file group at the first suspension, as one process compiles all files then. The warnings of the files left out come before those of the outcome, in the unit's warnings or the whole
 /// unit's refusal.
 pub fn compile_isolated<R>(
     open: &mut dyn FnMut() -> Universe,
@@ -93,8 +92,9 @@ pub fn compile_isolated<R>(
             }
             Err(refusals) => refusals,
         };
-        let leaves_bodies_out = cfg.file_group.is_some_and(|g| !g.all_bodies);
-        if leaves_bodies_out && let Some(at) = refusals.iter().position(|a| suspends_file(&a.refusal)) {
+        if cfg.file_group.is_some()
+            && let Some(at) = refusals.iter().position(|a| suspends_file(&a.refusal))
+        {
             return Err(refusals.swap_remove(at).refusal);
         }
         let before = left.refused.len();

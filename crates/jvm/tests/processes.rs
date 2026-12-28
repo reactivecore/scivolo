@@ -417,13 +417,14 @@ fn keeps_given_aliases_of_traits_uncached() {
 }
 
 #[test]
-fn compiles_macros_of_the_same_run_with_all_bodies_and_forwards_their_output() {
+fn compiles_macros_of_the_same_run_in_one_process_and_forwards_their_output() {
     let mac = "package mr\nimport scala.quoted.*\nobject Mac:\n  inline def shout(inline s: String): String = ${ shoutImpl('s) }\n  \
                def shoutImpl(s: Expr[String])(using Quotes): Expr[String] =\n    print(\"expanding\")\n    Expr(s.valueOrAbort.toUpperCase)\n";
     let users =
         "package mr\nobject Use:\n  def main(args: Array[String]): Unit = println(Mac.shout(\"hi\"))\n";
     let [one, many] = assert_same_output("macros", &[("Mac.scala", mac), ("Use.scala", users)]);
-    assert!(one.contains("expanding") && many.contains("expanding"), "{one:?} {many:?}");
+    assert!(one.contains("expanding"), "{one:?}");
+    assert_eq!(one, many);
 }
 
 #[test]
@@ -591,7 +592,7 @@ fn reports_a_refusal_once_beside_a_group_that_accepts() {
 }
 
 #[test]
-fn reports_a_refusal_once_beside_a_group_that_starts_over() {
+fn reports_a_refusal_once_beside_a_group_that_leaves_the_run_to_one_process() {
     let files = [
         REFUSED,
         (
@@ -711,8 +712,8 @@ fn counts_the_warnings_not_shown_of_all_groups_in_the_report() {
 
 /// Runs the process of group `group` of 2 of the files `paths`, answers what it tells as if the
 /// other group accepted its files without telling any name, and counts the times it asks for the
-/// names of all: once per typing with the other group's bodies left out.
-fn name_exchanges(dir: &Path, paths: &[PathBuf], group: usize) -> usize {
+/// names of all, once per typing; with whether it leaves the run to one process.
+fn name_exchanges(dir: &Path, paths: &[PathBuf], group: usize) -> (usize, bool) {
     let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
     command.args([&format!("--file-group={group}/2"), "--no-javac", "-d"]).arg(dir.join("out")).args(paths);
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -720,24 +721,25 @@ fn name_exchanges(dir: &Path, paths: &[PathBuf], group: usize) -> usize {
     let (Some(mut answers), Some(told)) = (child.stdin.take(), child.stdout.take()) else {
         panic!("no pipes")
     };
-    let mut exchanges = 0;
+    let (mut exchanges, mut alone) = (0, false);
     for line in BufReader::new(told).lines() {
         let line = line.expect("a line");
         exchanges += usize::from(line.contains("scivolo: group names"));
+        alone |= line.contains("scivolo: one process");
         writeln!(answers, "{line}").expect("an answer");
     }
-    assert!(child.wait().expect("a status").success(), "group {group}");
-    exchanges
+    assert_eq!(child.wait().expect("a status").success(), !alone, "group {group}");
+    (exchanges, alone)
 }
 
 #[test]
-fn starts_over_without_typing_the_files_left_first() {
+fn leaves_a_run_to_one_process_after_one_typing() {
     let day = "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n";
     let mirror = "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
                   def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n";
     let (dir, paths) = sources("typings", &[("A.scala", day), ("B.scala", mirror)]);
     let exchanges = [0, 1].map(|group| name_exchanges(&dir, &paths, group));
-    assert_eq!(exchanges, [1, 1]);
+    assert_eq!(exchanges, [(1, true), (1, false)]);
 }
 
 #[test]

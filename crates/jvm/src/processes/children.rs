@@ -2,7 +2,7 @@
 
 use super::group::REFUSED;
 use super::messages;
-use super::talk::{Talk, answer, forward, outcome};
+use super::talk::{Talk, Verdict, answer, forward, outcome};
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::io::Read;
@@ -34,8 +34,10 @@ struct Started {
 /// and `--repository`, and, if the run has the report `report`, a report of its own;
 /// when all groups' files are accepted each writes its output, else none does. Forwards the
 /// processes' stdout, prints their stderr as `messages::merge` does, and merges their reports
-/// into `report`, a problem an earlier one reported left out. Determines whether the run fails.
-pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<bool, String> {
+/// into `report`, a problem an earlier one reported left out. Ends this process with
+/// the run's status; returns if it has to compile all files itself, of which nothing is written or
+/// printed on stderr yet.
+pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result<(), String> {
     let program = std::env::current_exe().map_err(|e| format!("finding this program: {e}"))?;
     let args = passed_on(std::env::args_os().skip(1).collect());
     let (mut started, mut talks): (Vec<Started>, Vec<Talk>) = Default::default();
@@ -53,23 +55,36 @@ pub fn fan_out(count: u16, report: Option<&Path>, fetched: &[PathBuf]) -> Result
                 talks.push(talk);
             }
             Err(e) => {
-                for s in &mut started {
-                    let _ = s.child.kill();
-                    let _ = s.child.wait();
-                }
+                end(started);
                 return Err(e);
             }
         }
     }
 
-    let accepted = outcome(&mut talks);
-    talks.iter_mut().for_each(|talk| answer(talk, accepted.as_deref().unwrap_or(REFUSED)));
+    let line = match outcome(&mut talks) {
+        Verdict::Accepted(line) => Some(line),
+        Verdict::Refused => None,
+        Verdict::Alone => {
+            end(started);
+            return Ok(());
+        }
+    };
+    talks.iter_mut().for_each(|talk| answer(talk, line.as_deref().unwrap_or(REFUSED)));
     drop(talks);
     let failed = finish(started)?;
     if let Some(report) = report {
         merge(report, count)?;
     }
-    Ok(failed || accepted.is_none())
+    std::process::exit(i32::from(failed || line.is_none()))
+}
+
+/// Ends the `started` processes and waits until their stdout is forwarded.
+fn end(started: Vec<Started>) {
+    for mut s in started {
+        let _ = s.child.kill();
+        let _ = s.child.wait();
+        let _ = s.stdout.join();
+    }
 }
 
 /// Determines the number of processes of a run of `scala_files` Scala files for which `asked`

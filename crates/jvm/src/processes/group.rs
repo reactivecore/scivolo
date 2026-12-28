@@ -2,7 +2,8 @@
 
 use super::parent::Parent;
 use crate::ClassBytes;
-use lower::summary_text;
+use crate::suspended::is_suspension;
+use lower::{Refusal, summary_text};
 use std::collections::{BTreeSet, HashSet};
 use syntax::config::{Config, FileGroup, NamesExchange};
 use syntax::diag::Diagnostics;
@@ -17,6 +18,10 @@ pub const ACCEPTED: &str = "\u{1}scivolo: group accepted";
 /// The line a process writes to stdout when its files are refused, and the one it reads back from
 /// stdin when some process's files are.
 pub const REFUSED: &str = "\u{1}scivolo: group refused";
+
+/// The line a process writes to stdout when the output of its files depends on the bodies it left
+/// out, so that one process has to compile all files.
+pub const ALONE: &str = "\u{1}scivolo: one process";
 
 /// The start of the line that tells the names a process's files met (`Typer::agree_on_names`), and
 /// of the one that answers with those of all processes.
@@ -76,6 +81,15 @@ impl Group {
         others.map(|(_, f)| f.name.as_str()).collect()
     }
 
+    /// Ends this process if `compiled` is refused as a file is suspended: the process that started
+    /// it then compiles all files itself.
+    pub fn leave_suspended<T>(&self, compiled: &Result<T, Refusal>) {
+        if compiled.as_ref().is_err_and(is_suspension) {
+            self.parent.ask(ALONE);
+            std::process::exit(1);
+        }
+    }
+
     /// Tells the process that started this one whether the group's files are `accepted`, the
     /// Java enums `sealed` they seal and the numbers of the warnings that the summaries among
     /// `warnings` count; if all groups' files are accepted, returns the enums of all and makes the
@@ -106,7 +120,7 @@ impl Group {
     /// Runs `agree` for `sealed`, the Java enums each run of this process seals, the first run with
     /// the other groups' files, and marks in `classes`, the group's, those the other groups seal, as
     /// one run of all files does, with the summaries among `warnings`; determines whether all files
-    /// are accepted. A process of several runs types all bodies, so its classes are marked already.
+    /// are accepted.
     pub fn agree_on_classes(
         &self,
         accepted: bool,

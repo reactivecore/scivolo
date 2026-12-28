@@ -26,20 +26,20 @@ from the universe, many MRs of work.
     which is one process's order;
   - other names made while typing (`x$proxy1`, `contextual$1`, macros' `x$macro$1`): a hash of
     those of each prefix one file made while another was typed; a group whose files made them in
-    another order starts over with all bodies, unless the file has names of that prefix for inline
+    another order leaves the run to one process, unless the file has names of that prefix for inline
     parameters only (`assertion$proxy1`), whose bindings inlining always drops;
   - inline accessors that take their receiver (`inline$x$i2`): as `$N$`, by where they are asked
     for, numbered per file and accessed name;
-  - macro annotations in a file whose bodies are left out: the group starts over with all bodies
-    without asking.
+  - macro annotations in a file whose bodies are left out: the group leaves the run to one
+    process without asking.
 
   Names made after typing are numbered per file in tree order, from the file's own bodies.
 - **Other facts of the whole run come from what the processes tell**, not from the trees, as those
   are incomplete: with its verdict each process tells the Java enums its trees seal (a match on
   `Thread.State` in one file makes dotty mark it abstract in the `InnerClasses` of all class files),
   and marks those of all in its class files before it writes them. The sum mirror of a JDK enum has
-  its constants in the order the bodies of all files refer to them: a group that asks for it starts
-  over with all bodies if a file it left the bodies out of names one of the constants.
+  its constants in the order the bodies of all files refer to them: a group that asks for it leaves
+  the run to one process if a file it left the bodies out of names one of the constants.
 - **Every process parses and indexes all files** and types its group's files whole. In the other
   files it replaces each member body by `_root_.scala.Predef.???` and a template's statements by
   one `???` before typing, so macros and inlining run only for its own bodies. Kept are what
@@ -55,9 +55,10 @@ from the universe, many MRs of work.
   checks, SemanticDB and Zinc's dependencies and hashes take the group's own files only; the classes of the others leave the lowering once lambdas
   and local classes are lifted, but for the base classes of the group's own, whose members mixin
   copies; their class files count by name only, for clashes and `InnerClasses`.
-- **Macros of the same run**: a group's run that suspends files for a macro implementation of
-  the run starts over with all bodies, as the classes of its earlier run would hold left-out
-  implementations.
+- **A run is left to one process** where a group's output depends on bodies it left out. The group
+  stops and tells the parent, which ends all processes and compiles the files itself. So it is for
+  macros of the same run: a group stops at the first file suspended for a macro implementation of
+  the run, as its classes hold left-out implementations.
 - **A process writes its group's output only**, a class counted to the file of the top-level
   class it is in or lifted out of, also a class of inlined code (dotty's compilation unit):
   class files, TASTy, Scala.js IR, SemanticDB, and
@@ -91,10 +92,11 @@ from the universe, many MRs of work.
 - Four processes take the web application's units from 6.4–10.2 s to 2.8–4.1 s each; two, six
   and eight are slower than four.
 - Memory is N universes and N macro VMs.
-- A group that starts over costs a whole run on top of its first typing.
+- A run left to one process costs up to a group's typing more than one process from the start.
 - A body that one process does not type cannot refuse another's files: a refused file fails the
   run through its own group, and the parent refuses the whole run.
-- A run that defines macros it calls gains nothing: each process types all bodies.
+- A run that defines macros it calls gains nothing. The output of macros expanded before it is
+  left to one process comes twice.
 - Messages come in one process's order where it reports them by pass and file; where it does
   not, the order differs: warnings of the lowering at inlined code of another file, and those of
   files compiled in a later run as they call macros of the run, and of an anonymous class in an

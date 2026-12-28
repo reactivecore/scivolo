@@ -61,7 +61,7 @@ fn writes_the_ir_and_classes_of_one_process() {
     assert_same_output("processes", &PROGRAM, "p/Main$.sjsir");
 }
 
-/// A group that suspends files for macros of the run compiles again with all bodies (#1138).
+/// A group that suspends files for macros of the run leaves the run to one process (#1138).
 #[test]
 fn writes_the_ir_and_classes_of_macros_of_the_run() {
     assert_same_output("processes-macros", &MACROS, "q/Main$.sjsir");

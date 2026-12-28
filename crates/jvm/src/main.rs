@@ -53,8 +53,7 @@ fn main() {
     let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
-        std::process::exit(i32::from(failed));
+        processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
     }
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
@@ -117,6 +116,7 @@ fn main() {
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Generate<'_, Vec<ClassBytes>>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
+    group.iter().for_each(|g| g.leave_suspended(&compiled));
     let whole = compiled.is_err();
     let (Isolated { out: mut classes, refused, typings, mut diags, mut timings }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));

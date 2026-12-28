@@ -82,7 +82,7 @@ impl Typer<'_> {
     }
 
     /// Suspends the process's files if it noted a question about left-out references: the run
-    /// starts over with all bodies.
+    /// starts over in one process.
     pub fn suspend_left_out_references(&mut self) {
         let own = (0..=self.files.starts.len()).find(|file| self.files.stubbed.binary_search(file).is_err());
         if std::mem::take(&mut self.files.needs_all_bodies)
