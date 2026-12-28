@@ -367,6 +367,11 @@ fn calls_in_a_rebuilt_block_find_its_givens() {
     let lib = include_str!("rebuilt_blocks/ValuesLib.scala");
     let code = include_str!("rebuilt_blocks/Values.scala");
     prints_in_one_run_and_two("rebuilt-values", lib, code, include_str!("rebuilt_blocks/Values.check"));
+
+    // The macros called by inline methods and with arguments that call them.
+    let lib = include_str!("rebuilt_blocks/InlineLib.scala");
+    let code = include_str!("rebuilt_blocks/Inline.scala");
+    prints_in_one_run_and_two("rebuilt-inline", lib, code, include_str!("rebuilt_blocks/Inline.check"));
 }
 
 /// The definitions of an argument a macro puts into another definition by `underlyingArgument` get

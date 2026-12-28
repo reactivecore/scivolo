@@ -9,6 +9,7 @@ use crate::ctx::{Ctx, Level};
 use crate::inlining::import_selectors;
 use crate::tpd::{List, TNodeId, Tree as T};
 use tasty::SymbolId;
+use tasty::tags::{INLINE, MACRO};
 
 /// The inline calls a walk records the contexts of.
 #[derive(Clone, Copy, PartialEq)]
@@ -36,7 +37,8 @@ impl Typer<'_> {
     /// Gives the inline calls that have a context, in the expansion `t` of a transparent call in
     /// `ctx`, the scopes and the owner around them in `t`, where a macro may have copied, dropped
     /// or added definitions, as the `given` of `vals { given Name = n; named }` (dotty's
-    /// `TreeMapWithImplicits`, by which its `Inlining` phase finds them).
+    /// `TreeMapWithImplicits`, by which its `Inlining` phase finds them), but not those of the body
+    /// of an inline method around its argument.
     pub fn rescope_calls(&mut self, t: TNodeId, ctx: Ctx) {
         self.call_ctxs_in(t, ctx, Calls::Known);
     }
@@ -120,8 +122,35 @@ impl Typer<'_> {
         if let Some(call) = call {
             self.call_ctx_at(call, ctx, calls);
         }
+        let of_body = call.is_some_and(|c| self.is_inline_body(c));
         for &c in parts {
-            self.call_ctxs_in(c, ctx, calls);
+            match of_body {
+                true => self.argument_ctxs_in(c, ctx),
+                false => self.call_ctxs_in(c, ctx, calls),
+            }
+        }
+    }
+
+    /// Whether inline call `call` expands to the body of a method, not to the result of a macro.
+    fn is_inline_body(&self, call: TNodeId) -> bool {
+        let method = self.tpd.sym(self.tpd.meth_part(call)).map(|s| self.u.symbol(s).flags);
+        method.is_some_and(|flags| flags.has(INLINE) && !flags.has(MACRO))
+    }
+
+    /// Gives the known inline calls in the arguments and macro results in `t`, the body of an
+    /// inline method called in `ctx`, the scopes around the call, without the givens of the body
+    /// (upstream bug 66).
+    fn argument_ctxs_in(&mut self, t: TNodeId, ctx: Ctx) {
+        match *self.tpd.tree(t) {
+            T::Inlined { call: None, .. } => self.call_ctxs_in(t, ctx, Calls::Known),
+            T::Inlined { call: Some(call), .. } if !self.is_inline_body(call) => {
+                self.call_ctxs_in(t, ctx, Calls::Known);
+            }
+            _ => {
+                for c in self.tpd.children(t) {
+                    self.argument_ctxs_in(c, ctx);
+                }
+            }
         }
     }
 
