@@ -19,6 +19,8 @@ def nie(body: => Any): Unit =
 
 def cleanup: String = try m("a") finally m(??? : Nothing)
 
+class Meter(val value: Double) extends AnyVal
+
 @main def nothingoperands(): Unit =
   println(try m(??? : Nothing) catch case _: NotImplementedError => "nie")
   println(try two(1, ??? : Nothing) catch case _: NotImplementedError => "nie")
@@ -47,3 +49,7 @@ def cleanup: String = try m("a") finally m(??? : Nothing)
   while i < 3 do
     println(try m(if i == 1 then "one" else (??? : Nothing)) catch case _: NotImplementedError => "nie" + i)
     i += 1
+  val meters = new Array[Meter](2)
+  meters(0) = new Meter(1.5)
+  meters(1) = meters(0)
+  println(meters(1).value)
