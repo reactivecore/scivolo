@@ -38,14 +38,16 @@ pub struct CodeError {
 
 /// Converts the errors among `diags` to errors of kind `kind` of the code of `typeChecks`, a
 /// parser's at offsets of the code, the typer's in another source or, of a macro, at `call`, the
-/// call of `typeChecks` in the file, their messages without colors; `None` if one is elsewhere.
+/// call of `typeChecks` in the file, or its start; `None` if one is elsewhere. Their messages have
+/// no colors.
 pub fn code_errors(diags: &[Diagnostic], kind: ErrorKind, call: Option<Span>) -> CheckedErrors {
     let errors = diags.iter().filter(|d| d.level == Level::Error);
     errors
         .map(|d| {
             let at = Span::new(d.start, d.end, d.offset?);
             let at = if kind == ErrorKind::Parser { at.in_other_source() } else { at };
-            let listed = at.is_in_other_source() || call == Some(at);
+            let at_call = call.is_some_and(|c| at == c || (at.start(), at.end()) == (c.start(), c.start()));
+            let listed = at.is_in_other_source() || at_call;
             listed.then(|| CodeError { at, message: without_colors(&d.message), kind })
         })
         .collect()

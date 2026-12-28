@@ -46,10 +46,19 @@ impl Host {
     }
 
     /// Notes the trees of `root`, an implicit argument the typer found, that lie in the code of
-    /// `typeChecks` the macro call is in, as `note_inlined` does.
+    /// `typeChecks` the macro call is in, as `note_inlined` does. Places them at the start of the
+    /// expansion if that is a call in the file, whose inline method calls `typeChecks`.
     pub fn note_found(&mut self, root: TNodeId) {
-        if self.typer.checked_code.is_some() && self.expansion.is_in_other_source() {
-            self.note_within(root, Within::Checked);
+        if self.typer.checked_code.is_none() {
+            return;
+        }
+        self.note_within(root, Within::Checked);
+
+        if !self.expansion.is_in_other_source() {
+            let at = self.expansion.without_inlined_call().start_pos();
+            for t in std::mem::take(&mut self.made.checked_trees) {
+                self.tpd.get_mut(t).span = at;
+            }
         }
     }
 
