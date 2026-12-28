@@ -55,6 +55,7 @@ mod phase;
 mod prefix_seen;
 mod proxies;
 mod purity;
+mod questions;
 mod quote_match;
 mod quote_matcher;
 mod quote_owners;
@@ -62,6 +63,7 @@ mod quoted;
 mod reduce;
 mod reflect;
 mod reflect_applies;
+mod reflect_args;
 mod reflect_beta;
 mod reflect_class_symbol;
 mod reflect_classes;
@@ -105,10 +107,11 @@ pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
-    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros,
-    ParkedRun, Question, Quoted, Reports, SUSPENDED, Search,
+    AnnotationCall, Annotations, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros, Quoted,
+    Reports, SUSPENDED,
 };
 pub use purity::Purity;
+pub use questions::{Answer, Asked, CallArg, OverloadedCall, ParkedRun, Question, Search};
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;

@@ -18,8 +18,6 @@ pub struct Expansion {
     pub failed_modules: Vec<nir::GlobalId>,
     /// The number of the expression it returned.
     pub result: std::rc::Rc<std::cell::Cell<u32>>,
-    /// Whether its main thread may park in an implicit search.
-    pub can_park: bool,
 }
 
 /// A macro expansion whose main thread is parked in an implicit search.
@@ -52,11 +50,8 @@ pub struct Parking {
 impl Vm {
     /// Parks the main thread of the running expansion in an implicit search until `resume_macro`:
     /// `true` once resumed with the answer; `false` where it cannot park (in portable mode, on
-    /// another thread, in a macro annotation); a `VmError::Cancelled` unwinding once given up.
+    /// another thread); a `VmError::Cancelled` unwinding once given up.
     pub fn park_macro(&mut self) -> Flow<bool> {
-        if !self.quotes.current.can_park {
-            return Ok(false);
-        }
         let thread = self.threads.sched.current;
         let expansion = std::mem::take(&mut self.quotes.current);
         self.quotes.parking.parked = Some(ParkedMacro { thread, expansion });

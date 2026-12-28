@@ -2,6 +2,7 @@
 //! numbers, types type numbers, symbols the frontend's symbol numbers (`-1` for none), constants
 //! a kind, two words and a text.
 
+mod adapted_args;
 mod answers;
 mod changed_owners;
 mod classes;
@@ -36,8 +37,6 @@ mod method_infos;
 mod named_arguments;
 mod on_demand;
 mod ops;
-mod overload_alternatives;
-mod overload_ranking;
 mod overloads;
 mod package_listing;
 mod package_loader;

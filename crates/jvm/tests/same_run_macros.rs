@@ -243,6 +243,64 @@ import scala.quoted.*
     }
 }
 
+/// `Select.overloaded` in a macro annotation chooses as in another macro (#1476).
+#[test]
+fn macro_annotations_call_overloaded_methods() {
+    let annotation = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+object O:
+  def f(a: Long): String = s\"L$a\"
+  def f(a: String): String = a
+  def f(a: Int, xs: Int*): String = s\"$a $xs\"
+@experimental class calls extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    def call(args: Int*) =
+      val terms = args.toList.map(i => Literal(IntConstant(i)))
+      Select.overloaded('{ O }.asTerm, \"f\", Nil, terms).asExprOf[String]
+    d match
+      case DefDef(name, params, tpt, Some(_)) =>
+        List(DefDef.copy(d)(name, params, tpt, Some('{ ${ call(1, 2, 3) } + ${ call(4, 5) } }.asTerm)))
+      case _ => List(d)
+";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @calls def f: String = \"\"
+  def main(args: Array[String]): Unit = println(f)
+";
+    let sources = [("Ann.scala", annotation), ("Use.scala", code)];
+    compiles_and_prints("samerunmacro-annotation-overload", &sources, "1 ArraySeq(2, 3)4 ArraySeq(5)\n");
+}
+
+/// An argument of `Select.overloaded` in a macro annotation that does not conform to its parameter is
+/// refused, as dotty refuses it: a quoted function for a `Runnable`.
+#[test]
+fn macro_annotations_check_the_arguments_of_overloaded_methods() {
+    let annotation = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+object O:
+  def f(r: Runnable): String = { r.run(); \"ran\" }
+  def f(a: String): String = a
+@experimental class calls extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    def call = Select.overloaded('{ O }.asTerm, \"f\", Nil, List('{ () => print(1) }.asTerm))
+    d match
+      case DefDef(name, params, tpt, Some(_)) => List(DefDef.copy(d)(name, params, tpt, Some(call)))
+      case _ => List(d)
+";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @calls def f: String = \"\"
+";
+    let sources = [("Ann.scala", annotation), ("Use.scala", code)];
+
+    let (_, run) = compile_sources("samerunmacro-annotation-mismatch", &sources);
+
+    let errors = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && errors.contains("does not conform to its parameter"), "{errors}");
+}
+
 /// Big.scala of the `Big` literals with member `member` in object `Big`.
 fn big(member: &str) -> String {
     format!(

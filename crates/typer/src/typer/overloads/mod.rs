@@ -10,6 +10,7 @@ mod by_result;
 mod by_types;
 mod compatible;
 mod errors;
+mod macro_calls;
 mod mapped;
 mod named;
 mod normalized;

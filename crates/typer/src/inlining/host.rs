@@ -2,7 +2,10 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::{AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
+use super::{
+    AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, OverloadedCall, Reports,
+    Unsupported,
+};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use crate::typer::{FailedInlines, NOT_FOUND, Refusal, RefusalMark};
@@ -157,6 +160,22 @@ pub trait Host {
     /// Completes `s`, a definition of the run a macro reads before it is typed (dotty's
     /// `SymDenotation.info`).
     fn complete_for_macro(&mut self, _lent: Lent<'_>, _s: SymbolId) {}
+    /// Chooses the method overloaded call `call`, which a macro builds, is of, without implicit
+    /// conversions, for the expansion at `in_call.0` in the context `in_call.1` of its inline call,
+    /// if it is in one; `None` if none or several apply (dotty's `applyOverloaded`).
+    fn overloaded(
+        &mut self,
+        _lent: Lent<'_>,
+        _call: &OverloadedCall,
+        _in_call: (Span, Option<Ctx>),
+    ) -> Result<Option<SymbolId>, Refusal> {
+        Err(Refusal::gap("Select.overloaded outside the typer"))
+    }
+    /// Determines the single abstract method type a function value of type `_function` gets as an
+    /// argument of a parameter of type `_formal`; `None` where it keeps its type (dotty's `toSAM`).
+    fn sam_for_macro(&mut self, _lent: Lent<'_>, _function: TypeId, _formal: TypeId) -> Option<TypeId> {
+        None
+    }
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.

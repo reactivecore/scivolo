@@ -4,19 +4,20 @@
 //! Whether an argument fits a parameter (dotty's `isCompatible`): by subtyping and numeric
 //! widening, closures by their single abstract method, and with implicit conversions.
 
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::Tree as T;
 use crate::typer::implicits::Goal;
 use crate::typer::{Refusal, Typer, state::TyperMark};
 use tasty::{MAX_IMPLEMENTED_ARITY, TypeId};
 
 /// Checks whether an argument of type `arg` fits a parameter of type `param` in `ctx`, through
-/// an implicit conversion if `views` (dotty's `isCompatible`, else its direct applicability):
-/// `None` if undecided.
+/// an implicit conversion if `views` and `ctx` has them (dotty's `isCompatible`, else its direct
+/// applicability): `None` if undecided.
 pub fn compatible(t: &mut Typer, arg: TypeId, param: TypeId, views: bool, ctx: Ctx) -> Option<bool> {
     if t.conforms(arg, param) {
         return Some(true);
     }
+    let views = views && !ctx.mode.is(Mode::NO_VIEWS);
     match sam_arg_ok(t, arg, param, views) {
         Ok(Some(fits)) => return Some(fits),
         Ok(None) => {}
@@ -72,10 +73,10 @@ pub fn wildcard_arg_ok(t: &mut Typer, arg: TypeId, param: TypeId) -> bool {
 
 /// Checks whether an implicit conversion takes a value of type `arg` to `param`, or `arg` is a
 /// named tuple whose values conform to `param`, a `Tuple`, never in code typed after the typer (a
-/// `typeChecks` in an inline method), as dotty's `viewExists`: `None` if the search is outside the
-/// subset.
+/// `typeChecks` in an inline method) or a macro's `Select.overloaded`, as dotty's `viewExists`:
+/// `None` if the search is outside the subset.
 pub fn view_exists(t: &mut Typer, arg: TypeId, param: TypeId, ctx: Ctx) -> Option<bool> {
-    if ctx.after_typer {
+    if ctx.after_typer || ctx.mode.is(Mode::NO_VIEWS) {
         return Some(false);
     }
     let tuple = t.resolve_full_name(crate::defn::TUPLE, true);

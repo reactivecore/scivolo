@@ -9,7 +9,6 @@ use super::{Refusal, Unpickler};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
-use tasty::tags::{BLOCK, HOLE, TYPEDEF};
 use tasty::{FileId, Flags, Kind, NodeId, Symbol, SymbolId, Type, TypeId, Universe, View, view};
 
 /// A term hole of a quote: its placeholder tree, the index its pickle gives it and its arguments.
@@ -44,7 +43,7 @@ pub fn quote(
     types: &[TypeId],
 ) -> Result<Unpickled, Refusal> {
     let first = tpd.len();
-    let (mut p, root) = unpickler((u, tpd, names), bytes, owner)?;
+    let (mut p, root) = unpickler(u, tpd, names, (bytes, owner))?;
     let (expr, call) = match view(p.ast(), root) {
         View::Inlined { expr, call, bindings: [] } => (expr, call),
         _ => return Err("a quote of another shape"),
@@ -74,7 +73,7 @@ pub fn quoted_type(
     owner: SymbolId,
     types: &[TypeId],
 ) -> Result<Result<QuotedType, QuotePattern>, Refusal> {
-    let (mut p, root) = unpickler((u, tpd, names), bytes, owner)?;
+    let (mut p, root) = unpickler(u, tpd, names, (bytes, owner))?;
     let (body, spliced) = p.spliced_types(root, types)?;
     if let Some(pattern) = p.type_pattern(body, &spliced)? {
         return Ok(Err(pattern));
@@ -95,10 +94,12 @@ pub struct QuotedType {
     pub span: Span,
 }
 
-fn unpickler<'a>(
-    (u, tpd, names): (&'a mut Universe, &'a mut Tpd, &'a mut Names),
-    bytes: Vec<u8>,
-    owner: SymbolId,
+/// Makes the unpickler of the quote whose TASTy is `bytes`, owned by `owner`, and finds its root.
+pub fn unpickler<'a>(
+    u: &'a mut Universe,
+    tpd: &'a mut Tpd,
+    names: &'a mut Names,
+    (bytes, owner): (Vec<u8>, SymbolId),
 ) -> Result<(Unpickler<'a>, NodeId), Refusal> {
     let file = u.load_quote(bytes).map_err(|_| "a quote of unreadable TASTy")?;
     let root = *u.file(file).0.roots().first().ok_or("an empty quote")?;
@@ -110,23 +111,22 @@ fn unpickler<'a>(
 
 impl Unpickler<'_> {
     /// The tree at `id` without the type definitions a quote with type holes starts with, and
-    /// those definitions' symbols, each an alias of its type in `types` (dotty's `spliceTypes`).
+    /// those definitions' symbols, each an alias of its type in `types` (dotty's `spliceTypes`):
+    /// the one with the index of its hole, in a quote of Scala 3.0 or 3.1 the one at its place.
     fn spliced_types(
         &mut self,
         id: NodeId,
         types: &[TypeId],
     ) -> Result<(NodeId, Vec<(SymbolId, TypeId)>), Refusal> {
         let k = self.kids(id);
-        let spliced_def = |p: &Self, s: NodeId| {
-            p.tag(s) == TYPEDEF && p.kids(s).first().is_some_and(|&r| p.tag(p.ast().deref(r)) == HOLE)
-        };
-        if self.tag(id) != BLOCK || k.len() < 2 || !k[1..].iter().all(|&s| spliced_def(self, s)) {
+        let holes = self.spliced_type_holes(id);
+        if holes.is_empty() {
             return Ok((id, Vec::new()));
         }
         let mut spliced = Vec::new();
-        for &def in &k[1..] {
-            let hole = self.ast().deref(self.kids(def)[0]);
-            let index = self.ast().node(hole).a as usize;
+        for (i, (&def, hole)) in k[1..].iter().zip(holes).enumerate() {
+            let index = if hole.of_bounds { i } else { self.ast().node(hole.node).a as usize };
+            let hole = hole.node;
             let tpe = *types.get(index).ok_or("a quote type hole without its type")?;
             let pickled = self.ty(self.kids(hole)[0]);
             let alias = self.u.intern_type(Type::Alias(tpe));

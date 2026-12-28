@@ -22,6 +22,7 @@ mod apply;
 mod apply_insertion;
 mod param_origins;
 mod repeated_arg_errors;
+mod rescoped_calls;
 mod result_spans;
 mod retyped_arg_errors;
 mod retyped_mismatches;
@@ -400,6 +401,7 @@ use syntax::names::{FreshNames, Names};
 use tasty::{Kind, OpaqueView, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
+pub use constants::convert_to;
 pub use features::source_versions;
 pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
 pub use inline_accessors::RETAINED_BODY;

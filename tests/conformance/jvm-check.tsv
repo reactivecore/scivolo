@@ -451,7 +451,7 @@ jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `T
 jvm/reorderedtraitargs	same		
 jvm/repeatedfunctions	same		
 jvm/repeatedmacro	differ	rm/Use$.class	number in the name of an inline proxy, debug information only (case 1)
-jvm/repeatedtrees	differ	Main$.class Main$Inner$2.class Steps.class	names of closure methods, outer accessors and parameters
+jvm/repeatedtrees	differ	Steps.class	names of the parameters of closure methods
 jvm/requireconsterrors	same		
 jvm/resultapplies	same		
 jvm/resultapplyoverloads	same		
