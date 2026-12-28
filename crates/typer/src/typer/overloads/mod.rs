@@ -31,10 +31,11 @@ mod unmatched_select;
 
 pub use applicability::ArgMatch;
 pub use errors::method_text;
+pub use named::formal_of_arg;
 pub use normalized::normalized_compatible;
-pub use shapes::{formal_at, unblocked_all, unknown_param_function};
+pub use shapes::unknown_param_function;
 pub use term_member::has_member;
-pub use tupled_args::sam_takes_tuple;
+pub use tupled_args::formal_takes_tuple;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};

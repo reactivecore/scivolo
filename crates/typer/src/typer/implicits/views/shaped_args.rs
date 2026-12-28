@@ -4,7 +4,7 @@
 //! qualifier (dotty's `tryWithImplicitOnQualifier` after the member's application fails with
 //! `WrongNumberOfParameters`).
 
-use super::super::super::overloads::{formal_at, sam_takes_tuple, unblocked_all, unknown_param_function};
+use super::super::super::overloads::{formal_of_arg, formal_takes_tuple, unknown_param_function};
 use super::super::super::{Pt, Typer};
 use super::inner_errors::errs_inside;
 use super::qualifier::QualifierView;
@@ -71,15 +71,15 @@ impl Typer<'_> {
     /// `x$1 => x$1 match { case (a1, …, aN) => e }`, a function of N parameters, as
     /// `for (a, b) <- xs.lazyZip(ys) do f(a, b)` calls `LazyZip2.foreach(f: (A, B) => U)` (dotty's
     /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing), or that
-    /// takes a single abstract method type of one tuple where it passes `(a, b) => e`
-    /// (`sam_takes_tuple`).
+    /// takes a function or single abstract method type of one tuple where it passes `(a, b) => e`
+    /// (`formal_takes_tuple`), also by name or for a repeated parameter.
     fn untupled_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize, ctx: Ctx) -> bool {
         let &[sym] = syms else { return false };
         let args = self.protos[proto].args.clone();
         args.iter().enumerate().any(|(i, &a)| {
-            let f = unblocked_all(self.ast, a);
-            formal_at(self, sym, i, Some(prefix)).is_some_and(|p| self.untuples_to(f, p))
-                || sam_takes_tuple(self, (f, i), (sym, Some(prefix)), ctx).unwrap_or(false)
+            let Some(f) = unknown_param_function(self, a) else { return false };
+            let Some(formal) = formal_of_arg(self, (sym, prefix), &args, i) else { return false };
+            self.untuples_to(f, formal) || formal_takes_tuple(self, f, (sym, formal), ctx).unwrap_or(false)
         })
     }
 }

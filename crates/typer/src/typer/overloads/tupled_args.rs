@@ -72,25 +72,39 @@ pub fn takes_tuple(
     Ok(false)
 }
 
-/// Checks whether `alt` takes, where function argument `arg` of several parameters is at position
-/// `i`, a single abstract method type whose method takes a tuple that fits them, as `(a, b) => a`
-/// against `PartialFunction[(Int, Int), Int]` (dotty's `typedFunctionValue`, whose
-/// `decomposeProtoFunction` splits such a type too).
-pub fn sam_takes_tuple(
+/// Checks whether `formal`, the parameter type of lone method `alt` that function argument `f` is
+/// passed for, is a function or single abstract method type of one tuple that fits the several
+/// parameters of `f`, as `(a, b) => a` against `PartialFunction[(Int, Int), Int]` (dotty's
+/// `typedFunctionValue`, whose `decomposeProtoFunction` splits such types). Of a tuple that names
+/// type parameters of `alt`, which the other arguments may instantiate, only the arity counts.
+pub fn formal_takes_tuple(
     t: &mut Typer,
-    (arg, i): (NodeId, usize),
-    (alt, prefix): Member,
+    f: NodeId,
+    (alt, formal): (SymbolId, TypeId),
     ctx: Ctx,
 ) -> Result<bool, Refusal> {
-    let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
+    let Tree::Function { args, .. } = *t.ast.tree(f) else { return Ok(false) };
     let params = t.ast.items(args).to_vec();
     if params.len() < 2 {
         return Ok(false);
     }
 
-    let Some(formal) = formal_at(t, alt, i, prefix) else { return Ok(false) };
-    let Some(sam) = t.sam_shape(formal, 1)? else { return Ok(false) };
-    fits_params(t, (alt, sam.params[0]), &params, ctx)
+    let formal = t.function_type_in(formal).unwrap_or(formal);
+    let formals = if closure_kind(t, f)? {
+        t.context_function_parts(formal).map(|(ps, _)| ps)
+    } else if let Some((ps, _)) = t.function_parts(formal, 1) {
+        Some(ps)
+    } else {
+        t.sam_shape(formal, 1)?.map(|sam| sam.params)
+    };
+    let Some(&[p]) = formals.as_deref() else { return Ok(false) };
+
+    let p = t.zonk(p);
+    let p = t.u.bounds(p).map_or(p, |(lo, _)| lo);
+    if t.u.sym_of(p).is_none() && t.mentions_own_type_params(p, alt) {
+        return Ok(t.product_components(p).is_some_and(|product| product.elems.len() == params.len()));
+    }
+    fits_params(t, (alt, p), &params, ctx)
 }
 
 /// Checks whether `p`, the parameter type of a unary function `alt` takes, is a tuple that fits

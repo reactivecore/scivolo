@@ -21,7 +21,8 @@ impl Typer<'_> {
     /// a tuple of as many elements as there are `params`, each conforming to the type its
     /// parameter declares in `ctx`, if any (dotty's `ptIsCorrectProduct`): a `TupleN`, a chain
     /// `A *: B *: EmptyTuple`, a named tuple or a type bounded by one, also through aliases.
-    /// Instantiates the type variables of `formal`; refuses one that cannot be.
+    /// The tuple may be by-name. Instantiates the type variables of `formal`; refuses one that
+    /// cannot be.
     pub fn correct_product(
         &mut self,
         formal: TypeId,
@@ -29,6 +30,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<Option<CorrectProduct>, Refusal> {
         let formal = self.fully_defined(formal)?;
+        let formal = self.u.by_name(formal).unwrap_or(formal);
         let Some(product) = self.product_components(formal) else { return Ok(None) };
         if product.elems.len() != params.len() {
             return Ok(None);
@@ -48,21 +50,39 @@ impl Typer<'_> {
         Ok(Some(product))
     }
 
-    /// Finds the elements of tuple type `t` (dotty's `tupleComponentTypes`).
-    fn product_components(&mut self, t: TypeId) -> Option<CorrectProduct> {
-        if let Some((_, elems)) = self.derived_named_tuple_parts(t) {
+    /// Finds the elements of tuple type `t` (dotty's `tupleComponentTypes`), of a chain
+    /// `A *: B *: T` with an unknown rest `T` those before it.
+    pub fn product_components(&mut self, t: TypeId) -> Option<CorrectProduct> {
+        let widened = self.u.widen(t);
+        if let Some((_, elems)) = self.derived_named_tuple_parts(widened) {
             return Some(CorrectProduct { elems, generic: true });
         }
-        let tuple = self.u.dealias(t);
-        let (tycon, args) = self.u.applied(tuple).map(|(tycon, args)| (tycon, args.to_vec()))?;
-        let class = self.u.class_symbol(tycon)?;
-        if self.is_tuple_class(class, args.len()) {
-            return Some(CorrectProduct { elems: args, generic: t != tuple });
+
+        let (mut elems, mut rest, mut generic) = (Vec::new(), t, false);
+        loop {
+            let dealiased = self.u.dealias(rest);
+            let tuple = self.u.normalized(dealiased);
+            generic |= tuple != rest;
+            if let Some((_, values)) = self.derived_named_tuple_parts(tuple) {
+                elems.extend(values);
+                break;
+            }
+            let Some((tycon, args)) = self.u.applied(tuple).map(|(tycon, args)| (tycon, args.to_vec()))
+            else {
+                break;
+            };
+            let Some(class) = self.u.class_symbol(tycon) else { break };
+            if self.is_tuple_class(class, args.len()) {
+                elems.extend(args);
+                break;
+            }
+            let [head, tail] = args[..] else { break };
+            if self.u.full_name(class) != "scala.*:" {
+                break;
+            }
+            elems.push(head);
+            (rest, generic) = (tail, true);
         }
-        if self.u.full_name(class) != "scala.*:" {
-            return None;
-        }
-        let elems = self.tuple_elements_within(t, usize::MAX)?;
-        Some(CorrectProduct { elems, generic: true })
+        (!elems.is_empty()).then_some(CorrectProduct { elems, generic })
     }
 }

@@ -35,6 +35,7 @@ impl Typer<'_> {
             return None;
         }
         let contextual = self.is_given_param(params[0]);
+        let p = self.function_type_in(p).unwrap_or(p);
         let formals = match self.function_parts(p, 1) {
             _ if contextual => self.context_function_parts(p).filter(|(ps, _)| ps.len() == 1)?.0,
             Some((formals, _)) => formals,
@@ -45,13 +46,12 @@ impl Typer<'_> {
             return Some(self.unsupported(id, "untupled parameters of a wildcard formal"));
         }
         let Ok(formal) = self.fully_defined(formal) else { return None };
-        let by_name = self.u.by_name(formal);
-        if let Some(tuple) = by_name
+        if let Some(tuple) = self.u.by_name(formal)
             && self.derived_named_tuple_parts(tuple).is_none()
         {
             return self.untupled_by_name(id, &params, tuple);
         }
-        let generic = self.correct_product(by_name.unwrap_or(formal), &params, ctx).ok()??.generic;
+        let generic = self.correct_product(formal, &params, ctx).ok()??.generic;
         let at = |s: Span| Span::synthetic(s.start(), s.start());
         let x = TName { name: self.name(&name_kinds::synthetic_param(1)), is_type: false };
         let tpt = self.tuple_of_declared(&params);
