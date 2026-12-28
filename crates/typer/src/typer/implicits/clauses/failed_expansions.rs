@@ -1,14 +1,16 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
-//! The message of `summonInline` whose every candidate failed its inline expansion.
+//! The messages of searches whose candidates failed their inline expansion.
 
 use super::super::super::Typer;
+use super::found_args::FailedTree;
 use super::found_candidate::static_path;
+use super::laid_text::{Text, joined, tree};
 use super::missing_given::candidate_shown;
 use super::not_found::summoned_not_found_text;
 use crate::ctx::Ctx;
-use tasty::TypeId;
+use tasty::{SymbolId, TypeId, TypeVars};
 
 /// Determines dotty's text for `summonInline[formal]` in `ctx` whose candidates all failed
 /// their inline expansion, as `inline given firstD: TD[Int] = error("...")`: `No given instance
@@ -53,4 +55,55 @@ pub fn summoned_expansion_failure_text(t: &mut Typer<'_>, formal: TypeId, ctx: C
     }
     let (candidate, shown) = (candidate_shown(t, s)?, t.message_text(formal)?);
     Some(format!("{headline}.\nI found:\n\n    {path}\n\nBut {candidate} does not match type {shown}."))
+}
+
+/// Makes the tree dotty shows for candidate `s`, shown as `path`, whose inline expansion for
+/// `formal` failed in the search: `NoInt.derived[Int]`, with that `s` does not match `formal` as
+/// the reason (`MismatchedImplicit`); `None` for a candidate that did not fail so or takes
+/// parameters.
+pub fn unexpanded_candidate(
+    t: &mut Typer<'_>,
+    path: &str,
+    (s, formal): (SymbolId, TypeId),
+) -> Option<FailedTree> {
+    if !t.history.failed_inlines.is_rejected(s) {
+        return None;
+    }
+    let mark = t.constraint.mark();
+    let targs = result_targs(t, s, formal);
+    t.constraint.rollback(mark);
+    let targs = targs?.into_iter().map(|a| t.given_text(a)).collect::<Option<Vec<_>>>()?;
+
+    let (candidate, shown) = (candidate_shown(t, s)?, t.given_text(formal)?);
+    let reason = format!("{candidate} does not match type {shown}");
+    if targs.is_empty() {
+        return Some(FailedTree { text: path.into(), reason, size: 2 });
+    }
+    let size = 3 + targs.len();
+    let targs: Vec<Text> = targs.iter().map(|a| a.as_str().into()).collect();
+    let text = tree(vec![path.into(), "[".into(), joined(targs, ", "), "]".into()]);
+    Some(FailedTree { text, reason, size })
+}
+
+/// Finds the type arguments, none for a monomorphic one, for which implicit value `s` without
+/// parameters conforms to `formal`; the constraint keeps them.
+fn result_targs(t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<Vec<TypeId>> {
+    let info = t.u.info(s);
+    let (vars, result) = match t.u.poly(info).map(|p| (p.binder, p.params.to_vec(), p.result)) {
+        Some((binder, params, result)) => {
+            let names: Vec<_> = params.iter().map(|&(n, _)| n).collect();
+            let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
+            (vars.clone(), t.instantiate_poly(result, binder, &names, &vars, Some(s)))
+        }
+        None => (Vec::new(), info),
+    };
+    if t.u.method(result).is_some() {
+        return None;
+    }
+    let result = t.u.by_name(result).unwrap_or(result);
+    if !t.conforms(result, formal) {
+        return None;
+    }
+    let targs: Vec<TypeId> = vars.into_iter().map(|v| t.zonk(v)).collect();
+    targs.iter().all(|&a| t.is_fully_defined(a)).then_some(targs)
 }

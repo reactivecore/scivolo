@@ -46,6 +46,8 @@ pub struct Lazy {
 #[derive(Default)]
 pub struct History {
     pub open: Vec<Open>,
+    /// How many of `open` are around the code of a `typeChecks` being typed.
+    pub around_checked: usize,
     pub lazies: Vec<Lazy>,
     /// The last `$_lazy_implicit_$N` each file that has one used.
     pub names: FxHashMap<usize, u32>,
@@ -156,11 +158,12 @@ impl ImplicitSearch {
         if let Some(i) = lazy_of(t, pt) {
             return Ok(Some(lazy_ref(t, i, at.start_pos())));
         }
-        if !self.by_name && !t.history.open.iter().any(|o| o.by_name) {
+        let around = t.history.around_checked;
+        if !self.by_name && !t.history.open[around..].iter().any(|o| o.by_name) {
             return Ok(None);
         }
         let mut below = self.by_name;
-        for i in (0..t.history.open.len()).rev() {
+        for i in (around..t.history.open.len()).rev() {
             let Open { pt: tp, by_name: tp_by_name, view, .. } = t.history.open[i];
             if !view && (below || tp_by_name) && t.types().conforms_or_undo(tp, pt) {
                 return linked(t, tp, at).map(Some);

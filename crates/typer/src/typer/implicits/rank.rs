@@ -133,7 +133,7 @@ impl ImplicitSearch {
             return Err(STALE);
         }
         if let (None, Some(pair)) = (winner, first_ambiguity) {
-            if t.history.open.is_empty() {
+            if t.history.is_outermost() {
                 t.history.ambiguity = pair;
             }
             return Err(AMBIGUOUS);

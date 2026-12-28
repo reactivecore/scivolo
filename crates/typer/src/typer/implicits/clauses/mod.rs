@@ -156,7 +156,7 @@ impl ImplicitClause {
                 }
                 Err(AMBIGUOUS) if self.depth > 0 => ambiguous = true,
                 Err(what @ (NOT_FOUND | AMBIGUOUS | OTHER_ELEMENTS))
-                    if self.depth == 0 && t.history.open.is_empty() =>
+                    if self.depth == 0 && t.history.is_outermost() =>
                 {
                     let name = t.u.name(name).to_owned();
                     return match what {

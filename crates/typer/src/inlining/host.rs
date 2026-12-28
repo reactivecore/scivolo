@@ -187,8 +187,8 @@ pub trait Host {
 
 impl Inlining<'_> {
     /// Sets the context of outermost call `call` and the implicits around it: the call's own, or
-    /// that of the typer's `Inlined` tree around it with the scopes of the implicits that tree
-    /// defines.
+    /// that of the typer's `Inlined` tree around it, also one whose call it has left, with the
+    /// scopes of the implicits that tree defines.
     pub fn enter_outermost_call(&mut self, call: TNodeId) {
         self.outer_implicits.clear();
         self.outer_scopes.clear();
@@ -196,7 +196,7 @@ impl Inlining<'_> {
             return;
         }
         self.ctx = self.host.call_ctx(call);
-        let outermost = self.typer_calls.first().and_then(|&(_, c)| c);
+        let outermost = self.typer_calls.first().and_then(|&(_, c)| c).or(self.left_call);
         let Some((ctx, around)) = outermost.filter(|_| self.ctx.is_none()) else { return };
         self.ctx = Some(ctx);
         match super::implicit_scopes_at(self.tpd, self.u, (around, call)) {

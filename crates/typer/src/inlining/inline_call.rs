@@ -143,7 +143,7 @@ impl Inlining<'_> {
         let outer_macro = std::mem::replace(&mut self.in_macro_result, false);
         let expanding = self.enter_library_body(def);
         let outer_errors = self.enter_expansion_errors();
-        let expanded = expand::Expansion::new(self, call, owner).inlined(def);
+        let expanded = self.within_call(Some(call), |i| expand::Expansion::new(i, call, owner).inlined(def));
         let failed = self.leave_expansion_errors(outer_errors, span);
         self.expanding.truncate(expanding);
         self.calls.pop();

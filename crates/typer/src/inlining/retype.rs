@@ -157,7 +157,9 @@ impl Inlining<'_> {
                         i.enter_argument_errors();
                         fun
                     }
-                    false => i.in_class_part((t, c), |i| i.retype_part(c, args, inner, true)),
+                    false => i.within_child(t, c, |i| {
+                        i.in_class_part((t, c), |i| i.retype_part(c, args, inner, true))
+                    }),
                 });
                 self.errors = outer_errors;
                 self.scopes.truncate(mark);
