@@ -362,6 +362,34 @@ fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
     assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
 }
 
+/// A file refused for type errors prints the warnings of the phases that ran before, as dotty
+/// prints them beside its errors (#1340).
+#[test]
+fn prints_the_warnings_of_a_file_refused_as_a_whole() {
+    let test = "class A\nclass B\nobject Main {\n  \
+                def f(x: Int) = { 1; x }\n  \
+                def g(x: Any) = x match { case _: List[String] => 1; case _ => 2 }\n  \
+                def h(x: A) = x match { case _: B => 1; case _ => 2 }\n}\n";
+    let (run, _, out, _) = report("refused-warnings", &[], &[("Main.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let unchecked = "the type test for List[String] cannot be checked at runtime \
+                     because its type arguments can't be determined from Any";
+    let printed = [
+        "warning:4:20: A pure expression does nothing in statement position".to_owned(),
+        "warning:6:31: Unreachable case".to_owned(),
+        format!("warning:5:33: {unchecked}"),
+        "type errors:6:31: Unreachable case".to_owned(),
+    ];
+    // A line is `LEVEL: FILE:LINE:COLUMN: message`, the path of FILE that of the run.
+    let without_file = |l: &str| match l.split_once(": ").zip(l.split_once("Main.scala")) {
+        Some(((level, _), (_, at))) => format!("{level}{at}"),
+        None => l.to_owned(),
+    };
+    assert_eq!(stderr.lines().map(without_file).collect::<Vec<String>>(), printed, "{stderr}");
+    assert!(!out.exists());
+}
+
 #[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";

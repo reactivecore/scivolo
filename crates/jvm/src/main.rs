@@ -155,6 +155,9 @@ fn main() {
         };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
+    let run = Refused { refused: if whole { &[] } else { &refused }, typings, leave_out_refused };
+    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
+    processes::print(&shown, group.as_ref());
     if whole {
         fail(&refused[0].refusal.one_line());
     }
@@ -186,9 +189,6 @@ fn main() {
         }
     }
     output::timings(&timing_outputs, &timings, begun.elapsed(), &sources).unwrap_or_else(|e| fail(&e));
-    let run = Refused { refused: &refused, typings, leave_out_refused };
-    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
-    processes::print(&shown, group.as_ref());
     if fatal.is_some() || !refused.is_empty() {
         std::process::exit(1);
     }
