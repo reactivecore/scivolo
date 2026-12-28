@@ -1015,6 +1015,11 @@ pub const PROGRAMS: &[Program] = &[
         "misfitderivationMain",
         "a derivation that fails for a nested field gives way to the fallback in a macro's search",
     ),
+    program(
+        "transparentmacrogivens",
+        "transparentmacrogivensMain",
+        "transparent inline givens with a macro body are found after the typer",
+    ),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),

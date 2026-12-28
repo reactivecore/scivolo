@@ -166,7 +166,9 @@ impl ViewSearch<'_> {
         let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
         t.interpolate(fun, Pt::Type(adapted_to), from)?;
         t.settle_type(fun, self.ctx);
-        let fun = t.inlined_transparent(fun, Pt::Any, self.ctx).unwrap_or(fun);
+        let transparent =
+            if self.ctx.after_typer { None } else { t.inlined_transparent(fun, Pt::Any, self.ctx) };
+        let fun = transparent.unwrap_or(fun);
         t.record_inline_call(fun, self.ctx);
         let fun = expanded_after_typer(t, fun, self.ctx)?;
         let fun = match self.goal {

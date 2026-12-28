@@ -539,6 +539,7 @@ jvm/traits	same
 jvm/traitsupercaptures	differ	traitsupercaptures$.class traitsupercaptures$K$1.class traitsupercaptures$P$1.class traitsupercaptures$Q$1.class	upstream bugs 100, 121 (case 3)
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
+jvm/transparentmacrogivens	same		
 jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		
