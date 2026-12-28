@@ -12,7 +12,8 @@ impl Typer<'_> {
     /// Finds `qual` converted to have a member `name` with parameters for the named arguments of
     /// call `pt`, as `f.copy(arguments = a)` where `copy` of `f` has no parameter `arguments`:
     /// `None` if one of `syms`, the members of `prefix`, has parameters for them, if an extension
-    /// `name` is visible, or if no view leads to such a member.
+    /// `name` is visible, if the call is not tried again (`is_call_retried`), or if no view leads to
+    /// such a member.
     pub fn named_args_view(
         &mut self,
         qual: TNodeId,
@@ -24,7 +25,8 @@ impl Typer<'_> {
         let Pt::Fun(proto) = pt else { return None };
         let args: Vec<NodeId> = self.protos[proto].args.clone();
         let named: Vec<String> = args.iter().filter_map(|&a| self.arg_name(a)).collect();
-        if named.is_empty() || name == names::nme::CONSTRUCTOR {
+        if named.is_empty() || name == names::nme::CONSTRUCTOR || !self.is_call_retried((prefix, syms), proto)
+        {
             return None;
         }
         if syms.iter().any(|&s| self.has_params_named(prefix, s, &named) != Some(false))
@@ -45,7 +47,11 @@ impl Typer<'_> {
     /// `m(x: Int)`: an extension `m` is visible, or a view of the qualifier gives a member or an
     /// extension `m` (dotty's `tryWithImplicitOnQualifier`).
     pub fn named_args_may_view(&mut self, f: TNodeId, ctx: Ctx) -> bool {
-        let T::Select { qualifier, name, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return false };
+        let fun = match *self.tpd.tree(f) {
+            T::TypeApply { fun, .. } => fun,
+            _ => f,
+        };
+        let T::Select { qualifier, name, .. } = *self.tpd.tree(fun) else { return false };
         let name = self.names.text(name.name).to_owned();
         if self.extension_visible(&name, ctx) {
             return true;
