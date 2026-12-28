@@ -375,7 +375,7 @@ mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
 mod wildcard_type_args;
-mod zonk;
+pub(crate) mod zonk;
 mod zonk_trees;
 
 use crate::constraint::Site;

@@ -83,7 +83,8 @@ impl Typer<'_> {
             if !matches!(u.ty(inst), Type::Skolem(..) | Type::Refined(..)) {
                 return None;
             }
-            let alias = u.refinement_info(inst, s).and_then(|i| u.type_alias(i))?;
+            let name = u.symbol(s).name.clone();
+            let alias = u.lookup_refined_unapplied(inst, &name)?;
             Some(if dealiased { u.dealias(alias) } else { alias })
         })
     }

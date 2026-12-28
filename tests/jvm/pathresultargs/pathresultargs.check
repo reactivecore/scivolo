@@ -1,0 +1,25 @@
+Some(kiwi)
+java.lang.String
+str kiwi
+str
+any (k,1)
+Some(kiwi)
+Some(List(1, 2))
+list any List(1, 2)
+scala.collection.immutable.List
+java.lang.String
+null
+ov intov string
+Some(List(1))
+list any List(1)
+scala.collection.immutable.List
+true
+Some(7)
+any 7
+Some(7)
+Some(5)
+Int
+str n
+Some(3)
+Some(List(3))
+list any List(4)Some(5)

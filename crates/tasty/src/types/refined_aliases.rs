@@ -15,21 +15,32 @@ impl Universe {
     /// applied alias `findMember`'s `AppliedType` case, its `superType` or `goApplied`, with
     /// `goRefined` keeping the alias refinement).
     pub fn lookup_refined(&mut self, t: TypeId, name: &str) -> Option<TypeId> {
+        self.refined_alias(t, name, true)
+    }
+
+    /// Finds the alias `lookup_refined` finds, but not through an applied type alias: a member of
+    /// `x: Aux[T, P, P]` selected on `x` stays `x.R` (dotty's `lookupRefined` in `derivedSelect`).
+    pub fn lookup_refined_unapplied(&mut self, t: TypeId, name: &str) -> Option<TypeId> {
+        self.refined_alias(t, name, false)
+    }
+
+    fn refined_alias(&mut self, t: TypeId, name: &str, applied: bool) -> Option<TypeId> {
         let ty = *self.ty(t);
         match ty {
             Type::Refined(p, n, info) => match *self.ty(info) {
                 Type::Alias(alias) if self.name(n) == name => Some(alias),
-                _ => self.lookup_refined(p, name),
+                _ => self.refined_alias(p, name, applied),
             },
-            Type::Annotated(p, _) | Type::Skolem(_, p) => self.lookup_refined(p, name),
+            Type::Annotated(p, _) | Type::Skolem(_, p) => self.refined_alias(p, name, applied),
             Type::Rec(binder, p) => {
-                let candidate = self.lookup_refined(p, name)?;
+                let candidate = self.refined_alias(p, name, applied)?;
                 let refers = self.any_part(candidate, &mut |u, x| *u.ty(x) == Type::RecThis(binder));
                 (!refers).then_some(candidate)
             }
+            Type::Applied(..) if !applied => None,
             Type::TypeRef(..) | Type::Sym(..) | Type::Applied(..) if self.dealias(t) != t => {
                 let d = self.dealias(t);
-                self.lookup_refined(d, name)
+                self.refined_alias(d, name, applied)
             }
             _ => None,
         }

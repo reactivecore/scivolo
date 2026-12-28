@@ -1557,4 +1557,14 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardtycons",
         "members of a type constructor parameter given a lambda over a wildcard (#1401)",
     ),
+    program(
+        "typemembergivens",
+        "typemembergivens",
+        "givens searched for a type member of an argument (#1436)",
+    ),
+    program(
+        "pathresultargs",
+        "pathresultargs",
+        "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
 ];

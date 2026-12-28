@@ -11,6 +11,7 @@ mod direction;
 mod lambda_params;
 mod levels;
 mod unify;
+mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;

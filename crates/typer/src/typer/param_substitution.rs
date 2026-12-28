@@ -22,7 +22,8 @@ pub fn substituted(
             if new_pre == pre || !matches!(u.ty(new_pre), Type::Skolem(..) | Type::Refined(..)) {
                 return None;
             }
-            let alias = u.refinement_named(new_pre, name).and_then(|i| u.type_alias(i));
+            let text = u.name(name).to_owned();
+            let alias = u.lookup_refined_unapplied(new_pre, &text);
             return Some(alias.unwrap_or_else(|| u.intern_type(Type::TypeRef(new_pre, name))));
         }
         let Some((Some(pre), s)) = u.sym_ref(part) else { return None };
@@ -44,13 +45,12 @@ pub fn substituted(
             return None;
         }
         let new_pre = refined_path(u, new_pre).unwrap_or(new_pre);
+        let name = u.symbol(s).name.clone();
         if matches!(u.ty(new_pre), Type::Skolem(..) | Type::Refined(..))
-            && let Some(info) = u.refinement_info(new_pre, s)
-            && let Some(alias) = u.type_alias(info)
+            && let Some(alias) = u.lookup_refined_unapplied(new_pre, &name)
         {
             return Some(alias);
         }
-        let name = u.symbol(s).name.clone();
         let members = u.member_of_type(new_pre, &name);
         let member = members.into_iter().find(|&m| u.symbol(m).kind == Kind::Type).unwrap_or(s);
         Some(u.intern_type(Type::Sym(Some(new_pre), member)))

@@ -78,6 +78,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 155 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
+| 204 | dotty | not reported | no (refused) |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3517,3 +3518,28 @@ the release binaries, run from the repository root:
        and passes the array to `seqToArray`. No upstream report found (2026-12-27).
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no: prints `a,b` on the VM and the JVM.
+
+204. **An argument whose type selects a type member of a call without type arguments overflows the
+     stack, joined with a second one**: the type variable of `of` ends up in its own bound, as a
+     member of the value the call stands for.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Members.scala`.
+
+       ```scala
+       // Members.scala
+       class S[+O] { type St }
+       type W[T, +O] = S[O] { type St = T }
+       class In[T]
+       def of[T, O](t: T, o: O): W[T, O] = new S[O] { type St = T }
+       def q(s: S[Int]): In[s.St] = new In[s.St]
+       def id[T](s: In[T]): String = "ok"
+       @main def Test(): Unit = println(id(if true then q(of(true, 1)) else q(of(true, 1))))
+       ```
+
+     - **Expected**: prints `ok`, as with `of[Boolean, Int](true, 1)`.
+     - **Observed**: 7:35, `Recursion limit exceeded`, repeating `adjust (true : Boolean) | (?1 :
+       W[(true : Boolean) | …, Int])#St`.
+     - **Evidence**: `OrderingConstraint.validBoundFor` drops a variable from the parts of its own
+       bound, not from the prefix of a selection in it. No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no overflow; refuses the program (`type variable instantiated to a type
+       containing it`).
