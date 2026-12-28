@@ -101,6 +101,10 @@ impl Typer<'_> {
         for n in trees {
             if let Some(s) = self.syms.by_tree.remove(&n) {
                 self.syms.def_trees.remove(&s);
+                let file = self.file_of(self.ast.span(n));
+                if let Some(classes) = self.syms.class_trees.get_mut(&file).filter(|_| self.u.is_class(s)) {
+                    classes.retain(|&(c, _)| c != s);
+                }
                 self.syms.param_trees.remove(&s);
                 self.syms.completions.remove(&s);
             }

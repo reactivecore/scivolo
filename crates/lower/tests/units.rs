@@ -754,6 +754,33 @@ fn quotes_under_capture_checking_see_only_their_own_files_function_types() {
 }
 
 #[test]
+fn quotes_under_capture_checking_are_refused_by_what_their_file_writes() {
+    let Some(jars) = jars() else { return };
+    let header = "import language.experimental.captureChecking\nimport scala.quoted.*\n";
+    let a = "object A { def one(using Quotes) = '{ 1 } }\n";
+    let b = "object B {\n  def two(using Quotes): Expr[Int] = A.one\n  def three(using Quotes) = '{ 3 }\n  \
+             val f: Int => Int = x => x\n  def four(using Quotes) = '{ 4 }\n}\n";
+    let c = "object C {\n  def twice(x: Int) = x * 2\n  val g = List(1).map(twice)\n  \
+             val r = new Runnable { def run() = () }\n  val h = List(1).map(_ + 1)\n  \
+             def five(using Quotes) = '{ 5 }\n  def six(using Quotes) = A.one\n  \
+             def seven(using Quotes) = '{ 7 }\n}\n";
+    let (a, b, c) = (("a.scala", a), ("b.scala", b), ("c.scala", c));
+
+    for order in [[a, b, c], [c, b, a], [b, a, c]] {
+        let sources = order.map(|(name, text)| SourceFile::new(name, format!("{header}{text}")));
+        let mut open = || Universe::open(&jars).unwrap();
+        let isolated = lower::compile_sources_isolated(&mut open, &sources, Config::from_options(&[]), None)
+            .unwrap_or_else(|r| panic!("{}", r.what));
+
+        let refused: Vec<&str> = isolated.refused.iter().map(|r| r.file.as_str()).collect();
+        assert_eq!(refused, ["b.scala"]);
+        let what = &isolated.refused[0].refusal.what;
+        assert!(what.contains("quote in a file with capture sets"), "{what}");
+        assert!(["A$", "C$"].iter().all(|o| isolated.out.iter().any(|f| f.name == *o)));
+    }
+}
+
+#[test]
 fn wildcards_are_captured_by_a_type_box_of_the_unit() {
     let Some(jars) = jars() else { return };
     let a = "object A { def f(x: Any) = x.asInstanceOf[Array[?]].iterator.take(1) }\n";

@@ -13,6 +13,7 @@ mod ext;
 mod flags;
 mod format;
 mod methods;
+mod paths;
 mod refinements;
 mod run;
 mod symbols;

@@ -6,7 +6,10 @@
 
 use super::super::Universe;
 use super::super::encoded_names::decode;
-use super::format::{ALIASsym, IMPLICITMETHODtpe, METHODtpe, NONEsym, TYPEsym, VALsym};
+use super::format::{
+    ALIASsym, CLASSsym, IMPLICITMETHODtpe, METHODtpe, NONEsym, REFINE_CLASS, SINGLEtpe, TYPEsym, VALsym,
+};
+use super::paths::path_is_read;
 use super::{Unpickler, flags as f};
 use crate::types::{Type, TypeId};
 use rustc_hash::FxHashMap;
@@ -52,9 +55,18 @@ impl Unpickler {
         Ok(t)
     }
 
-    /// The type member named by symbol entry `sym` selected from refinement type entry `pre`,
-    /// applied to `args` and dealiased (dotty's `select` by name for members of a refinement
-    /// class).
+    /// Tells whether symbol entry `sym` is a member of a refinement class of the pickle.
+    pub fn is_refinement_member(&mut self, sym: usize) -> Result<bool, String> {
+        if !matches!(self.tag(sym)?, TYPEsym | ALIASsym) {
+            return Ok(false);
+        }
+        let owner = self.header(sym)?.owner;
+        Ok(self.tag(owner)? == CLASSsym && self.header(owner)?.name == REFINE_CLASS)
+    }
+
+    /// The type member named by symbol entry `sym` selected from entry `pre`, a refinement type
+    /// or the path to a value of one, applied to `args` and dealiased unless a value of the path
+    /// has no type yet (dotty's `select` by name for members of a refinement class).
     pub fn refinement_select(
         &mut self,
         u: &mut Universe,
@@ -62,11 +74,13 @@ impl Unpickler {
         sym: usize,
         args: &[TypeId],
     ) -> Result<TypeId, String> {
-        let prefix = self.ty(u, pre)?;
+        let path = self.tag(pre)? == SINGLEtpe;
+        let prefix = if path { self.check_prefix(u, pre)? } else { Some(self.ty(u, pre)?) };
+        let prefix = prefix.ok_or("a refinement member of an object")?;
         let name = u.types.intern_name(&decode(&self.header(sym)?.name));
         let tycon = u.types.intern(Type::TypeRef(prefix, name));
         let t = if args.is_empty() { tycon } else { u.types.intern_applied(tycon, args) };
-        Ok(u.dealias(t))
+        Ok(if path_is_read(u, prefix) { u.dealias(t) } else { t })
     }
 
     /// Whether type entry `i` is a method type with type or value parameters.

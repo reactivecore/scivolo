@@ -28,7 +28,7 @@ pub use roots::ThreadRoots;
 
 use crate::layout::{ARRAY_HEADER, ARRAY_LENGTH, ARRAY_STRIDE};
 use region::Region;
-use std::alloc::{Layout, alloc_zeroed};
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const CHUNK: usize = 1 << 20;
@@ -106,7 +106,7 @@ impl Heap {
     fn chunk(&mut self, size: usize) -> usize {
         let layout = Layout::from_size_align(size, ALIGN).expect("allocation size overflows");
         // SAFETY: `layout` has a non-zero size.
-        let ptr = unsafe { alloc_zeroed(layout) } as usize;
+        let ptr = unsafe { System.alloc_zeroed(layout) } as usize;
         assert!(ptr != 0, "out of memory allocating {size} bytes");
         self.gc.add_roots(ptr, ptr + size);
         ptr

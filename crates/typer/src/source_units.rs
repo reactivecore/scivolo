@@ -9,7 +9,7 @@ use syntax::ast::{Ast, NodeId, Span, Tree};
 use syntax::config::FileGroup;
 use syntax::diag::{Diagnostics, Pass, ReportedAt};
 use syntax::names::{FreshNames, Names};
-use tasty::Universe;
+use tasty::{Place, Universe};
 
 /// Leaves out the bodies of the files outside `group`, `file_roots` the definitions of each file,
 /// and records those files as stubbed, and the paths their bodies use as unknown.
@@ -60,6 +60,7 @@ impl<S: SyntheticMembers> Units<S> {
         macros: Option<&mut dyn Macros>,
     ) -> Result<Typed, Fallback> {
         let start = Started::now();
+        u.profile_at(Place::of("index"));
         let file_roots: Vec<Vec<NodeId>> = units
             .iter()
             .map(|unit| match *ast.tree(unit.root) {
@@ -93,10 +94,12 @@ impl<S: SyntheticMembers> Units<S> {
         for (file, roots) in file_roots.iter().enumerate() {
             let from = typer.diags.items.len();
             typer.enter_file(file);
+            typer.u.profile_at(Place::file("index", file));
             typer.index(roots, ctx);
             typer.diags.mark_reported(from, ReportedAt { pass: Pass::Namer, file });
             self.refused.extend(typer.take_refusals());
         }
+        typer.u.profile_at(Place::of("index"));
         if let Some(name) = typer.u.stand_in_left() {
             return Err(unsupported(format!("{name} missing from the library")));
         }
@@ -113,15 +116,18 @@ impl<S: SyntheticMembers> Units<S> {
         if let Some(group) = self.file_group {
             stub_other_groups(&mut typer, group, &file_roots);
         }
+        typer.record_capture_syntax();
         for (file, roots) in file_roots.iter().enumerate() {
             let from = typer.diags.items.len();
             typer.enter_file(file);
+            typer.u.profile_at(Place::file("bodies", file));
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
             typer.diags.mark_reported(from, ReportedAt { pass: Pass::Typer, file });
             let refusals = typer.take_refusals();
             self.own_file_suspensions += refusals.iter().filter(|r| suspends(&typer, r, file)).count();
             self.refused.extend(refusals);
         }
+        typer.u.profile_at(Place::of("bodies"));
         typer.typed_java_source_annotations(ctx);
         typer.check_java_source_bounds();
         typer.check_well_known_uses();
@@ -130,6 +136,7 @@ impl<S: SyntheticMembers> Units<S> {
 
         let start = Started::now();
         let pickling = self.timings.get(Stage::Pickling);
+        typer.u.profile_at(Place::of("finish"));
         let unit = kept_files::root_package(&mut typer, &typed);
         let finished = self.finish(typer, unit, &typed);
         self.timings.add_outer(Stage::Finish, start, (Stage::Pickling, pickling));

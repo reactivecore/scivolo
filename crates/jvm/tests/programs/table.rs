@@ -37,6 +37,7 @@ pub const ALONE: &[&str] = &[
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
+    "severalinlineerrors",
     "newtypegivens",
     "wrappedcandidates",
     // #331: `typeCheckErrors` of an unresolved name inside a package is refused.
@@ -437,6 +438,21 @@ pub const PROGRAMS: &[Program] = &[
         "closurehkvars",
         "closurehkvars",
         "a closure's applied higher-kinded variable bounds the result type outside it",
+    ),
+    program(
+        "localderivations",
+        "localderivations",
+        "a class of a block has no companion of another block, derived or not (#1360)",
+    ),
+    program(
+        "constvaluebounds",
+        "constvaluebounds",
+        "constValue of unions, intersections and bounded types is the constant above them (#1359)",
+    ),
+    program(
+        "severalinlineerrors",
+        "severalinlineerrors",
+        "typeCheckErrors lists the errors of inline expansions as often as dotty (#1359)",
     ),
     program(
         "blockcaseclasses",
@@ -966,6 +982,7 @@ pub const PROGRAMS: &[Program] = &[
         "Test",
         "function literals, dependent functions and `into` parameters of wildcard arguments take their bounds",
     ),
+    program("matchrefusals", "Test", "matches of literal unions, refined unions and inlined primitives"),
     program("flexibleavoid", "Test", "a block's local class under a Java type avoids to `Object?`"),
     program("refinementvariances", "Test", "new higher-kinded members of refinements declare variances"),
     program("annotationtrees", "Test", "annotated types keep the arguments of their own annotation"),
@@ -1136,6 +1153,23 @@ pub const PROGRAMS: &[Program] = &[
         "macros that select a member a class parameter of the same name hides",
     ),
     program("stablepatterns", "stablepatterns", "macros that match stable identifiers named as variables"),
+    program(
+        "receivermembers",
+        "receivermembers",
+        "macros that select a member of a subclass they make on a value of the parent",
+    ),
+    program("rebuiltinlined", "rebuiltinlined", "macros that build inlined calls again"),
+    program("polyliteralquotes", "polyliteralquotes", "quotes that apply polymorphic function literals"),
+    program(
+        "dependentusing",
+        "dependentusing",
+        "results that refer to `using` parameters under an open expected type",
+    ),
+    program(
+        "javaobjectargs",
+        "javaobjectargs",
+        "macros that pass values to `Object` parameters of JDK methods",
+    ),
     program(
         "inlinedidentifiers",
         "inlinedidentifiers",
@@ -1604,6 +1638,23 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardtycons",
         "members of a type constructor parameter given a lambda over a wildcard (#1401)",
     ),
+    program(
+        "typeonlymethods",
+        "typeonlymethods",
+        "results of methods with only type parameters are operands and converted (#1411)",
+    ),
+    program("objectvarargs", "objectvarargs", "sequences passed on to Java methods with `Object...` (#1396)"),
+    program(
+        "inlinejavavarargs",
+        "inlinejavavarargs",
+        "inline varargs passed on to Java make arrays of the argument's element class (#1387)",
+    ),
+    program(
+        "unionvarargs",
+        "unionvarargs",
+        "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
+    ),
+    program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
     program(
         "typemembergivens",
         "typemembergivens",

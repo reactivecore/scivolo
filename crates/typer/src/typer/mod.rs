@@ -20,7 +20,11 @@ mod applied_type_checks;
 mod applied_upper;
 mod apply;
 mod apply_insertion;
+mod param_origins;
+mod repeated_arg_errors;
+mod result_spans;
 mod retyped_arg_errors;
+mod retyped_mismatches;
 pub use tasty::approx;
 mod array_selects;
 mod ascriptions;
@@ -53,6 +57,7 @@ mod closure_arity;
 mod closure_params;
 mod closure_trees;
 mod closures;
+mod completed_bases;
 mod completion_diags;
 mod conflicting_bounds;
 mod const_fold;
@@ -167,6 +172,7 @@ mod legal_paths;
 mod lift;
 mod linter;
 mod literals;
+mod local_class_tests;
 mod looping_implicits;
 mod macro_args;
 mod macro_calls;
@@ -185,6 +191,7 @@ mod message_texts;
 mod migrations;
 mod mismatch_doubts;
 mod mismatch_gaps;
+mod mismatch_span;
 mod mismatch_text;
 mod mismatch_views;
 mod missing_args;
@@ -220,7 +227,6 @@ mod param_substitution;
 mod param_vars;
 mod parent_conflicts;
 mod parent_param_refs;
-mod parent_prefixes;
 mod parent_refinements;
 mod parent_selves;
 mod parent_trees;
@@ -345,6 +351,7 @@ mod type_ops;
 pub(crate) mod type_prefix;
 mod type_reductions;
 mod type_refinements;
+mod type_test_checks;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
@@ -419,10 +426,14 @@ pub struct Typer<'a> {
     /// The errors, diagnostics and refusals reported after typing.
     pub late: deferred_errors::LateReports,
     pub pattern: pattern_state::PatternState,
+    /// The parents of the unit's anonymous and local classes, once a match on a sealed type asks.
+    unnamed_children: Option<exhaustivity::unnamed_children::UnnamedChildren>,
     /// The language features the options and the unit's language imports enable.
     pub features: Features,
     /// `-Yexplicit-nulls`.
     pub explicit_nulls: bool,
+    /// `Config::ignore_scala2_macros`.
+    pub ignore_scala2_macros: bool,
     /// `Config::max_inlines`.
     pub max_inlines: u32,
     pub nullables: nullables::Nullables,
@@ -506,9 +517,8 @@ pub struct Typer<'a> {
     /// Whether a transparent inline expansion in the code of `typeChecks` has a `summonFrom`
     /// without a `case _`.
     pub checked_summons: bool,
-    /// The outermost inline call around the `typeChecks` code being typed, if it is in an
-    /// expansion.
-    pub checked_call: Option<Span>,
+    /// The call of `typeChecks` whose code is being typed or expanded, empty for none.
+    pub checked_call: crate::inlining::CheckedCall,
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
@@ -618,8 +628,10 @@ impl<'a> Typer<'a> {
             diags: Diagnostics::default(),
             late: Default::default(),
             pattern: Default::default(),
+            unnamed_children: None,
             features: cfg.features,
             explicit_nulls: cfg.explicit_nulls,
+            ignore_scala2_macros: cfg.ignore_scala2_macros,
             max_inlines: cfg.max_inlines,
             nullables: Default::default(),
             experimental: cfg.experimental,
@@ -657,7 +669,7 @@ impl<'a> Typer<'a> {
             undone_unsupported: None,
             checked_code: None,
             checked_summons: false,
-            checked_call: None,
+            checked_call: Default::default(),
             retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),

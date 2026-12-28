@@ -145,7 +145,7 @@ trait ReflectSymbols extends reflectModule, ReflectDeclarations { self: reflect.
       def memberMethods: List[Symbol] = members(self, "")
       def pos: Option[Position] =
         if (ReflectOps.id(self) < 0) None
-        else Some(ReflectOps.position("symbolPos", ReflectOps.id(self)).asInstanceOf[Position])
+        else ReflectOps.optPosition("symbolPos", ReflectOps.id(self)).asInstanceOf[Option[Position]]
       def annotations: List[Term] = annotated(self, -1)
       def getAnnotation(annotSym: Symbol): Option[Term] = annotated(self, ReflectOps.id(annotSym)).headOption
       def hasAnnotation(annotSym: Symbol): Boolean = annotated(self, ReflectOps.id(annotSym)).nonEmpty

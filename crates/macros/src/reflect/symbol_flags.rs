@@ -2,37 +2,59 @@
 //   compiler/src/dotty/tools/dotc/core/tasty/TreeUnpickler.scala
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //! The flags of symbols: the bits of the TASTy modifier tags, with bits 2 to 5 for `Method`,
-//! `Package`, `Param` and `AbsOverride`, bit 50 for `JavaDefined`, bit 51 for `Scala2x`, bit 53
-//! for `Deferred` and bit 54 for `NoInits`.
+//! `Package`, `Param` and `AbsOverride`, bit 50 for `JavaDefined`, bit 51 for `Scala2x`, bit 52
+//! for `JavaAnnotation`, bit 53 for `Deferred` and bit 54 for `NoInits`.
 
-use super::Fallible;
 use super::symbols::METHOD;
 use crate::host::Host;
 use tasty::tags::{
-    ABSTRACT, ENUM, FINAL, LAZY, MUTABLE, OBJECT, OPAQUE, OVERRIDE, PARAMsetter, PROTECTED,
-    PROTECTEDqualified, STABLE, STATIC,
+    ABSTRACT, ENUM, FINAL, LAZY, OBJECT, OPAQUE, OPEN, OVERRIDE, PARAMsetter, PROTECTED, PROTECTEDqualified,
+    STABLE, STATIC, TRANSPARENT,
 };
 use tasty::{ClassOrigin, Kind, SymbolId};
 
-const PACKAGE: u32 = 3;
-const PARAM: u32 = 4;
-const ABS_OVERRIDE: u32 = 5;
-const JAVA_DEFINED: u32 = 50;
-const SCALA2X: u32 = 51;
+const PACKAGE: u8 = 3;
+/// The bit of `Flags.Param`.
+pub const PARAM: u8 = 4;
+/// The bit of `Flags.AbsOverride`.
+pub const ABS_OVERRIDE: u8 = 5;
+/// The bit of `Flags.JavaDefined`.
+pub const JAVA_DEFINED: u8 = 50;
+const SCALA2X: u8 = 51;
+/// The bit of `Flags.JavaAnnotation`.
+pub const JAVA_ANNOTATION: u8 = 52;
 /// The bit of `Flags.Deferred`.
-pub const DEFERRED: u32 = 53;
+pub const DEFERRED: u8 = 53;
 /// The bit of `Flags.NoInits`.
-const NO_INITS: u32 = 54;
+const NO_INITS: u8 = 54;
 
 impl Host {
+    /// Determines the flags of `s`: those of a Java definition (`java_flags`), of a class dotty
+    /// makes itself (`builtin_flags`) or of a Scala definition.
+    pub fn flags(&mut self, s: SymbolId) -> u64 {
+        let scala = self.scala_flags(s);
+        self.java_flags(s, scala).unwrap_or(scala | self.builtin_flags(s))
+    }
+
+    /// The flags dotty gives a class it makes itself besides those of the library's
+    /// (`Definitions`).
+    fn builtin_flags(&self, s: SymbolId) -> u64 {
+        let defn = self.u.defn();
+        match s {
+            _ if s == defn.object => 1 << TRANSPARENT | 1 << JAVA_DEFINED,
+            _ if s == defn.any => 1 << OPEN | 1 << TRANSPARENT,
+            _ if s == defn.nothing || s == defn.null => 1 << OPEN,
+            _ => 0,
+        }
+    }
+
     /// Determines the flags of `s` as dotty's `TreeUnpickler` reads them (`readModifiers`,
-    /// `normalizeFlags`), but for the `NoInits` of a class not read from the class path's TASTy
-    /// and the `StableRealizable` of a constructor. Adds
-    /// `StableRealizable` to a value the run uses as a path (`Universe::note_stable_path`) and to
+    /// `normalizeFlags`), but for the `NoInits` of a class not read from the class path's TASTy.
+    /// Adds `StableRealizable` to a value the run uses as a path (`Universe::note_stable_path`) and to
     /// a constant of a Java enum of the run's Java sources, `Enum` to a Java enum class and its
     /// constants, and `JavaStatic` to an object in an object of an earlier run of the suspended
     /// files, which dotty's back end flags in that run.
-    pub fn flags(&mut self, s: SymbolId) -> u64 {
+    fn scala_flags(&mut self, s: SymbolId) -> u64 {
         let deferred = if self.is_deferred(s) { 1 << DEFERRED } else { 0 };
         let java = self.u.is_java_defined(s);
         let java_value = self.u.is_java_enum_value(s);
@@ -74,62 +96,18 @@ impl Host {
             }
     }
 
-    /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, those of a class read from the class path's TASTy, and those
-    /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source.
-    /// Not known is the `StableRealizable` of a value or parameter where trees that may use it as
-    /// a path go untyped: those of an earlier run of the suspended files for its definitions, any
-    /// other file's bodies under `--file-group`.
-    /// Only `Symbol.flags` asks, so it refuses as `completed` does.
-    pub fn flags_known(&mut self, s: SymbolId) -> Fallible<bool> {
-        self.completed(s)?;
-        let sym = self.u.symbol(s);
-        let (kind, owner) = (sym.kind, sym.owner);
-        let java_class = |o: SymbolId| self.u.is_from_classfile(o) && !self.u.symbol(o).flags.has(OBJECT);
-        if kind == Kind::Def && owner.is_some_and(java_class) {
-            return Ok(true);
-        }
-        if kind == Kind::Class {
-            return Ok(self.is_class_path_tasty(s));
-        }
-        let scala2_pickle = |o: SymbolId| self.u.is_scala2(o) && self.u.symbol(o).tree.is_none();
-        Ok(kind.is_term()
-            && !self.u.is_constructor(s)
-            && !self.u.is_java_defined(s)
-            && !owner.is_some_and(scala2_pickle)
-            && !self.may_be_used_as_path_unseen(s))
-    }
-
-    /// Determines whether trees the run does not type may use value or parameter `s` as a path,
-    /// so that its `StableRealizable` is not known: under `--file-group`, only a member another
-    /// file can name.
-    fn may_be_used_as_path_unseen(&self, s: SymbolId) -> bool {
-        let sym = self.u.symbol(s);
-        let value =
-            matches!(sym.kind, Kind::Val | Kind::Param) && !sym.flags.has(OBJECT) && !sym.flags.has(MUTABLE);
-        let partial = self.u.paths_partial() && !self.is_local(s);
-        value && !self.u.is_used_as_path(s) && (partial || self.in_earlier_run(s))
-    }
-
-    /// Determines whether `s` is local: a term owns it or one of its owners.
-    fn is_local(&self, s: SymbolId) -> bool {
-        let mut owner = self.u.symbol(s).owner;
-        while let Some(o) = owner {
-            if self.u.symbol(o).kind.is_term() {
-                return true;
-            }
-            owner = self.u.symbol(o).owner;
-        }
-        false
-    }
-
     /// Determines whether `s` is defined in a class an earlier run of the suspended files compiled.
-    fn in_earlier_run(&self, s: SymbolId) -> bool {
+    pub fn in_earlier_run(&self, s: SymbolId) -> bool {
+        self.u.class_origin(self.top_level(s)) == Some(ClassOrigin::EarlierRun)
+    }
+
+    /// Finds the definition in a package that is or holds `s`.
+    pub fn top_level(&self, s: SymbolId) -> SymbolId {
         let mut top = s;
         while let Some(o) = self.u.symbol(top).owner.filter(|&o| self.u.symbol(o).kind != Kind::Package) {
             top = o;
         }
-        self.u.class_origin(top) == Some(ClassOrigin::EarlierRun)
+        top
     }
 
     /// Determines whether `s` is an object in an object, not in a class, of an earlier run of the
@@ -143,7 +121,7 @@ impl Host {
     }
 
     /// Determines whether `s` is a class read from a TASTy file of the class path.
-    fn is_class_path_tasty(&self, s: SymbolId) -> bool {
+    pub fn is_class_path_tasty(&self, s: SymbolId) -> bool {
         let tasty = self.u.symbol(s).tree.is_some() && !self.u.is_java_defined(s);
         tasty && matches!(self.u.class_origin(s), Some(ClassOrigin::Entry { .. }))
     }
@@ -155,12 +133,16 @@ impl Host {
 
     /// Determines whether `s` is a value or method member of a class without a definition but a
     /// constructor or the setter of a `var` class parameter, an abstract type member, an opaque
-    /// type alias or a local value `Symbol.newVal` made with `Flags.Deferred`.
+    /// type alias, a type parameter read from the class path's TASTy or a local value
+    /// `Symbol.newVal` made with `Flags.Deferred`.
     pub fn is_deferred(&mut self, s: SymbolId) -> bool {
         if self.made.deferred.contains(&s) {
             return true;
         }
         let sym = self.u.symbol(s);
+        if sym.kind == Kind::TypeParam {
+            return self.is_class_path_tasty(self.top_level(s));
+        }
         let (kind, tasty, opaque) = (sym.kind, sym.tree.is_some(), sym.flags.has(OPAQUE));
         if !sym.owner.is_some_and(|o| self.u.is_class(o)) || self.u.is_constructor(s) {
             return false;

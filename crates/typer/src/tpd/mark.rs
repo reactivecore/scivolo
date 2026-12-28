@@ -52,6 +52,8 @@ pub enum Mark {
     ByNameClosure,
     /// A definition `Symbol.tree` made of a symbol without a tree, not the one that defines it.
     MadeFromSymbol,
+    /// The expansion of an inline call the typer left, which the definitions dotty keeps still hold.
+    InlinedAfterTyper,
 }
 
 impl Mark {

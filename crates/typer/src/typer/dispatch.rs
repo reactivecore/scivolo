@@ -91,7 +91,10 @@ impl Typer<'_> {
             Tree::DefDef { .. } => self.typed_def_def(id, ctx),
             Tree::TypeDef { rhs, .. } if matches!(self.ast.tree(rhs), Tree::Template { .. }) => {
                 self.kind_projector_qmark(id);
-                self.typed_class_def(id, ctx)
+                let outer = self.profile_class(id);
+                let typed = self.typed_class_def(id, ctx);
+                self.u.profile_at(outer);
+                typed
             }
             Tree::TypeDef { .. } => {
                 self.kind_projector_qmark(id);

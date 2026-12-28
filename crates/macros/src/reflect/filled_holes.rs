@@ -2,8 +2,9 @@
 //   compiler/src/dotty/tools/dotc/quoted/PickledQuotes.scala
 //! The types of a quote around a filled hole.
 
+use super::{Fallible, unsupported};
 use crate::host::Host;
-use tasty::{Type, TypeId, Universe};
+use tasty::{SymbolId, Type, TypeId, Universe};
 use typer::tpd::{TNodeId, Tree as T, lub_of};
 
 impl Host {
@@ -11,18 +12,53 @@ impl Host {
     /// retypes the selections, applications but of constructors, blocks, `if`, `match` and `try`
     /// expressions and inlined trees around it from their children (dotty's `spliceTerms`, whose
     /// `cpy` retypes the trees around a hole), a block's without its definitions; whether `t` holds
-    /// the placeholder.
-    pub fn retype_around(&mut self, t: TNodeId, placeholder: TNodeId, tpe: TypeId) -> bool {
+    /// the placeholder. Refuses a selection of a member that the pickled type of the hole lacks
+    /// (`Unpickler::hole_selection`) if the filling lacks it too.
+    pub fn retype_around(&mut self, t: TNodeId, placeholder: TNodeId, tpe: TypeId) -> Fallible<bool> {
         if t == placeholder {
             self.tpd.get_mut(t).tpe = Some(tpe);
-            return true;
+            return Ok(true);
         }
-        let kids = self.tpd.children(t).to_vec();
-        let holds = kids.into_iter().fold(false, |holds, c| self.retype_around(c, placeholder, tpe) | holds);
-        if holds && let Some(retyped) = self.retyped(t) {
-            self.tpd.get_mut(t).tpe = Some(retyped);
+        let mut holds = false;
+        for c in self.tpd.children(t).to_vec() {
+            holds |= self.retype_around(c, placeholder, tpe)?;
         }
-        holds
+        if holds {
+            self.find_member(t)?;
+            if let Some(retyped) = self.retyped(t) {
+                self.tpd.get_mut(t).tpe = Some(retyped);
+            }
+        }
+        Ok(holds)
+    }
+
+    /// Gives `t`, if it is a selection of a term without its symbol, the member of its qualifier's
+    /// type of its name that takes no parameters, but for the `apply` of a polymorphic function,
+    /// which has none.
+    fn find_member(&mut self, t: TNodeId) -> Fallible<()> {
+        let T::Select { qualifier, name } = *self.tpd.tree(t) else { return Ok(()) };
+        if name.is_type || self.tpd.sym(t).is_some() {
+            return Ok(());
+        }
+        let prefix = self.tpd.tpe(qualifier);
+        if self.u.poly_function_apply_of(prefix).is_some() {
+            return Ok(());
+        }
+        let prefix = self.u.widen(prefix);
+        let name = self.names.text(name.name).to_owned();
+        let found = self.u.member_of_type(prefix, &name);
+        let found: Vec<_> = found.into_iter().filter(|&m| self.is_unsigned(m)).collect();
+        let [m] = found[..] else {
+            return unsupported("a quote selecting an unknown or overloaded member of a spliced tree");
+        };
+        self.tpd.get_mut(t).sym = Some(m);
+        Ok(())
+    }
+
+    /// Whether `m` is a term without parameter lists, whose selections TASTy does not sign.
+    fn is_unsigned(&mut self, m: SymbolId) -> bool {
+        let info = self.u.info(m);
+        self.u.symbol(m).kind.is_term() && !matches!(self.u.ty(info), Type::Method { .. } | Type::Poly { .. })
     }
 
     /// The type of node `t` from the types of its children, `None` to keep its own.

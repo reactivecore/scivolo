@@ -1,9 +1,9 @@
 package scivolo
 
-import java.lang.reflect.{InvocationTargetException, Method}
+import java.lang.reflect.{Field, InvocationTargetException, Method}
 
-/** Java reflection on the VM's classes, `Class.getMethod` and `Method.invoke`: a method is the
- *  number the VM gives it. Outside the VM its natives throw `UnsatisfiedLinkError`.
+/** Java reflection on the VM's classes, `Class.getMethod`, `Method.invoke` and `Class.getField`: a
+ *  method is the number the VM gives it. Outside the VM its natives throw `UnsatisfiedLinkError`.
  */
 object Reflection {
 
@@ -71,6 +71,33 @@ object Reflection {
       id != -1 && declaringClass(id) == classOf[Object]
     if (id == -1 || objectProtected) throw new NoSuchMethodException(cls.getName() + "." + name + parameterList(params, ","))
     new Method(id, name, params)
+  }
+
+  /** The name of the field that holds the instance of an object. */
+  final val ModuleField = "MODULE$"
+
+  /** The JVM modifiers of `ModuleField`: public static final. */
+  final val ModuleFieldModifiers = 0x19
+
+  /** Whether class `cls`, no array or primitive class, has a public field `name`: `0` for no, `1`
+   *  for the `ModuleField` of an object, `-1` where the VM does not know.
+   */
+  def fieldKind(cls: Class[?], name: String): Int = throw new UnsatisfiedLinkError("VM native")
+
+  /** The instance of the object of class `cls`, made on first use. */
+  def moduleOf(cls: Class[?]): Object = throw new UnsatisfiedLinkError("VM native")
+
+  /** Finds the public field `name` of `cls` (`Class.getField`), else throws
+   *  `NoSuchFieldException`; refuses a field that Java's part of `cls` may have.
+   */
+  def field(cls: Class[?], name: String): Field = {
+    if (name == null) throw new NullPointerException()
+    val kind = if (cls.isArray() || cls.isPrimitive()) 0 else fieldKind(cls, name)
+    kind match {
+      case 1 => new Field(cls)
+      case 0 => throw new NoSuchFieldException(name)
+      case _ => unsupported("Class.getField of " + cls.getName() + "." + name)
+    }
   }
 
   /** The names of `classes` in parentheses, separated by `separator`. */

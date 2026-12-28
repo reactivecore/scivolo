@@ -16,7 +16,9 @@ impl<S> Units<S> {
             return;
         }
         let sources = std::mem::take(&mut typer.files.sources);
+        let outer = typer.u.profile_at(tasty::Place::of("pickling"));
         self.pickle_sources(typer, &sources, files, out);
+        typer.u.profile_at(outer);
         typer.files.sources = sources;
     }
 
@@ -28,6 +30,7 @@ impl<S> Units<S> {
             return;
         }
         let sources = std::mem::take(&mut typer.files.sources);
+        let outer = typer.u.profile_at(tasty::Place::of("pickling"));
         let doc_comments = doc_comments(typer);
         for &f in files {
             let mut pickled = Vec::new();
@@ -35,6 +38,7 @@ impl<S> Units<S> {
                 self.outlines.extend(pickled);
             }
         }
+        typer.u.profile_at(outer);
         typer.files.sources = sources;
     }
 
@@ -78,6 +82,7 @@ fn pickle_one(
     let at = typer.tpd.span(f);
     let index = typer.file_of(at);
     typer.enter_file(index);
+    typer.u.profile_at(tasty::Place::file("pickling", index));
     let Some((file, base)) = sources.get(index) else {
         return Err((at, "a file without its source".into()));
     };

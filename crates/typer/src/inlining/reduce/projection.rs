@@ -7,10 +7,11 @@ use super::Reducer;
 use crate::inlining::Unsupported;
 use crate::tpd::TreeTypeMap;
 use crate::tpd::{TNodeId, Tree as T};
+use names::name_kinds::TEMP_RESULT;
 use names::nme;
 use syntax::ast::TName;
 use tasty::tags::{CASE, PARAMsetter, SYNTHETIC, TRAIT};
-use tasty::{Kind, SymbolId};
+use tasty::{Kind, SymbolId, Type};
 
 /// The class of an instance creation, its arguments, the bindings around it and whether it is
 /// evaluated before the selection.
@@ -22,6 +23,8 @@ struct NewInstance {
 }
 
 impl Reducer<'_, '_> {
+    /// Finds the instance `t` creates by the primary constructor of its class or by a synthetic
+    /// `apply`; none by a secondary constructor, whose parameters are not the fields.
     fn new_instance(&mut self, t: TNodeId) -> Option<NewInstance> {
         let i = &mut *self.i;
         match i.tpd.tree(t).clone() {
@@ -33,10 +36,13 @@ impl Reducer<'_, '_> {
                 };
                 if let T::Select { qualifier, .. } = *i.tpd.tree(callee)
                     && let T::New { tpt } = *i.tpd.tree(qualifier)
-                    && i.tpd.sym(callee).is_some_and(|s| i.u.symbol(s).name == nme::CONSTRUCTOR)
                 {
                     let tpe = i.tpd.tpe(tpt);
                     let cls = i.u.class_symbol(tpe)?;
+                    let primary = i.u.decls_named(cls, nme::CONSTRUCTOR).first().copied()?;
+                    if i.tpd.sym(callee) != Some(primary) {
+                        return None;
+                    }
                     return Some(NewInstance { cls, args, prefix: Vec::new(), precomputed: false });
                 }
                 let meth = i.tpd.sym(callee)?;
@@ -75,7 +81,8 @@ impl Reducer<'_, '_> {
     }
 
     /// `t` as the argument it selects if it is `new C(args).x` for a class `C` without
-    /// initialization code and parameter `x`, else `t`.
+    /// initialization code and parameter `x`, else `t`; also `t` where the arguments of a repeated
+    /// parameter would be kept, which are no value outside the call.
     pub fn reduce_projection(&mut self, t: TNodeId) -> Result<TNodeId, Unsupported> {
         match *self.i.tpd.tree(t) {
             T::Select { qualifier, .. } => {
@@ -94,10 +101,12 @@ impl Reducer<'_, '_> {
                     let args: Vec<TNodeId> = n.args[range].to_vec();
                     args.into_iter().filter(|&a| !r.i.is_elideable(a)).collect::<Vec<_>>()
                 };
-                if !impure(self, k + 1..n.args.len()).is_empty() {
-                    return Err((self.i.tpd.span(t), "projection with impure arguments after it").into());
+                let (leading, trailing) = (impure(self, 0..k), impure(self, k + 1..n.args.len()));
+                if [arg].iter().chain(&trailing).any(|&a| self.is_repeated(a)) {
+                    return Ok(t);
                 }
-                let stats = [n.prefix, impure(self, 0..k)].concat();
+                let arg = self.followed_by(arg, &trailing)?;
+                let stats = [n.prefix, leading].concat();
                 let span = stats.iter().fold(self.i.tpd.span(arg), |s, &x| s.union(self.i.tpd.span(x)));
                 let tree = self.i.seq(&stats, arg)?;
                 self.i.tpd.get_mut(tree).span = span;
@@ -109,11 +118,41 @@ impl Reducer<'_, '_> {
                     return Ok(t);
                 }
                 let e = self.reduce_projection(expr)?;
+                if e == expr {
+                    return Ok(t);
+                }
                 let (span, tpe) = (self.i.tpd.span(t), self.i.tpd.get(t).tpe);
                 Ok(self.i.tpd.node(T::Block { stats, expr: e }, span, tpe, None))
             }
             _ => Ok(t),
         }
+    }
+
+    /// Determines whether `arg` holds the arguments of a repeated parameter.
+    fn is_repeated(&mut self, arg: TNodeId) -> bool {
+        let tpe = self.i.tpd.tpe(arg);
+        self.i.u.repeated_elem(tpe).is_some()
+    }
+
+    /// The value of `arg` with the statements `trailing` evaluated after it: `{ trailing; arg }` for
+    /// a pure `arg`, else `{ val ev$1 = arg; trailing; ev$1 }` (dotty's `letBindUnless`).
+    fn followed_by(&mut self, arg: TNodeId, trailing: &[TNodeId]) -> Result<TNodeId, Unsupported> {
+        if trailing.is_empty() {
+            return Ok(arg);
+        }
+        let i = &mut *self.i;
+        let span = trailing.iter().fold(i.tpd.span(arg), |s, &x| s.union(i.tpd.span(x)));
+        if i.pure().is_pure_expr(arg) {
+            return i.block(trailing, arg, span);
+        }
+        let (at, tpe) = (i.tpd.span(arg), i.tpd.tpe(arg));
+        let info = i.u.widen(tpe);
+        let s = self.new_val(TEMP_RESULT, info);
+        let def = self.val_def(s, arg, at);
+        let path = self.i.u.intern_type(Type::Sym(None, s));
+        let value = self.i.singleton(path, at).ok_or((at, "projection with impure arguments after it"))?;
+        let body = self.i.block(trailing, value, span)?;
+        self.i.block(&[def], body, span)
     }
 
     /// The fields of class `cls` its constructor parameters define, in order: parameters of a

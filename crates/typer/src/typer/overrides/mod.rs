@@ -21,6 +21,7 @@ mod name_clashes;
 mod override_kinds;
 mod overrides_nothing;
 mod overriding_aliases;
+mod pair_candidates;
 mod private_overrides;
 mod result_conformance;
 mod result_types;

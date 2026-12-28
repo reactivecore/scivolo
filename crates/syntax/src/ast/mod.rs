@@ -148,6 +148,11 @@ impl Ast {
         id
     }
 
+    /// Lists the ids of all trees, also of those another replaced.
+    pub fn ids(&self) -> impl Iterator<Item = NodeId> + use<> {
+        (0..self.nodes.len()).map(NodeId::new)
+    }
+
     pub fn get(&self, id: NodeId) -> &Node {
         &self.nodes[id.index()]
     }

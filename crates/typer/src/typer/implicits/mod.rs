@@ -11,6 +11,7 @@ mod contextual;
 mod covering;
 mod dictionary;
 mod divergence;
+mod explanation;
 mod failed_inlines;
 mod false_deps;
 mod function_goals;
@@ -44,11 +45,12 @@ pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
 pub use clauses::{
     SelectionProto, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
 };
+pub use explanation::search_explanation;
 pub use failed_inlines::{ExpansionFailure, FailedInlines, candidate_method};
 pub use false_deps::method_without_false_deps;
 pub use history::{History, Snapshot};
 pub use memos::ImplicitMemos;
-pub use misfits::{MISFITS, NOT_FOUND, OTHER_ELEMENTS, OUTSIDE_BOUNDS};
+pub use misfits::{MISFITS, NOT_FOUND, OTHER_ELEMENTS, OUTSIDE_BOUNDS, OUTSIDE_GENERIC_BOUNDS};
 pub use search::AMBIGUOUS;
 pub use synthesis::{
     CLASS_TAG_GAPS, CompanionMirror, SYNTHESIZED, class_through_opaque, has_stable_erasure, translucent,

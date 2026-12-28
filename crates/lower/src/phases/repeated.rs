@@ -4,7 +4,7 @@
 //! Java varargs parameter becomes an array, one passed to a Scala repeated parameter an array
 //! wrapped by `ScalaRunTime.wrapXArray`.
 
-use super::array_wraps::{array_of, repeated_array, seq_value, wrap_array, wrap_seq};
+use super::array_wraps::{array_of, repeated_array, seq_value, sequence_elem, wrap_array, wrap_seq};
 use super::walk::try_walk_class;
 use crate::{Lower, Result, unsupported};
 use names::nme;
@@ -68,8 +68,8 @@ fn repeated_arg(l: &mut Lower, app: TNodeId, i: usize, a: TNodeId) -> Result<TNo
     };
     let Tree::SeqLiteral { elemtpt, .. } = *l.tpd.tree(seq) else {
         let tpe = l.u.widen(l.tpd.tpe(seq));
-        let Some((_, elems)) = l.u.applied(ascribed) else { return Ok(seq) };
-        let elem = elems[0];
+        let own = if matches!(l.tpd.tree(a), Tree::Typed { .. }) { tpe } else { ascribed };
+        let elem = sequence_elem(l, own, ascribed);
         if java_varargs(l, method, clause, i).is_some() {
             return to_array(l, seq, elem, span);
         }

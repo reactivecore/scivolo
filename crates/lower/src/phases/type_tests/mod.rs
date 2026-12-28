@@ -180,9 +180,6 @@ fn is_instance_of(
             return Ok(constant(l, expr, test == *f));
         }
     }
-    if found.is_some() && !(matches!(test, Erased::Class(_)) || test.is_primitive()) {
-        return unsupported(span, "type tests of primitive values");
-    }
     if test.is_primitive() {
         let boxed = test.primitive_class().expect("a primitive's box class").boxed;
         return is_instance_of(l, expr, Erased::Class(boxed.into()), &test, site, span);

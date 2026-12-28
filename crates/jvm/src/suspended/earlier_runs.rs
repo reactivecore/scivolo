@@ -53,6 +53,7 @@ impl EarlierRuns {
             }
         }
         let _ = std::fs::remove_dir_all(&self.dir);
+        std::fs::create_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))?;
         files::write(&self.dir, entries, threads)
     }
 

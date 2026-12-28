@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
 //! Spaces of values and their difference (dotty's `Space`, `simplify`, `isSubspace`, `minus`).
 
-use super::intersect::is_sub;
+use super::intersect::is_null_type;
 use super::{Exhaustivity, Res};
 use crate::typer::Typer;
 use tasty::{SymbolId, TypeId};
@@ -31,11 +31,22 @@ pub struct Prod {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Extractor {
     pub sym: SymbolId,
-    /// The synthetic `unapply` of a case class, which matches every value of its class.
-    pub irrefutable: bool,
+    pub covers: Covers,
     /// The reference to the `unapply` with its stable prefix, which the reachability check
     /// compares (dotty's `isSameUnapply`); none for the exhaustivity check.
     pub reference: Option<TypeId>,
+}
+
+/// Whether an `unapply` method matches every value of its pattern's type (dotty's `covers`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Covers {
+    /// Not for sure, as one returning an `Option`.
+    Partly,
+    /// The synthetic `unapply` of a case class, whose argument patterns match its fields.
+    CaseClass,
+    /// One whose result of this type always matches, as `Some[Int]`, whose argument patterns
+    /// match the parts of the result.
+    Result(TypeId),
 }
 
 impl Exhaustivity {
@@ -81,8 +92,8 @@ impl Exhaustivity {
     /// Whether every value of space `a` is in space `b` (dotty's `isSubspace`): a type by
     /// subtyping or by its parts (`Option[Int]` by `Some[Int]` and `None`), the parts of `b` unless
     /// it is a type parameter or an abstract type; the values of a case class in its extractor
-    /// pattern by its fields (`Some[S]` in `Some(_)`); an extractor pattern in another of the same
-    /// `unapply` by its arguments. Refuses what `decompose` refuses.
+    /// pattern by its fields (`Some[S]` in `Some(_)`), not `Null` for the reachability check; an
+    /// extractor pattern in another of the same `unapply` by its arguments. Refuses what `decompose` refuses.
     pub fn is_subspace(&mut self, t: &mut Typer<'_>, a: &Space, b: &Space) -> Res<bool> {
         let (a, b) = (self.simplify(t, a)?, self.simplify(t, b)?);
         Ok(match (&a, &b) {
@@ -97,7 +108,7 @@ impl Exhaustivity {
                 self.simplify(t, &rest)? == Space::Empty
             }
             (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => {
-                if is_sub(t, tp1, tp2)? || self.decomposed_subspace(t, &a, &b)? {
+                if self.is_sub(t, tp1, tp2)? || self.decomposed_subspace(t, &a, &b)? {
                     return Ok(true);
                 }
                 match self.decompose(t, tp2)? {
@@ -105,9 +116,10 @@ impl Exhaustivity {
                     _ => false,
                 }
             }
-            (Space::Prod(p), &Space::Typ(tp2, _)) => is_sub(t, p.tpe, tp2)?,
+            (Space::Prod(p), &Space::Typ(tp2, _)) => self.is_sub(t, p.tpe, tp2)?,
             (&Space::Typ(tp1, _), Space::Prod(p)) => {
-                if is_sub(t, tp1, p.tpe)? && p.fun.irrefutable {
+                let null = self.reachability && is_null_type(t, tp1);
+                if !null && self.is_sub(t, tp1, p.tpe)? && p.fun.covers != Covers::Partly {
                     let expanded = Space::Prod(self.expand(t, p.tpe, tp1, p)?);
                     if self.is_subspace(t, &expanded, &b)? {
                         return Ok(true);
@@ -121,40 +133,6 @@ impl Exhaustivity {
                     && (0..p1.args.len())
                         .try_fold(true, |ok, i| Ok(ok && self.is_subspace(t, &p1.args[i], &p2.args[i])?))?
             }
-        })
-    }
-
-    /// Splits space `s` into spaces without unions, for counterexamples (dotty's `flatten`): a
-    /// union into its operands, an extractor pattern into one per combination of its arguments'
-    /// parts, as `Some(A | B)` into `Some(A)` and `Some(B)`. Refuses past the step budget.
-    pub fn flatten(&mut self, s: &Space) -> Res<Vec<Space>> {
-        self.step()?;
-        Ok(match s {
-            Space::Or(ss) => {
-                let mut out = Vec::new();
-                for s in ss {
-                    out.extend(self.flatten(s)?);
-                }
-                out
-            }
-            Space::Prod(p) => {
-                let mut combos: Vec<Vec<Space>> = vec![Vec::new()];
-                for a in &p.args {
-                    let flat = self.flatten(a)?;
-                    let mut next = Vec::new();
-                    for c in &combos {
-                        for f in &flat {
-                            self.step()?;
-                            let mut c = c.clone();
-                            c.push(f.clone());
-                            next.push(c);
-                        }
-                    }
-                    combos = next;
-                }
-                combos.into_iter().map(|args| Space::Prod(Prod { tpe: p.tpe, fun: p.fun, args })).collect()
-            }
-            s => vec![s.clone()],
         })
     }
 

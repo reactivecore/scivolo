@@ -38,7 +38,7 @@ impl Unpickler {
 
     /// The type of a getter of type entry `i`: the result of a `POLYtpe` without type
     /// parameters (an `ExprType`), else the type.
-    fn value(&mut self, u: &mut Universe, i: usize) -> Result<TypeId, String> {
+    pub fn value(&mut self, u: &mut Universe, i: usize) -> Result<TypeId, String> {
         let saved = self.buf.at;
         let (tag, end) = self.seek(i)?;
         let result = self.buf.nat()?;

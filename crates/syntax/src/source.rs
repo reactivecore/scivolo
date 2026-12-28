@@ -11,6 +11,8 @@ pub struct SourceFile {
     pub text: String,
     /// The offset of every line start, then the text length as a sentinel.
     line_starts: Vec<Offset>,
+    /// The UTF-16 units before each of `line_starts`, none for a text that is all ASCII.
+    line_units: Vec<u32>,
     /// The lines of a wrapper before the first line of the file.
     header_lines: usize,
     /// Whether the text may be a prefix of the input, so EOF closes no indented region.
@@ -41,10 +43,12 @@ impl SourceFile {
             }
         }
         line_starts.push(text.len() as Offset);
+        let line_units = if text.is_ascii() { Vec::new() } else { units_before(&text, &line_starts) };
         Self {
             name: name.into(),
             text,
             line_starts,
+            line_units,
             header_lines: 0,
             maybe_incomplete: false,
             tasty_path: None,
@@ -94,7 +98,17 @@ impl SourceFile {
 
     /// The offset `units` UTF-16 units after `from`, as dotty's offsets count.
     pub fn advance_utf16(&self, from: Offset, units: usize) -> Offset {
-        let rest = self.text.get(from as usize..).unwrap_or("");
+        if self.line_units.is_empty() || !self.text.is_char_boundary(from as usize) {
+            return from + units as Offset;
+        }
+        let target = self.utf16_units(from) as usize + units;
+        let line = self.line_units.partition_point(|&n| n as usize <= target).saturating_sub(1);
+        let (from, units) = match self.line_starts[line] {
+            start if start > from => (start, target - self.line_units[line] as usize),
+            _ => (from, units),
+        };
+
+        let rest = &self.text[from as usize..];
         let (mut n, mut bytes) = (0, 0);
         for c in rest.chars() {
             if n >= units {
@@ -104,6 +118,18 @@ impl SourceFile {
             bytes += c.len_utf8();
         }
         from + bytes as Offset + (units.saturating_sub(n)) as Offset
+    }
+
+    /// Counts the UTF-16 units before `offset`, dotty's offset of it; a byte past the text is one.
+    pub fn utf16_units(&self, offset: Offset) -> u32 {
+        if self.line_units.is_empty() || offset >= self.len() {
+            let units = self.line_units.last().copied().unwrap_or(self.len());
+            return if offset >= self.len() { units + (offset - self.len()) } else { offset };
+        }
+        let line = self.line_starts.partition_point(|&s| s <= offset).saturating_sub(1);
+        let start = self.line_starts[line] as usize;
+        let within = self.text.get(start..offset as usize).unwrap_or(&self.text[start..]);
+        self.line_units[line] + within.encode_utf16().count() as u32
     }
 
     /// The offset `units` UTF-16 units before `from`.
@@ -142,6 +168,17 @@ impl SourceFile {
         let units = self.text.get(start..end).map_or(0, |s| s.chars().map(char::len_utf16).sum());
         units + (offset as usize).saturating_sub(end)
     }
+}
+
+/// Counts the UTF-16 units of `text` before each of its line starts `starts`.
+fn units_before(text: &str, starts: &[Offset]) -> Vec<u32> {
+    let (mut units, mut from) = (0, 0);
+    let before = starts.iter().map(|&start| {
+        units += text[from..start as usize].encode_utf16().count() as u32;
+        from = start as usize;
+        units
+    });
+    before.collect()
 }
 
 /// The source files of one unit of several, whose offsets follow one another in the order given,
@@ -190,6 +227,27 @@ impl<'a> Sources<'a> {
 #[cfg(test)]
 mod tests {
     use super::{SourceFile, Sources};
+
+    /// `advance_utf16` and `utf16_units` count as a walk over the whole text does.
+    #[test]
+    fn utf16_offsets_of_lines() {
+        for text in ["a\nbc\n", "ä\r\n€b\n\u{1F600}c\n\nd", "\u{1F600}", ""] {
+            let f = SourceFile::new("a", text);
+            let mut units = 0;
+            for (i, c) in text.char_indices() {
+                assert_eq!(f.utf16_units(i as u32), units as u32, "{text:?} {i}");
+                for (from, _) in text.char_indices().filter(|&(from, _)| from <= i) {
+                    let before = text[..from].encode_utf16().count();
+                    assert_eq!(f.advance_utf16(from as u32, units - before), i as u32, "{text:?} {from} {i}");
+                }
+                units += c.len_utf16();
+            }
+            let end = text.len() as u32;
+            assert_eq!((f.advance_utf16(0, units), f.advance_utf16(0, units + 2)), (end, end + 2));
+            assert_eq!((f.utf16_units(end), f.utf16_units(end + 2)), (units as u32, units as u32 + 2));
+        }
+        assert_eq!(SourceFile::new("a", "\u{1F600}\nb").advance_utf16(0, 1), 4);
+    }
 
     #[test]
     fn sources_locate_offsets() {

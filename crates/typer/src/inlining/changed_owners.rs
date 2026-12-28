@@ -32,13 +32,15 @@ pub struct Copies {
     pub fillings: Vec<FilledHole>,
 }
 
-/// A quote's hole filled: the quote, the hole's span, the tree filling it and its copy.
+/// A quote's hole filled: the quote, the hole's span, the tree filling it, its copy and the owner.
 #[derive(Clone, Copy)]
 pub struct FilledHole {
     pub quote: TNodeId,
     pub hole: Span,
     pub filling: TNodeId,
     pub copy: TNodeId,
+    /// The innermost definition in the quote around the hole.
+    pub owner: Option<SymbolId>,
 }
 
 impl Reflect<'_> {
@@ -128,7 +130,8 @@ impl Inlining<'_> {
                     return Some(hole);
                 }
             };
-            filled.push(FilledHole { quote: t, hole: i.tpd.span(hole), filling: tree, copy });
+            let owner = owners.get(&hole).copied();
+            filled.push(FilledHole { quote: t, hole: i.tpd.span(hole), filling: tree, copy, owner });
             if let Some(&owner) = owners.get(&hole) {
                 i.reown(copy, m.syms.get(&owner).copied().unwrap_or(owner));
             }

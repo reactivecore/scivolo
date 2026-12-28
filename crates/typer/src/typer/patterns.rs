@@ -35,7 +35,7 @@ impl Typer<'_> {
             self.ast.with_span(bind, self.ast.span(id));
             return self.typed(bind, pt, ctx);
         }
-        let pattern = ctx.mode.is(Mode::PATTERN);
+        let (pattern, component) = (ctx.mode.is(Mode::PATTERN), self.pattern.component.take());
         let tpt_id = tpt;
         let mode = if pattern { Mode::PATTERN_TYPE } else { ctx.mode.within(Mode::QUOTED_PATTERN) };
         let tpt = self.typed_type(tpt, ctx.with_mode(mode));
@@ -44,22 +44,23 @@ impl Typer<'_> {
             self.check_simple_kinded_tree(tpt, tpt_id);
         }
         let tpe = self.bounded_pattern_type(tpt, pattern, pt, ctx);
+        let value = component.map_or(pt, |c| Pt::Type(c.type_for(tpe)));
         if pattern && !self.is_testable_type(tpe) && !self.is_error(tpt) {
             match self.try_with_type_test(id, expr, tpt_id, tpe, pt, ctx) {
                 Ok(Some(tagged)) => return tagged,
                 Ok(None) if ctx.mode.is(Mode::INLINE_CASE) => {}
                 Ok(None) if self.is_erased_test_type(tpe) => {
                     let span = self.typed_pattern_span(id);
-                    self.warn_unchecked_pattern(pt, tpe, span, ctx);
+                    self.warn_unchecked_pattern(value, (tpe, false), span, ctx);
                     self.check_untestable_pattern(tpe, span.start(), ctx);
                 }
                 Ok(None) => return self.unsupported(id, "type pattern needing a type test or type binding"),
                 Err(what) => return self.unsupported(id, what),
             }
-        } else if pattern && !self.is_error(tpt) && !ctx.mode.is(Mode::INLINE_CASE) && ctx.staging <= 0 {
+        } else if pattern && !self.is_error(tpt) {
             let span = self.typed_pattern_span(id);
-            self.warn_unchecked_type_test(pt, tpe, span);
-            self.check_reachable_type_test(pt, tpe, span.start(), ctx);
+            self.warn_unchecked_pattern(value, (tpe, false), span, ctx);
+            self.check_reachable_type_test(value, tpe, span.start(), ctx);
         }
         if !pattern && crate::defn::referenced_class(self.u, tpe) == Some(self.defn.unit) {
             let span = self.ast.span(expr);

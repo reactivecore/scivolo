@@ -19,17 +19,17 @@ impl Exhaustivity {
             (Space::Empty, _) | (_, Space::Empty) => Space::Empty,
             (_, Space::Or(ss)) => self.intersect_each(t, ss, |e, t, s| e.intersect(t, a, s))?,
             (Space::Or(ss), _) => self.intersect_each(t, ss, |e, t, s| e.intersect(t, s, b))?,
-            (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => match narrower(t, tp1, tp2)? {
+            (&Space::Typ(tp1, _), &Space::Typ(tp2, _)) => match self.narrower(t, tp1, tp2)? {
                 Some(true) => a.clone(),
                 Some(false) => b.clone(),
                 None => intersect_unrelated(t, tp1, tp2, a),
             },
-            (&Space::Typ(tp1, _), Space::Prod(p)) => match narrower(t, p.tpe, tp1)? {
+            (&Space::Typ(tp1, _), Space::Prod(p)) => match self.narrower(t, p.tpe, tp1)? {
                 Some(true) => b.clone(),
                 Some(false) => a.clone(),
                 None => intersect_unrelated(t, tp1, p.tpe, b),
             },
-            (Space::Prod(p), &Space::Typ(tp2, _)) => match narrower(t, p.tpe, tp2)? {
+            (Space::Prod(p), &Space::Typ(tp2, _)) => match self.narrower(t, p.tpe, tp2)? {
                 Some(_) => a.clone(),
                 None => intersect_unrelated(t, p.tpe, tp2, a),
             },
@@ -70,19 +70,44 @@ impl Exhaustivity {
         }
         Ok(Space::Or(out))
     }
-}
 
-/// Whether `tp1 <: tp2` (`Some(true)`, tried first) or `tp2 <: tp1` (`Some(false)`); none if
-/// neither. Refuses what `is_sub` refuses in the first test unless the second holds.
-fn narrower(t: &mut Typer<'_>, tp1: TypeId, tp2: TypeId) -> Res<Option<bool>> {
-    let first = is_sub(t, tp1, tp2);
-    if let Ok(true) = first {
-        return Ok(Some(true));
+    /// Whether `tp1 <: tp2` (`Some(true)`, tried first) or `tp2 <: tp1` (`Some(false)`); none if
+    /// neither. Refuses what `is_sub` refuses in the first test unless the second holds.
+    fn narrower(&self, t: &mut Typer<'_>, tp1: TypeId, tp2: TypeId) -> Res<Option<bool>> {
+        let first = self.is_sub(t, tp1, tp2);
+        if let Ok(true) = first {
+            return Ok(Some(true));
+        }
+        if self.is_sub(t, tp2, tp1)? {
+            return Ok(Some(false));
+        }
+        first.map(|_| None)
     }
-    if is_sub(t, tp2, tp1)? {
-        return Ok(Some(false));
+
+    /// Whether `a <: b` (dotty's `isSubType`); without explicit nulls, the constant type of `null`
+    /// only below itself, as the spaces of types hold no `null`, and only `Null` below it. For
+    /// the exhaustivity check, refuses when the class of `a` derives from class type `b` but `a`
+    /// is not found below `b`, as `HK[F]` of `case class HK[F[_]](f: F[Int])` and its pattern
+    /// `HK(_)`.
+    pub fn is_sub(&self, t: &mut Typer<'_>, a: TypeId, b: TypeId) -> Res<bool> {
+        if !t.explicit_nulls && is_null_constant(t, a) {
+            return Ok(is_null_constant(t, b));
+        }
+        if !t.explicit_nulls && is_null_constant(t, b) {
+            return Ok(is_null_type(t, a));
+        }
+        if t.u.is_subtype(a, b) {
+            return Ok(true);
+        }
+        let singleton = t.is_term_ref(b) || matches!(t.u.ty(b), Type::Constant(..) | Type::Str(_));
+        if self.reachability || singleton {
+            return Ok(false);
+        }
+        match (t.u.class_symbol(a), t.u.class_symbol(b)) {
+            (Some(ca), Some(cb)) if t.u.derives_from(ca, cb) => Err(Unsupported),
+            _ => Ok(false),
+        }
     }
-    first.map(|_| None)
 }
 
 /// The values of unrelated types `tp1` and `tp2` as space `sp` of one of them (dotty's
@@ -105,30 +130,10 @@ fn intersect_unrelated(t: &mut Typer<'_>, tp1: TypeId, tp2: TypeId, sp: &Space) 
 }
 
 /// Whether `tp` is the type of `null` (dotty's `isNullType`).
-fn is_null_type(t: &mut Typer<'_>, tp: TypeId) -> bool {
+pub fn is_null_type(t: &mut Typer<'_>, tp: TypeId) -> bool {
     let widened = t.u.widen(tp);
     let null = t.u.defn().null;
     is_null_constant(t, tp) || t.u.class_symbol(widened) == Some(null)
-}
-
-/// Whether `a <: b` (dotty's `isSubType`); without explicit nulls, the type of `null` only below
-/// itself, as the spaces of types hold no `null`. Refuses when the class of `a` derives from
-/// class type `b` but `a` is not found below `b`, as `HK[F]` of `case class HK[F[_]](f: F[Int])`
-/// and its pattern `HK(_)`.
-pub fn is_sub(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> Res<bool> {
-    if !t.explicit_nulls && is_null_constant(t, a) {
-        return Ok(is_null_constant(t, b));
-    }
-    if t.u.is_subtype(a, b) {
-        return Ok(true);
-    }
-    if t.is_term_ref(b) || matches!(t.u.ty(b), Type::Constant(..) | Type::Str(_)) {
-        return Ok(false);
-    }
-    match (t.u.class_symbol(a), t.u.class_symbol(b)) {
-        (Some(ca), Some(cb)) if t.u.derives_from(ca, cb) => Err(Unsupported),
-        _ => Ok(false),
-    }
 }
 
 /// Whether `tp` is the constant type of `null`.

@@ -22,7 +22,8 @@ use tasty::defn::CONTEXT_RESULT_COUNT;
 use tasty::{Erased, SymbolId};
 use typer::RefusalKind;
 use typer::inlining::{
-    AnnotationCall, Annotations, Expanded, Lent, MacroCall, MacroError, MacroRefusal, ParkedRun, SUSPENDED,
+    AnnotationCall, Annotations, CHECKED_SOURCE, Expanded, Lent, MacroCall, MacroError, MacroRefusal,
+    ParkedRun, SUSPENDED,
 };
 use vm::{Vm, VmError};
 
@@ -45,7 +46,7 @@ impl Macros for VmMacros<'_> {
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
         if let Some(run) = call.parked
-            && let Some(resumed) = self.resume(&mut lent, call, run)
+            && let Some(resumed) = self.resume(&mut lent, (call, annotations), run)
         {
             return resumed;
         }
@@ -78,6 +79,9 @@ impl Macros for VmMacros<'_> {
         let mut host = self.host(&mut lent, (call.owner, call.expansion), annotations);
         (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
         host.typer.completing = call.completing.clone();
+        host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));
+        host.typer.in_checked_code = call.in_checked_code;
+        host.typer.checked_args = call.checked_args.clone();
         let args = args::numbered(flat, &mut host);
         let (host, result) = self.vm.expand_macro(host, (&module, &sig), &args);
         self.finish(lent, host, result.map(|r| vec![r]))
@@ -92,6 +96,7 @@ impl Macros for VmMacros<'_> {
         let (class, ctor, args) = annotations::instantiation(lent.0, lent.1, call.annotation)?;
         let mut host = self.host(&mut lent, (call.owner, call.span), annotations);
         host.annotating = true;
+        host.typer.in_checked_code = call.span.is_in_other_source();
         let definition = host.add_tree(call.definition);
         let companion = call.companion.map_or(-1, |c| host.add_tree(c) as i32);
         let (host, result) = self.vm.expand_annotation(host, (&class, &ctor), &args, (definition, companion));

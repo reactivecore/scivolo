@@ -2,12 +2,14 @@
 
 mod later_runs;
 mod replaced;
+mod wanting;
 
 pub use replaced::EarlierTasty;
 
 use classfile::SharedJdk;
 use lower::{Compiled, MacroCalls, SourcedMacros, TastyFiles, TastyNir};
 use macros::{Macros, Settings, VmMacros};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use syntax::source::SourceFile;
 use tasty::Universe;
@@ -40,6 +42,9 @@ pub struct LazyVm {
     earlier: EarlierTasty,
     /// The directory of the outlines of the run's suspended files, if they have any.
     outlines: Option<PathBuf>,
+    /// The TASTy files lowered in this run without a class of the run they name, by top-level
+    /// name.
+    wanting: HashSet<String>,
 }
 
 impl LazyVm {
@@ -49,8 +54,20 @@ impl LazyVm {
         sources: Vec<SourceFile>,
         settings: Settings,
     ) -> LazyVm {
-        let (vm, jdk, files, lowering, earlier) = (None, None, None, Vec::new(), EarlierTasty::default());
-        LazyVm { vm, macro_cp, library, cp, sources, settings, jdk, files, lowering, earlier, outlines: None }
+        LazyVm {
+            vm: None,
+            macro_cp,
+            library,
+            cp,
+            sources,
+            settings,
+            jdk: None,
+            files: None,
+            lowering: Vec::new(),
+            earlier: EarlierTasty::default(),
+            outlines: None,
+            wanting: HashSet::new(),
+        }
     }
 
     /// Runs `expand` with the macro runner, starting the VM first if needed, the lowering reading
@@ -80,7 +97,7 @@ impl LazyVm {
             }
             let failed = self.vm.as_mut().expect("the macro VM").take_failed_modules();
             if !self.lower_deferred() {
-                return out;
+                return self.suspended_if_wanting(u, out);
             }
             self.vm.as_mut().expect("the macro VM").forget_modules(failed);
         }
@@ -98,13 +115,14 @@ impl LazyVm {
             let Some(mut files) = self.files.take() else { break };
             self.lowering.push(file.clone());
             let compiled = files.compile(&file, false, MacroCalls::Run(self));
+            let unresolved = std::mem::take(&mut files.unresolved);
             self.lowering.pop();
             self.files = Some(files);
             let lowered = compiled.map(|c| match c {
                 Compiled::Files(files) => files.into_iter().map(|f| (f.name, f.bytes)).collect(),
                 Compiled::Deferred => unreachable!("a file deferred while its macros run"),
             });
-            self.vm.as_mut().expect("the macro VM").world.supply_missing(&file, lowered);
+            self.vm.as_mut().expect("the macro VM").world.supply_missing(&file, lowered, unresolved);
             supplied = true;
         }
         supplied

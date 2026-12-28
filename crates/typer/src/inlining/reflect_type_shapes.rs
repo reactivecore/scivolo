@@ -74,6 +74,11 @@ impl Reflect<'_> {
             Type::Method { .. } | Type::Poly { .. } | Type::NoPrefix | NO_TYPE | Type::Wildcard(None) => {
                 Shape::None
             }
+            Type::Applied(tycon, _)
+                if matches!(self.u.ty(tycon), Type::Method { .. } | Type::Poly { .. }) =>
+            {
+                Shape::Class(self.u.defn().any)
+            }
             Type::Applied(tycon, _) => match self.lambda_param_bounds(tycon, lambdas) {
                 Some(bounds) => {
                     let upper = self.u.bounds(bounds).map_or(bounds, |(_, hi)| hi);

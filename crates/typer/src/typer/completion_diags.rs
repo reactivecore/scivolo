@@ -4,8 +4,9 @@
 //! retracted (dotty's `Completer` reporting in its creation context).
 
 use super::{Recorded, Typer};
+use crate::tpd::TNodeId;
 use syntax::ast::Span;
-use syntax::diag::Diagnostic;
+use syntax::diag::{Diagnostic, Level};
 
 /// The reports before a completion: the number of diagnostics and the refusal set aside.
 pub struct CompletionMark {
@@ -43,6 +44,13 @@ impl Typer<'_> {
         let kept = self.diags.items.split_off(mark).into_iter();
         let kept = kept.filter(|d| !Span::synthetic(d.start, d.end).is_in_other_source());
         self.diags.items.extend(kept);
+    }
+
+    /// Determines whether a completion reported an error inside tree `t`.
+    pub fn has_completion_error(&self, t: TNodeId) -> bool {
+        let span = self.tpd.span(t);
+        let inside = |d: &Diagnostic| d.start >= span.start() && d.end <= span.end();
+        self.late.completion_diags.iter().any(|d| d.level == Level::Error && inside(d))
     }
 
     /// Takes back the first refusal completions recorded since `mark` of definitions in the code

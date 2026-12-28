@@ -3,24 +3,45 @@
 //! The fields of a case class as spaces (dotty's `signature`, `expandCaseClass`,
 //! `containsUninhabitedField`).
 
-use super::space::{Prod, Space};
+use super::space::{Covers, Prod, Space};
 use super::{Exhaustivity, Res, Unsupported};
 use crate::symbols::Completion;
 use crate::typer::Typer;
 use crate::typer::extractor_members::{extractor_member, product_selectors};
+use names::nme;
 use syntax::ast::Tree;
 use tasty::tags::{ABSTRACT, CASEaccessor, LAZY, TRAIT};
-use tasty::{Kind, NOTHING, SymbolId, TypeId};
+use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Exhaustivity {
-    /// Product `p` with the fields of case class type `scrutinee` as its arguments and `tpe` as
-    /// its type (dotty's `signature` of a synthetic `unapply`); refuses a class whose fields do
-    /// not match the pattern's arguments.
+    /// Product `p` with the values its `unapply` gives for type `scrutinee` as its arguments, the
+    /// fields of a case class or the parts of a custom extractor's result, and `tpe` as its type
+    /// (dotty's `signature`); refuses if they do not match the pattern's arguments in number.
     pub fn expand(&mut self, t: &mut Typer<'_>, tpe: TypeId, scrutinee: TypeId, p: &Prod) -> Res<Prod> {
         self.step()?;
-        let fields = field_types(t, scrutinee, p.args.len()).ok_or(Unsupported)?;
+        let fields = match p.fun.covers {
+            Covers::Result(result) => result_parts(t, result, p.args.len()),
+            _ => {
+                let class_type = self.unapplied_type(t, scrutinee, p)?;
+                field_types(t, class_type, p.args.len())
+            }
+        };
+        let fields = fields.ok_or(Unsupported)?;
         let args = fields.into_iter().map(|f| Space::Typ(f, false)).collect();
         Ok(Prod { tpe, fun: p.fun, args })
+    }
+
+    /// The case class type product `p`'s `unapply` takes a value of type `scrutinee` as:
+    /// `scrutinee`, but for the reachability check `maximal_class_type` of one that is no applied
+    /// type, as `C[?] & T`.
+    fn unapplied_type(&mut self, t: &mut Typer<'_>, scrutinee: TypeId, p: &Prod) -> Res<TypeId> {
+        let tp = t.dealiased(scrutinee);
+        if !self.reachability || t.u.applied(tp).is_some() {
+            return Ok(scrutinee);
+        }
+        let owner = t.u.symbol(p.fun.sym).owner;
+        let class = owner.and_then(|o| t.u.companion_class(o)).ok_or(Unsupported)?;
+        Ok(if t.u.type_params(class).is_empty() { scrutinee } else { t.maximal_class_type(class, tp) })
     }
 
     /// Whether `tp` is a case class, not abstract, with a field that has no values (dotty's
@@ -51,6 +72,22 @@ impl Exhaustivity {
     }
 }
 
+/// The types of the `n` values a custom extractor's result of type `result` gives its argument
+/// patterns: none for a `Boolean`, a product's `_1`, `_2`, ..., else its `get` or the parts of
+/// that; none if there are not `n`.
+fn result_parts(t: &mut Typer<'_>, result: TypeId, n: usize) -> Option<Vec<TypeId>> {
+    let boolean = t.boolean();
+    if t.u.is_subtype(result, boolean) {
+        return (n == 0).then(Vec::new);
+    }
+    let mut parts = product_selectors(t, result).ok()?;
+    if parts.is_empty() {
+        let get = extractor_member(t, result, nme::GET).ok()??;
+        parts = if n == 1 { vec![get] } else { product_selectors(t, get).ok()? };
+    }
+    (parts.len() == n).then_some(parts)
+}
+
 /// The types of the fields of case class type `tpe`, `_1`, `_2`, ... or else its case accessors
 /// (a Scala 2 case class, whose `unapply` gives them); none if there are not `n` of them, any
 /// number for `usize::MAX`.
@@ -63,8 +100,8 @@ fn field_types(t: &mut Typer<'_>, tpe: TypeId, n: usize) -> Option<Vec<TypeId>> 
     (fields.len() == n || n == usize::MAX).then_some(fields)
 }
 
-/// The types of the case accessors of case class type `tpe`, as `Int` of `Some[Int]`.
-fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
+/// Finds the types of the case accessors of case class type `tpe`, as `Int` of `Some[Int]`.
+pub fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
     let cls = t.u.class_symbol(tpe)?;
     complete_unless_completing(t, cls);
     let mut names: Vec<String> = Vec::new();
@@ -78,9 +115,9 @@ fn accessor_types(t: &mut Typer<'_>, tpe: TypeId) -> Option<Vec<TypeId>> {
 }
 
 /// Whether a field of class type `tp`, not lazy, has type `Nothing` (dotty's
-/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has. Refuses, while a type is
-/// inferred, a class with a field whose type is inferred and not known yet, as `val n = tag` of a
-/// child whose `tag` matches on it.
+/// `containsUninhabitedField`), as `Some[Nothing]`, which no value has; a wildcard type has
+/// values. Refuses, while a type is inferred, a class with a field whose type is inferred and not
+/// known yet, as `val n = tag` of a child whose `tag` matches on it.
 pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
     let Some(cls) = t.u.class_symbol(tp) else { return Ok(false) };
     if t.u.is_module_class(cls) || t.is_term_ref(tp) {
@@ -104,7 +141,7 @@ pub fn has_uninhabited_field(t: &mut Typer<'_>, tp: TypeId) -> Res<bool> {
     }
     Ok(names.into_iter().any(|n| {
         let field = extractor_member(t, tp, &n).ok().flatten();
-        field.is_some_and(|f| t.u.is_subtype(f, NOTHING))
+        field.is_some_and(|f| !matches!(t.u.ty(f), Type::Wildcard(_)) && t.u.is_subtype(f, NOTHING))
     }))
 }
 

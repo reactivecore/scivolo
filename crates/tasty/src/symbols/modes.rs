@@ -4,7 +4,11 @@ use std::hash::{Hash, Hasher};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SourceLanguage {
     Java,
+    /// Scala 2 as dotty erases it, a method's type parameter in an intersection by its bound.
     Scala2,
+    /// Scala 2 as its class files hold it, such a type parameter as an abstract type: the methods
+    /// of a Scala 2 pickle.
+    Scala2Pickle,
     Scala3,
 }
 
@@ -112,6 +116,7 @@ impl Hash for Modes {
             keeps_captures,
             following_eta_alias,
             erasure == SourceLanguage::Scala2,
+            erasure == SourceLanguage::Scala2Pickle,
             erasure == SourceLanguage::Java,
             pseudo_unions,
         ];
