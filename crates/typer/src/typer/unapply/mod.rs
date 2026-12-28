@@ -102,7 +102,10 @@ impl UnapplyPattern {
         let (normal_own, normal_sel) = (t.normalized(own), t.normalized(sel));
         let tested = t.stripped(normal_own) != t.stripped(normal_sel);
 
-        let (result, implicits) = self.applied_extractor(t, &extractor, own)?;
+        let (result, implicits) = match self.applied_extractor(t, &extractor, own) {
+            Err(fun::ERRONEOUS_EXTRACTOR) => return Ok(self.erroneous(t)),
+            applied => applied?,
+        };
         let patterns = if extractor.seq {
             self.typed_seq_patterns(t, result)?
         } else {

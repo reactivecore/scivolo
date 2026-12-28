@@ -482,6 +482,8 @@ trait LowShow { given low[T]: Show[T] = null }
 object Show extends LowShow { inline given high[T]: Show[T] = error("high") }
 def over(b: B): Int = 1
 def over(i: Int): Int = 2
+object E { def unapply(x: Int)(using No[Int]): Option[Int] = Some(x) }
+object F { def unapply(x: Int)(using No[String]): Option[Int] = Some(x) }
 class P; class Q
 inline given CanEqual[P, Q] = error("not comparable")
 @main def run(): Unit =
@@ -492,6 +494,7 @@ inline given CanEqual[P, Q] = error("not comparable")
   println((Lib.checks("val b: B = new A"), Lib.checks("(new A).s"), typeChecks("val b: B = new A"), Lib.checks("(new C).s")))
   println((Lib.checks("import Show.given; 1.show"), Lib.checks("import Show.high; 1.show")))
   println((Lib.checks("over(new A)"), Lib.checks("over(new B(\"\"))"), Lib.checks("over(1)")))
+  println((Lib.checks("1 match { case E(x) => x }"), Lib.checks("1 match { case F(x) => x }")))
   println((Lib.checks("1 == \"\""), typeChecks("1 == \"\"")))
   locally { import scala.language.strictEquality; println((Lib.checks("new P == new Q"), Lib.checks("new Q == new P"))) }
 "#;
@@ -508,6 +511,7 @@ fn searches_of_code_checked_in_inline_methods_expand_givens_in_their_scope() {
 (true,true,false,false)
 (true,false)
 (false,true,true)
+(false,true)
 (true,false)
 (true,true)
 ";
