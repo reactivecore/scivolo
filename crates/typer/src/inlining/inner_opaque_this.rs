@@ -8,6 +8,7 @@ use super::expand::Expansion;
 use super::static_opaque_this::static_object_path;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
+use tasty::tags::INLINEPROXY;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl Expansion<'_, '_> {
@@ -49,6 +50,54 @@ impl Expansion<'_, '_> {
             object = self.i.u.symbol(c).owner.filter(|_| c != module);
         }
         Ok(proxies)
+    }
+
+    /// Binds the proxies of the `this` of the objects that body `body` of method `meth` refers to,
+    /// innermost first, for a call through the `C$_this` `outer` of an enclosing expansion: that of
+    /// `module`, the object with opaque types, to a `$proxyN`, those of the objects between to their
+    /// paths, as `Ids$_this` to the enclosing `Ids$_this` for `z` in
+    /// `object Test { opaque type V = Int; object Ids { inline def z: V = 0; inline def y = z } }`.
+    pub fn bind_enclosed_objects(
+        &mut self,
+        (module, meth): (SymbolId, SymbolId),
+        body: TNodeId,
+        outer: TypeId,
+    ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
+        let refused = self.err("inline method of an object with opaque types");
+        let (mut path, mut between) = (outer, Vec::new());
+        while self.opaque_base(path, Some(meth)).is_none() {
+            let c = self.i.path_class(path).filter(|&c| self.i.u.is_static_module(c)).ok_or(refused)?;
+            if self.i.refers_to_this(body, c) {
+                between.push((c, path));
+            }
+            path = self.enclosing_path(path).ok_or(refused)?;
+            if self.i.u.this_of(path).is_some() {
+                return self.bind_inner_opaque_this((module, meth), body);
+            }
+        }
+
+        let opaque_this = self.bind_nested_opaque_this(module, meth, path)?;
+        let point = Span::at(self.i.tpd.span(self.call).point());
+        let mut proxies = Vec::new();
+        for (c, path) in between {
+            let rhs = self.i.singleton(path, point).ok_or(refused)?;
+            let proxy = self.this_proxy_symbol(c, path);
+            self.bind_proxy(proxy, rhs, point, self.opaque_refs.len() + proxies.len());
+            proxies.push((c, proxy));
+        }
+        proxies.push(opaque_this);
+        Ok(proxies)
+    }
+
+    /// Gives the prefix of the object at `path`, that of its type if `path` is a proxy.
+    fn enclosing_path(&mut self, mut path: TypeId) -> Option<TypeId> {
+        loop {
+            let (prefix, s) = self.i.u.sym_ref(path)?;
+            if prefix.is_some() || !self.i.u.symbol(s).flags.has(INLINEPROXY) {
+                return prefix;
+            }
+            path = self.i.u.info(s);
+        }
     }
 }
 

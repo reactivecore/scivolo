@@ -9,6 +9,9 @@ trait P { given g: CharSequence; def d: Long }
 trait Q { given g: String; given d: Long }
 class R extends P, Q { given g: String = "g"; given d: Long = 3 }
 
+class Hidden { private given g: String = "hidden"; def own(p: Hidden & Q): String = { import p.given; summon[String] } }
+class HiddenQ extends Hidden, Q { given g: String = "q"; given d: Long = 4 }
+
 type AB = A & B
 
 class Holder(val p: A & B) {
@@ -27,3 +30,4 @@ def bounded[T <: A & B](p: T): String = { import p.given; summon[String] }
   locally { val q: AB = p; import q.given; println(summon[Int]) }
   locally { val r: P & Q = new R; import r.given; println(summon[CharSequence].toString + summon[String] + summon[Long]) }
   println(new Holder(new C).shown + bounded(new C))
+  locally { val h: Hidden & Q = new HiddenQ; import h.given; println(summon[String] + h.own(h)) }

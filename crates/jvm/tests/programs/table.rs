@@ -1706,4 +1706,9 @@ pub const PROGRAMS: &[Program] = &[
         "intersectionimports",
         "givens imported from values of intersection, union and refinement types (#1439)",
     ),
+    program(
+        "nestedopaqueinlines",
+        "nestedopaqueinlines",
+        "inline methods calling others of their object inside an object with opaque types (#1463)",
+    ),
 ];

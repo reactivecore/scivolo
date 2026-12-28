@@ -142,7 +142,11 @@ fn is_instance_of(
         {
             None
         }
-        e @ (Erased::Null | Erased::Nothing) if erased_type(l, expr) == e => None,
+        e @ (Erased::Null | Erased::Nothing)
+            if matches!(erased_type(l, expr), Erased::Class(_)) || erased_type(l, expr) == e =>
+        {
+            None
+        }
         Erased::Unit if site.in_match && boxed_unit_conforms(l, &test) => return Ok(constant(l, expr, true)),
         Erased::Unit => Some(Erased::Unit),
         _ => return unsupported(span, "type tests of primitive values"),

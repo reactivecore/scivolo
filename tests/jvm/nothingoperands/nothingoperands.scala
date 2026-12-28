@@ -67,3 +67,9 @@ def afterLoop(in: String, o: Option[String]): String =
   meters(1) = meters(0)
   println(meters(1).value)
   println(afterLoop("a", Some("b")))
+  nie(strings(if yes then (??? : Nothing) else throw Exception()))
+  nie { strings(try (??? : Nothing) finally print("f")) = "b" }
+  nie(new Array[Int](text match { case "s" => ???; case _ => throw Exception() }))
+  nie(Array.ofDim[Int](2, try ??? catch case _: MatchError => ???).length)
+  println(try (None: Option[Nothing]).get.isInstanceOf[String] catch case _: NoSuchElementException => "none")
+  println((Some(null): Option[Null]).get.isInstanceOf[String])

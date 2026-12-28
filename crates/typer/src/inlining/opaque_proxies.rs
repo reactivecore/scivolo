@@ -17,7 +17,8 @@ impl Expansion<'_, '_> {
     /// `$proxyN`, the object cast to its type refined by the aliases, and `C$_this`, that proxy,
     /// for a call outside it also those of the static objects between it and `meth`;
     /// for a class whose `this` is among the proxies `this`, that proxy bound to a `$proxyN`; for
-    /// a call through the `C$_this` of an enclosing expansion, a `$proxyN` of that `C$_this`.
+    /// a call through the `C$_this` of an enclosing expansion, a `$proxyN` of that `C$_this`, or of
+    /// the object with opaque types it is selected from, with the proxies of the objects between.
     pub fn bind_opaque_this(
         &mut self,
         (fun, meth): (TNodeId, SymbolId),
@@ -49,7 +50,7 @@ impl Expansion<'_, '_> {
             return self.open_class_this(Some(meth), proxy).map(|()| Vec::new());
         }
         if let Some(outer) = enclosing {
-            return self.bind_nested_opaque_this(module, meth, outer).map(|p| vec![p]);
+            return self.bind_enclosed_objects((module, meth), body, outer);
         }
         if inside && self.prefix_is_this_of(fun, meth, module) {
             return Ok(Vec::new());
@@ -74,7 +75,7 @@ impl Expansion<'_, '_> {
 
     /// The proxy of the `this` of `module` for a call through `outer`, an enclosing `C$_this`:
     /// `C$_this`, bound to a `$proxyN` of `outer` that exposes the aliases.
-    fn bind_nested_opaque_this(
+    pub fn bind_nested_opaque_this(
         &mut self,
         module: SymbolId,
         meth: SymbolId,

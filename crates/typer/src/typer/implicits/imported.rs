@@ -5,18 +5,21 @@
 use super::super::{Refusal, Typer};
 use super::candidates::{Candidate, implicit_members, is_completing};
 use super::member_names::implicit_names;
+use crate::ctx::Ctx;
 use names::nme;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the implicits import `i` makes visible, also under another name: implicit members by a
-/// wildcard, both by `given`, either by name; a wildcard import drops the names it renames.
+/// wildcard, both by `given`, either by name; a wildcard import drops the names it renames. Of an
+/// intersection's members of one name, those accessible at the import; `ctx` is the search's.
 /// Recorded in `ImplicitMemos::imported` once no imported class is completing.
-pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<Candidate>, Refusal> {
+pub fn imported_implicits(t: &mut Typer<'_>, i: usize, ctx: Ctx) -> Result<Vec<Candidate>, Refusal> {
     if let Some(cands) = t.implicit_memos.imported.get(&i) {
         return Ok(cands.clone());
     }
     let Some(info) = t.import_info(i) else { return Ok(Vec::new()) };
     let qual = info.qual;
+    let ctx = info.owner.map_or(ctx, |owner| ctx.with_owner(owner));
     let names: Vec<(String, String)> =
         info.selectors.iter().map(|s| (s.name.clone(), s.rename.clone())).collect();
     let Some(site) = t.import_site(qual) else { return Ok(Vec::new()) };
@@ -45,7 +48,7 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize) -> Result<Vec<Candidate>,
     let classes: Vec<SymbolId> = sites.iter().flat_map(|s| s.classes(t)).collect();
     let settled = !classes.iter().any(|&c| is_completing(t, c));
     let mut out = Vec::new();
-    let members: Vec<_> = sites.into_iter().flat_map(|s| s.implicit_members(t)).collect();
+    let members: Vec<_> = sites.into_iter().flat_map(|s| s.implicit_members(t, ctx)).collect();
     for sym in members {
         let name = t.u.symbol(sym).name.clone();
         let given = t.u.symbol(sym).is_given();
@@ -100,7 +103,7 @@ impl Site {
     /// The implicit members; of a type those its members of the names of its base classes'
     /// implicits are, or if none of a name is one but one is private, the non-private members
     /// (dotty's `Type.implicitMembers`).
-    fn implicit_members(self, t: &mut Typer<'_>) -> Vec<SymbolId> {
+    fn implicit_members(self, t: &mut Typer<'_>, ctx: Ctx) -> Vec<SymbolId> {
         let tpe = match self {
             Site::Class(class) => return implicit_members(t, class, true),
             Site::Type(tpe) => tpe,
@@ -116,7 +119,7 @@ impl Site {
 
         let mut out = Vec::new();
         for name in names {
-            let mut members = t.type_members(tpe, &name);
+            let mut members = t.type_members_in(tpe, &name, ctx);
             let private = members.iter().any(|&m| t.u.symbol(m).is_private());
             members.retain(|&m| t.u.symbol(m).is_implicit());
             if members.is_empty() && private {

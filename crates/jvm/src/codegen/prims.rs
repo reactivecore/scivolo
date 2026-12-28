@@ -5,6 +5,7 @@
 use super::body::Body;
 use super::cond::{Test, kind};
 use super::conversions::convert;
+use super::descriptors::NOTHING;
 use super::{Gen, unsupported};
 use classfile::{
     GOTO, IADD, IAND, ICONST_0, ICONST_1, ICONST_M1, IDIV, IMUL, INEG, IOR, IREM, ISHL, ISHR, ISUB, IUSHR,
@@ -45,8 +46,11 @@ impl Gen<'_, '_> {
         kind(&lower::erased_type(self.l, t))
     }
 
-    /// Loads `t` converted to kind `to`; a `t` of type `Nothing` is not converted.
+    /// Loads `t` converted to kind `to`; a value of type `Nothing` is thrown.
     pub fn operand(&mut self, b: &mut Body, t: TNodeId, to: Kind) -> Result<()> {
+        if self.desc_of(t) == NOTHING {
+            return self.expr_as(b, t, to.slots());
+        }
         match (self.l.tpd.tree(t), to) {
             (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => b.code.long(b.pool, v.into()),
             (&Tree::Literal { value: Constant::Float(v) }, Kind::Double) => b.code.double(b.pool, v.into()),
