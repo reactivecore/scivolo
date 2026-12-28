@@ -55,17 +55,20 @@ struct Read {
 }
 
 impl Read {
-    /// Finds the span of a tree in `t` that refers to one of the definitions or has a type that
-    /// mentions one.
+    /// Finds a tree in file `t` that refers to one of the definitions or has a type that mentions
+    /// one; its span, or that of the tree around it that lies in the file if it is inlined code.
     fn reference_in(&mut self, typer: &Typer, t: TNodeId) -> Option<Span> {
         let tpd = &typer.tpd;
-        let mut todo = vec![t];
-        while let Some(t) = todo.pop() {
+        let file = typer.file_of(tpd.span(t));
+        let is_own = |at: Span| at.exists() && !at.is_in_other_source() && typer.file_of(at) == file;
+        let mut todo = vec![(t, tpd.span(t))];
+        while let Some((t, around)) = todo.pop() {
+            let at = Some(tpd.span(t)).filter(|&at| is_own(at)).unwrap_or(around);
             let by_symbol = tpd.sym(t).is_some_and(|s| self.is_read(typer.u, s));
             if by_symbol || tpd.get(t).tpe.is_some_and(|tpe| self.mentions(typer.u, tpe)) {
-                return Some(tpd.span(t));
+                return Some(at);
             }
-            todo.extend(tpd.children(t).iter());
+            todo.extend(tpd.children(t).iter().map(|&c| (c, at)));
         }
         None
     }

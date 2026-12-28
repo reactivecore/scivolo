@@ -236,6 +236,32 @@ object Main { def main(x: Array[String]): Unit = println((E1().z, E1().w, E2().p
     }
 }
 
+/// A file whose only sign of reading a suspended file is code inlined from that file is suspended
+/// with it, and so is not compiled without the traits it extends.
+#[test]
+fn files_with_code_inlined_from_a_suspended_file_are_suspended() {
+    let m = "import scala.quoted.*
+object M {
+  def i(x: Expr[Int])(using Quotes): Expr[Int] = x
+  transparent inline def t(inline x: Int): Any = ${ i('x) }
+}
+";
+    let s = "class P { def h(k: Int): Int = k; transparent inline def p(k: Int): Any = h(k) }
+object Suspended { val s = M.t(5) }
+";
+    let a = "object Main { def main(args: Array[String]): Unit = println(E1.x.h(2)) }
+object E1 extends T1
+class Reader { def r = new P().p(4) }
+";
+    let t = "trait T1 { val x = new P }\n";
+    let dir = write_sources("inlined", &[("M.scala", m), ("S.scala", s), ("T.scala", t), ("A.scala", a)]);
+    for order in [["M.scala", "S.scala", "T.scala", "A.scala"], ["A.scala", "T.scala", "S.scala", "M.scala"]]
+    {
+        let (out, _) = compile(&dir, "out", &[], &order);
+        prints(&out, "2\n", &format!("{order:?}"));
+    }
+}
+
 /// A suspended file that defines a macro for a third file, itself suspended until the third run,
 /// gives its traits' values to the classes of all files; so does one whose traits the file of the
 /// macro it calls extends.
