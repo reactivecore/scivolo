@@ -558,20 +558,46 @@ fn reports_a_refusal_once_beside_a_group_that_starts_over() {
     assert_eq!(one, refusals("refusal-over", &files, &[], 3));
 }
 
+/// Compiles the library of macros `text`, a file, and returns its class directory.
+fn macro_library(name: &str, text: &str) -> PathBuf {
+    let (dir, paths) = sources(name, &[("L.scala", text)]);
+    let library = compile(&dir, &paths, 1);
+    assert!(library.status.success(), "{}", String::from_utf8_lossy(&library.stderr));
+    dir.join("out-1")
+}
+
 #[test]
-fn reports_a_refusal_once_beside_a_group_whose_process_dies() {
+fn names_a_group_whose_process_ends_without_a_message() {
     let lib = "package lib\nimport scala.quoted.*\nobject Dies:\n  \
                def end(using Quotes): Expr[Int] = { System.exit(3); Expr(1) }\n  \
                inline def dies: Int = ${ end }\n";
-    let (dir, paths) = sources("dies-library", &[("L.scala", lib)]);
-    let library = compile(&dir, &paths, 1);
-    assert!(library.status.success(), "{}", String::from_utf8_lossy(&library.stderr));
+    let cp = [macro_library("dies-library", lib)];
+    let dying = ("D.scala", "package p\nobject D:\n  def d: Int = lib.Dies.dies\n");
+    let accepted = ("E.scala", "package p\nobject E\n");
+    let line = |lines: &[String], of: &str| lines.iter().filter(|l| l.contains(of)).count();
+
+    let alone = refusals("dies", &[dying, accepted], &cp, 2);
+    assert_eq!(
+        (alone.len(), line(&alone, "group 0/2 ended unexpectedly: exit status: 3")),
+        (1, 1),
+        "{alone:?}"
+    );
+
+    let beside = refusals("refusal-dies", &[REFUSED, dying, accepted], &cp, 3);
+    let found = (beside.len(), line(&beside, "R.scala"), line(&beside, "ended unexpectedly: exit status: 3"));
+    assert_eq!(found, (2, 1, 1), "{beside:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn gives_a_macro_that_reads_stdin_its_end_in_every_process() {
+    let lib = "package lib\nimport scala.quoted.*\nobject Reads:\n  \
+               def next(using Quotes): Expr[Int] = Expr(System.in.read())\n  \
+               inline def read: Int = ${ next }\n";
+    let cp = [macro_library("reads-library", lib)];
     let files = [
-        REFUSED,
-        ("D.scala", "package p\nobject D:\n  def d: Int = lib.Dies.dies\n"),
+        ("D.scala", "package p\nobject D:\n  def d: Int = lib.Reads.read\n"),
         ("E.scala", "package p\nobject E\n"),
     ];
-    let many = refusals("refusal-dies", &files, &[dir.join("out-1")], 3);
-    assert_eq!(many.len(), 1, "{many:?}");
-    assert!(many[0].contains("R.scala"), "{many:?}");
+    assert_same_output_in("reads", &files, [1, 2], &cp);
 }

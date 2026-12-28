@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::channel;
 use std::thread::JoinHandle;
 
@@ -21,11 +21,11 @@ const FILE_GROUP: &str = "--file-group";
 /// The tag of a problem record, which several groups may report alike.
 const PROBLEM: &str = "problem\t";
 
-/// A started process of one group, and the threads that forward its stdout and collect its
-/// stderr.
+/// A started process of one group, and the threads that forward its stdout, determining whether it
+/// told its verdict, and collect its stderr.
 struct Started {
     child: Child,
-    stdout: JoinHandle<()>,
+    stdout: JoinHandle<bool>,
     stderr: JoinHandle<Vec<u8>>,
 }
 
@@ -96,17 +96,35 @@ fn start(command: &mut Command) -> Result<(Started, Talk), String> {
     Ok((Started { child, stdout, stderr }, Talk { stdin, told }))
 }
 
-/// Waits for the `started` processes and prints their stderr; determines whether one fails.
+/// Waits for the `started` processes and prints their stderr, then a line for each that ended
+/// without saying why; determines whether one fails.
 fn finish(started: Vec<Started>) -> Result<bool, String> {
+    let count = started.len();
     let mut failed = false;
-    let mut printed = Vec::new();
-    for mut s in started {
-        failed |= !s.child.wait().map_err(|e| format!("running a group: {e}"))?.success();
-        let _ = s.stdout.join();
-        printed.push(messages::parse(&s.stderr.join().unwrap_or_default()));
+    let (mut printed, mut died) = (Vec::new(), Vec::new());
+    for (index, mut s) in started.into_iter().enumerate() {
+        let status = s.child.wait().map_err(|e| format!("running a group: {e}"))?;
+        failed |= !status.success();
+        let told = s.stdout.join().unwrap_or_default();
+        let stderr = s.stderr.join().unwrap_or_default();
+        if is_unexplained(status, told, &stderr) {
+            died.push(format!("the process of file group {index}/{count} ended unexpectedly: {status}"));
+        }
+        printed.push(messages::parse(&stderr));
     }
     messages::merge(printed);
+    died.iter().for_each(|line| eprintln!("{line}"));
     Ok(failed)
+}
+
+/// Whether a group's process that ended with `status` does not say why on `stderr`: a signal ended
+/// it, or a macro did before it `told` its verdict.
+fn is_unexplained(status: ExitStatus, told: bool, stderr: &[u8]) -> bool {
+    match status.code() {
+        None => true,
+        Some(1) => !told && stderr.is_empty(),
+        Some(_) => !told,
+    }
 }
 
 /// Leaves out of `args` the options of `LEFT_OUT`, written as `--option VALUE` or `--option=VALUE`.

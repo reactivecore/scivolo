@@ -102,8 +102,10 @@ from the universe, many MRs of work.
   once where one process prints it twice. The output of a macro of the run comes from each
   process that types the bodies calling it. The stage timings of `--timings` come per group,
   unlabelled.
-- The processes' stdin carries the parent's answers, so a macro that reads stdin waits for ever in
-  a run of several processes; a process a macro leaves running keeps the run open until it closes
-  its stdout.
+- The processes' stdin carries the parent's answers; each moves it away at its start, so a macro
+  that reads stdin finds its end, whatever the run's stdin holds (on Windows it waits for ever). A
+  process that ends without a verdict or a message, killed or by a macro's `System.exit`, gets a line
+  of the parent with its group and status; the run's status is 1. A process a macro leaves running
+  keeps the run open until it closes its stdout.
 - Classes whose names differ only in case, from different groups, are written by different
   processes, so which one a case-insensitive file system keeps is not fixed.

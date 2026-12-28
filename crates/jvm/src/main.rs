@@ -112,8 +112,8 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    config.set_file_group(file_group, processes::exchange_names);
-    let group = file_group.map(|g| Group::new(g, &sources));
+    let join = |g| Group::join(g, &sources, &mut config).unwrap_or_else(|e| fail(&e));
+    let group = file_group.map(join);
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Generate<'_, Vec<ClassBytes>>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();

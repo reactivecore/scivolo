@@ -78,8 +78,9 @@ pub fn answer(talk: &mut Talk, line: &str) {
 }
 
 /// Forwards `stdout` of a group's process to `out` byte for byte, but for the lines that
-/// tell its names and at last whether its files are accepted, which go to `tell`.
-pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) {
+/// tell its names and at last whether its files are accepted, which go to `tell`;
+/// determines whether it told the latter.
+pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) -> bool {
     let mut tell = Some(tell);
     let mut reader = BufReader::new(stdout);
     let mut line = Vec::new();
@@ -100,6 +101,7 @@ pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) {
         let _ = out.flush();
         line.clear();
     }
+    tell.is_none()
 }
 
 /// Finds in `line` where what a group's process tells starts, and that, if the line ends with it.
@@ -125,7 +127,7 @@ mod tests {
         let (tell, told) = std::sync::mpsc::channel();
         let stdout = format!("a\nb{NAMES} 0:0:1\nmacro{ACCEPTED} E\nb\nunterminated");
         let mut out = Vec::new();
-        forward(stdout.as_bytes(), &mut out, tell);
+        assert!(forward(stdout.as_bytes(), &mut out, tell));
         assert_eq!(String::from_utf8_lossy(&out), "a\nbmacrob\nunterminated");
         assert_eq!(told.recv(), Ok(Told::Names(" 0:0:1".to_owned())));
         assert_eq!(told.recv(), Ok(Told::Verdict(Some(" E".to_owned()))));

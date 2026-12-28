@@ -1,9 +1,9 @@
 //! The part of a run one process of several writes: the output of a group of the files.
 
+use super::parent::Parent;
 use crate::ClassBytes;
 use std::collections::{BTreeSet, HashSet};
-use std::io::{BufRead, Write};
-use syntax::config::FileGroup;
+use syntax::config::{Config, FileGroup, NamesExchange};
 use syntax::diag::Diagnostics;
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
@@ -21,33 +21,21 @@ pub const REFUSED: &str = "\u{1}scivolo: group refused";
 /// of the one that answers with those of all processes.
 pub const NAMES: &str = "\u{1}scivolo: group names";
 
-/// Tells the process that started this one the names `told` of this group's files, and returns
-/// those of all groups; `None` where some group tells none, as its files are refused. Ends this
-/// process when the one that started it is gone, as nothing will be written.
-pub fn exchange_names(told: &str) -> Option<String> {
-    let Some(answer) = ask(&format!("{NAMES}{told}")) else { std::process::exit(1) };
-    Some(answer.strip_prefix(NAMES)?.to_owned())
-}
-
-/// Writes line `line` to stdout and reads the line that answers it from stdin; `None` when the
-/// process that started this one is gone.
-fn ask(line: &str) -> Option<String> {
-    let mut stdout = std::io::stdout();
-    writeln!(stdout, "{line}").and_then(|()| stdout.flush()).ok()?;
-    let mut answer = String::new();
-    let read = std::io::stdin().lock().read_line(&mut answer).ok()?;
-    (read > 0).then(|| answer.trim_end().to_owned())
-}
-
 /// The files of a run, by index, whose output this process writes (`--file-group`).
 pub struct Group {
     members: Vec<usize>,
+    parent: &'static Parent,
 }
 
 impl Group {
-    /// Determines the members of `group` among `sources`, the run's Scala files.
-    pub fn new(group: FileGroup, sources: &[SourceFile]) -> Group {
-        Group { members: group.members(sources.iter().map(|s| s.text.as_str())) }
+    /// Makes the run of `config` compile only the files of `group` among `sources`, the run's Scala
+    /// files, its names agreed with the other groups' processes; takes stdin for their answers.
+    pub fn join(group: FileGroup, sources: &[SourceFile], config: &mut Config) -> Result<Group, String> {
+        let parent: &'static Parent = Box::leak(Box::new(Parent::take_stdin()?));
+        config.file_group = Some(group);
+        let exchange = Box::new(|told: &str| parent.exchange_names(told));
+        config.names_exchange = Some(NamesExchange(Box::leak(exchange)));
+        Ok(Group { members: group.members(sources.iter().map(|s| s.text.as_str())), parent })
     }
 
     /// Whether the group holds file `file`.
@@ -91,7 +79,7 @@ impl Group {
     pub fn agree(&self, accepted: bool, sealed: &BTreeSet<String>) -> Option<BTreeSet<String>> {
         let names: Vec<&str> = sealed.iter().map(String::as_str).collect();
         let line = if accepted { format!("{ACCEPTED} {}", names.join(" ")) } else { REFUSED.to_owned() };
-        let answer = ask(&line)?;
+        let answer = self.parent.ask(&line)?;
         Some(answer.strip_prefix(ACCEPTED)?.split_whitespace().map(str::to_owned).collect())
     }
 

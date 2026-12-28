@@ -15,8 +15,14 @@ pub struct FileGroup {
 
 /// Tells the other processes of a run the names this one's files met and returns those of all;
 /// `None` where some process refuses its files.
-#[derive(Clone, Copy, Debug)]
-pub struct NamesExchange(pub fn(&str) -> Option<String>);
+#[derive(Clone, Copy)]
+pub struct NamesExchange(pub &'static (dyn Fn(&str) -> Option<String> + Sync));
+
+impl std::fmt::Debug for NamesExchange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("NamesExchange")
+    }
+}
 
 impl PartialEq for NamesExchange {
     fn eq(&self, _: &Self) -> bool {
@@ -25,15 +31,6 @@ impl PartialEq for NamesExchange {
 }
 
 impl Eq for NamesExchange {}
-
-impl super::Config {
-    /// Makes the run compile the files of `group` only, if there is one, its names agreed with the
-    /// other groups' processes by `exchange`.
-    pub fn set_file_group(&mut self, group: Option<FileGroup>, exchange: fn(&str) -> Option<String>) {
-        self.file_group = group;
-        self.names_exchange = group.map(|_| NamesExchange(exchange));
-    }
-}
 
 impl FileGroup {
     /// Reads `K/N`, a group index below a count of at least 2.
