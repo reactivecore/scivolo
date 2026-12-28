@@ -5,7 +5,7 @@ import scala.compiletime.testing.{typeCheckErrors, typeChecks}
 import scala.language.implicitConversions
 
 trait Monad[F[_]] { def n: String }
-class St[A](val a: A)
+class St[A](val a: A) { def around(s: Boolean): String = "own" }
 given Monad[St] { def n = "St" }
 class Sh[A](val s: String)
 given Sh[Int]("Int")
@@ -13,6 +13,7 @@ given Sh[String]("String")
 
 class Ops[F[_], A](val fa: F[A]) {
   def before(using M: Monad[F])(p: A => Int): String = "before " + M.n + p(1.asInstanceOf[A])
+  def around(using M: Monad[F])(a: A): String = "around " + M.n
   def after(p: A => Int)(using M: Monad[F]): String = "after " + M.n + p(1.asInstanceOf[A])
   def between(p: A => Int)(using M: Monad[F])(q: A => Int): String = "between " + M.n + p(1.asInstanceOf[A]) + q(2.asInstanceOf[A])
   def bound[B: Sh](p: A => B): String = "bound " + summon[Sh[B]].s + p(1.asInstanceOf[A])
@@ -145,6 +146,7 @@ inline def first(inline code: String): String =
   println(first("""Second.s.after(1.5)"""))
   println(first("""Second.s.bound(1)"""))
   println(first("""St(1).plain(1)"""))
+  println(first("""St(1).around(1)"""))
   println(typeChecks("""St(1).before((x, y) => x)"""))
   println(first("""St("a").before(x => x)"""))
   givens()
