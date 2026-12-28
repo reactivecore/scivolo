@@ -32,8 +32,12 @@ impl At {
 }
 
 impl Host {
-    /// Answers `Position.ofMacroExpansion`, in the code of `typeChecks` for a call in it.
+    /// Answers `Position.ofMacroExpansion`, in the code of `typeChecks` for a call in it and in
+    /// the source of a quote for an expansion only that quote is around.
     pub fn expansion_pos(&self) -> Answer {
+        if let Some(file) = self.typer.expansion_file {
+            return self.library_pos(file, self.expansion);
+        }
         match self.typer.checked_code.is_some() && self.expansion.is_in_other_source() {
             true => self.checked_pos(self.expansion),
             false => self.located(self.expansion),

@@ -1711,4 +1711,9 @@ pub const PROGRAMS: &[Program] = &[
         "nestedopaqueinlines",
         "inline methods calling others of their object inside an object with opaque types (#1463)",
     ),
+    program(
+        "convertedusings",
+        "convertedusings",
+        "calls with using clauses on qualifiers converted by a conversion (#1450)",
+    ),
 ];

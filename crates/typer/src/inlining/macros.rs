@@ -1,6 +1,6 @@
 //! What expanding a macro asks of the one who runs macro implementations (ADR 0029).
 
-use super::{Copies, Lent};
+use super::{Copies, EscapedExpansion, Lent};
 use crate::tpd::TNodeId;
 use crate::typer::{Recorded, Refusal, RefusalKind};
 use syntax::ast::Span;
@@ -45,8 +45,11 @@ pub struct MacroCall {
     pub args: Vec<MacroArg>,
     pub owner: SymbolId,
     pub span: Span,
-    /// The span of the outermost inline call expanded (dotty's `Position.ofMacroExpansion`).
+    /// The span of the outermost inline call expanded, dotty's `Position.ofMacroExpansion` unless
+    /// `escaped` is.
     pub expansion: Span,
+    /// The position of an expansion outside the outermost inline call.
+    pub escaped: Option<EscapedExpansion>,
     /// The code of `typeChecks` an `expansion` in another source is in, none if not known.
     pub checked_code: Option<std::rc::Rc<str>>,
     /// Whether the call is in code of `typeChecks`, also in nested one.

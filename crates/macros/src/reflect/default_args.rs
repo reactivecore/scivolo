@@ -3,6 +3,7 @@
 //! The application `Select.overloaded` builds (dotty's `ApplyTo`): named arguments put in
 //! parameter order, missing ones the default getters' results.
 
+use super::named_arguments::{Argument, reordered};
 use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
 use tasty::{SymbolId, Type, TypeId};
@@ -76,30 +77,16 @@ impl Host {
 
     /// `terms` by parameter `names`, `None` where a parameter has no argument.
     fn ordered(&mut self, names: &[String], terms: &[TNodeId]) -> Fallible<Vec<Option<TNodeId>>> {
-        let mut ordered = vec![None; names.len()];
-        let mut seen_named = false;
-        for (i, &t) in terms.iter().enumerate() {
-            let at = match *self.tpd.tree(t) {
-                T::NamedArg { name, .. } => {
-                    seen_named = true;
-                    let text = self.names.text(name.name);
-                    names
-                        .iter()
-                        .position(|n| n == text)
-                        .ok_or(Refusal::dotty_error("Select.overloaded with an unknown argument name"))?
-                }
-                _ if seen_named => {
-                    return unsupported("Select.overloaded with a positional argument after a named one");
-                }
-                _ => i,
-            };
-            let slot = ordered
-                .get_mut(at)
-                .ok_or(Refusal::dotty_error("Select.overloaded with more arguments than parameters"))?;
-            if slot.replace(t).is_some() {
-                return Err(Refusal::dotty_error("Select.overloaded with an argument given twice"));
-            }
+        let name = |t: TNodeId| match *self.tpd.tree(t) {
+            T::NamedArg { name, .. } => Some(self.names.text(name.name).to_owned()),
+            _ => None,
+        };
+        let args: Vec<_> = terms.iter().map(|&t| Argument { name: name(t), value: t }).collect();
+        let mut ordered = reordered(names, &args)?;
+        if ordered.len() > names.len() {
+            return Err(Refusal::dotty_error("Select.overloaded with more arguments than parameters"));
         }
+        ordered.resize(names.len(), None);
         Ok(ordered)
     }
 

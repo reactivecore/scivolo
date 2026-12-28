@@ -100,6 +100,7 @@ impl Inlining<'_> {
             owner,
             span,
             expansion,
+            escaped: self.escaped_expansion(),
             checked_code: checked.code,
             checked_args,
             in_checked_code: self.outermost_span.is_in_other_source(),
