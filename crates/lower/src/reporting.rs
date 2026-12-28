@@ -7,7 +7,7 @@
 
 use crate::wconf::{Action, Filter, WConf, parse_filters};
 use syntax::config::{Lint, Warnings};
-use syntax::diag::{Category, Diagnostic, Diagnostics, Level, Nowarn, Phase};
+use syntax::diag::{Category, Diagnostic, Diagnostics, Level, Nowarn, Pass, Phase, ReportedAt};
 use syntax::source::{Offset, SourceFile, Sources};
 
 /// Dotty's warning on a `@nowarn` that silences no warning, under `-Wunused:nowarn`.
@@ -59,14 +59,15 @@ impl<'a> Reporting<'a> {
     /// `@nowarn` and the summaries of the counted ones (dotty's `issueIfNotSuppressed`,
     /// `Run.suppressions`, `summarizeUnreportedWarnings`). Verbose warnings are shown as plain ones.
     pub fn issued(&self, diags: Diagnostics) -> Diagnostics {
-        let Diagnostics { items, nowarns } = diags;
+        let Diagnostics { mut items, nowarns } = diags;
         let mut invalid = Diagnostics::default();
         let mut suppressions: Vec<Suppression> =
             nowarns.iter().map(|n| suppression(n, &mut invalid)).collect();
         suppressions.sort_by_key(|s| std::cmp::Reverse(s.nowarn.range.0));
+        invalid.items.into_iter().for_each(|d| self.insert_typed(d, &mut items));
         let mut out = Diagnostics::default();
         let mut counted: Vec<(Category, usize)> = Vec::new();
-        for d in items.into_iter().chain(invalid.items) {
+        for d in items {
             if d.level == Level::Warning && !self.nowarn_shows(&d, &mut suppressions) {
                 continue;
             }
@@ -86,6 +87,21 @@ impl<'a> Reporting<'a> {
             self.issue(summary, &mut out, &mut Vec::new());
         }
         out
+    }
+
+    /// Inserts `d`, on a `@nowarn` filter, among the diagnostics `items` behind those of typing its
+    /// file, which reads the annotation.
+    fn insert_typed(&self, mut d: Diagnostic, items: &mut Vec<Diagnostic>) {
+        let typed = d.offset.and_then(|at| self.paths.iter().rposition(|&(start, _)| start <= at));
+        let typed = ReportedAt { pass: Pass::Typer, file: typed.unwrap_or(0) };
+        d.reported = Some(typed);
+        let is_later = |o: &Diagnostic| match o.reported {
+            _ if o.phase != Phase::Typer => true,
+            Some(at) => (at.pass, at.file) > (typed.pass, typed.file),
+            None => o.offset.is_some(),
+        };
+        let at = items.iter().position(is_later).unwrap_or(items.len());
+        items.insert(at, d);
     }
 
     /// Whether warning `d` is shown after the `@nowarn` annotations `suppressions`, innermost
