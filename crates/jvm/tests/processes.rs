@@ -400,3 +400,15 @@ fn calls_the_user_s_apply_of_a_private_case_class_typed_before_its_companion() {
                 def apply(n: Int, a: String): Conf = apply(n, a: Any)\n}\n";
     assert_same_output("private-apply", &[("Plat.scala", plat), ("Conf.scala", conf)]);
 }
+
+#[test]
+fn derives_in_the_code_of_type_check_errors() {
+    let codec = "package p\nimport scala.compiletime.*\nimport scala.deriving.Mirror\ntrait Codec[A]\n\
+                 object Codec:\n  inline def derived[A]: Codec[A] = inline summonInline[Mirror.Of[A]] match\n    \
+                 case m: Mirror.SumOf[A] => error(\"no codec\")\n";
+    let errors = "package p\nobject Errors:\n  \
+                  val all = compiletime.testing.typeCheckErrors(\"enum E derives Codec { case A, B }\")\n";
+    let other = "package p\nobject Other:\n  def body: Int = { val x = 1; x + 1 }\n";
+    let files = [("Codec.scala", codec), ("Errors.scala", errors), ("Other.scala", other)];
+    assert_same_output("checked-code", &files);
+}

@@ -703,8 +703,12 @@ impl<'a> Typer<'a> {
         Ok(typer)
     }
 
-    /// The index of the source file of the unit that `span` is in.
+    /// The index of the source file of the unit that `span` is in, the file entered for code of
+    /// `typeChecks` or a library.
     pub fn file_of(&self, span: Span) -> usize {
+        if span.is_in_other_source() {
+            return self.files.current;
+        }
         self.files.file_at(span.in_own_source().without_inlined_call().start())
     }
 
