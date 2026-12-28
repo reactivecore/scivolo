@@ -390,7 +390,79 @@ object Run {{ def run: String = Outer.Inner.run }}
 """
 
 
-FAMILIES = [givens_case, views_case, calls_case, givens_case, views_case, calls_case, ext_case]
+# The methods of a class of syntax a higher-kinded conversion gives, with `using` clauses and context
+# bounds before, between and after the arguments, and the arguments tried on an St[Int] or a List[Int].
+SYNTAX = {
+    "before": ("(using M: Mo[F])(p: A => Int)", "M.n", ["(_ + 1)", "(x => 1)", "((x: Int) => x)", "(using mk1)(_ + 1)"]),
+    "between": ("(i: Int)(using M: Mo[F])(p: A => Int)", "M.n", ["(1)(_ + 1)", "(1)(x => x)", "(i = 1)(_ + 1)", '("a")(_ + 1)']),
+    "after": ("(p: A => Int)(using M: Mo[F])", "M.n", ["(_ + 1)", "(x => 1)", "(p = _ + 1)", "(_ + 1)(using mk1)"]),
+    "around": ("(using M: Mo[F])(a: A)(using N: N[A])", 'M.n + "," + N.n', ["(1)", "(a = 1)", "(ident(1))"]),
+    "bound": ("[B: N](b: B)(f: A => B)", "summon[N[B]].n", ["(1)(_ + 1)", '("a")(x => "b")', "(b = 1)(x => x)"]),
+    "kind": ("[G[_]: Mo, B](f: A => G[B])", "summon[Mo[G]].n", ["(x => St(x))", "(List(_))", "(x => List(St(x)))"]),
+    "none": ("(using M: Mo[F])", "M.n", ["", "(using mk1)"]),
+}
+CARRIERS = ["St(1)", "List(1)", "ident(St(1))", "Some(St(1)).get", "Sub(1)", "st"]
+
+
+def syntax_view(r, i, name):
+    """A conversion to a class of syntax `Ops` or `Ops2`, higher-kinded or of one carrier."""
+    tag, k = f"c{i}", r.randrange(8)
+    bound = r.choice(["", "", "", ": Mo"])
+    if k < 4:
+        return f'implicit def {tag}[F[_]{bound}, A](fa: F[A]): Ops[F, A] = new Ops("{tag}", fa)'
+    if k == 4:
+        return f'given {tag}: [F[_], A] => Conversion[F[A], Ops[F, A]] = fa => new Ops("{tag}", fa)'
+    if k == 5:
+        return f'implicit def {tag}[A](fa: St[A]): Ops2[St, A] = new Ops2("{tag}", fa)'
+    if k == 6:
+        return f'implicit def {tag}[F[_], A](o: Ops[F, A]): Ops2[F, A] = new Ops2("{tag}", o.fa)'
+    clauses, text, _ = SYNTAX[name]
+    return (f'extension [F[_], A](fa: F[A]) def {name}{clauses}: String = '
+            f'"{tag}.{name}(" + {text} + ")"')
+
+
+def syntax_case(r, n):
+    """A call on a qualifier converted to a class of syntax, as those of cats, with `using`
+    clauses or context bounds beside its arguments."""
+    name = r.choice(list(SYNTAX))
+    clauses, text, args = SYNTAX[name]
+    places = {p: [] for p in ["St", "Mo", "Imp", "Outer", "Inner"]}
+    for i in range(r.randint(1, 3)):
+        places[r.choice(["St", "Imp", "Outer", "Outer", "Inner"])].append(syntax_view(r, i, name))
+    for carrier in ["St", "List"]:
+        if r.random() < 0.85:
+            places[r.choice(["Mo", "Mo", "Outer"])].append(f'given m{carrier}: Mo[{carrier}] = Mo("m{carrier}")')
+    if r.random() < 0.15:
+        places["Mo"].append('given mAny: [F[_]] => Mo[F] = Mo("mAny")')
+    body = lambda p: "; ".join(places[p])
+    imp = r.choice(["import Imp.given; ", "import Imp.*; ", "import Imp.*; "]) if places["Imp"] else ""
+    method = f'def {name}{clauses}: String = n + ".{name}(" + {text} + ")"'
+    other = r.choice(["", f'def {name}(s: String): String = n + ".{name}"', method])
+    own = r.choice(["", "", f'def {name}(s: Boolean): String = "own"'])
+    call = f"{r.choice(CARRIERS)}.{name}{r.choice(args)}"
+    query = r.choice([call, call, f"{{ val x: String = {call}; x }}", f"ident({call})"])
+    return f"""package c{n}
+import scala.language.implicitConversions
+class N[T](val n: String)
+object N {{ given nInt: N[Int] = N("nInt"); given nString: N[String] = N("nString") }}
+class Mo[F[_]](val n: String)
+object Mo {{ {body("Mo")} }}
+def mk1: Mo[St] = Mo("mk1")
+class St[A](val a: A) {{ {own} }}
+class Sub(i: Int) extends St[Int](i)
+class Ops[F[_], A](val n: String, val fa: F[A]) {{ {method} }}
+class Ops2[F[_], A](val n: String, val fa: F[A]) {{ {other} }}
+object St {{ {body("St")} }}
+val st: St[Int] = St(1)
+def ident[T](t: T): T = t
+object Imp {{ {body("Imp")} }}
+object Outer {{ {body("Outer")}; object Inner {{ {imp}{body("Inner")}; def run: String = {query} }} }}
+object Run {{ def run: String = Outer.Inner.run }}
+"""
+
+
+FAMILIES = [givens_case, views_case, calls_case, givens_case, views_case, calls_case, ext_case,
+            syntax_case, views_case, calls_case, syntax_case, views_case, calls_case, ext_case]
 
 
 def case(seed, n):

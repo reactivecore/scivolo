@@ -174,6 +174,10 @@ impl TypeOps<'_> {
     /// `normalize` of a value type).
     pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_NESTING {
+            let class = self.u.class_symbol(t).map(|c| self.u.symbol(c));
+            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION)) {
+                break;
+            }
             match self.context_function_parts(t) {
                 Some((_, result)) => t = result,
                 None => break,
