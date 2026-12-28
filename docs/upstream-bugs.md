@@ -1911,7 +1911,9 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces, both programs; still not shown to be a bug (above).
     - **scivolo**: no — ours searches from the call site (case 3, #862;
       `tests/jvm/inlinearggivens`): the JVM and the VM print `global`, `global`, `global`, `site`,
-      `site`, and `global` for the second program.
+      `site`, and `global` for the second program. Where a given the call saw is gone, as the
+      parameter of a context function argument (`inline s: TC[Long] ?=> String`), ours takes
+      `body` as dotty does (#1478).
 
 68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
     3.9.0 `QuotesImpl`, `Select.unique`).

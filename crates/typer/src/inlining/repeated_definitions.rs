@@ -52,15 +52,22 @@ impl Inlining<'_> {
         defined.extend(self.scope_symbols(t));
 
         let tree = self.tpd.tree(t).clone();
-        let inner = self.tpd.sym(t).filter(|_| is_definition(&tree));
-        around.extend(inner);
-        let separated = try_map_children(self, t, &mut |i, c| match is_kept_call(&tree, c) {
-            true => Ok(c),
-            false => i.separated(c, around, defined),
+        let outer = around.len();
+        let owner = *around.last().expect("the owner of the result");
+        let owners: Vec<(TNodeId, SymbolId)> = self.tpd.owned_children(t, owner).collect();
+        around.extend(self.tpd.sym(t).filter(|_| is_definition(&tree)));
+        let separated = try_map_children(self, t, &mut |i, c| {
+            if is_kept_call(&tree, c) {
+                return Ok(c);
+            }
+            let inner = owners.iter().find(|&&(o, _)| o == c).map(|&(_, inner)| inner);
+            let nesting = around.len();
+            around.extend(inner.filter(|inner| around.last() != Some(inner)));
+            let separated = i.separated(c, around, defined);
+            around.truncate(nesting);
+            separated
         });
-        if inner.is_some() {
-            around.pop();
-        }
+        around.truncate(outer);
         separated?;
         Ok(t)
     }

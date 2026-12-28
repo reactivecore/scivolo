@@ -22,6 +22,7 @@ mod apply;
 mod apply_insertion;
 mod param_origins;
 mod repeated_arg_errors;
+mod rescoped_calls;
 mod result_spans;
 mod retyped_arg_errors;
 mod retyped_mismatches;

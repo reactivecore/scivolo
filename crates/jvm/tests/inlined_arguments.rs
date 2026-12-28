@@ -372,6 +372,20 @@ fn calls_in_a_rebuilt_block_find_its_givens() {
     let lib = include_str!("rebuilt_blocks/InlineLib.scala");
     let code = include_str!("rebuilt_blocks/Inline.scala");
     prints_in_one_run_and_two("rebuilt-inline", lib, code, include_str!("rebuilt_blocks/Inline.check"));
+
+    // Context function arguments, whose parameter the expansion replaces, and arguments by value.
+    let lib = include_str!("rebuilt_blocks/ContextsLib.scala");
+    let code = include_str!("rebuilt_blocks/Contexts.scala");
+    prints_in_one_run_and_two("rebuilt-contexts", lib, code, include_str!("rebuilt_blocks/Contexts.check"));
+}
+
+/// The definitions of an argument a macro puts into a statement or a parent of a class get the
+/// owner the typer gives them there (#1464).
+#[test]
+fn definitions_moved_into_class_statements_belong_to_the_class() {
+    let lib = include_str!("rebuilt_blocks/StatementsLib.scala");
+    let code = include_str!("rebuilt_blocks/Statements.scala");
+    prints_in_one_run_and_two("class-statements", lib, code, include_str!("rebuilt_blocks/Statements.check"));
 }
 
 /// The definitions of an argument a macro puts into another definition by `underlyingArgument` get

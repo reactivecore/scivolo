@@ -2,12 +2,14 @@
 
 use super::Inlining;
 use super::changed_owners::is_kept_call;
+use super::macro_definitions::is_definition;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::{SymbolId, Universe};
 
 impl Inlining<'_> {
-    /// Records the innermost definition enclosing each hole of `holes` in `t`, `owner` outside.
+    /// Records the innermost definition enclosing each hole of `holes` in `t`, `owner` outside; for
+    /// a statement of a class the local dummy of the class.
     pub fn hole_owners<V>(
         &self,
         t: TNodeId,
@@ -18,12 +20,12 @@ impl Inlining<'_> {
         if let Some(o) = owner.filter(|_| holes.contains_key(&t)) {
             out.insert(t, o);
         }
-        let inner = match self.tpd.tree(t) {
-            T::DefDef { .. } | T::ValDef { .. } => self.tpd.sym(t).or(owner),
-            _ => owner,
+        let tree = self.tpd.tree(t);
+        let Some(o) = owner.or_else(|| self.tpd.sym(t).filter(|_| is_definition(tree))) else {
+            return self.tpd.traversed(t).into_iter().for_each(|c| self.hole_owners(c, None, holes, out));
         };
-        for c in self.tpd.traversed(t) {
-            self.hole_owners(c, inner, holes, out);
+        for (c, inner) in self.tpd.owned_children(t, o).filter(|&(c, _)| !is_kept_call(tree, c)) {
+            self.hole_owners(c, Some(inner), holes, out);
         }
     }
 
@@ -41,14 +43,10 @@ pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
     let (mut todo, mut defs) = (vec![(t, owner)], Vec::new());
     while let Some((n, around)) = todo.pop() {
         let tree = tpd.tree(n);
-        let mut inner = around;
-        if matches!(tree, T::DefDef { .. } | T::ValDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
+        if is_definition(tree) || matches!(tree, T::Bind { .. }) {
             defs.extend(tpd.sym(n).map(|s| (s, around)));
-            let value = matches!(tree, T::DefDef { .. } | T::ValDef { .. });
-            inner = tpd.sym(n).filter(|_| value).unwrap_or(around);
         }
-        let children = tpd.children(n).into_iter().filter(|&c| !is_kept_call(tree, c));
-        todo.extend(children.rev().map(|c| (c, inner)));
+        todo.extend(tpd.owned_children(n, around).filter(|&(c, _)| !is_kept_call(tree, c)).rev());
     }
 
     let defined: FxHashSet<SymbolId> = defs.iter().map(|&(s, _)| s).collect();
