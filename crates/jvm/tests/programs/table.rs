@@ -1622,4 +1622,14 @@ pub const PROGRAMS: &[Program] = &[
         "boundclasstags",
         "class tags of applied class type parameters and abstract types (#1438)",
     ),
+    program(
+        "functionparamgivens",
+        "functionparamgivens",
+        "givens for type members of arguments not settled before the search (#1453)",
+    ),
+    program(
+        "cyclicfunctiongivens",
+        "cyclicfunctiongivens",
+        "givens for functions over a type member of an argument on which dotty overflows (#1453)",
+    ),
 ];

@@ -89,6 +89,7 @@ jvm/ctorlambdacaptures	same
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
 jvm/cyclicbounds	same		
+jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
 jvm/deadbranchclasses	same		
 jvm/deadoperands	differ	deadoperands$.class	#1034
@@ -126,6 +127,7 @@ jvm/flippedlambdas	same
 jvm/foldedinlinevals	same		
 jvm/forwardcompare	same		
 jvm/frames	same		
+jvm/functionparamgivens	same		
 jvm/gadtalternatives	same		
 jvm/gadtblockcasts	same		
 jvm/gadtmatchtypes	same		

@@ -14,6 +14,13 @@ impl Typer<'_> {
         defined.is_some()
     }
 
+    /// Tells whether `tpe` conforms to `pt` once the type variables in `pt` are instantiated, which
+    /// is kept if so.
+    pub fn expected_defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
+        let defined = self.constraining(|t| t.defined_fail_bottom(pt).filter(|&d| t.conforms(tpe, d)));
+        defined.is_some()
+    }
+
     /// `t` with its type variables instantiated, `None` with the constraint as it was if it has
     /// none, one is instantiated to `Nothing`, or one, also of the instance of another, has neither
     /// a direction nor a lower bound and occurs other than contravariantly (`instDecision` with
