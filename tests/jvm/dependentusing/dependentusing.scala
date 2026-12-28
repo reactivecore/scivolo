@@ -13,7 +13,7 @@ object Lib {
   def own(using c: Ctx)(x: Ctx): (c.R, x.R) = (c.r, x.r)
   def gen[T](using c: Ctx)(x: T): Either[T, c.R] = Right(c.r)
   def named[T](using c: Ctx, b: Box[T])(): Either[T, c.R] = { println(b.name); Right(c.r) }
-  def curried[T](using c: Ctx)(using b: Box[T])(): (T => Unit, c.R) = { println(b.name); (_ => (), c.r) }
+  def curried[T](using c: Ctx)(using b: Box[T])(): (T => Unit, c.R) = { println(b.name); ((t: T) => (), c.r) }
 }
 
 /** Methods whose parameter types leave type variables open. */
