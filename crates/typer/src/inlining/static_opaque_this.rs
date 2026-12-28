@@ -39,9 +39,9 @@ impl Expansion<'_, '_> {
         Ok(proxy)
     }
 
-    /// Binds the proxies of the `this` of static object class `cls` and those around it that body
-    /// `body` refers to, of each that declares opaque types or is inside an object of the run that
-    /// does, innermost first, after `bound` proxies of others.
+    /// Binds the proxies of the `this` of the static objects among class `cls` and the classes
+    /// around it that body `body` refers to, of each that declares opaque types or is inside an
+    /// object of the run that does, innermost first, after `bound` proxies of others.
     pub fn bind_seen_static_objects(
         &mut self,
         cls: SymbolId,
@@ -50,8 +50,8 @@ impl Expansion<'_, '_> {
     ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let mut proxies = Vec::new();
         let mut object = Some(cls);
-        while let Some(c) = object.filter(|&c| self.i.u.is_static_module(c)) {
-            let uses = self.i.refers_to_this(body, c);
+        while let Some(c) = object {
+            let uses = self.i.u.is_static_module(c) && self.i.refers_to_this(body, c);
             let u = &self.i.u;
             if uses && (self.contains_tasty_opaques(c) || u.has_opaques(c) || u.sees_opaques(c)) {
                 proxies.push((c, self.static_opaque_this(c, None, bound + proxies.len())?));

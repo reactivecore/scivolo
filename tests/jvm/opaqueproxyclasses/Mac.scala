@@ -15,6 +15,8 @@ object Ids {
     transparent inline def made: N = new N(mk, name)
     inline def both: (Id, Name) = (mk, name)
   }
+  trait Factory { transparent inline def of(v: Id) = new H(v) }
+  object Made extends Factory
   object Late {
     println("Late")
     class M(val j: Id)

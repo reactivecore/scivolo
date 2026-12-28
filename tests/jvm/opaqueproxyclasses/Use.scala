@@ -20,3 +20,4 @@
   println(s"${named.i} ${named.name}")
   println(Ids.Named.both)
   println(Ids.late)
+  println(Ids.Made.of(Ids.mk).next.i)

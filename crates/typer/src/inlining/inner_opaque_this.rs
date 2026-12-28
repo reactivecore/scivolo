@@ -39,7 +39,7 @@ impl Expansion<'_, '_> {
         let mut proxies = Vec::new();
         let mut object = self.i.u.symbol(meth).owner;
         while let Some(c) = object {
-            if self.i.refers_to_this(body, c) {
+            if self.i.u.is_static_module(c) && self.i.refers_to_this(body, c) {
                 let refused = self.err("object reference");
                 let path = static_object_path(self.i.u, c).ok_or(refused)?;
                 let seen = object_inside(self.i.u, module, c).ok_or(refused)?;
