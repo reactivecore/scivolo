@@ -3539,16 +3539,17 @@ the release binaries, run from the repository root:
        @main def Test(): Unit = println(g(q(of(true, 1))) + " " + g(p(of(true, 1))))
        ```
 
-     - **Expected**: prints `Boolean Boolean`, as with `of[Boolean, Int](true, 1)`.
-     - **Observed**: prints `low Boolean`. With
-       `println(g(if true then q(of(true, 1)) else q(of(true, 1))))` the overflow is an error,
-       `Recursion limit exceeded`.
-     - **Evidence**: with `typr` printed, `isFullyDefined` approximates `T` by
-       `(true : Boolean) | (?1 : W[T, Int])#St` some 5700 times for `bool` until the stack is full;
-       the compile time grows with the stack (`-Xss1m` 9 s, `-Xss64m` 36 s). `adapt` turns the
-       `RecursionOverflow` into an error of the candidate, so the search takes `low`.
-       `OrderingConstraint.validBoundFor` drops a variable from the parts of its own bound, not from
-       the prefix of a selection in it. No upstream report searched.
+     - **Expected**: prints `Boolean Boolean`, as dotty does with `of[Boolean, Int](true, 1)`, and
+       `Boolean` for `{ val w = of(true, 1); g(q(w)) }`.
+     - **Observed**: prints `low Boolean`. With `-Xno-enrich-error-messages` the compiler dies with
+       `java.lang.StackOverflowError`. `g(if true then q(of(true, 1)) else q(of(true, 1)))` is
+       refused, `Recursion limit exceeded`.
+     - **Evidence**: `isFullyDefined`, called for the candidate `bool`, instantiates `T` to its lower
+       bound `(true : Boolean) | (?1 : W[T, Int])#St`, a part of which is `T`, and
+       `ConstraintHandling.instanceType` calls itself without end. `handleRecursive` makes the
+       `StackOverflowError` a `RecursionOverflow`, a `TypeError`, which `Typer.adapt` catches as an
+       error of the candidate, so the search takes `low`. A larger stack (`-Xss64m`) only takes
+       longer. No upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no: prints `Boolean Boolean` on the VM and the JVM, and `Boolean` for the
        variant with `if`.
