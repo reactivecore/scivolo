@@ -4,7 +4,7 @@
 //! qualifier (dotty's `tryWithImplicitOnQualifier` after the member's application fails with
 //! `WrongNumberOfParameters`).
 
-use super::super::super::overloads::{formal_at, unblocked_all, unknown_param_function};
+use super::super::super::overloads::{formal_at, sam_takes_tuple, unblocked_all, unknown_param_function};
 use super::super::super::{Pt, Typer};
 use super::inner_errors::errs_inside;
 use super::qualifier::QualifierView;
@@ -12,7 +12,7 @@ use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::{NodeId, Tree};
+use syntax::ast::Tree;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
@@ -47,10 +47,10 @@ impl Typer<'_> {
             return None;
         }
         let reported = self.diags.items.len();
-        let excluded = self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false);
+        let excluded = self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false)
+            && !self.untupled_fits(syms, prefix, proto, ctx);
         self.retract_diags(reported);
         if !excluded
-            || self.untupled_case_fits(syms, prefix, proto)
             || (self.protos[proto].args.iter())
                 .any(|&a| unknown_param_function(self, a).is_some_and(|f| errs_inside(self, f)))
         {
@@ -71,28 +71,15 @@ impl Typer<'_> {
     /// `x$1 => x$1 match { case (a1, …, aN) => e }`, a function of N parameters, as
     /// `for (a, b) <- xs.lazyZip(ys) do f(a, b)` calls `LazyZip2.foreach(f: (A, B) => U)` (dotty's
     /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing), or that
-    /// takes a function of one tuple where it passes `(a, b) => e`, as `PartialFunction[(A, B), C]`.
-    fn untupled_case_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize) -> bool {
+    /// takes a single abstract method type of one tuple where it passes `(a, b) => e`
+    /// (`sam_takes_tuple`).
+    fn untupled_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize, ctx: Ctx) -> bool {
         let &[sym] = syms else { return false };
         let args = self.protos[proto].args.clone();
         args.iter().enumerate().any(|(i, &a)| {
             let f = unblocked_all(self.ast, a);
-            formal_at(self, sym, i, Some(prefix))
-                .is_some_and(|p| self.untuples_to(f, p) || takes_tupled(self, f, p))
+            formal_at(self, sym, i, Some(prefix)).is_some_and(|p| self.untuples_to(f, p))
+                || sam_takes_tuple(self, (f, i), (sym, Some(prefix)), ctx).unwrap_or(false)
         })
     }
-}
-
-/// Checks whether `f` is a function of N > 1 parameters and `p` a single abstract method type
-/// whose method takes a tuple of N elements (dotty's `ptIsCorrectProduct`).
-fn takes_tupled(t: &mut Typer, f: NodeId, p: TypeId) -> bool {
-    let Tree::Function { args, .. } = *t.ast.tree(f) else { return false };
-    let n = t.ast.items(args).len();
-    let Ok(Some(sam)) = t.sam_shape(p, 1) else { return false };
-    let param = t.zonk(sam.params[0]);
-    let param = t.u.dealias(param);
-    n > 1
-        && t.u.applied(param).map(|(c, elems)| (c, elems.len())).is_some_and(|(tycon, elems)| {
-            elems == n && t.u.is_class_named(tycon, &format!("{}{n}", crate::defn::TUPLE))
-        })
 }

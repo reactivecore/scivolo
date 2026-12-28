@@ -21,6 +21,16 @@ def namedContext(f: Row ?=> Int): Int = f(using (a = 7, b = "n"))
 trait Fun:
   def run(r: Row): Int
 
+class Members:
+  def partial(f: PartialFunction[Row, Int]): String = s"member ${f((a = 1, b = "p"))}"
+  def sam(f: Fun): String = s"member ${f.run((a = 2, b = "s"))}"
+  def chain(f: PartialFunction[Int *: String *: EmptyTuple, Int]): String = s"member ${f((3, "c"))}"
+
+implicit class Converted(m: Members):
+  def partial(f: (Int, String) => Int): String = "conversion"
+  def sam(f: (Int, String) => Int): String = "conversion"
+  def chain(f: (Int, String) => Int): String = "conversion"
+
 def sam(f: Fun): Int = f.run((a = 7, b = "s"))
 def bounded[T <: (a: Int, b: String)](l: List[T]): List[String] = l.map((a, b) => s"$a$b")
 def generic[A, B](l: List[(x: A, y: B)]): List[B] = l.map((x, y) => y)
@@ -67,5 +77,8 @@ def tuples(rows: List[(Int, String)]): Unit =
   println(context((a, b) ?=> a + summon[(Int, String)]._1))
   println(namedContext((a, b) ?=> a))
   println(sam((a, b) => a + b.length))
+  println(Members().partial((a, b) => a))
+  println(Members().sam((a, b) => a))
+  println(Members().chain((a, b) => a))
   println(bounded(rows))
   println(generic(rows.map((a, b) => (x = a, y = b))))

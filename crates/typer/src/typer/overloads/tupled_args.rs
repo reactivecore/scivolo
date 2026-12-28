@@ -10,7 +10,7 @@ use crate::ctx::Ctx;
 use crate::defn::TUPLE;
 use crate::typer::{Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
-use tasty::{Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Resolution {
     /// Finds the type `((A, B)) => ?` that function argument `arg` at position `i`, of parameters
@@ -65,21 +65,52 @@ pub fn takes_tuple(
     }
 
     for (alt, p) in unary {
-        let p = t.zonk(p);
-        let type_param = t.u.sym_of(p).filter(|&s| t.u.symbol(s).owner == Some(alt));
-        let fits = match type_param.map(|s| t.u.info(s)) {
-            Some(info) => {
-                let tuple = params_tuple(t, &params, ctx)?;
-                let bounds = t.u.bounds(info);
-                bounds.is_some_and(|(lo, hi)| t.u.is_subtype(lo, tuple) && t.u.is_subtype(tuple, hi))
-            }
-            None => t.correct_product(p, &params, ctx)?.is_some(),
-        };
-        if fits {
+        if fits_params(t, (alt, p), &params, ctx)? {
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+/// Checks whether `alt` takes, where function argument `arg` of several parameters is at position
+/// `i`, a single abstract method type whose method takes a tuple that fits them, as `(a, b) => a`
+/// against `PartialFunction[(Int, Int), Int]` (dotty's `typedFunctionValue`, whose
+/// `decomposeProtoFunction` splits such a type too).
+pub fn sam_takes_tuple(
+    t: &mut Typer,
+    (arg, i): (NodeId, usize),
+    (alt, prefix): Member,
+    ctx: Ctx,
+) -> Result<bool, Refusal> {
+    let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
+    let params = t.ast.items(args).to_vec();
+    if params.len() < 2 {
+        return Ok(false);
+    }
+
+    let Some(formal) = formal_at(t, alt, i, prefix) else { return Ok(false) };
+    let Some(sam) = t.sam_shape(formal, 1)? else { return Ok(false) };
+    fits_params(t, (alt, sam.params[0]), &params, ctx)
+}
+
+/// Checks whether `p`, the parameter type of a unary function `alt` takes, is a tuple that fits
+/// `params`, or a type parameter of `alt` whose bounds allow one (dotty's
+/// `isCorrectUnaryFunction`).
+fn fits_params(
+    t: &mut Typer,
+    (alt, p): (SymbolId, TypeId),
+    params: &[NodeId],
+    ctx: Ctx,
+) -> Result<bool, Refusal> {
+    let p = t.zonk(p);
+    let type_param = t.u.sym_of(p).filter(|&s| t.u.symbol(s).owner == Some(alt));
+    let Some(type_param) = type_param else {
+        return Ok(t.correct_product(p, params, ctx)?.is_some());
+    };
+    let tuple = params_tuple(t, params, ctx)?;
+    let info = t.u.info(type_param);
+    let bounds = t.u.bounds(info);
+    Ok(bounds.is_some_and(|(lo, hi)| t.u.is_subtype(lo, tuple) && t.u.is_subtype(tuple, hi)))
 }
 
 /// Gives the tuple type of the declared types of `params`, a wildcard for one without a type.

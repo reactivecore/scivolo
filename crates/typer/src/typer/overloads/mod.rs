@@ -34,6 +34,7 @@ pub use errors::method_text;
 pub use normalized::normalized_compatible;
 pub use shapes::{formal_at, unblocked_all, unknown_param_function};
 pub use term_member::has_member;
+pub use tupled_args::sam_takes_tuple;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
