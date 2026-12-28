@@ -1,10 +1,13 @@
 //! What the compile drivers share: reading sources and options, and printing a run's outcome.
 
+use crate::arguments::without_strays;
 use crate::directives::Directives;
 use crate::{FileRefusal, Isolated, Options, Refusal};
+use classfile::Jdk;
 use std::path::Path;
 use syntax::diag::{Diagnostics, Level, Pass};
 use syntax::source::{SourceFile, Sources};
+use tasty::Universe;
 
 /// Reads the source files `files`, each named by its path from the working directory, and adds
 /// the options of their `//> using options` directives to `options`. Refuses a file it cannot
@@ -54,10 +57,23 @@ pub fn checked_options(options: &[&str]) -> Result<Options, String> {
     Options::checked(options).map_err(|o| refused_option(&o))
 }
 
-/// Reads compiler options `options` as `Options::checked_to_run` does, for a driver that runs
-/// what it compiles; refuses as `checked_options`.
-pub fn checked_options_to_run(options: &[&str]) -> Result<Options, String> {
-    Options::checked_to_run(options).map_err(|o| refused_option(&o))
+/// Reads the compiler options `options` as `checked_options` does; if sbt's Zinc runs the compile
+/// (`zinc`), leaves out the arguments that are neither an option nor the value of one
+/// (`Yimplicit-to-given`): dotty takes them for source files, and its bridge to Zinc ignores those.
+pub fn checked_options_of_build(options: &[&str], zinc: bool) -> Result<Options, String> {
+    match zinc {
+        true => checked_options(&without_strays(options)),
+        false => checked_options(options),
+    }
+}
+
+/// Makes the sources compiled in `u` see the API of the JDK, as of the Java release `release` of
+/// `-java-output-version` if one is given; refuses a release the JDK does not have.
+pub fn use_jdk(u: &mut Universe, release: Option<u16>) -> Result<(), String> {
+    let jdk = release.map_or_else(|| Ok(Jdk::default()), Jdk::of_release);
+    u.set_jdk(jdk.map_err(|e| format!("the typer does not support `-java-output-version`: {e}"))?);
+    u.set_java_release(release);
+    Ok(())
 }
 
 /// Determines the outcome of a run whose sources were refused as a whole for `refusal`: one
@@ -174,7 +190,7 @@ fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Sho
 
 #[cfg(test)]
 mod tests {
-    use super::{checked_options, checked_options_to_run, directives, directives_to_run};
+    use super::{checked_options, checked_options_of_build, directives, directives_to_run};
 
     #[test]
     fn every_driver_refuses_a_directive_and_an_option_with_one_message() {
@@ -182,7 +198,16 @@ mod tests {
         assert_eq!(directive.as_deref(), Some("the typer does not support `//> using resourceDir`"));
         let option = "the typer does not support option `-Xprint:typer`";
         assert_eq!(checked_options(&["-Xprint:typer"]).err().as_deref(), Some(option));
-        assert_eq!(checked_options_to_run(&["-Xprint:typer"]).err().as_deref(), Some(option));
+    }
+
+    #[test]
+    fn arguments_that_are_no_options_are_ignored_under_zinc_only() {
+        let options = ["-release", "17", "Yimplicit-to-given", "-Werror", "Yfoo"];
+        let checked = checked_options_of_build(&options, true).unwrap();
+        assert!(checked.werror && checked.java_output_version == Some(17));
+        let refused = |options: &[&str], zinc| checked_options_of_build(options, zinc).err();
+        assert!(refused(&options, false).is_some_and(|e| e.contains("`Yimplicit-to-given`")));
+        assert!(refused(&["Yfoo", "-Xprint:typer"], true).is_some_and(|e| e.contains("`-Xprint:typer`")));
     }
 
     #[test]

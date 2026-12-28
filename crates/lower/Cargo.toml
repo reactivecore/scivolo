@@ -25,5 +25,9 @@ typer.workspace = true
 vm.workspace = true
 zip.workspace = true
 
+# Not for the browser's module (crates/web), which links the library.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+mimalloc.workspace = true
+
 [lints]
 workspace = true

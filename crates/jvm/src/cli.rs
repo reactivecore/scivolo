@@ -1,7 +1,8 @@
 //! The command line of scivolo-jvm.
 
-use clap::Parser;
+use clap::{Args, Parser};
 use std::path::PathBuf;
+use std::time::Instant;
 
 /// Compiles Scala files through the Rust frontend into JVM class files and TASTy files; the
 /// files are typed as one unit, with the options of their `//> using options` directives. Java
@@ -61,9 +62,8 @@ pub struct Cli {
     /// for measurements only.
     #[arg(long)]
     pub scala2_report: bool,
-    /// Prints the wall time of each stage of the run to stderr, in seconds.
-    #[arg(long = "timings")]
-    pub print_timings: bool,
+    #[command(flatten)]
+    pub timings: TimingOutputs,
     /// The number of threads of the run; the output is the same for any number (ADR 0147).
     /// Default: `-Ybackend-parallelism`'s, else 1.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
@@ -81,4 +81,23 @@ pub struct Cli {
     pub files: Vec<String>,
     #[command(flatten)]
     pub quirks: lower::QuirkSwitches,
+}
+
+/// The options that tell where the time of a run goes; a run refused as a whole tells nothing.
+#[derive(Args)]
+pub struct TimingOutputs {
+    /// Prints the wall time of each stage of the run to stderr, in seconds.
+    #[arg(long = "timings")]
+    pub print: bool,
+    /// Writes the timings as JSON to this file: the stages, and the self time of each phase per
+    /// source file and class, with counters (`Timings::json` describes it); of one process only.
+    #[arg(long = "timings-json", value_name = "FILE", conflicts_with = "processes")]
+    pub json: Option<PathBuf>,
+}
+
+impl TimingOutputs {
+    /// Reads the clock if the run is to be profiled, for `Universe::start_profile`.
+    pub fn profile_start(&self) -> Option<Instant> {
+        self.json.as_ref().map(|_| Instant::now())
+    }
 }

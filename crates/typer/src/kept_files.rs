@@ -19,6 +19,11 @@ impl<S> Units<S> {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
     /// refusal or type error lies in no file, or there is no such file.
     pub fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
+        self.files_left(typer, files).filter(|kept| !kept.is_empty())
+    }
+
+    /// `kept_files`, empty if a refusal or type error lies in each of `files`.
+    pub fn files_left(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
         let in_file = |&Recorded { at, .. }: &Recorded| {
             (at.exists() && !at.is_in_other_source()).then(|| typer.file_of(at))
         };
@@ -26,9 +31,8 @@ impl<S> Units<S> {
         let errors = typer.diags.items.iter().filter(|d| d.level == Level::Error);
         let error_file = |d: &Diagnostic| d.offset.map(|o| typer.files.file_at(o));
         refused.extend(errors.map(error_file).collect::<Option<Vec<usize>>>()?);
-        let kept: Vec<TNodeId> =
-            files.iter().copied().filter(|&f| !refused.contains(&typer.file_of(typer.tpd.span(f)))).collect();
-        (!kept.is_empty()).then_some(kept)
+        let kept = files.iter().copied().filter(|&f| !refused.contains(&typer.file_of(typer.tpd.span(f))));
+        Some(kept.collect())
     }
 
     /// `typed` if no refusal lies in its files `files`, else a package clause of the kept ones.

@@ -35,63 +35,64 @@ trait ReflectControl extends reflectModule { self: reflect.type =>
 
   object Assign extends AssignModule {
     def apply(lhs: Term, rhs: Term): Assign = built("assign", lhs, rhs).asInstanceOf[Assign]
-    def copy(original: Tree)(lhs: Term, rhs: Term): Assign = ReflectOps.copy(original, null, lhs, rhs).asInstanceOf[Assign]
+    def copy(original: Tree)(lhs: Term, rhs: Term): Assign = ReflectOps.copyAs(23, original, null, lhs, rhs).asInstanceOf[Assign]
     def unapply(x: Assign): (Term, Term) = (x.lhs, x.rhs)
   }
 
   object New extends NewModule {
     def apply(tpt: TypeTree): New = built("new", tpt).asInstanceOf[New]
-    def copy(original: Tree)(tpt: TypeTree): New = ReflectOps.copy(original, null, tpt).asInstanceOf[New]
+    def copy(original: Tree)(tpt: TypeTree): New = ReflectOps.copyAs(22, original, null, tpt).asInstanceOf[New]
     def unapply(x: New): Some[TypeTree] = Some(x.tpt)
   }
 
   object Super extends SuperModule {
     def apply(qual: Term, mix: Option[String]): Super = refused("Super.apply")
     def copy(original: Tree)(qual: Term, mix: Option[String]): Super =
-      ReflectOps.copy(original, mix.orNull, qual).asInstanceOf[Super]
+      ReflectOps.copyAs(21, original, mix.orNull, qual).asInstanceOf[Super]
     def unapply(x: Super): (Term, Option[String]) = (x.qualifier, x.id)
   }
 
   object If extends IfModule {
     def apply(cond: Term, thenp: Term, elsep: Term): If = built("if", cond, thenp, elsep).asInstanceOf[If]
     def copy(original: Tree)(cond: Term, thenp: Term, elsep: Term): If =
-      ReflectOps.copy(original, null, cond, thenp, elsep).asInstanceOf[If]
+      ReflectOps.copyAs(24, original, null, cond, thenp, elsep).asInstanceOf[If]
     def unapply(tree: If): (Term, Term, Term) = (tree.cond, tree.thenp, tree.elsep)
   }
 
   object Match extends MatchModule {
     def apply(selector: Term, cases: List[CaseDef]): Match = built("match", selector :: cases*).asInstanceOf[Match]
     def copy(original: Tree)(selector: Term, cases: List[CaseDef]): Match =
-      ReflectOps.copy(original, null, selector, cases).asInstanceOf[Match]
+      ReflectOps.copyAs(25, original, null, selector, cases).asInstanceOf[Match]
     def unapply(x: Match): (Term, List[CaseDef]) = (x.scrutinee, x.cases)
   }
 
   object SummonFrom extends SummonFromModule {
     def apply(cases: List[CaseDef]): SummonFrom = refused("SummonFrom.apply")
-    def copy(original: Tree)(cases: List[CaseDef]): SummonFrom = ReflectOps.copy(original, null, cases).asInstanceOf[SummonFrom]
+    def copy(original: Tree)(cases: List[CaseDef]): SummonFrom = ReflectOps.copyAs(26, original, null, cases).asInstanceOf[SummonFrom]
     def unapply(x: SummonFrom): Some[List[CaseDef]] = Some(x.cases)
   }
 
   object Return extends ReturnModule {
-    def apply(expr: Term, from: Symbol): Return = refused("Return.apply")
+    def apply(expr: Term, from: Symbol): Return =
+      ReflectOps.term(ReflectOps.one("return", ReflectOps.id(expr), ReflectOps.id(from))).asInstanceOf[Return]
     def copy(original: Tree)(expr: Term, from: Symbol): Return = {
       val s = ReflectOps.shape(original)
       if (from != s.child(1).asInstanceOf[Tree].symbol) refused("Return.copy from another method")
-      ReflectOps.copy(original, null, expr, s.child(1)).asInstanceOf[Return]
+      ReflectOps.copyAs(27, original, null, expr, s.child(1)).asInstanceOf[Return]
     }
     def unapply(x: Return): (Term, Symbol) = (x.expr, x.from)
   }
 
   object While extends WhileModule {
     def apply(cond: Term, body: Term): While = refused("While.apply")
-    def copy(original: Tree)(cond: Term, body: Term): While = ReflectOps.copy(original, null, cond, body).asInstanceOf[While]
+    def copy(original: Tree)(cond: Term, body: Term): While = ReflectOps.copyAs(28, original, null, cond, body).asInstanceOf[While]
     def unapply(x: While): (Term, Term) = (x.cond, x.body)
   }
 
   object Try extends TryModule {
     def apply(expr: Term, cases: List[CaseDef], finalizer: Option[Term]): Try = refused("Try.apply")
     def copy(original: Tree)(expr: Term, cases: List[CaseDef], finalizer: Option[Term]): Try =
-      ReflectOps.copy(original, null, expr, finalizer, cases).asInstanceOf[Try]
+      ReflectOps.copyAs(29, original, null, expr, finalizer, cases).asInstanceOf[Try]
     def unapply(x: Try): (Term, List[CaseDef], Option[Term]) = (x.body, x.cases, x.finalizer)
   }
 

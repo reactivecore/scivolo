@@ -1,7 +1,8 @@
 package scala.scalanative.runtime
 
 /** `java.lang.Class.getCanonicalName` from the binary name: a `$` before a member's name becomes
- *  `.`; `null` for a local or anonymous class. `getMethod` as the JVM's, by the VM.
+ *  `.`; `null` for a local or anonymous class. `getMethod` and `getField` as the
+ *  JVM's, by the VM.
  */
 abstract class _Class[A] {
   def getName(): String = ???
@@ -10,6 +11,9 @@ abstract class _Class[A] {
 
   def getMethod(name: String, parameterTypes: scala.Array[_Class[?]]): java.lang.reflect.Method =
     scivolo.Reflection.method(this.asInstanceOf[Class[?]], name, parameterTypes.asInstanceOf[scala.Array[Class[?]]])
+
+  def getField(name: String): java.lang.reflect.Field =
+    scivolo.Reflection.field(this.asInstanceOf[Class[?]], name)
 
   def getCanonicalName(): String =
     if (isArray()) {

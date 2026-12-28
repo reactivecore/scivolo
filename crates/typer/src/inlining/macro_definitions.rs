@@ -18,16 +18,7 @@ impl Inlining<'_> {
     /// Lists the symbols of the definitions and pattern variables in `t` but in the calls of
     /// `Inlined` trees.
     pub fn symbols_defined_in(&self, t: TNodeId) -> Vec<SymbolId> {
-        let (mut todo, mut syms) = (vec![t], Vec::new());
-        while let Some(n) = todo.pop() {
-            let tree = self.tpd.tree(n);
-            if is_definition(tree) || matches!(tree, T::Bind { .. }) {
-                syms.extend(self.tpd.sym(n));
-            }
-            let call = if let T::Inlined { call, .. } = *tree { call } else { None };
-            todo.extend(self.tpd.children(n).into_iter().filter(|&c| Some(c) != call));
-        }
-        syms
+        self.tpd.symbols_defined_in(t)
     }
 
     /// Gives the definitions in the right-hand sides of definition `d`, or of the members of

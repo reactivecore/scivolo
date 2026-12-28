@@ -34,13 +34,12 @@ impl Inlining<'_> {
                 Some(owner) => {
                     let at = self.tpd.span(targ).start_pos();
                     let found = self.summon_open(t, at)?.ok_or((span.focus(), NOT_FOUND))?;
-                    self.transform(found, owner)?
+                    self.outside_expansion(|i| i.transform(found, owner))?
                 }
-                None => {
-                    let value =
-                        self.const_value(t).ok_or((span, "constValue of a type that is not constant"))?;
-                    self.literal(value, span)
-                }
+                None => match self.const_value(t) {
+                    Some(value) => self.literal(value, span),
+                    None => self.not_constant_type(t, self.tpd.span(targ))?,
+                },
             });
         }
         let tuple = self.tuple_tree(&elems, span)?;

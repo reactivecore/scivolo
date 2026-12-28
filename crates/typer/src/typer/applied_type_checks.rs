@@ -10,17 +10,11 @@ use super::application_checks::Application;
 use super::inferred_type_checks::is_inferred;
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
 use rustc_hash::FxHashSet;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::ops::ControlFlow;
 use syntax::ast::Span;
-use tasty::defn::RUNTIME_EXPR;
 use tasty::tags::SYNTHETIC;
-use tasty::{Mark, SymbolId, TypeId, Universe};
-
-/// The names of the staging methods of `scala.quoted.runtime.Expr` that change the level.
-const QUOTE: &str = "quote";
-const SPLICE: &str = "splice";
-const NESTED_SPLICE: &str = "nestedSplice";
+use tasty::{Mark, TypeId};
 
 /// A step of the walk over the applied type trees of a unit.
 enum Step {
@@ -29,11 +23,8 @@ enum Step {
     /// Leaving the case entered last.
     End,
     Applied(TNodeId),
-    /// A type application, its owner and, outside quotes, the outermost inline call around it in
-    /// the unit's sources (`Span::NONE` if none).
-    TypeApply(TNodeId, SymbolId, Option<Span>),
-    /// A type application of an extractor, as `X.unapply[A]` in `case X(u)`.
-    Extractor(TNodeId),
+    /// A type application, also of an extractor, as `X.unapply[A]` in `case X(u)`.
+    TypeApply(TNodeId),
     /// An inferred type tree of a definition or a type argument.
     Inferred(TNodeId),
 }
@@ -53,15 +44,9 @@ impl Typer<'_> {
     /// refusing those not reached.
     pub fn check_applied_types(&mut self, root: TNodeId) {
         let steps = RefCell::new(Vec::new());
-        let calls = RefCell::new(Vec::new());
-        let quotes = Cell::new(0i32);
         let mut patterns = FxHashSet::default();
         let owner = self.u.root();
-        let mut enter = |tpd: &mut Tpd, t: TNodeId, owner| {
-            quotes.set(quotes.get() + stage_change(self.u, tpd, t));
-            if let T::Inlined { call: Some(_), .. } = *tpd.tree(t) {
-                calls.borrow_mut().push(tpd.span(t).without_inlined_call());
-            }
+        let mut enter = |tpd: &mut Tpd, t: TNodeId, _| {
             if patterns.contains(&t) {
                 return Walk::Skip;
             }
@@ -70,7 +55,7 @@ impl Typer<'_> {
                     patterns.insert(pat);
                     steps.borrow_mut().push(Step::Case(pat));
                     let applied = |&p: &TNodeId| matches!(tpd.tree(p), T::TypeApply { .. });
-                    let extractors = tpd.subtrees(pat).into_iter().filter(applied).map(Step::Extractor);
+                    let extractors = tpd.subtrees(pat).into_iter().filter(applied).map(Step::TypeApply);
                     steps.borrow_mut().extend(extractors);
                 }
                 T::AppliedTypeTree { .. } => steps.borrow_mut().push(Step::Applied(t)),
@@ -78,20 +63,15 @@ impl Typer<'_> {
                     let inferred =
                         tpd.items(args).iter().filter(|&&a| is_inferred(tpd, a)).map(|&a| Step::Inferred(a));
                     steps.borrow_mut().extend(inferred);
-                    let own = |s: &&Span| s.exists() && !s.is_in_other_source();
-                    let call = calls.borrow().iter().find(own).copied().unwrap_or(Span::NONE);
-                    let call = (quotes.get() <= 0).then_some(call);
-                    steps.borrow_mut().push(Step::TypeApply(t, owner, call));
+                    steps.borrow_mut().push(Step::TypeApply(t));
                 }
                 _ => {}
             }
             Walk::Children
         };
         let mut leave = |tpd: &mut Tpd, t: TNodeId, _| {
-            quotes.set(quotes.get() - stage_change(self.u, tpd, t));
             match *tpd.tree(t) {
                 T::CaseDef { .. } => steps.borrow_mut().push(Step::End),
-                T::Inlined { call: Some(_), .. } => drop(calls.borrow_mut().pop()),
                 T::ValDef { tpt, .. } | T::DefDef { tpt, .. }
                     if is_inferred(tpd, tpt)
                         && tpd.sym(t).is_some_and(|s| !self.u.symbol(s).flags.has(SYNTHETIC)) =>
@@ -130,13 +110,7 @@ impl Typer<'_> {
                 }
                 Step::Applied(t) => self.check_applied_type(t, untyped > 0),
                 Step::Inferred(tpt) => self.check_inferred_type(tpt, untyped > 0),
-                Step::Extractor(t) => self.report_out_of_bounds(t),
-                Step::TypeApply(t, owner, call) => {
-                    self.report_out_of_bounds(t);
-                    if let Some(call) = call {
-                        self.check_type_test_call(t, owner, call);
-                    }
-                }
+                Step::TypeApply(t) => self.report_out_of_bounds(t),
             }
         }
         self.refuse_unreached_out_of_bounds();
@@ -158,18 +132,6 @@ impl Typer<'_> {
             span: self.tpd.span(t),
             recs: &[],
         };
-        self.check_application(&app, untyped, "");
-    }
-}
-
-/// How much call `t` changes the quotation level: 1 for a quote, -1 for a splice, else 0.
-fn stage_change(u: &Universe, tpd: &Tpd, t: TNodeId) -> i32 {
-    let T::Apply { fun, .. } = *tpd.tree(t) else { return 0 };
-    let Some(m) = tpd.sym(tpd.meth_part(fun)) else { return 0 };
-    let staging = u.symbol(m).owner.is_some_and(|o| u.has_full_name(o, RUNTIME_EXPR));
-    match u.symbol(m).name.as_str() {
-        QUOTE if staging => 1,
-        SPLICE | NESTED_SPLICE if staging => -1,
-        _ => 0,
+        self.check_application(&app, untyped, None);
     }
 }

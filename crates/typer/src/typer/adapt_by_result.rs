@@ -56,18 +56,32 @@ impl Typer<'_> {
     /// Constrains the result of the clause after the leading `using` clauses of `f`, applied in a
     /// context expecting `pt`, before their arguments are searched, unless the arguments are given
     /// (`using`): `new C()` of `class C[T](using T)` (dotty's `constrainResult` in
-    /// `adaptNoArgsImplicitMethod`).
+    /// `adaptNoArgsImplicitMethod`). A result that refers to the parameters, as `q.reflect.Term` of
+    /// `def f(using q: Quotes)(t: q.reflect.Term): q.reflect.Term`, does not constrain the type
+    /// variables of `pt`: the application does, with the arguments for the parameters.
     pub fn constrain_result_past_using(&mut self, f: crate::tpd::TNodeId, using: bool, pt: Pt) {
         if using || !self.takes_using(f) {
             return;
         }
         let tpe = self.tpd.tpe(f);
+        let meth = self.tpd.sym(self.tpd.meth_part(f));
         let mut info = self.method_info(tpe).unwrap_or(tpe);
+        let mut binders = Vec::new();
         while let Some(m) = self.u.method(info).filter(|m| m.contextual) {
+            binders.push(m.binder);
             info = m.result;
         }
-        let Some(result) = self.u.method(info).map(|m| m.result) else { return };
-        let meth = self.tpd.sym(self.tpd.meth_part(f));
+        let Some((binder, result)) = self.u.method(info).map(|m| (m.binder, m.result)) else { return };
+        binders.push(binder);
+
+        if let Pt::Type(p) = pt
+            && !self.is_fully_defined(p)
+        {
+            let value = self.wildcard_result(result, meth);
+            if binders.into_iter().any(|b| self.mentions_params(value, b, meth)) {
+                return;
+            }
+        }
         let _ = self.constrain_applied_result(meth, result, pt);
     }
 

@@ -10,7 +10,6 @@ use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
 use syntax::ast::TName;
 use syntax::ast::flags::CASE;
-use tasty::tags::FINAL;
 use tasty::{Kind, NameId, Registered, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Typer<'_> {
@@ -50,7 +49,7 @@ impl Typer<'_> {
             }
             let (lo, hi) = self.constraint.bounds(v);
             let (lo, hi) = (self.zonk(lo), self.zonk(hi));
-            let final_hi = self.u.least_class(hi).is_some_and(|c| self.u.symbol(c).flags.has(FINAL));
+            let final_hi = self.u.least_class(hi).is_some_and(|c| self.u.is_class_final_as_in_jdk(c));
             let fixed = lo == hi || final_hi || self.u.is_subtype_frozen_in(hi, lo, &mut self.constraint);
             if fixed {
                 self.instantiate_var(v, false)?;

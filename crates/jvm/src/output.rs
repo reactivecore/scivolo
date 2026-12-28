@@ -1,10 +1,14 @@
 //! The class and TASTy files of a run, written into a directory or jar.
 
+use crate::cli::TimingOutputs;
 use jvmgen::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 use syntax::diag::Diagnostics;
 use syntax::source::SourceFile;
+use typer::timings::Timings;
+use typer::timings_json::FileSize;
 
 /// Writes `entries` into the jar or directory `out`, the jar's manifest naming `main_class`, the
 /// files of a directory on `threads` threads (`jvmgen::files::write`).
@@ -51,6 +55,27 @@ pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warn
             nicify(c2)
         ));
     }
+}
+
+/// Prints the timings of the run of `sources` that took `total` and writes them as JSON
+/// (`Timings::json`), each if `asked`.
+pub fn timings(
+    asked: &TimingOutputs,
+    timings: &Timings,
+    total: Duration,
+    sources: &[SourceFile],
+) -> Result<(), String> {
+    if asked.print {
+        timings.lines(total).iter().for_each(|line| eprintln!("{line}"));
+    }
+    let Some(path) = &asked.json else { return Ok(()) };
+    let size = |s: &SourceFile| FileSize {
+        name: s.name.clone(),
+        lines: s.text.lines().count(),
+        bytes: s.text.len(),
+    };
+    let sizes: Vec<FileSize> = sources.iter().map(size).collect();
+    std::fs::write(path, timings.json(total, &sizes)).map_err(|e| format!("writing {path:?}: {e}"))
 }
 
 #[cfg(test)]

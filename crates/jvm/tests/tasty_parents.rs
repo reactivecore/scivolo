@@ -305,6 +305,13 @@ fn implicits_private_to_a_nested_package_are_no_candidates_outside_it() {
     runs_against_tasty("qualifiedprivate", "Qualifiedprivate");
 }
 
+/// A class of a block in an inline method or a quote read from TASTy has no companion for an
+/// implicit search in the expansion, as with dotty; the classes of the arguments keep theirs (#1360).
+#[test]
+fn classes_of_library_blocks_have_no_companions_in_their_expansions() {
+    runs_against_tasty("libraryblocks", "libraryblocks");
+}
+
 /// The library's result types select type members of parameters, for which givens are searched
 /// (#1436).
 #[test]

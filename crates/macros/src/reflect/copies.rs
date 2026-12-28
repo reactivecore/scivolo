@@ -4,6 +4,7 @@
 //! `X.copy(original)(...)` of `quotes.reflect` (dotty's `tpd.cpy`): the original if its parts
 //! are unchanged, else a tree of its kind typed for the new parts.
 
+use super::copy_refusals::{of_another_kind, refused};
 use super::decode::Expr;
 use super::tree_kinds::Kind;
 use super::{Fallible, Refusal, unsupported};
@@ -41,6 +42,39 @@ impl Host {
             return unsupported("X.copy with another number of parts than the original's");
         }
         let t = self.copied(original, kind, &new, renamed.then_some(&text))?;
+        Ok(self.add_tree(t) as i32)
+    }
+
+    /// The expression number of `X.copy(e)(new)` for the `X` with kind number `asked`: as `copy` if
+    /// `e` is an `X`, also with another number of arguments, elements or statements, else a new
+    /// `X` in the place of `e` (dotty's `cpy.Apply(tree)(fun, args)` of an identifier `tree`).
+    /// Refused by name for an `X` that takes more than its parts from `e`, as `NamedArg` and `Match`.
+    pub fn copy_as(&mut self, e: Expr, asked: i32, new: Vec<Option<TNodeId>>, text: String) -> Fallible<i32> {
+        const FROM_PARTS: [Kind; 10] = [
+            Kind::Typed,
+            Kind::Apply,
+            Kind::TypeApply,
+            Kind::Block,
+            Kind::Repeated,
+            Kind::New,
+            Kind::Assign,
+            Kind::If,
+            Kind::While,
+            Kind::Try,
+        ];
+        let kind = match self.kind(e.tree) {
+            Kind::TypedOrTest => Kind::Typed,
+            kind => kind,
+        };
+        let same = kind as i32 == asked;
+        if same && self.parts(e.tree, kind)?.0.len() == new.len() {
+            return self.copy(e, new, text);
+        }
+
+        let of_parts = FROM_PARTS.into_iter().find(|&k| k as i32 == asked);
+        let kind = if same { Some(kind) } else { of_parts };
+        let kind = kind.ok_or_else(|| of_another_kind(asked))?;
+        let t = self.copied(e.tree, kind, &new, None)?;
         Ok(self.add_tree(t) as i32)
     }
 
@@ -91,7 +125,8 @@ impl Host {
             (Kind::Assign, _) => node(&mut r, T::Assign { lhs: part(0)?, rhs: part(1)? }, Some(unit)),
             (Kind::While, _) => node(&mut r, T::WhileDo { cond: part(0)?, body: part(1)? }, Some(unit)),
             (Kind::New, _) => node(&mut r, T::New { tpt: part(0)? }, None),
-            (Kind::If, T::If { inline, .. }) => {
+            (Kind::If, original) => {
+                let inline = matches!(original, T::If { inline: true, .. });
                 let (thenp, elsep) = (part(1)?, part(2)?);
                 let tpe = typer::tpd::lub_of(r.tpd, r.u, &[thenp, elsep]);
                 node(&mut r, T::If { cond: part(0)?, thenp, elsep, inline }, Some(tpe))
@@ -112,13 +147,7 @@ impl Host {
             (Kind::Return, T::Return { from, .. }) if new[1] == Some(from) => {
                 node(&mut r, T::Return { expr: part(0)?, from }, Some(NOTHING))
             }
-            (Kind::Inlined, T::Inlined { call, .. }) if new[0] == call => {
-                let (expansion, bindings) = (part(1)?, rest(2)?);
-                let avoided = r.block(&bindings, expansion)?;
-                let tpe = r.tpd.tpe(avoided);
-                let bindings = r.tpd.list(&bindings);
-                node(&mut r, T::Inlined { call, bindings, expansion }, Some(tpe))
-            }
+            (Kind::Inlined, _) => super::inlined::copied(&mut r, original, new[0], &rest(2)?, part(1)?)?,
             (Kind::CaseDef, _) => {
                 let typed = r.tpd.get(original).tpe.is_some();
                 let (pat, guard, body) = (part(0)?, new[1], part(2)?);
@@ -133,29 +162,8 @@ impl Host {
 /// A node `tree` at the reflection's span, of type `tpe` or else of its last part's.
 fn node(r: &mut Reflect<'_>, tree: T, tpe: Option<TypeId>) -> TNodeId {
     let tpe = tpe.or_else(|| match tree {
-        T::NamedArg { arg: last, .. } | T::New { tpt: last } | T::Inlined { expansion: last, .. } => {
-            r.tpd.get(last).tpe
-        }
+        T::NamedArg { arg: last, .. } | T::New { tpt: last } => r.tpd.get(last).tpe,
         _ => None,
     });
     r.tpd.node(tree, r.span, tpe, None)
-}
-
-/// The refusal of a copy of a tree of kind `kind` with other parts.
-fn refused(kind: Kind) -> Refusal {
-    Refusal::gap(match kind {
-        Kind::Ident | Kind::TypeIdent => "Ident.copy or TypeIdent.copy under another name",
-        Kind::Super => "Super.copy with other parts",
-        Kind::Closure => "Closure.copy with other parts",
-        Kind::Return => "Return.copy from another method",
-        Kind::Inlined => "Inlined.copy with another call",
-        Kind::Bind | Kind::Unapply | Kind::Alternatives => "a copy of a pattern with other parts",
-        Kind::This => "This.copy with another qualifier",
-        Kind::Import | Kind::Export | Kind::PackageClause => {
-            "Import.copy or PackageClause.copy with other parts"
-        }
-        Kind::TypeDef | Kind::ValDef | Kind::DefDef | Kind::ClassDef => "a copy of a definition of this kind",
-        k if k.is_type() => "a copy of a type tree with other parts",
-        _ => "X.copy of a tree of this kind with other parts",
-    })
 }

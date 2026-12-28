@@ -51,6 +51,22 @@ impl Typer<'_> {
         None
     }
 
+    /// Gives `pre`, the type of the qualifier of a selection of `name`, as the prefix of the
+    /// selected type: `x.type` for `x.type @unchecked` in `(x.type @unchecked)#C`, a capture set
+    /// kept; `pre` for a term `name` and other types.
+    pub fn type_selection_prefix(&mut self, pre: TypeId, name: TName) -> TypeId {
+        let mut path = pre;
+        while let Some((inner, annot)) = self.u.annotated(path)
+            && !self.u.is_capture_set(annot)
+        {
+            path = inner;
+        }
+        match name.is_type && is_stable_path(self.u, path) {
+            true => path,
+            false => pre,
+        }
+    }
+
     /// Whether `qual` is not a stable path, as `checkStable` checks it.
     pub fn is_unstable_prefix(&mut self, qual: TNodeId, ctx: Ctx) -> bool {
         let tpe = self.tpd.tpe(qual);

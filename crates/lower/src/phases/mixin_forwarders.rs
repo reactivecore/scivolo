@@ -8,7 +8,7 @@ use crate::Lower;
 use crate::symbols::{beyond_jdk_view, has};
 use names::{name_kinds, nme};
 use rustc_hash::FxHashSet;
-use tasty::tags::{FIELDaccessor, INLINE, PRIVATE, SEALED, STATIC};
+use tasty::tags::{FIELDaccessor, INLINE, MACRO, PRIVATE, SEALED, STATIC};
 use tasty::{Erased, Kind, SymbolId, TypeId, Universe};
 
 /// The methods of trait `mixin` that `class` gets forwarders to.
@@ -19,6 +19,7 @@ pub fn forwarded(l: &mut Lower, class: SymbolId, mixin: SymbolId) -> Vec<SymbolI
         .filter(|&meth| {
             has_body(l, meth)
                 && !has(l.u, meth, INLINE)
+                && !has(l.u, meth, MACRO)
                 && !beyond_jdk_view(l.u, meth)
                 && permits(l, class, meth)
                 && needs_forwarder(l, class, meth)

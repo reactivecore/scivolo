@@ -20,9 +20,13 @@ object ReflectOps {
   }
 
   /** The position operation `op` answers. */
-  def position(op: String, args: Int*): PositionImpl = results(op, args*) match {
-    case List(file, start, end) => new PositionImpl(file, start, end)
-    case _                      => throw new Unsupported("a position the frontend does not know")
+  def position(op: String, args: Int*): PositionImpl =
+    optPosition(op, args*).getOrElse(throw new Unsupported("a position the frontend does not know"))
+
+  /** The position operation `op` answers, if it answers one. */
+  def optPosition(op: String, args: Int*): Option[PositionImpl] = results(op, args*) match {
+    case List(file, start, end, point) => Some(new PositionImpl(file, start, end, point))
+    case _                             => None
   }
 
   /** The flags of symbol `sym`. */
@@ -38,14 +42,23 @@ object ReflectOps {
    *  tree, an optional tree or a list of trees, in the order of the original's extractor.
    */
   def copy(original: Any, name: String, parts: Any*): Any = {
-    val ids = parts.toList.flatMap {
-      case None        => List(-1)
-      case Some(x)     => List(id(x))
-      case xs: List[?] => xs.map(id)
-      case x           => List(id(x))
-    }
-    run("copy", (id(original) :: ids).toArray, name)
+    run("copy", (id(original) :: ids(parts)).toArray, name)
     term(QuoteHost.result(0))
+  }
+
+  /** `copy` for the `X` of kind `kind`, the number of a term's kind (`TreeKinds`); the original
+   *  may be of another kind.
+   */
+  def copyAs(kind: Int, original: Any, name: String, parts: Any*): Any = {
+    run("copyAs", (id(original) :: kind :: ids(parts)).toArray, name)
+    term(QuoteHost.result(0))
+  }
+
+  private def ids(parts: Seq[Any]): List[Int] = parts.toList.flatMap {
+    case None        => List(-1)
+    case Some(x)     => List(id(x))
+    case xs: List[?] => xs.map(id)
+    case x           => List(id(x))
   }
 
   /** The kind of tree `x`, its children in the extractor's order and its name. */
@@ -144,8 +157,8 @@ final class SymbolImpl(val id: Int) {
     }
 }
 
-/** Offsets `start` until `end` of source file number `file`. */
-final class PositionImpl(val file: Int, val start: Int, val end: Int) {
+/** Offsets `start` until `end` of source file number `file`, a report shown at `point`. */
+final class PositionImpl(val file: Int, val start: Int, val end: Int, val point: Int) {
   private lazy val lines: (List[Int], String) = {
     val n = ReflectOps.run("position", Array(file, start, end), null)
     (List.tabulate(n)(QuoteHost.result), QuoteHost.resultText())

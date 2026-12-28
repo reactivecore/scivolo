@@ -101,7 +101,7 @@ pub fn definition_span(t: &Typer<'_>, d: SymbolId) -> Option<Span> {
 /// Determines the rule of dotty's `checkOverride` that the kind of member `d` breaks overriding
 /// member `m` of a base class, if it breaks one: `m` is a `var` overridden with `override`, or `d`
 /// is a `def` or `var` overriding a `val`, an `object` overriding a concrete `val`, or a `lazy val`
-/// overriding a `val` or the other way round, or `m` is inline and `d` is not.
+/// overriding a `val` or the other way round, or `m` is inline or a Scala 2 macro and `d` is not.
 pub fn kind_error(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<&'static str> {
     let (fd, fm) = (t.u.symbol(d).flags, t.u.symbol(m).flags);
     let m_value = t.u.symbol(m).kind != Kind::Def;
@@ -117,6 +117,8 @@ pub fn kind_error(t: &mut Typer<'_>, d: SymbolId, m: SymbolId) -> Option<&'stati
         Some("must be declared lazy to override a lazy value")
     } else if fm.has(INLINE) && !fd.has(INLINE) {
         Some("is not inline, cannot implement an inline method")
+    } else if t.is_scala2_macro(m) && !t.is_scala2_macro(d) {
+        Some("cannot be used here - only Scala-2 macros can override Scala-2 macros")
     } else {
         None
     }

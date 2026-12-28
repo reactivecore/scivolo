@@ -123,9 +123,10 @@ pub fn jdk_api_owner(u: &Universe, m: SymbolId) -> Option<&'static str> {
 
 /// Whether member `m` of a javalib class is not in the JDK API the compile sees: the JDK 17
 /// API (`set_jdk_17_view`), else the JDK's class files on the JVM, else the JDK 21 API, which
-/// Scala Native's compile of a program sees on JDK 21.
+/// Scala Native's compile of a program sees on JDK 21, without what is newer than the Java release
+/// given (`set_java_release`).
 pub fn beyond_jdk_view(u: &mut Universe, m: SymbolId) -> bool {
-    if u.jdk_lacks(m) {
+    if u.jdk_lacks(m) || u.is_newer_api(m) {
         return true;
     }
     let missing: &[(&str, &str)] = match (u.jdk_17_view(), u.has_jdk()) {

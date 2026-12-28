@@ -96,12 +96,11 @@ impl Inlining<'_> {
         }
         let failed = self.host.failed_inlines().map_or(0, |f| f.len());
         let copy = self.fresh_copy(found)?;
-        let (mark, reported, refusals) = (self.host.error_count(), self.reported, self.host.refusal_mark());
+        let (mark, refusals) = (self.host.error_count(), self.host.refusal_mark());
         let outer = self.speculative_errors.replace(0);
-        let expanded = self.transform(copy, owner);
+        let expanded = self.outside_expansion(|i| i.transform(copy, owner));
         let errors = std::mem::replace(&mut self.speculative_errors, outer).unwrap_or(0);
         self.host.errors_since(mark);
-        self.reported = reported;
         let rejected = expanded.as_ref().is_err_and(|e| e.refusal.kind == RefusalKind::DottyError);
         if let (Some((m, t)), Some(f)) = (key, self.host.failed_inlines())
             && f.len() == failed

@@ -4,7 +4,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{SymbolId, Type};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
     /// Node `t`, whose children are retyped, retyped itself.
@@ -29,11 +29,7 @@ impl Inlining<'_> {
                 if !locals.iter().any(|&l| self.mentions(tpe, l)) {
                     self.tpd.get_mut(t).tpe = Some(tpe);
                 } else if let Some(avoided) = self.avoid(tpe, &locals) {
-                    let span = self.tpd.span(expr);
-                    let tpt =
-                        self.tpd.node(T::TypeTree { inferred: true }, span.end_pos(), Some(avoided), None);
-                    let expr =
-                        self.tpd.node(T::Typed { expr, tpt }, span.to_synthetic(), Some(avoided), None);
+                    let expr = self.ascribed(expr, avoided);
                     self.tpd.get_mut(t).tree = T::Block { stats, expr };
                     self.tpd.get_mut(t).tpe = Some(avoided);
                 }
@@ -86,6 +82,21 @@ impl Inlining<'_> {
             }
             _ => Ok(t),
         }
+    }
+
+    /// Ascribes `t` type `tpe`, the result of a block for one (dotty's `ascribeType` in
+    /// `ensureNoLocalRefs`).
+    fn ascribed(&mut self, t: TNodeId, tpe: TypeId) -> TNodeId {
+        if let T::Block { stats, expr } = *self.tpd.tree(t)
+            && !matches!(self.tpd.tree(expr), T::Closure { .. })
+        {
+            let expr = self.ascribed(expr, tpe);
+            let span = self.tpd.span(t);
+            return self.tpd.node(T::Block { stats, expr }, span, Some(tpe), None);
+        }
+        let span = self.tpd.span(t);
+        let tpt = self.tpd.node(T::TypeTree { inferred: true }, span.end_pos(), Some(tpe), None);
+        self.tpd.node(T::Typed { expr: t, tpt }, span.to_synthetic(), Some(tpe), None)
     }
 
     /// Gives `t` its type with match types reduced.

@@ -7,7 +7,7 @@ mod annotation_placement;
 mod annotation_trees;
 mod annotations;
 mod base_types;
-mod block_companions;
+pub(crate) mod block_companions;
 mod check_static;
 mod checked_refs;
 pub(crate) mod checks;
@@ -170,7 +170,7 @@ impl Typer<'_> {
         self.check_reserved_name(tree, &text, kind, flags, ctx.owner);
         let in_package = self.u.symbol(ctx.owner).kind == Kind::Package;
         if in_package {
-            self.unenter_classpath_members(ctx.owner, &text);
+            self.unenter_classpath_members(ctx.owner, &text, kind, flags);
         }
         let sym = self.syms.define(self.u, self.names, &text, kind, ctx.owner, flags);
         if in_package && self.replaced.is_waiting() {
@@ -202,6 +202,11 @@ impl Typer<'_> {
             self.unsupported(tree, "definition tree shared by two definitions");
         }
         self.syms.def_trees.insert(sym, tree);
+        self.record_definition_point(sym, tree);
+        if kind == Kind::Class {
+            let file = self.file_of(self.ast.span(tree));
+            self.syms.class_trees.entry(file).or_default().push((sym, tree));
+        }
         if !kind.is_term() {
             self.record_witness_names(sym, mods);
         }

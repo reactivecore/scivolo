@@ -1,8 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! Constraining the result of a method with implicit arguments by the call it is the qualifier
-//! of, before its arguments are searched again (dotty's `deepenProtoTrans` in `implicitArgs`).
+//! Constraining the result of a method with implicit arguments by the call it is the qualifier or
+//! the function of, before its arguments are searched again (dotty's `deepenProtoTrans` in
+//! `implicitArgs`).
 
 use super::super::super::overloads::ArgMatch;
 use super::super::super::{Pt, Typer};
@@ -66,6 +67,26 @@ impl Typer<'_> {
             .collect();
         let [s] = applying[..] else { return false };
         self.applicable_constraining(s, Some(tpe), &types, ctx) == Some(true)
+    }
+
+    /// Constrains the type variables of the call `tree(args)` expected as `pt` by its result, as
+    /// `T <: String` in `f()` of `def f[T](using c: Ctx, b: Box[T])(): Either[T, c.R]` where an
+    /// `Either[String, A]` is expected, the parameters of its implicit clauses approximated by
+    /// wildcards. Tells whether it did; not for a result that refers to the parameters of `args`.
+    pub fn deepened_call(&mut self, tree: TNodeId, pt: Pt) -> bool {
+        let Pt::Fun(proto) = pt else { return false };
+        let pt = self.protos[proto].pt;
+        if self.protos[proto].using || !matches!(pt, Pt::Type(_)) {
+            return false;
+        }
+
+        let meth = self.tpd.sym(self.tpd.meth_part(tree));
+        let tpe = self.tpd.tpe(tree);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let approx = self.wildcard_result(info, meth);
+        let clause = self.u.method(approx).map(|m| (m.binder, m.result));
+        let Some((binder, result)) = clause else { return false };
+        !self.mentions_params(result, binder, meth) && self.constrain_applied_result(meth, result, pt).is_ok()
     }
 
     /// The types of the arguments of `proto` typed without expected type, the trees and

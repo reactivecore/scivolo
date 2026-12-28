@@ -85,11 +85,10 @@ impl Typer<'_> {
     /// Completes the classes defined in source with the owner of class `s`, in its file.
     fn complete_sibling_classes(&mut self, s: SymbolId) {
         let owner = self.u.symbol(s).owner;
-        let file = self.syms.def_trees.get(&s).map(|&n| self.file_of(self.ast.span(n)));
-        let defs: Vec<(SymbolId, NodeId)> = self.syms.def_trees.iter().map(|(&k, &v)| (k, v)).collect();
-        for (c, node) in defs {
-            let same_file = Some(self.file_of(self.ast.span(node))) == file;
-            if c != s && same_file && self.u.is_class(c) && self.u.symbol(c).owner == owner {
+        let Some(&def) = self.syms.def_trees.get(&s) else { return };
+        let file = self.file_of(self.ast.span(def));
+        for (c, _) in self.syms.class_trees.get(&file).cloned().unwrap_or_default() {
+            if c != s && self.u.symbol(c).owner == owner {
                 self.complete(c);
             }
         }
@@ -145,11 +144,9 @@ impl Typer<'_> {
         let Some(&def) = self.syms.def_trees.get(&s) else { return vec![s] };
         let file = self.file_of(self.ast.span(def));
         let mut classes: Vec<(u32, SymbolId)> = Vec::new();
-        for (&c, &node) in &self.syms.def_trees {
-            let span = self.ast.span(node);
-            let done = matches!(self.syms.completions.get(&c), Some(Completion::Done));
-            if done && self.u.is_class(c) && self.file_of(span) == file {
-                classes.push((span.start(), c));
+        for &(c, node) in self.syms.class_trees.get(&file).into_iter().flatten() {
+            if matches!(self.syms.completions.get(&c), Some(Completion::Done)) {
+                classes.push((self.ast.span(node).start(), c));
             }
         }
 

@@ -186,6 +186,7 @@ fn path(l: &mut Lower, class: SymbolId, p: TypeId, span: Span) -> Result<TNodeId
         return path(l, class, resolved, span);
     }
     match *l.u.ty(p) {
+        Type::Annotated(p, _) => path(l, class, p, span),
         Type::This(c) => {
             let c = l.u.class_symbol(c).expect("a class's this");
             let module = l.u.is_module_class(c).then(|| l.u.source_module(c)).flatten();

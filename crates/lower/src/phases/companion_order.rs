@@ -4,12 +4,12 @@
 //! The statement order of dotty's `FirstTransform.reorderAndComplete`: the class of an object
 //! moves after its companion class when that class follows it; local classes ordered alike.
 
-use super::local_free::{Local, within};
+use super::local_free::Local;
+use super::moved_classes::{MovedClasses, class_offset};
 use super::package_order::PackageLayout;
 use super::walk::{is_class_def, subtrees};
 use crate::Lower;
 use rustc_hash::FxHashMap;
-use syntax::ast::Span;
 use syntax::source::Offset;
 use tasty::{SymbolId, module_name};
 use typer::tpd::{List, TNodeId, Tree};
@@ -17,17 +17,9 @@ use typer::tpd::{List, TNodeId, Tree};
 /// What dotty moves in a unit before its other phases, which `tree_offset` converts offsets by.
 #[derive(Default)]
 pub struct MovedStats {
-    classes: Vec<MovedClass>,
+    pub classes: MovedClasses,
     /// The packages whose top-level definitions dotty's `Desugar` moves into a package object.
     pub packages: Vec<PackageLayout>,
-}
-
-/// An object class moved after its companion class.
-struct MovedClass {
-    class: SymbolId,
-    span: Span,
-    /// The end of the companion class.
-    end: Offset,
 }
 
 /// Reorders the statements of every package, template and block of unit `root`.
@@ -53,6 +45,7 @@ pub fn transform(l: &mut Lower, root: TNodeId) {
             _ => {}
         }
     }
+    l.moved_stats.classes.index();
 }
 
 /// `stats` with each module class moved after the first companion class that follows it, if
@@ -74,7 +67,7 @@ fn reorder(l: &mut Lower, stats: List) -> Option<List> {
             moved[i] = true;
             let (m, c) = (l.tpd.span(m), l.tpd.span(c));
             if m.exists() && c.exists() && m.end() <= c.end() {
-                l.moved_stats.classes.push(MovedClass { class: mc, span: m, end: c.end() });
+                l.moved_stats.classes.push(mc, m, c.end());
             }
         }
     }
@@ -142,17 +135,4 @@ fn blocks_of(l: &Lower, root: TNodeId) -> FxHashMap<TNodeId, TNodeId> {
 pub fn tree_offset(l: &Lower, at: Offset, sym: Option<SymbolId>) -> Offset {
     let moved = class_offset(l, at, sym);
     super::package_order::tree_offset(l, moved, |at| class_offset(l, at, None))
-}
-
-/// Offset `at`, of what `sym` defines if any, moved with the classes `reorder` moved.
-fn class_offset(l: &Lower, mut at: Offset, sym: Option<SymbolId>) -> Offset {
-    for &MovedClass { class, span: m, end } in l.moved_stats.classes.iter().rev() {
-        let start = m.start() + u32::from(!sym.is_some_and(|s| within(l, s, class)));
-        if (start..m.end()).contains(&at) {
-            at += end - m.end();
-        } else if (m.end()..end).contains(&at) {
-            at -= m.end() - m.start();
-        }
-    }
-    at
 }

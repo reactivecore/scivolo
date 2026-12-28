@@ -8,14 +8,17 @@ mod classpath;
 mod companion;
 mod constant;
 mod inner;
+mod java_access;
 mod java_sources;
 mod javalib;
 mod jdk_api;
 mod jdk_finality;
 mod jdk_kind;
 mod jdk_parents;
+mod jdk_releases;
 mod loaders;
 mod method_type;
+mod newer_api;
 mod nullness;
 mod package_files;
 mod params;
@@ -26,10 +29,12 @@ mod visibility;
 
 pub use annotation::Retention;
 pub use classpath::JavaClasses;
+pub use java_access::JavaClassAccess;
 pub use java_sources::{
     JavaSources, NestedClass, SourceAnnotation, SourceArg, WrittenSignatures, WrittenType,
 };
 pub use loaders::Loaders;
+pub use newer_api::{NEWER_API, NEWER_PARENTS, NewerApi};
 pub use nullness::Nullness;
 pub use package_files::PackageFiles;
 pub use signature_polymorphic::SignaturePolymorphic;

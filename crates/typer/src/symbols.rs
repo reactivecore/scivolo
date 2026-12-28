@@ -95,6 +95,9 @@ pub struct Syms {
     pub param_trees: FxHashMap<SymbolId, NodeId>,
     /// The definition tree of each member and local of the unit.
     pub def_trees: FxHashMap<SymbolId, NodeId>,
+    /// The classes among `def_trees` with their trees, by the index of their file, in the order
+    /// they were entered.
+    pub class_trees: FxHashMap<usize, Vec<(SymbolId, NodeId)>>,
     /// The original of each symbol an inlined call copied.
     pub copy_origins: FxHashMap<SymbolId, SymbolId>,
     /// The copied sealed classes of sum mirrors, each with the span of its mirror.
@@ -207,6 +210,8 @@ impl Syms {
         self.pending_selves.clear();
         self.pending_types.clear();
         self.def_trees.clear();
+        u.clear_definition_points();
+        self.class_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
         self.static_members.clear();
@@ -238,14 +243,14 @@ impl Syms {
         }
         let kind = match s.kind {
             Kind::Param if s.owner.is_some_and(|o| u.symbol(o).kind == Kind::Def) => "parameter",
-            _ if s.kind.is_term() && flags.is(f::GIVEN) => "given instance",
+            _ if s.kind.is_term() && (flags.is(f::GIVEN) || s.flags.has(t::GIVEN)) => "given instance",
             Kind::Val if s.flags.has(t::OBJECT) => "object",
             Kind::Class if flags.is(f::TRAIT) || u.is_trait(sym) => "trait",
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",
             Kind::Def => "method",
-            _ if flags.is(f::MUTABLE) => "variable",
-            _ if flags.is(f::LAZY) => "lazy value",
+            _ if flags.is(f::MUTABLE) || s.flags.has(t::MUTABLE) => "variable",
+            _ if flags.is(f::LAZY) || s.flags.has(t::LAZY) => "lazy value",
             _ => "value",
         };
         format!("{kind} {}", s.name)

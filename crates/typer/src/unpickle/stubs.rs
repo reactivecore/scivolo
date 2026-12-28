@@ -35,8 +35,14 @@ pub struct Stubs {
 }
 
 impl Unpickler<'_> {
+    /// Determines whether refused members of the tree read are replaced or left out: in a whole
+    /// file, outside its quotes, whose code goes into the program that calls the macro.
+    pub fn stubs_members(&self) -> bool {
+        self.stubs.is_some() && self.level <= 0
+    }
+
     /// `rhs`, the body of member `member` read, or a throw of its refusal if it is refused and
-    /// a whole file is read; refused as `rhs` is otherwise.
+    /// `stubs_members`; refused as `rhs` is otherwise.
     pub fn body_or_stub(
         &mut self,
         member: SymbolId,
@@ -44,7 +50,7 @@ impl Unpickler<'_> {
     ) -> Result<Option<TNodeId>, Refusal> {
         let is_member = self.u.symbol(member).owner.is_some_and(|o| self.u.symbol(o).kind == Kind::Class);
         match rhs {
-            Err(reason) if is_member && self.stubs.is_some() => {
+            Err(reason) if is_member && self.stubs_members() => {
                 let stubs = self.stubs.as_mut().expect("stubs");
                 stubs.stubbed.push(Stubbed { member, reason });
                 let selected = stubs.unadmitted.take().filter(|_| reason == UNADMITTED_SIGNATURE);

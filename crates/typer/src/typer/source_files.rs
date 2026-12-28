@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use syntax::config::Config;
 use syntax::source::{Offset, SourceFile};
 
@@ -17,6 +18,8 @@ pub struct SourceFiles {
     pub current: usize,
     /// The files whose members' bodies are left out (`stubbed_bodies`), in increasing order.
     pub stubbed: Vec<usize>,
+    /// The files that write capture syntax (`record_capture_syntax`), once recorded.
+    pub capture_syntax: Option<FxHashSet<usize>>,
 }
 
 impl SourceFiles {

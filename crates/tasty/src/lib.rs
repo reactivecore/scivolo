@@ -29,10 +29,11 @@ pub use subtype::{
     Changes, GadtSymbols, Mark, MatchTypeRules, NoVars, NullMode, SUBTYPES_TOO_DEEP, StuckCase, TypeVars,
 };
 pub use symbols::{
-    ANY, BETAS_TOO_DEEP, BodyInfo, ClassOrigin, Defn, Error as LoadError, FileId, Flags, JavaSources, Kind,
-    MAX_IMPLEMENTED_ARITY, Modes, NOTHING, NameKind, NestedClass, OpaqueView, PACKAGE_TABLE, PackageFiles,
-    Retention, SYMBOL_TABLE_VERSION, SourceAnnotation, SourceArg, SourceLanguage, Symbol, SymbolId,
-    SymbolView, Universe, WrittenSignatures, WrittenType, decode, defined_name, defined_nested_name, defn,
+    ANY, BETAS_TOO_DEEP, BodyInfo, ClassOrigin, Counters, Defn, Error as LoadError, FileId, Flags,
+    JavaClassAccess, JavaSources, Kind, MAX_IMPLEMENTED_ARITY, Modes, NEWER_API, NEWER_PARENTS, NOTHING,
+    NameKind, NestedClass, NewerApi, OpaqueView, PACKAGE_TABLE, PackageFiles, Place, ProfileRow, Retention,
+    SYMBOL_TABLE_VERSION, SourceAnnotation, SourceArg, SourceLanguage, Symbol, SymbolId, SymbolView,
+    Universe, WrittenSignatures, WrittenType, decode, defined_name, defined_nested_name, defn,
     descriptor_erasure, encode, is_package_object_name, jdk_type_param, module_class_name, module_name,
     package_table, package_table_version, symbol_table,
 };

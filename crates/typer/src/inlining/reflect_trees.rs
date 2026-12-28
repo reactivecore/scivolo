@@ -1,77 +1,15 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
-//   compiler/src/dotty/tools/dotc/ast/tpd.scala
 //! The trees `quotes.reflect` reads and builds.
 
 use super::Reflect;
-use crate::tpd::{MatchKind, Slot, TNodeId, Tree as T};
+use crate::tpd::{MatchKind, TNodeId, Tree as T};
 use crate::typer::Refusal;
 use syntax::ast::constant::Constant;
 use syntax::ast::{Span, TName};
-use tasty::tags::{INLINEPROXY, SYNTHETIC};
-use tasty::{ANY, Kind, SymbolId, TypeId};
+use tasty::{ANY, SymbolId, TypeId};
 
 impl Reflect<'_> {
-    /// `Term.underlying` (dotty's `MapToUnderlying`): `t` and its subtrees without the inlined
-    /// trees without bindings, empty blocks and argument names, references to local values and
-    /// parameterless methods replaced by their right-hand sides, the trees changed copied.
-    pub fn underlying(&mut self, t: TNodeId) -> TNodeId {
-        self.mapped(t, false)
-    }
-
-    /// `Term.underlyingArgument`: `underlying` replacing only references to inline proxies and
-    /// synthetic values.
-    pub fn underlying_argument(&mut self, t: TNodeId) -> TNodeId {
-        self.mapped(t, true)
-    }
-
-    /// `t` mapped to its underlying tree, with `proxies` for `underlyingArgument`.
-    fn mapped(&mut self, t: TNodeId, proxies: bool) -> TNodeId {
-        let skipped = |s: SymbolId| {
-            !proxies || self.u.symbol(s).flags.has(INLINEPROXY) || self.u.symbol(s).flags.has(SYNTHETIC)
-        };
-        let inner = match *self.tpd.tree(t) {
-            T::Inlined { bindings, expansion, .. } if bindings.is_empty() => Some(expansion),
-            T::Block { stats, expr } if stats.is_empty() => Some(expr),
-            T::NamedArg { arg, .. } => Some(arg),
-            T::Ident { .. } => self.tpd.sym(t).filter(|&s| skipped(s)).and_then(|s| self.local_rhs(s)),
-            _ => None,
-        };
-        if let Some(inner) = inner {
-            return self.mapped(inner, proxies);
-        }
-        let mut tree = self.tpd.tree(t).clone();
-        let mut slots = tree.slots();
-        let mut changed = false;
-        for slot in slots.iter_mut() {
-            match slot {
-                Slot::Node(c) => changed |= self.replace(c, proxies),
-                Slot::Opt(Some(c)) => changed |= self.replace(c, proxies),
-                Slot::List(l) => {
-                    let mut items = self.tpd.items(*l).to_vec();
-                    if items.iter_mut().fold(false, |any, c| self.replace(c, proxies) | any) {
-                        *l = self.tpd.list(&items);
-                        changed = true;
-                    }
-                }
-                Slot::Opt(None) | Slot::Clauses(_) => {}
-            }
-        }
-        if !changed {
-            return t;
-        }
-        tree.set_slots(&slots);
-        let node = self.tpd.get(t);
-        let (span, tpe, sym) = (node.span, node.tpe, node.sym);
-        self.tpd.node(tree, span, tpe, sym)
-    }
-
-    /// Replaces `c` by its underlying tree; whether that is another tree.
-    fn replace(&mut self, c: &mut TNodeId, proxies: bool) -> bool {
-        let new = self.mapped(*c, proxies);
-        std::mem::replace(c, new) != new
-    }
-
     /// `TypeTree.of`: a type tree of type `t`.
     pub fn type_tree(&mut self, t: TypeId) -> TNodeId {
         self.tpd.node(T::TypeTree { inferred: false }, Span::NONE, Some(t), None)
@@ -94,6 +32,12 @@ impl Reflect<'_> {
         self.tpd.node(tree, self.span, Some(tpe), None)
     }
 
+    /// `Return(expr, from)` from method `from`, of type `Nothing`.
+    pub fn return_(&mut self, expr: TNodeId, from: SymbolId) -> Result<TNodeId, Refusal> {
+        let span = self.span;
+        Ok(self.build()?.return_(expr, from, span))
+    }
+
     /// `CaseDef(pat, guard, body)`.
     pub fn case_def(&mut self, pat: TNodeId, guard: Option<TNodeId>, body: TNodeId) -> TNodeId {
         self.tpd.node(T::CaseDef { pat, guard, body }, self.span.to_synthetic(), None, None)
@@ -112,22 +56,6 @@ impl Reflect<'_> {
         self.tpd.node(T::Typed { expr, tpt }, self.span, Some(tpe), None)
     }
 
-    /// The right-hand side of the definition of `s` if it is a value or parameterless method
-    /// owned by a term, but for an object.
-    fn local_rhs(&self, s: SymbolId) -> Option<TNodeId> {
-        let sym = self.u.symbol(s);
-        let local = sym.owner.is_some_and(|o| self.u.symbol(o).kind.is_term());
-        if !matches!(sym.kind, Kind::Val | Kind::Def) || !local || self.u.is_module(s) {
-            return None;
-        }
-        (0..self.tpd.len()).rev().map(TNodeId::new).find_map(|d| match *self.tpd.tree(d) {
-            _ if self.tpd.sym(d) != Some(s) => None,
-            T::ValDef { rhs: Some(rhs), .. } => Some(rhs),
-            T::DefDef { paramss, rhs: Some(rhs), .. } if paramss.is_empty() => Some(rhs),
-            _ => None,
-        })
-    }
-
     /// `Literal.constant`, if `t` is a literal.
     pub fn constant(&self, t: TNodeId) -> Option<Constant> {
         match self.tpd.tree(t) {
@@ -139,22 +67,41 @@ impl Reflect<'_> {
     /// `Block(stats, expr)`, of the type of `expr` widened if it refers to a definition of `stats`;
     /// refused if the widened type still does.
     pub fn block(&mut self, stats: &[TNodeId], expr: TNodeId) -> Result<TNodeId, Refusal> {
-        let span = self.span;
+        let tpe = self.avoiding(expr, stats).ok_or(Refusal::gap(
+            "Block.apply of an expression whose type refers to the block's definitions",
+        ))?;
+        let stats = self.tpd.list(stats);
+        Ok(self.tpd.node(T::Block { stats, expr }, self.span, Some(tpe), None))
+    }
+
+    /// `Inlined(call, bindings, expansion)`, without a `call` code inlined from the outer scope,
+    /// refused like `block` for an expansion whose type refers to the bindings.
+    pub fn inlined(
+        &mut self,
+        call: Option<TNodeId>,
+        bindings: &[TNodeId],
+        expansion: TNodeId,
+    ) -> Result<TNodeId, Refusal> {
+        let tpe = self
+            .avoiding(expansion, bindings)
+            .ok_or(Refusal::gap("Inlined of an expansion whose type refers to the bindings"))?;
+        let bindings = self.tpd.list(bindings);
+        Ok(self.tpd.node(T::Inlined { call, bindings, expansion }, self.span, Some(tpe), None))
+    }
+
+    /// The type of `expr`, widened if it refers to a symbol `stats` define; `None` if the widened
+    /// type does too.
+    fn avoiding(&mut self, expr: TNodeId, stats: &[TNodeId]) -> Option<TypeId> {
         let defined: Vec<SymbolId> = stats.iter().filter_map(|&s| self.tpd.sym(s)).collect();
         let local = |u: &tasty::Universe, t: TypeId| {
             u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|s| defined.contains(&s)))
         };
-        let mut tpe = self.tpd.tpe(expr);
-        if local(self.u, tpe) {
-            tpe = self.u.widen(tpe);
-            if local(self.u, tpe) {
-                return Err(Refusal::gap(
-                    "Block.apply of an expression whose type refers to the block's definitions",
-                ));
-            }
+        let tpe = self.tpd.tpe(expr);
+        if !local(self.u, tpe) {
+            return Some(tpe);
         }
-        let stats = self.tpd.list(stats);
-        Ok(self.tpd.node(T::Block { stats, expr }, span, Some(tpe), None))
+        let widened = self.u.widen(tpe);
+        (!local(self.u, widened)).then_some(widened)
     }
 
     /// `Literal(constant)`.

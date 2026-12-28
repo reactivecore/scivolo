@@ -36,17 +36,23 @@ impl Typer<'_> {
         });
 
         let span = self.tpd.span(tpt);
-        let shown = self.u.show_user(tpe);
         parts.retain(|&p| !has_lambda_param(self.u, p) && !has_nested_rec_this(self.u, p, &recs));
         for part in parts {
             let Some((tycon, args)) = self.u.applied(part).map(|(c, a)| (c, a.to_vec())) else { continue };
-            let suffix = match part == tpe {
-                true => format!(" in inferred type {shown}"),
-                false => format!(" in subpart {} of inferred type {shown}", self.u.show_user(part)),
-            };
             let arg_spans = vec![span.focus(); args.len()];
             let app = Application { tpe: part, tycon, args: &args, arg_spans: &arg_spans, span, recs: &recs };
-            self.check_application(&app, untyped, &suffix);
+            self.check_application(&app, untyped, Some(tpe));
+        }
+    }
+
+    /// Builds the end of an error about type `part` of the inferred type `inferred`, as
+    /// ` in subpart Box[Int] of inferred type List[Box[Int]]`; empty without one.
+    pub fn place_in_inferred(&mut self, part: TypeId, inferred: Option<TypeId>) -> String {
+        let Some(tpe) = inferred else { return String::new() };
+        let shown = self.u.show_user(tpe);
+        match part == tpe {
+            true => format!(" in inferred type {shown}"),
+            false => format!(" in subpart {} of inferred type {shown}", self.u.show_user(part)),
         }
     }
 }

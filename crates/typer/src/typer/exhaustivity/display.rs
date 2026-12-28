@@ -1,8 +1,9 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/transform/patmat/Space.scala
-//! Counterexamples as patterns (dotty's `display`).
+//! Counterexamples as patterns (dotty's `flatten` and `display`).
 
-use super::space::Space;
+use super::space::{Prod, Space};
+use super::{Exhaustivity, Res};
 use crate::defn::type_ref;
 use crate::typer::Typer;
 use names::nme;
@@ -13,6 +14,42 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 const CONS: &str = "scala.collection.immutable.::";
 /// The class of lists.
 const LIST: &str = "scala.collection.immutable.List";
+
+impl Exhaustivity {
+    /// Splits space `s` into spaces without unions, for counterexamples (dotty's `flatten`): a
+    /// union into its operands, an extractor pattern into one per combination of its arguments'
+    /// parts, as `Some(A | B)` into `Some(A)` and `Some(B)`. Refuses past the step budget.
+    pub fn flatten(&mut self, s: &Space) -> Res<Vec<Space>> {
+        self.step()?;
+        Ok(match s {
+            Space::Or(ss) => {
+                let mut out = Vec::new();
+                for s in ss {
+                    out.extend(self.flatten(s)?);
+                }
+                out
+            }
+            Space::Prod(p) => {
+                let mut combos: Vec<Vec<Space>> = vec![Vec::new()];
+                for a in &p.args {
+                    let flat = self.flatten(a)?;
+                    let mut next = Vec::new();
+                    for c in &combos {
+                        for f in &flat {
+                            self.step()?;
+                            let mut c = c.clone();
+                            c.push(f.clone());
+                            next.push(c);
+                        }
+                    }
+                    combos = next;
+                }
+                combos.into_iter().map(|args| Space::Prod(Prod { tpe: p.tpe, fun: p.fun, args })).collect()
+            }
+            s => vec![s.clone()],
+        })
+    }
+}
 
 /// Shows space `s` as a pattern of the values it has, `_` for any value, as `Some(_)`, `B`,
 /// `(true, _)`, `_: D1` or `List(_, _*)`; `flat` inside an element list of `List(…)`.

@@ -20,14 +20,16 @@ impl Inlining<'_> {
         let owner = self.u.root();
         let new_root = self.transform(root, owner)?;
         debug_assert_eq!(new_root, root);
-        Ok(())
+        self.unreported_failure().map_or(Ok(()), Err)
     }
 
     /// Expands the inline calls of unit `root` in place; gives the refusal of each definition in
     /// its package clauses whose calls do not expand, the first refusal first, a refused macro
     /// expansion's with the macro's reason.
     pub fn run_all(&mut self, root: TNodeId) -> Vec<Recorded> {
+        let outer = self.u.profile_at(tasty::Place::of("inlining"));
         let first = self.run(root).err();
+        self.u.profile_at(outer);
         let mut all = std::mem::take(&mut self.refusals);
         if let Some(e) = first.filter(|e| !all.contains(e)) {
             all.insert(0, e);
@@ -70,6 +72,7 @@ impl Inlining<'_> {
             T::Template { constr, parents, .. } => (self.tpd.items(parents).to_vec(), self.tpd.sym(constr)),
             _ => (Vec::new(), None),
         };
+        let operands = self.operand_types(t);
         let mut failed = None;
         let package = matches!(self.tpd.tree(t), T::PackageDef { .. });
         let changed = map_children(self, t, &mut |i, c| match Some(c) == call {
@@ -92,7 +95,7 @@ impl Inlining<'_> {
         if let Some(e) = failed {
             return Err(e);
         }
-        self.fold_constants(t);
+        self.fold_retyped(t, operands);
         if changed {
             self.retype_inlined(t);
         }
@@ -146,7 +149,7 @@ impl Inlining<'_> {
     }
 
     /// The definition of the inline method `t` calls with all its arguments, if it is one
-    /// (dotty's `needsInlining`).
+    /// and the expansion that holds it has reported no error (dotty's `needsInlining`).
     pub fn inline_method(&mut self, t: TNodeId) -> Result<Option<TNodeId>, Unsupported> {
         let Some(tpe) = self.tpd.get(t).tpe else { return Ok(None) };
         if self.staging > 0 {
@@ -161,6 +164,7 @@ impl Inlining<'_> {
         if sym.kind != Kind::Def
             || !sym.flags.has(INLINE)
             || self.transparent_only && !self.force_inline && !sym.flags.has(TRANSPARENT)
+            || self.has_inlining_errors()
         {
             return Ok(None);
         }

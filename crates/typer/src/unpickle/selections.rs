@@ -71,7 +71,10 @@ impl Unpickler<'_> {
         let (sym, prefix) = match self.at_signature((prefix, found), id, is_type) {
             Ok(sym) => (self.accessible(sym, (prefix, &name), (id, is_type))?, prefix),
             Err(refusal) => {
-                let revealed = self.u.revealed_opaque(prefix).ok_or(refusal)?;
+                let Some(revealed) = self.u.revealed_opaque(prefix) else {
+                    let selection = if is_type { None } else { self.hole_selection(id, qual, prefix) };
+                    return selection.ok_or(refusal);
+                };
                 let found = self.u.member_of_type(revealed, &name);
                 (self.at_signature((revealed, found), id, is_type)?, revealed)
             }

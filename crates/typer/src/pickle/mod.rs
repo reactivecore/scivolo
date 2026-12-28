@@ -40,7 +40,7 @@ mod variances;
 
 pub use kept_annotations::post_typer_annotations;
 pub use quote_source::QuoteSource;
-pub use super_accessor_infos::bind_super_type_params;
+pub use super_accessor_infos::{bind_super_type_params, with_own_params};
 pub use super_param_aliases::super_param_aliases;
 pub use unit::{FileAttributes, FileFacts, Pickled, linked_class, pickle_file};
 

@@ -18,7 +18,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object This extends ThisModule {
     def apply(cls: Symbol): This = ReflectOps.term(ReflectOps.one("this", ReflectOps.id(cls))).asInstanceOf[This]
-    def copy(original: Tree)(qual: Option[String]): This = ReflectOps.copy(original, qual.orNull).asInstanceOf[This]
+    def copy(original: Tree)(qual: Option[String]): This = ReflectOps.copyAs(18, original, qual.orNull).asInstanceOf[This]
     def unapply(x: This): Some[Option[String]] = Some(Option(ReflectOps.shape(x).name))
   }
   given DefinitionTypeTest: TypeTest[Tree, Definition] = test(TreeKinds.definitions*)
@@ -39,14 +39,14 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object Ident extends IdentModule {
     def apply(tmref: TermRef): Term = ReflectOps.term(ReflectOps.one("identRef", ReflectOps.id(tmref))).asInstanceOf[Term]
-    def copy(original: Tree)(name: String): Ident = ReflectOps.copy(original, name).asInstanceOf[Ident]
+    def copy(original: Tree)(name: String): Ident = ReflectOps.copyAs(1, original, name).asInstanceOf[Ident]
     def unapply(tree: Ident): Some[String] = Some(ReflectOps.shape(tree).name)
   }
 
   object Select extends SelectModule {
     def apply(qualifier: Term, symbol: Symbol): Select = qualifier.select(symbol)
     def unique(qualifier: Term, name: String): Select = {
-      ReflectOps.run("selectUnique", Array(ReflectOps.id(qualifier)), name)
+      assert(ReflectOps.run("selectUnique", Array(ReflectOps.id(qualifier)), name) != 0, s"The symbol `$name` is overloaded. The method Select.unique can only be used for non-overloaded symbols.")
       ReflectOps.term(QuoteHost.result(0)).asInstanceOf[Select]
     }
     def overloaded(qualifier: Term, name: String, targs: List[TypeRepr], args: List[Term]): Term = {
@@ -71,7 +71,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
       ReflectOps.term(QuoteHost.result(0)).asInstanceOf[Term]
     }
     def copy(original: Tree)(qualifier: Term, name: String): Select =
-      ReflectOps.copy(original, name, qualifier).asInstanceOf[Select]
+      ReflectOps.copyAs(2, original, name, qualifier).asInstanceOf[Select]
     def unapply(x: Select): (Term, String) = {
       val s = ReflectOps.shape(x)
       (s.child(0).asInstanceOf[Term], s.name)
@@ -80,7 +80,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object Typed extends TypedModule {
     def apply(expr: Term, tpt: TypeTree): Typed = built("typed", List(expr, tpt)).asInstanceOf[Typed]
-    def copy(original: Tree)(expr: Term, tpt: TypeTree): Typed = ReflectOps.copy(original, null, expr, tpt).asInstanceOf[Typed]
+    def copy(original: Tree)(expr: Term, tpt: TypeTree): Typed = ReflectOps.copyAs(4, original, null, expr, tpt).asInstanceOf[Typed]
     def unapply(x: Typed): (Term, TypeTree) = {
       val s = ReflectOps.shape(x)
       (s.child(0).asInstanceOf[Term], s.child(1).asInstanceOf[TypeTree])
@@ -89,7 +89,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object Apply extends ApplyModule {
     def apply(fun: Term, args: List[Term]): Apply = built("apply", fun :: args).asInstanceOf[Apply]
-    def copy(original: Tree)(fun: Term, args: List[Term]): Apply = ReflectOps.copy(original, null, fun, args).asInstanceOf[Apply]
+    def copy(original: Tree)(fun: Term, args: List[Term]): Apply = ReflectOps.copyAs(5, original, null, fun, args).asInstanceOf[Apply]
     def unapply(x: Apply): (Term, List[Term]) = {
       val s = ReflectOps.shape(x)
       (s.child(0).asInstanceOf[Term], s.from(1).asInstanceOf[List[Term]])
@@ -99,7 +99,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   object TypeApply extends TypeApplyModule {
     def apply(fun: Term, args: List[TypeTree]): TypeApply = fun.appliedToTypes(args.map(_.tpe)).asInstanceOf[TypeApply]
     def copy(original: Tree)(fun: Term, args: List[TypeTree]): TypeApply =
-      ReflectOps.copy(original, null, fun, args).asInstanceOf[TypeApply]
+      ReflectOps.copyAs(6, original, null, fun, args).asInstanceOf[TypeApply]
     def unapply(x: TypeApply): (Term, List[TypeTree]) = {
       val s = ReflectOps.shape(x)
       (s.child(0).asInstanceOf[Term], s.from(1).asInstanceOf[List[TypeTree]])
@@ -108,7 +108,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object Block extends BlockModule {
     def apply(stats: List[Statement], expr: Term): Block = built("block", expr :: stats).asInstanceOf[Block]
-    def copy(original: Tree)(stats: List[Statement], expr: Term): Block = ReflectOps.copy(original, null, expr, stats).asInstanceOf[Block]
+    def copy(original: Tree)(stats: List[Statement], expr: Term): Block = ReflectOps.copyAs(7, original, null, expr, stats).asInstanceOf[Block]
     def unapply(x: Block): (List[Statement], Term) = {
       val s = ReflectOps.shape(x)
       (s.from(1).asInstanceOf[List[Statement]], s.child(0).asInstanceOf[Term])
@@ -116,9 +116,12 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   }
 
   object Inlined extends InlinedModule {
-    def apply(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined = refused("Inlined.apply")
+    def apply(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined = {
+      val ids = call.fold(-1)(ReflectOps.id) :: (expansion :: bindings).map(ReflectOps.id)
+      ReflectOps.term(ReflectOps.one("inlined", ids*)).asInstanceOf[Inlined]
+    }
     def copy(original: Tree)(call: Option[Tree], bindings: List[Definition], expansion: Term): Inlined =
-      ReflectOps.copy(original, null, call, expansion, bindings).asInstanceOf[Inlined]
+      ReflectOps.copyAs(8, original, null, call, expansion, bindings).asInstanceOf[Inlined]
     def unapply(x: Inlined): (Option[Tree], List[Definition], Term) = {
       val s = ReflectOps.shape(x)
       (ReflectOps.opt(s.children(0)).asInstanceOf[Option[Tree]], s.from(2).asInstanceOf[List[Definition]],
@@ -129,7 +132,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   object Repeated extends RepeatedModule {
     def apply(elems: List[Term], tpt: TypeTree): Repeated =
       ReflectOps.term(ReflectOps.one("repeated", (elems :+ tpt).map(ReflectOps.id)*)).asInstanceOf[Repeated]
-    def copy(original: Tree)(elems: List[Term], tpt: TypeTree): Repeated = ReflectOps.copy(original, null, tpt, elems).asInstanceOf[Repeated]
+    def copy(original: Tree)(elems: List[Term], tpt: TypeTree): Repeated = ReflectOps.copyAs(9, original, null, tpt, elems).asInstanceOf[Repeated]
     def unapply(x: Repeated): (List[Term], TypeTree) = {
       val s = ReflectOps.shape(x)
       (s.from(1).asInstanceOf[List[Term]], s.child(0).asInstanceOf[TypeTree])
@@ -178,7 +181,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
 
   object NamedArg extends NamedArgModule {
     def apply(name: String, arg: Term): NamedArg = { ReflectOps.run("namedArg", Array(ReflectOps.id(arg)), name); ReflectOps.term(QuoteHost.result(0)).asInstanceOf[NamedArg] }
-    def copy(original: Tree)(name: String, arg: Term): NamedArg = ReflectOps.copy(original, name, arg).asInstanceOf[NamedArg]
+    def copy(original: Tree)(name: String, arg: Term): NamedArg = ReflectOps.copyAs(13, original, name, arg).asInstanceOf[NamedArg]
     def unapply(x: NamedArg): (String, Term) = {
       val s = ReflectOps.shape(x)
       (s.name, s.child(0).asInstanceOf[Term])
@@ -188,7 +191,5 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   private def built(op: String, trees: List[Tree]): Any = ReflectOps.term(ReflectOps.one(op, trees.map(ReflectOps.id)*))
 
   private def test[T](kinds: Int*): T = new KindTest(kinds*).asInstanceOf[T]
-
-  private def refused(what: String): Nothing = throw new Unsupported(what)
 }
 }

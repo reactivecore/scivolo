@@ -14,13 +14,19 @@ use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::tags::{CASE, LAZY, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId};
+use typer::protected_access::within;
 use typer::tpd::{TNodeId, Tree, Walk};
 
 /// The migration warning on a non-local return (dotty's `transformReturn`).
 const NO_LONGER_SUPPORTED: &str =
     "Non local returns are no longer supported; use `boundary` and `boundary.break` in `scala.util` instead";
 
-/// Expands the non-local returns in class definition `td` and warns of each.
+/// The refusal of a return a macro made from a method that does not enclose it, on which dotty
+/// crashes in `lambdaLift`, or that encloses the class it is in.
+const OUTSIDE: &str = "a return from a method that does not enclose it in its class";
+
+/// Expands the non-local returns in class definition `td` and warns of each; refuses a return from
+/// a method it is not in.
 pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     let mut keys: FxHashMap<SymbolId, SymbolId> = FxHashMap::default();
     let mut result = Ok(());
@@ -29,7 +35,12 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             && let Some(method) = l.tpd.sym(from).filter(|&m| l.u.symbol(m).kind == Kind::Def)
             && (Some(method) != enclosing_method(l, owner) || has(l.u, owner, LAZY))
         {
-            let at = l.tpd.span(t);
+            let at = l.tpd.span(t).without_inlined_call();
+            let class = l.tpd.sym(td).expect("a class definition's symbol");
+            if !within(l.u, owner, method) || !within(l.u, method, class) {
+                result = unsupported(at, OUTSIDE);
+                return Walk::Stop;
+            }
             l.warnings.warning_at(at.start(), at.end(), at.point(), NO_LONGER_SUPPORTED);
             let key = *keys.entry(method).or_insert_with(|| new_key(l, method));
             match nlrc(l) {

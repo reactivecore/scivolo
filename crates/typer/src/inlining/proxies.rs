@@ -176,7 +176,7 @@ impl Inlining<'_> {
             if let Some(s) = self.tpd.sym(n).filter(|_| defines)
                 && self.u.symbol(s).owner == Some(old)
             {
-                self.u.set_owner(s, new);
+                self.u.move_with_block(s, new);
             }
             stack.extend(self.tpd.traversed(n));
         }

@@ -105,6 +105,9 @@ impl Typer<'_> {
             self.settle_adapted(inlined, pt, ctx);
             return self.adapt(inlined, pt, ctx);
         }
+        if let Some(call) = self.scala2_macro_call(tree) {
+            return call;
+        }
         self.record_inline_call(tree, ctx);
         let Pt::Type(pt) = pt else { return tree };
         if ctx.mode.is(Mode::PATTERN) {
@@ -202,7 +205,7 @@ impl Typer<'_> {
     }
 
     /// `{ tree; () }` (dotty's `Block(tree :: Nil, unitLiteral)`).
-    fn discarded(&mut self, tree: TNodeId, span: Span) -> TNodeId {
+    pub fn discarded(&mut self, tree: TNodeId, span: Span) -> TNodeId {
         let literal = self.build().literal(Constant::Unit, span.end_pos());
         self.tpd.mark(literal, Mark::SyntheticUnit);
         let stats = self.tpd.list(&[tree]);

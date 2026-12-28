@@ -40,7 +40,7 @@ impl Typer<'_> {
     /// parameters select classes from, if a Java source defines `c`, whose object's class `c` may
     /// be: `O` and `O.A` for a result type `O.A.B` (dotty completes them with the member).
     pub fn complete_java_signature_prefixes(&mut self, c: SymbolId) {
-        if !self.u.is_from_classfile(c) || self.syms.java_signatures_completed.contains(&c) {
+        if self.java_signature_prefixes_completed(c) {
             return;
         }
         let class = if self.u.is_module_class(c) { self.u.companion_class(c).unwrap_or(c) } else { c };
@@ -58,6 +58,11 @@ impl Typer<'_> {
             pending.into_iter().for_each(|s| self.complete(s));
         }
         self.syms.java_signatures_completed.insert(c);
+    }
+
+    /// Whether `complete_java_signature_prefixes` has nothing left to complete for class `c`.
+    pub fn java_signature_prefixes_completed(&self, c: SymbolId) -> bool {
+        !self.u.is_from_classfile(c) || self.syms.java_signatures_completed.contains(&c)
     }
 
     /// The classes, objects' classes among them, that types in the infos of the members and type

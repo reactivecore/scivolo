@@ -122,7 +122,7 @@ impl Typer<'_> {
             span: Span::NONE,
             recs: &[],
         };
-        self.check_application(&app, false, "");
+        self.check_application(&app, false, None);
     }
 
     /// Whether `tycon` is a class not defined in Java.

@@ -17,6 +17,11 @@ pub struct MadeCompanions {
     /// The companion object of each class a block defines beside it, and that class for the
     /// object's class, with the owner of the block.
     block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
+    /// The owner of the block of each class and object class a block defines without a companion.
+    alone_in_block: SharedMap<SymbolId, SymbolId>,
+    /// The object of each object class moved together with its block, outside the declarations of
+    /// its owner.
+    moved_objects: SharedMap<SymbolId, SymbolId>,
     /// The `apply` methods made for the class of each constructor proxy object.
     proxy_applies: SharedMap<SymbolId, Vec<SymbolId>>,
 }
@@ -68,6 +73,9 @@ impl Universe {
         match found[..] {
             [s] => Some(s),
             [] => {
+                if let Some(&moved) = self.made_companions.moved_objects.get(&c) {
+                    return Some(moved);
+                }
                 let s = self.written_self_type(c).and_then(|t| self.sym_of(t))?;
                 (self.is_module(s) && typed_c(self, s)).then_some(s)
             }
@@ -79,6 +87,9 @@ impl Universe {
     pub fn companion_class(&mut self, c: SymbolId) -> Option<SymbolId> {
         if let Some(class) = self.block_companion(c) {
             return Some(class);
+        }
+        if self.is_alone_in_block(c) {
+            return None;
         }
         let owner = self.symbol(c).owner?;
         let name = module_name(&self.symbol(c).name)?.to_owned();
@@ -101,6 +112,9 @@ impl Universe {
     pub fn companion_module(&mut self, c: SymbolId) -> Option<SymbolId> {
         if let Some(module) = self.block_companion(c) {
             return Some(module);
+        }
+        if self.is_alone_in_block(c) {
+            return None;
         }
         let owner = self.symbol(c).owner?;
         let name = self.symbol(c).name.clone();
@@ -128,6 +142,38 @@ impl Universe {
         let (found, owner) = self.made_companions.block_companions.get(&c).copied()?;
         let beside = |s: SymbolId| self.symbol(s).owner == Some(owner);
         (beside(c) && beside(found)).then_some(found)
+    }
+
+    /// Records that the block defining class or object class `c` has no companion of it, where
+    /// other blocks of the same owner may define one of its name.
+    pub fn mark_alone_in_block(&mut self, c: SymbolId) {
+        if let Some(owner) = self.symbol(c).owner {
+            self.made_companions.alone_in_block.insert(c, owner);
+        }
+    }
+
+    /// Makes `owner` the owner of `sym`, a definition moved together with its block, which keeps
+    /// its companion there, as in `f(b = { enum E { case A }; E.A }, a = 1)`, whose arguments
+    /// become values.
+    pub fn move_with_block(&mut self, sym: SymbolId, owner: SymbolId) {
+        self.set_owner(sym, owner);
+        let made = &mut self.made_companions;
+        if let Some(&(companion, _)) = made.block_companions.get(&sym) {
+            made.block_companions.insert(sym, (companion, owner));
+        }
+        if made.alone_in_block.contains_key(&sym) {
+            made.alone_in_block.insert(sym, owner);
+        }
+        if self.is_module(sym)
+            && let Some(class) = self.module_class(sym)
+        {
+            self.made_companions.moved_objects.insert(class, sym);
+        }
+    }
+
+    /// Whether `mark_alone_in_block` recorded `c` and it is still declared in the block's owner.
+    fn is_alone_in_block(&self, c: SymbolId) -> bool {
+        self.made_companions.alone_in_block.get(&c).is_some_and(|&owner| self.symbol(c).owner == Some(owner))
     }
 
     /// The constructor proxy object of class `c`, made by `make` on the first call.

@@ -2,19 +2,19 @@ module	state	passed	failed	ignored	failing tests
 stacktracerJVM	ok	0	0	0	
 internalMacrosJVM	ok	0	0	0	
 coreJVM	ok	0	0	0	
-streamsJVM	refused	0	0	0	
-testsJVM	refused	0	0	0	
-testRunnerJVM	refused	0	0	0	
-concurrentJVM	tests refused	0	0	0	
-managedJVM	refused	0	0	0	
-macrosJVM	refused	0	0	0	
-testMagnoliaJVM	refused	0	0	0	
-testRefinedJVM	refused	0	0	0	
-testScalaCheckJVM	refused	0	0	0	
-testJunitRunner	refused	0	0	0	
-coreTestsJVM	refused	0	0	0	
-streamsTestsJVM	refused	0	0	0	
-managedTestsJVM	refused	0	0	0	
-macrosTestsJVM	refused	0	0	0	
-testTestsJVM	refused	0	0	0	
-testMagnoliaTestsJVM	refused	0	0	0	
+streamsJVM	ok	0	0	0	
+testsJVM	ok	0	0	0	
+testRunnerJVM	ok	17	0	1	
+concurrentJVM	ok	78	0	0	
+managedJVM	ok	0	0	0	
+macrosJVM	ok	0	0	0	
+testMagnoliaJVM	ok	0	0	0	
+testRefinedJVM	ok	0	0	0	
+testScalaCheckJVM	ok	0	0	0	
+testJunitRunner	ok	0	0	0	
+coreTestsJVM	tests refused	0	0	0	
+streamsTestsJVM	ok	1138	0	2	
+managedTestsJVM	ok	209	0	15	
+macrosTestsJVM	ok	2	0	0	
+testTestsJVM	tests refused	0	0	0	
+testMagnoliaTestsJVM	tests refused	0	0	0	

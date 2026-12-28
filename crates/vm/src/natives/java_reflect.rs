@@ -1,5 +1,5 @@
-//! The natives of `scivolo.Reflection` in the overlay, which back `Class.getMethod` and
-//! `java.lang.reflect.Method`: a method is the number of its `GlobalId`.
+//! The natives of `scivolo.Reflection` in the overlay, which back `Class.getMethod`
+//! and `java.lang.reflect.Method`: a method is the number of its `GlobalId`.
 
 use super::NativeFn;
 use crate::class::ClassId;
@@ -35,7 +35,7 @@ pub fn method(owner: &str, sig: &str) -> Option<NativeFn> {
         "D8isStaticizEO" => |vm, args| Ok(is_static(vm, method_id(args[1])) as u64),
         "D9modifiersiiEO" => |vm, args| Ok(modifiers(vm, method_id(args[1]))? as u32 as u64),
         "D6invokeiL16java.lang.ObjectLAL16java.lang.Object_L16java.lang.ObjectEO" => invoke,
-        _ => return None,
+        _ => return super::java_fields::method(sig),
     };
     Some(f)
 }
@@ -59,8 +59,9 @@ const MODIFIER_ABSTRACT: i32 = 0x400;
 /// The bit `modifiers` sets for a default method of an interface, outside the JVM's modifiers.
 const DEFAULT_METHOD: i32 = 0x10000;
 
-/// The packages of javalib's classes, whose methods' JVM modifiers the NIR does not hold.
-const JDK_PACKAGES: [&str; 3] = ["java.", "javax.", "scala.scalanative."];
+/// The packages of javalib's classes, whose methods' JVM modifiers and fields the NIR does not
+/// hold.
+pub const JDK_PACKAGES: [&str; 3] = ["java.", "javax.", "scala.scalanative."];
 
 /// Determines the JVM modifiers of public method `m`, `DEFAULT_METHOD` for a trait's method with
 /// a body; `-1` for a method of a JDK class or a final method of a final class or object (all

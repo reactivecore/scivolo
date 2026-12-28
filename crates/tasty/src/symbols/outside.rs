@@ -18,6 +18,8 @@ pub struct OutsideFacts {
     pub bridge_languages: SharedMap<SymbolId, super::SourceLanguage>,
     /// The right-hand sides of the opaque types defined outside TASTy.
     pub opaque_aliases: SharedMap<SymbolId, TypeId>,
+    /// The offsets at which the sources being typed define their symbols.
+    pub definition_points: SharedMap<SymbolId, u32>,
     /// The declared variances of the type lambdas made outside TASTy that declare them.
     pub lambda_variances: SharedMap<Binder, Vec<i8>>,
     /// The type lambdas made outside TASTy whose variances are structural.
