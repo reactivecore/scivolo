@@ -189,10 +189,10 @@ impl ViewSearch<'_> {
     }
 }
 
-/// Whether member `m` of a conversion's `result` lets the conversion serve its selection: not
+/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
 /// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
 /// protected member that javalib adds to a JDK class only where it is accessible.
-fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
+pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
     let s = t.u.symbol(m);
     if s.is_private() {
         return false;

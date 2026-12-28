@@ -323,6 +323,7 @@ jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
 jvm/opaquegivens	same		
+jvm/opaqueholders	differ	opaqueholders$package$.class	`new C(x).f` of an unused inline argument kept, dotty evaluates `x` only
 jvm/opaqueinlinematch	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
@@ -380,6 +381,7 @@ jvm/quotedopaque	same
 jvm/quotedopaquearguments	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotedopaqueclass	same		
 jvm/quotedopaqueinline	differ	M$.class	the tag of `Int` is pickled, in dotty `typeConstructorOf` (cosmetic)
+jvm/quotedopaquelibrary	differ	T$.class Use$.class	line numbers of an inferred `Type` and of an inline call (cosmetic)
 jvm/quotedopaquemembers	differ	Use$.class	no load of a module without effects at an inline call (case 2)
 jvm/quotedopaquenested	differ	Use$.class	no load of a module without effects at an inline call (case 2)
 jvm/quotedopaqueoutside	same		
@@ -446,6 +448,7 @@ jvm/selftypeviews	same
 jvm/sequenceargviews	same		
 jvm/severalinlineerrors	same		
 jvm/shadowedcaseclass	same		
+jvm/shadowedconversions	same		
 jvm/shapelessgeneric	same		
 jvm/showingdefaults	same		
 jvm/shownargs	same		

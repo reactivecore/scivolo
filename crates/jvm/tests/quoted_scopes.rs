@@ -112,6 +112,13 @@ fn macros_see_the_alias_of_an_opaque_type_through_the_reference_of_its_symbol() 
     prints_the_check("quotedopaquethisrefs");
 }
 
+/// So is that of an opaque type read from TASTy, which stays opaque named directly, through
+/// aliases, as a type argument and in the types of members (#1424).
+#[test]
+fn macros_see_the_alias_of_an_opaque_type_of_a_library_through_the_reference_of_its_symbol() {
+    prints_the_check("quotedopaquelibrary");
+}
+
 /// A macro selects a member of the alias from an argument of such a type, where dotty reports the
 /// member undefined (`docs/upstream-bugs.md` 193).
 #[test]
