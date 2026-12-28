@@ -25,6 +25,7 @@ impl Typer<'_> {
             return;
         }
         self.suspend_numbered_accessors();
+        self.suspend_left_out_references();
         if let Some(exchange) = exchange {
             self.agree_on_uniques(exchange);
         }

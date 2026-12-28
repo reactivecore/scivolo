@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/sbt/ExtractAPI.scala
 
 use super::ExtractApi;
-use super::made_names::numbered_within;
+use super::made_names::{made_within, numbered_within};
 use super::text::{body, signature};
 use crate::Typer;
 use crate::tpd::{TNodeId, Tree};
@@ -25,7 +25,7 @@ impl ExtractApi {
             }
             let Some(rhs) = rhs.or_else(|| self.inline_rhs(typer, s)) else { continue };
             let text = body(&typer.tpd, typer.names, typer.u, rhs);
-            out.push_str(&numbered_within(typer.names, &text));
+            out.push_str(&numbered_within(&made_within(typer, rhs), &text));
             let refs: Vec<SymbolId> =
                 inline_refs(typer, rhs).into_iter().filter(|&r| seen.insert(r)).collect();
             todo.extend(refs.into_iter().rev().map(|r| (r, None)));

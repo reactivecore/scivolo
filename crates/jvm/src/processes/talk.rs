@@ -1,17 +1,21 @@
 //! What the process that starts a run's processes and these tell each other: the names their files
-//! met, and whether their files are accepted.
+//! met, and whether their files are accepted with the Java enums they seal.
 
 use super::group::{ACCEPTED, NAMES, REFUSED};
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::ChildStdin;
 use std::sync::mpsc::{Receiver, Sender};
 
-/// What a group's process tells: the names its files met, or whether its files are accepted.
+/// What a group's process tells: the names its files met, or its verdict.
 #[derive(Debug, PartialEq)]
 pub enum Told {
     Names(String),
-    Accepted(bool),
+    Verdict(Verdict),
 }
+
+/// The Java enums the files of a group seal if they are accepted, `None` if they are refused.
+type Verdict = Option<String>;
 
 /// The two ends of the talk with a group's process: its stdin and what it tells on its stdout.
 pub struct Talk {
@@ -19,15 +23,19 @@ pub struct Talk {
     pub told: Receiver<Told>,
 }
 
-/// Lets the processes of `talks` agree on their names and determines whether all accept their files.
-pub fn all_accepted(talks: &mut [Talk]) -> bool {
+/// Lets the processes of `talks` agree on their names; if all accept their files, makes the line that
+/// tells each so, with the Java enums all seal.
+pub fn outcome(talks: &mut [Talk]) -> Option<String> {
     let verdicts = share_names(talks);
-    verdicts.into_iter().zip(talks).all(|(v, talk)| v.unwrap_or_else(|| verdict(talk)))
+    let verdicts = verdicts.into_iter().zip(talks).map(|(v, talk)| v.unwrap_or_else(|| verdict(talk)));
+    let sealed = verdicts.collect::<Option<Vec<String>>>()?.join(" ");
+    let sealed: BTreeSet<&str> = sealed.split_whitespace().collect();
+    Some(format!("{ACCEPTED} {}", sealed.into_iter().collect::<Vec<_>>().join(" ")))
 }
 
 /// Answers the names each process of `talks` tells with those of all, or with none once some
 /// process tells none; returns the verdict of each process that told it already.
-fn share_names(talks: &mut [Talk]) -> Vec<Option<bool>> {
+fn share_names(talks: &mut [Talk]) -> Vec<Option<Verdict>> {
     let told: Vec<Option<Told>> = talks.iter().map(|t| t.told.recv().ok()).collect();
     let names = told.iter().map(|t| match t {
         Some(Told::Names(names)) => Some(names.as_str()),
@@ -39,8 +47,8 @@ fn share_names(talks: &mut [Talk]) -> Vec<Option<bool>> {
             answer(talk, &line);
             None
         }
-        Some(Told::Accepted(accepted)) => Some(accepted),
-        None => Some(false),
+        Some(Told::Verdict(verdict)) => Some(verdict),
+        None => Some(None),
     });
     answered.collect()
 }
@@ -53,12 +61,12 @@ fn merged_names(names: &[&str]) -> String {
 }
 
 /// Waits for the verdict of `talk`'s process, answering names it tells again, after a refusal, with none.
-fn verdict(talk: &mut Talk) -> bool {
+fn verdict(talk: &mut Talk) -> Verdict {
     loop {
         match talk.told.recv() {
             Ok(Told::Names(_)) => answer(talk, REFUSED),
-            Ok(Told::Accepted(accepted)) => return accepted,
-            Err(_) => return false,
+            Ok(Told::Verdict(verdict)) => return verdict,
+            Err(_) => return None,
         }
     }
 }
@@ -79,7 +87,7 @@ pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) {
         match (told, tell.take()) {
             (Some((end, told)), Some(sender)) => {
                 let _ = out.write_all(&line[..end]);
-                let last = matches!(told, Told::Accepted(_));
+                let last = matches!(told, Told::Verdict(_));
                 let _ = sender.send(told);
                 tell = (!last).then_some(sender);
             }
@@ -95,13 +103,15 @@ pub fn forward(stdout: impl Read, out: &mut impl Write, tell: Sender<Told>) {
 
 /// Finds in `line` where what a group's process tells starts, and that, if the line ends with it.
 fn told_in(line: &[u8]) -> Option<(usize, Told)> {
-    let verdicts = [(ACCEPTED, true), (REFUSED, false)];
-    if let Some((v, accepted)) = verdicts.into_iter().find(|(v, _)| line.ends_with(v.as_bytes())) {
-        return Some((line.len() - v.len(), Told::Accepted(accepted)));
+    if line.ends_with(REFUSED.as_bytes()) {
+        return Some((line.len() - REFUSED.len(), Told::Verdict(None)));
     }
-    let start = line.windows(NAMES.len()).rposition(|w| w == NAMES.as_bytes())?;
-    let names = std::str::from_utf8(&line[start + NAMES.len()..]).ok()?;
-    Some((start, Told::Names(names.to_owned())))
+    let after = |tag: &str| {
+        let start = line.windows(tag.len()).rposition(|w| w == tag.as_bytes())?;
+        Some((start, std::str::from_utf8(&line[start + tag.len()..]).ok()?.to_owned()))
+    };
+    let verdict = after(ACCEPTED).map(|(start, sealed)| (start, Told::Verdict(Some(sealed))));
+    verdict.or_else(|| after(NAMES).map(|(start, names)| (start, Told::Names(names))))
 }
 
 #[cfg(test)]
@@ -112,12 +122,12 @@ mod tests {
     #[test]
     fn forwards_the_output_of_a_group_byte_for_byte() {
         let (tell, told) = std::sync::mpsc::channel();
-        let stdout = format!("a\nb{NAMES} 0:0:1\nmacro{ACCEPTED}\nb\nunterminated");
+        let stdout = format!("a\nb{NAMES} 0:0:1\nmacro{ACCEPTED} E\nb\nunterminated");
         let mut out = Vec::new();
         forward(stdout.as_bytes(), &mut out, tell);
         assert_eq!(String::from_utf8_lossy(&out), "a\nbmacrob\nunterminated");
         assert_eq!(told.recv(), Ok(Told::Names(" 0:0:1".to_owned())));
-        assert_eq!(told.recv(), Ok(Told::Accepted(true)));
+        assert_eq!(told.recv(), Ok(Told::Verdict(Some(" E".to_owned()))));
     }
 
     #[test]
@@ -129,8 +139,8 @@ mod tests {
     #[test]
     fn finds_the_verdict_after_output_without_a_line_feed() {
         let accepted = told_in(format!("macro says hi{ACCEPTED}").as_bytes());
-        assert_eq!(accepted, Some((13, Told::Accepted(true))));
-        assert_eq!(told_in(REFUSED.as_bytes()), Some((0, Told::Accepted(false))));
+        assert_eq!(accepted, Some((13, Told::Verdict(Some(String::new())))));
+        assert_eq!(told_in(REFUSED.as_bytes()), Some((0, Told::Verdict(None))));
         assert_eq!(told_in(b"accepted"), None);
     }
 }

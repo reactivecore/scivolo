@@ -3,11 +3,13 @@
 //! backend.
 
 mod earlier_runs;
+mod learned;
 
 use crate::ClassBytes;
 use crate::files::class_files;
 use crate::macro_vm::LazyVm;
 use earlier_runs::EarlierRuns;
+pub use learned::Learned;
 use lower::{Isolated, Refusal};
 use macros::Macros;
 use std::collections::HashSet;
@@ -15,7 +17,6 @@ use std::path::{Path, PathBuf};
 use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::sbt::Dependencies;
 use typer::tpd::TNodeId;
 
 /// Says why a third run of suspended files is refused once the macro VM cannot start the class
@@ -78,14 +79,6 @@ impl LaterMacros for LazyVm {
 pub type Generate<'a, R> =
     dyn FnMut(&mut lower::Lower, TNodeId, lower::output::Pickles) -> lower::Result<R> + 'a;
 
-/// What the runs learn of the sources besides their classes: what Zinc reads, and the SemanticDB
-/// occurrences of each file, a later run's after an earlier's.
-#[derive(Default)]
-pub struct Learned {
-    pub dependencies: Dependencies,
-    pub semanticdb: Vec<typer::semanticdb::Occurrences>,
-}
-
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
 /// suspends files for macro implementations it defines, or for class path macros that name a class
@@ -114,12 +107,14 @@ pub fn compile<R: Output>(
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(&mut *runner as &mut dyn Macros);
+        let tells_enums = config.file_group.is_some() && backend == lower::Backend::Jvm;
         let (mut found, mut outlines) = (Learned::default(), Vec::new());
         let mut generate_run = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-            found.dependencies = std::mem::take(&mut pickles.dependencies);
-            found.semanticdb = std::mem::take(&mut pickles.semanticdb);
+            found.take(&mut pickles);
             outlines = outline_files(l, &mut pickles);
-            generate(l, root, pickles)
+            let generated = generate(l, root, pickles)?;
+            found.sealed_enums = tells_enums.then(|| crate::sealed_java_enums(l)).into_iter().collect();
+            Ok(generated)
         };
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
         let run = match run {
@@ -129,8 +124,7 @@ pub fn compile<R: Output>(
                 break Err(refusal);
             }
         };
-        learned.dependencies.merge(found.dependencies);
-        learned.semanticdb.extend(found.semanticdb);
+        learned.include(found);
         done.typings += run.typings;
         done.timings.include(&run.timings);
         done.diags.append(run.diags);

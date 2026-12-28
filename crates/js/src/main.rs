@@ -94,7 +94,7 @@ fn main() {
     let whole = compiled.is_err();
     let (Isolated { out: mut unit, refused, diags, .. }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
-    let suspended::Learned { mut dependencies, semanticdb } = learned;
+    let suspended::Learned { mut dependencies, semanticdb, .. } = learned;
     let mut warnings = checked.shown_warnings(diags, &sources);
     if let Some(group) = &group {
         let sources_of: HashMap<&str, usize> =
@@ -117,7 +117,9 @@ fn main() {
     processes::print(&shown, group.as_ref());
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, unit.classes.iter().map(|c| c.name.as_str()));
-    let failed = !group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));
+    let failed = !group
+        .as_ref()
+        .map_or(accepted, |g| g.agree(accepted && clash.is_ok(), &Default::default()).is_some());
     let written = if !failed || leave_out_refused { &unit.classes[..] } else { &[] };
     if let Some(path) = &report {
         let deps = (&dependencies, &jars[..]);

@@ -147,8 +147,7 @@ java -cp "out:$SCIVOLO_HOME/lib/scala/scala-library-3.9.0.jar" hello   # Hello, 
 - `.java` files among the inputs are compiled by `javac`.
 - `--threads` compiles on several threads.
 - `--processes 4` (experimental) compiles in four processes, each writing the classes of a
-  quarter of the sources; the others are typed without their method bodies. TASTy UUIDs then
-  depend on the split.
+  quarter of the sources; the others are typed without their method bodies.
 - [examples/bootstrap-scala-compiler](examples/bootstrap-scala-compiler/README.md) builds the
   Scala 3 library and compiler from their sources, then compiles with the result.
 

@@ -1,24 +1,55 @@
-use rustc_hash::FxHashMap;
+use crate::Typer;
+use crate::tpd::print::symbols::full_name;
+use crate::tpd::{TNodeId, Tree};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt::Write;
-use syntax::names::Names;
 
 /// The separators before the numbers of the names the typer makes in a body, by its order of
 /// typing the file (dotty's `ContextFunctionParamName` and `UniqueNameKind("$")`).
 const COUNTED: [&str; 2] = ["contextual$", "$"];
 
-/// Numbers the names the typer made in `text`, as `contextual$7`, by their first occurrence in it,
-/// so that the text says nothing of the bodies typed before; names written in the source stay.
-pub fn numbered_within(names: &Names, text: &str) -> String {
+/// Determines how `text::body` writes the names of the definitions in `t` that the typer numbered:
+/// alone and after the terms around them; names written in the source left out.
+pub fn made_within(typer: &Typer, t: TNodeId) -> FxHashSet<String> {
+    let mut made = FxHashSet::default();
+    let mut todo = vec![t];
+    while let Some(t) = todo.pop() {
+        typer.tpd.extend_children(t, &mut todo);
+        let Some(s) = typer.tpd.sym(t).filter(|_| is_definition(typer.tpd.tree(t))) else { continue };
+        let name = typer.u.symbol(s).name.as_str();
+        if counted_prefix(name).is_some() && !typer.names.is_written(name) {
+            let full = full_name(typer.u, s);
+            made.extend([name.to_owned(), full.rsplit('.').next().unwrap_or(&full).to_owned()]);
+        }
+    }
+    made
+}
+
+/// Whether `tree` defines its symbol.
+fn is_definition(tree: &Tree) -> bool {
+    matches!(tree, Tree::ValDef { .. } | Tree::DefDef { .. } | Tree::TypeDef { .. } | Tree::Bind { .. })
+}
+
+/// Numbers the names `made` in `text`, as `contextual$7`, by their first occurrence in it, so that
+/// the text says nothing of the bodies typed before; other names, as those of parameters of the
+/// method around, and quoted constants stay.
+pub fn numbered_within(made: &FxHashSet<String>, text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut numbers: FxHashMap<&str, usize> = FxHashMap::default();
     let is_part = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
     let mut rest = text;
-    while let Some(start) = rest.find(is_part) {
+    while let Some(start) = rest.find(|c| is_part(c) || c == '"') {
         out.push_str(&rest[..start]);
         let word = &rest[start..];
+        if word.starts_with('"') {
+            let (constant, after) = word.split_at(quoted_len(word));
+            out.push_str(constant);
+            rest = after;
+            continue;
+        }
         let end = word.find(|c| !is_part(c)).unwrap_or(word.len());
         let (word, after) = word.split_at(end);
-        match counted_prefix(word).filter(|_| !names.is_written(word)) {
+        match counted_prefix(word).filter(|_| made.contains(word)) {
             Some(prefix) => {
                 let next = numbers.len();
                 let number = *numbers.entry(word).or_insert(next);
@@ -29,6 +60,17 @@ pub fn numbered_within(names: &Names, text: &str) -> String {
         rest = after;
     }
     out + rest
+}
+
+/// The length of the quoted constant `text` starts with, up to its closing quote not escaped.
+fn quoted_len(text: &str) -> usize {
+    let mut escaped = false;
+    let closing = text.char_indices().skip(1).find(|&(_, c)| {
+        let closes = c == '"' && !escaped;
+        escaped = c == '\\' && !escaped;
+        closes
+    });
+    closing.map_or(text.len(), |(at, _)| at + 1)
 }
 
 /// The part of `name` before its number if it is spelled as one the typer counts, neither a
@@ -42,16 +84,24 @@ fn counted_prefix(name: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::numbered_within;
-    use syntax::names::Names;
+    use super::{FxHashSet, numbered_within};
+
+    fn made(names: &[&str]) -> FxHashSet<String> {
+        names.iter().map(|&n| n.to_owned()).collect()
+    }
 
     #[test]
     fn numbers_made_names_by_their_first_occurrence() {
-        let mut names = Names::default();
-        let written = names.intern("w$4");
-        names.written(written);
+        let made = made(&["contextual$7", "contextual$9", "x$3"]);
         let text = "(Ident contextual$7) x$3 contextual$9 contextual$7 w$4 f$default$2 $anon$5 $1 y";
         let want = "(Ident contextual$#0) x$#1 contextual$#2 contextual$#0 w$4 f$default$2 $anon$5 $1 y";
-        assert_eq!(numbered_within(&names, text), want);
+        assert_eq!(numbered_within(&made, text), want);
+    }
+
+    #[test]
+    fn keeps_constants() {
+        let text = r#"(Literal #String:"x$3 \" x$3") x$3 (Literal #String:"x$3")"#;
+        let want = r#"(Literal #String:"x$3 \" x$3") x$#0 (Literal #String:"x$3")"#;
+        assert_eq!(numbered_within(&made(&["x$3"]), text), want);
     }
 }
