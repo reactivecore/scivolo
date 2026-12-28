@@ -49,3 +49,14 @@ object T:
     val TypeLambda(_, _, MatchType(_, _, cases)) = TypeRepr.of[X]: @unchecked
     Expr(cases.map(c => s"${c.classSymbol.map(_.fullName)} ${c.typeSymbol.name} ${c.baseClasses.size}").toString)
   inline def cases[X <: AnyKind]: String = ${ ofCases[X] }
+
+  def ofApplied[X: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val cls = TypeRepr.of[X].typeSymbol
+    val poly = cls.typeRef.memberType(cls.primaryConstructor)
+    val PolyType(_, _, method @ MethodType(_, _, evidences)) = poly: @unchecked
+    Expr(List(poly, method, evidences).map { c =>
+      val t = c.appliedTo(TypeRepr.of[Int])
+      s"${t.classSymbol.map(_.name)} ${t.typeSymbol.exists} ${t.baseClasses.map(_.name)}"
+    }.mkString("; "))
+  inline def appliedMethods[X]: String = ${ ofApplied[X] }
