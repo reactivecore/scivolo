@@ -63,6 +63,8 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   files whose declarations are final (those with an outline), their macro calls as ordinary
   calls, and drops them before it generates code; their diagnostics come from their later run.
   A file that refers to any other suspended file is suspended with it.
+  A later run numbers a file's `$N$` names (pattern values) as the run that suspended it, as the
+  kept classes refer to them.
 - **Classes compiled again** (#1389): sbt deletes the class files of the sources it compiles
   again, so a class path macro may name a class only the run's sources define. The provider
   records the top-level names each lowered file refers to and its universe lacks
