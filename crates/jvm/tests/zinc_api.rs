@@ -314,3 +314,18 @@ fn gives_the_same_hashes_in_a_full_and_a_subset_compile() {
         assert_eq!(class(&full, name, kind), class(&alone, name, kind), "{kind} {name}");
     }
 }
+
+#[test]
+fn keeps_the_hash_of_an_inherited_repeated_parameter_beside_other_files() {
+    let library = "package lib\ntrait L:\n  private def hidden(xs: String*): Unit = ()\n  \
+                   inline def go(s: String): Unit = hidden(s)\n";
+    hashes("repeated", "lib", &[], &[("L.scala", library)]);
+    let user = ("C.scala", "package h\nclass C extends lib.L\n");
+    let caller = ("U.scala", "package h\nobject U:\n  def u(xs: Int*): Int = xs.size\n");
+    let alone = hashes("repeated", "alone", &["lib"], &[user]);
+    let beside = hashes("repeated", "beside", &["lib"], &[user, caller]);
+    let (alone, beside) = (class(&alone, "h.C", "class"), class(&beside, "h.C", "class"));
+    let accessor = |h: &Hashes| h.names.keys().filter(|(name, _)| name.contains("inline$hidden")).count();
+    assert_eq!(accessor(alone), 1, "{alone:?}");
+    assert_eq!(alone, beside);
+}

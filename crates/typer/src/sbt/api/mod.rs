@@ -64,6 +64,7 @@ pub struct ExtractApi {
 impl ExtractApi {
     /// Hashes the API of the classes not local of typed files `files`.
     pub fn run(mut self, typer: &mut Typer, files: &[TNodeId]) -> Vec<ClassHashes> {
+        crate::special::repeated_param_class(typer.u);
         for &f in files {
             self.enter(typer, f);
         }
