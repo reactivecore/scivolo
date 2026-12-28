@@ -170,8 +170,8 @@ impl Dictionary {
 /// Takes the next number of a `$_lazy_implicit_$N` in the file of `at` (dotty's
 /// `LazyImplicitName.fresh`).
 pub fn next_number(t: &mut Typer<'_>, at: Span) -> u32 {
-    let file = t.file_of(at);
-    t.fresh.record_forced(file, at.start(), LAZY_IMPLICIT);
+    let own = t.file_of(at);
+    let file = t.fresh.counting_file(at, own, LAZY_IMPLICIT);
     let last = t.history.names.entry(file).or_default();
     *last += 1;
     *last

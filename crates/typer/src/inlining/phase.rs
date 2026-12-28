@@ -47,18 +47,35 @@ impl Inlining<'_> {
         Unsupported { at: span, refusal: REFUSED_EXPANSION }
     }
 
+    /// Counts the names made from here on in the file of `t` if it is a class of the unit whose
+    /// calls expand after typing.
+    fn enter_file_of(&mut self, t: TNodeId) {
+        if self.transparent_only || self.depth > 0 {
+            return;
+        }
+        let span = self.tpd.span(t);
+        if matches!(self.tpd.tree(t), T::TypeDef { .. }) && span.exists() && !span.is_in_other_source() {
+            self.fresh.entered = self.host.file_of(span);
+        }
+    }
+
+    /// Determines the owner of the children of `t`, owned by `owner`; none for an inline definition.
+    fn owner_within(&self, t: TNodeId, owner: SymbolId) -> Option<SymbolId> {
+        let definition = matches!(
+            self.tpd.tree(t),
+            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Template { .. }
+        );
+        match self.tpd.sym(t).filter(|_| definition) {
+            Some(s) if self.u.symbol(s).flags.has(INLINE) => None,
+            Some(s) => Some(s),
+            None => Some(owner),
+        }
+    }
+
     /// `t`, owned by `owner`, with the inline calls in it expanded; inline definitions stay.
     pub fn transform(&mut self, t: TNodeId, owner: SymbolId) -> Result<TNodeId, Unsupported> {
-        let inner = match self.tpd.tree(t) {
-            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Template { .. } => {
-                match self.tpd.sym(t) {
-                    Some(s) if self.u.symbol(s).flags.has(INLINE) => return Ok(t),
-                    Some(s) => s,
-                    None => owner,
-                }
-            }
-            _ => owner,
-        };
+        let Some(inner) = self.owner_within(t, owner) else { return Ok(t) };
+        self.enter_file_of(t);
         self.expand_macro_annotations(t)?;
         let typer_ctx = self.typer_inlined_ctx(t);
         let call = self.traced_call(t);

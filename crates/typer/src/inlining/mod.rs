@@ -209,10 +209,10 @@ impl<'a> Inlining<'a> {
     }
 
     /// Makes `under`, separator `sep` and the next number for both in the file of the outermost
-    /// call.
+    /// call, the file entered for one in library code.
     pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
-        let file = self.host.file_of(self.outermost_span);
-        self.fresh.record_forced(file, self.outermost_span.start(), under);
+        let own = self.host.file_of(self.outermost_span);
+        let file = self.fresh.counting_file(self.outermost_span, own, under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 

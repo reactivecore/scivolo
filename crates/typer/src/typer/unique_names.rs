@@ -81,10 +81,11 @@ impl Typer<'_> {
         self.fresh.reset_counters(mark.counters);
     }
 
-    /// Makes `under`, separator `sep` and the next number for both in the file of `span`.
+    /// Makes `under`, separator `sep` and the next number for both in the file of `span`, the file
+    /// entered for library code.
     pub fn fresh_name(&mut self, span: Span, under: &str, sep: &'static str) -> Name {
-        let file = self.file_of(span);
-        self.fresh.record_forced(file, span.start(), under);
+        let own = self.file_of(span);
+        let file = self.fresh.counting_file(span, own, under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 

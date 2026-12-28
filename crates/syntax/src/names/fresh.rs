@@ -11,6 +11,8 @@ pub struct FreshNames {
     /// The counter of the `$N$` names of all files, renumbered per file after typing.
     unique_count: u32,
     pub uniques: crate::desugar::uniques::Uniques,
+    /// The file whose definitions are typed or expanded.
+    pub entered: usize,
     /// The file being typed, in a run of a file group.
     pub typing: Option<usize>,
     /// The names made in one file while another was typed, shared between copies until changed.
