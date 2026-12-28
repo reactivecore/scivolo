@@ -389,6 +389,19 @@ fn definitions_of_an_underlying_argument_are_copied() {
     prints_in_one_run_and_two("taken-lazy-definitions", lib, code, expected);
 }
 
+/// An argument written in a quote or in an inline method has the offsets there and the file of the
+/// outermost call, the tree in it the file of the quote, as in dotty (#1477).
+#[test]
+fn arguments_written_in_quotes_have_positions() {
+    let lib = include_str!("quoted_arguments/Lib.scala");
+    let code = include_str!("quoted_arguments/Use.scala");
+    prints_in_one_run_and_two("quoted-arguments", lib, code, include_str!("quoted_arguments/Use.check"));
+
+    // dotty gives an argument that fills a hole the offsets of the hole in the quote.
+    let code = "@main def run(): Unit = println(Mac.splice(\"ab\".length))\n";
+    prints_in_one_run_and_two("filled-arguments", lib, code, "Use.scala:43-54\n");
+}
+
 /// Defines inline givens whose expansions report errors and inline methods that check code.
 const CHECKED: &str = r#"import scala.quoted.*
 import scala.compiletime.error

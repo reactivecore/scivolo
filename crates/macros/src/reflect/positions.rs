@@ -1,3 +1,6 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/quoted/MacroExpansion.scala
+//   compiler/src/dotty/tools/dotc/transform/Splicer.scala
 //! The positions of `quotes.reflect`: a position is the number of its source file and its start,
 //! end and point in that file.
 
@@ -58,9 +61,22 @@ impl Host {
     pub fn pos_in(&self, t: TNodeId, span: Span) -> Answer {
         match span.without_inlined_call().is_in_other_source() {
             true if self.made.checked_trees.contains(&t) => self.checked_pos(span),
+            true if self.made.args.is_root(t) && !self.expansion.is_in_other_source() => {
+                Ok(self.argument_pos(span))
+            }
             true => self.quote_pos(t, span),
             false => self.located(span),
         }
+    }
+
+    /// Gives the position of a macro argument with `span` in another source, the code of a quote or
+    /// an inline method, as in `'{ Mac.of("abc".length) }`: its offsets there in the source of the
+    /// outermost inline call, as dotty's `Splicer` wraps an argument in an `Inlined` tree of that
+    /// source (`MacroExpansion.context`).
+    fn argument_pos(&self, span: Span) -> (Vec<i32>, Option<Vec<u16>>) {
+        let span = span.without_inlined_call().in_own_source();
+        let offsets = [span.start(), span.end(), span.point()].map(|o| o as i32);
+        ([&[self.expansion_file() as i32], &offsets[..]].concat(), None)
     }
 
     /// `TypeTree.of[T]` of `Type` number `n`: a type tree of its type, at the span of its type
@@ -149,7 +165,7 @@ impl Host {
     }
 
     /// Makes the span of `at`; one in the code of `typeChecks` or a library source, whose
-    /// offsets it keeps, in another source.
+    /// offsets it keeps, in another source. An offset past the end of its source lies at the end.
     pub fn span_of(&self, at: At) -> Fallible<Span> {
         if at.file == CHECKED_CODE {
             let f = self.source(at.file)?;
@@ -157,7 +173,7 @@ impl Host {
         }
         let sources = Sources::new(&self.sources).map_err(|_| "sources of more than 1 GiB")?;
         match sources.files().get(at.file as usize) {
-            Some(&(base, f)) => at.span(|units| base + f.advance_utf16(0, units as usize)),
+            Some(&(base, f)) => at.span(|units| base + f.advance_utf16(0, units as usize).min(f.len())),
             None => {
                 self.library_source(at.file)?;
                 Ok(at.span(|units| units)?.in_other_source())
