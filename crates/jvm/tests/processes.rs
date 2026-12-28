@@ -524,7 +524,10 @@ fn reports_the_refusals_of_every_group_when_one_refuses_first() {
             "B.scala",
             "package p\nabstract class Plat { this: Conf.type => def default = { val a: Any = 2; apply(1, a) } }\n",
         ),
-        ("C.scala", "package p\nobject C:\n  def c = println(Conf.default)\n"),
+        (
+            "Main.scala",
+            "package p\nobject Main:\n  def main(a: Array[String]): Unit =\n    println(Conf.default)\n    println(Conf(3))\n",
+        ),
     ];
     let one = refusals("refusals", &files, &[], 1);
     assert_eq!(one.len(), 3, "{one:?}");
