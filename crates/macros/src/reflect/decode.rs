@@ -52,10 +52,14 @@ pub struct Num;
 pub struct Bits;
 /// A symbol number, refused for `Symbol.noSymbol`.
 pub struct Sym;
+/// A symbol number as `Sym`, of a symbol the typer has completed.
+pub struct KnownSym;
 /// A symbol number, `None` for `Symbol.noSymbol`.
 pub struct OptSym;
 /// A type number.
 pub struct Ty;
+/// A type number, of a type whose definitions the typer has completed.
+pub struct KnownTy;
 /// A type number of a type test or extractor.
 pub struct TyShape;
 /// A type compared with another, a package's path for each reference to the package.
@@ -119,6 +123,24 @@ impl Decode for Ty {
     type Out = TypeId;
     fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TypeId> {
         h.type_of(args.next()? as u32)
+    }
+}
+
+impl Decode for KnownSym {
+    type Out = SymbolId;
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<SymbolId> {
+        let s = Sym::decode(h, args)?;
+        h.completed(s)?;
+        Ok(s)
+    }
+}
+
+impl Decode for KnownTy {
+    type Out = TypeId;
+    fn decode(h: &mut Host, args: &mut Args<'_>) -> Fallible<TypeId> {
+        let t = Ty::decode(h, args)?;
+        h.known_parts(t)?;
+        Ok(t)
     }
 }
 

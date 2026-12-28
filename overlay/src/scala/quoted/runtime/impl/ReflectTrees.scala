@@ -46,7 +46,7 @@ trait ReflectTrees extends reflectModule { self: reflect.type =>
   object Select extends SelectModule {
     def apply(qualifier: Term, symbol: Symbol): Select = qualifier.select(symbol)
     def unique(qualifier: Term, name: String): Select = {
-      ReflectOps.run("selectUnique", Array(ReflectOps.id(qualifier)), name)
+      assert(ReflectOps.run("selectUnique", Array(ReflectOps.id(qualifier)), name) != 0, s"The symbol `$name` is overloaded. The method Select.unique can only be used for non-overloaded symbols.")
       ReflectOps.term(QuoteHost.result(0)).asInstanceOf[Select]
     }
     def overloaded(qualifier: Term, name: String, targs: List[TypeRepr], args: List[Term]): Term = {

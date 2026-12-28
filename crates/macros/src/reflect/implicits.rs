@@ -6,6 +6,7 @@
 use super::decode::symbol;
 use super::{Fallible, Refusal};
 use crate::host::Host;
+use std::collections::HashSet;
 use syntax::source::SourceFile;
 use tasty::tags::{GIVEN, IMPLICIT};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -21,10 +22,14 @@ pub struct FromTyper {
     pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
+    /// The types whose definitions `known_parts` has found typed.
+    pub known: HashSet<TypeId>,
     /// The code of `typeChecks` that a `Host::expansion` in another source is in.
     pub checked_code: Option<SourceFile>,
     /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.
     pub in_checked_code: bool,
+    /// The arguments written in `checked_code`.
+    pub checked_args: Vec<TNodeId>,
     pub wanted: Option<Question>,
 }
 

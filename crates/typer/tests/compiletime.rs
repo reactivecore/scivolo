@@ -1551,3 +1551,46 @@ fn type_check_errors_show_wildcard_arguments() {
     let missing: Vec<_> = errors.iter().filter(|e| !actual.contains(*e)).collect();
     assert!(missing.is_empty(), "without {missing:?}: {actual}");
 }
+
+/// Selections of a member no conversion or extension method gives, with whether the message is
+/// listed: not where dotty may suggest an import, whose first parameter may take the qualifier
+/// (#1420).
+const MISSING_MEMBERS: &[(&str, bool)] = &[
+    ("1 ++ 1", true),
+    ("1.map(x => x)", true),
+    ("Box(1) ++ 1", true),
+    ("Box(1).other", true),
+    ("Box(1).sized", false),
+    ("Box(1).anything", false),
+    ("Box(1).bounded", false),
+    ("1.bounded", true),
+    ("Box(1).conv", false),
+    ("1.onOpaque", true),
+    ("1.onLower", false),
+];
+
+#[test]
+fn type_check_errors_of_missing_members() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let jars = library_jars(&root.join("../../ref/libs"));
+    if jars.iter().any(|j| !j.exists()) {
+        return;
+    }
+    let mut failures = Vec::new();
+    for &(code, listed) in MISSING_MEMBERS {
+        let mut u = Universe::open(&jars).expect("the library");
+        let text = format!(
+            "package lib\nclass Box(val a: Int)\nclass R {{ def conv: Int = 1 }}\nobject Ext {{ \
+             extension (b: Box) def sized: Int = 1; extension (s: String) def other: Int = 1; \
+             extension [T](b: T) def anything: Int = 1; extension [T <: Box](b: T) def bounded: Int = 1; \
+             implicit def toR(b: Box): R = new R; opaque type O = Int; opaque type Lo >: Int = Any; \
+             extension (o: O) def onOpaque: Int = 1; extension (o: Lo) def onLower: Int = 1 }}\n\
+             object O {{ def a = scala.compiletime.testing.typeCheckErrors(\"{code}\") }}\n"
+        );
+        let actual = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
+        if actual.contains("is not a member of") != listed || actual.contains(UNLISTED) == listed {
+            failures.push(format!("{code}: {actual}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

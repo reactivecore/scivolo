@@ -51,6 +51,9 @@ pub struct MacroCall {
     pub checked_code: Option<std::rc::Rc<str>>,
     /// Whether the call is in code of `typeChecks`, also in nested one.
     pub in_checked_code: bool,
+    /// The quoted arguments of `args` that are arguments of an inline call in code of
+    /// `typeChecks`, not code of an inline method around the splice.
+    pub checked_args: Vec<TNodeId>,
     /// The questions of earlier runs of the expansion, with their answers.
     pub searched: Vec<(Question, Answer)>,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
@@ -76,23 +79,26 @@ pub struct Search {
     pub locals: Vec<Vec<SymbolId>>,
 }
 
-/// What a macro asks the typer between runs: an implicit search, or the children of a sealed
-/// class without TASTy, which dotty's `children` finds after completing the classes beside it.
+/// What a macro asks the typer between runs: an implicit search, the children of a sealed
+/// class without TASTy, which dotty's `children` finds after completing the classes beside it, or
+/// to complete a definition of the run whose type is still to be typed.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Question {
     Implicit(Search),
     Children(SymbolId),
+    Complete(SymbolId),
 }
 
 /// The typer's answer to a macro's question: of a search, the argument found, none fitting, or
 /// several fitting with none ranking above the others (dotty's `AmbiguousImplicits`), a failure
-/// with its explanation; the children asked for.
+/// with its explanation; the children asked for; that the definition is completed.
 #[derive(Clone, PartialEq, Debug)]
 pub enum Answer {
     Found(TNodeId),
     Missing(String),
     Ambiguous(String),
     Children(Vec<SymbolId>),
+    Completed,
 }
 
 /// The call of `transform` of macro annotation `annotation`, a typed `new`, on `definition` and

@@ -51,6 +51,7 @@ impl Host {
     }
 
     pub fn ref_(&mut self, s: SymbolId) -> Fallible<TNodeId> {
+        self.known(s)?;
         self.reflect().ref_(s)
     }
 
@@ -109,23 +110,12 @@ impl Host {
         }
     }
 
-    pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<TNodeId> {
-        let tpe = self.tpd.tpe(qual);
-        let terms: Vec<_> = match self.package_of_type(tpe) {
-            Some(p) => self.package_members(p, &name, false)?,
-            None => {
-                let found = self.u.member_of_type(tpe, &name);
-                found.into_iter().filter(|&s| self.u.symbol(s).kind.is_term()).collect()
-            }
-        };
-        let [m] = terms[..] else { return unsupported("Select.unique of no or an overloaded member") };
-        self.reflect().select(qual, m)
-    }
-
     /// `Select(qual, s)`, of the member of `qual`'s type that `s` stands for (`member_on_receiver`).
     pub fn select(&mut self, qual: TNodeId, s: SymbolId) -> Fallible<TNodeId> {
         let prefix = self.tpd.tpe(qual);
+        self.known_parts(prefix)?;
         let member = self.member_on_receiver(prefix, s)?;
+        self.known(member)?;
         self.reflect().select(qual, member)
     }
 

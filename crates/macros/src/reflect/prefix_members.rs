@@ -58,7 +58,9 @@ impl Host {
             true => host.members_by_name(c, name, false),
             false => host.non_private_terms(c, name),
         };
+        self.known_parts(tpe)?;
         let classes = self.receiver_classes(tpe, MAX_STEPS);
+        classes.iter().try_for_each(|&c| self.known(c))?;
         if let [c] = classes[..] {
             return of_class(self, c);
         }
@@ -75,6 +77,20 @@ impl Host {
             }
         }
         Ok(found)
+    }
+
+    /// Lists the terms named `name` that are not private of each class whose members `tpe` has, if
+    /// there are several, as for `A & B`.
+    pub fn met_terms(&mut self, tpe: TypeId, name: &str) -> Fallible<Vec<SymbolId>> {
+        let classes = self.receiver_classes(tpe, MAX_STEPS);
+        if classes.len() < 2 {
+            return Ok(Vec::new());
+        }
+        let mut terms = Vec::new();
+        for c in classes {
+            terms.extend(self.non_private_terms(c, name)?);
+        }
+        Ok(terms)
     }
 
     /// Lists the classes whose members type `t` has: the class of a value, alias, refinement or

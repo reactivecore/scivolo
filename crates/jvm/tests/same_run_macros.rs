@@ -2708,6 +2708,255 @@ ok
     compiles_and_prints("samerunmacro-made-params", &[("Macro.scala", mac), ("Use.scala", use_)], expected);
 }
 
+/// A transparent macro that asks each question of `quotes.reflect` a definition answers.
+const ASKING_MACROS: &str = r#"package lib
+import scala.quoted.*
+object M {
+  transparent inline def ask[A](inline what: String): Any = ${ askImpl[A]('what) }
+  transparent inline def ints(x: Any): Any = ${ intsImpl('x) }
+  def intsImpl(x: Expr[Any])(using Quotes): Expr[Any] = x match {
+    case '{ $l: List[Int] } => '{ $l.sum }
+    case _ => '{ "no list" }
+  }
+  def askImpl[A: Type](what: Expr[String])(using Quotes): Expr[Any] = {
+    import quotes.reflect.*
+    val tpe = TypeRepr.of[A]
+    val s = tpe.typeSymbol
+    val f = s.declarations.find(_.name == "f").getOrElse(s)
+    val inherited = TypeRepr.of[AnyRef].typeSymbol.methodMembers.map(_.name).toSet
+    def names(l: List[Symbol]) = l.map(_.name).filterNot(inherited).sorted.mkString(",")
+    Expr(what.valueOrAbort match {
+      case "constructor" => tpe.memberType(s.primaryConstructor).show
+      case "constructorTree" =>
+        s.primaryConstructor.tree.asInstanceOf[DefDef].paramss.map(_.params.map(_.name)).toString
+      case "paramSymss" => s.primaryConstructor.paramSymss.map(_.map(_.name)).toString
+      case "signature" => s.primaryConstructor.signature.toString + f.signature
+      case "declarations" => names(s.declarations)
+      case "methods" => names(s.methodMembers)
+      case "fields" => names(s.fieldMembers)
+      case "types" => names(s.typeMembers)
+      case "caseFields" => s.caseFields.map(c => c.name + ":" + tpe.memberType(c).widen.show).toString
+      case "flags" => s"${s.flags.is(Flags.Final)} ${s.flags.is(Flags.Case)} ${f.flags.is(Flags.Lazy)}"
+      case "annotations" => (s.annotations ++ f.annotations).map(_.tpe.show).filterNot(_.endsWith("SourceFile")).toString
+      case "memberType" => tpe.memberType(f).widen.show
+      case "tree" => f.tree.asInstanceOf[ValDef].tpt.tpe.show
+      case "select" => tpe.select(f).widen.show
+      case "termRef" => names(f.termRef.widen.typeSymbol.declarations)
+      case "memberBases" => tpe.memberType(f).widen.baseClasses.map(_.name).toString
+      case "baseClasses" => tpe.baseClasses.map(_.name).toString
+      case "conforms" => (tpe <:< TypeRepr.of[Product]).toString
+      case "typeRef" => s.typeMember("T").typeRef.dealias.show
+      case "companion" => names(s.companionModule.moduleClass.declarations)
+      case "children" => names(s.children)
+      case "overridden" => f.allOverriddenSymbols.map(_.fullName).toList.toString
+      case "nested" => tpe.memberType(f).widen.show
+      case "structural" => (tpe <:< TypeRepr.of[{ def f: Int }]).toString
+      case "classTree" => s.tree.asInstanceOf[ClassDef].body.map(_.show).toString
+      case "overriding" =>
+        tpe.baseClasses(1).declaredMethod("f").map(_.overridingSymbol(s).fullName).toString
+    })
+  }
+}
+"#;
+
+/// Calls of `ASKING_MACROS`, each about a class nothing before it has typed.
+const ASKING_CALLS: &str = r#"object Use {
+  import lib.M.{ask, ints}
+  val constructor = ask[C01]("constructor")
+  val constructorTree = ask[C02[Int]]("constructorTree")
+  val paramSymss = ask[C03[Int]]("paramSymss")
+  val signature = ask[C04]("signature")
+  val declarations = ask[C05]("declarations")
+  val methods = ask[C06]("methods")
+  val fields = ask[C07]("fields")
+  val types = ask[C08]("types")
+  val caseFields = ask[C09]("caseFields")
+  val flags = ask[C10]("flags")
+  val annotations = ask[C11]("annotations")
+  val memberType = ask[C12]("memberType")
+  val tree = ask[C13]("tree")
+  val select = ask[C14]("select")
+  val termRef = ask[C15]("termRef")
+  val memberBases = ask[C16]("memberBases")
+  val baseClasses = ask[C17]("baseClasses")
+  val conforms = ask[C18]("conforms")
+  val typeRef = ask[C19]("typeRef")
+  val companion = ask[C20]("companion")
+  val children = ask[C21]("children")
+  val overridden = ask[C22]("overridden")
+  val nested = ask[C23]("nested")
+  val structural = ask[C24]("structural")
+  val classTree = ask[C25]("classTree")
+  val overriding = ask[C26]("overriding")
+  def matched(l: L24) = ints(l)
+  def main(args: Array[String]): Unit = {
+    val asked = List(constructor, constructorTree, paramSymss, signature, declarations, methods, fields,
+      types, caseFields, flags, annotations, memberType, tree, select, termRef, memberBases, baseClasses,
+      conforms, typeRef, companion, children, overridden, nested, structural, classTree, overriding, matched(List(1, 2)))
+    asked.foreach(println)
+  }
+}
+"#;
+
+/// The definitions `ASKING_CALLS` asks about.
+const ASKED_DEFINITIONS: &str = r#"class C01(a: Int, b: => String)(using c: In1)
+class C02[X](a: Int, b: X)
+class C03[X](a: Int, b: X)
+class C04(a: Int, b: In1) { def f(x: List[In1], y: V) = 1 }
+class C05(a: Int, val b: String) { type T = Int; def f = 1; lazy val l = 2; object O }
+class C06(a: Int) extends Base { type T = Int; override def f = 1; def g(x: String) = 2 }
+class C07(a: Int, val b: String) extends Base { type T = Int; val h = 1 }
+class C08(a: Int) extends Base { type T = Int; trait K; type U <: K }
+case class C09(a: Int, b: List[In1])
+final case class C10(a: Int) { lazy val f = 1 }
+@ann class C11 { @ann def f = 1 }
+class C12 { val f = List(1) }
+class C13 { val f = List("") }
+class C14 { def f = new In1(1) }
+class C15 { def f = new In2(1) }
+class C16 { val f: In3 = null }
+class C17 extends In1(1) { type T = Int }
+case class C18()
+class C19 { type T = List[In1] }
+trait C20
+object C20 { def x = 1; val y = "" }
+sealed trait C21
+case class C21a() extends C21
+object C21b extends C21
+class C22 extends Base { type T = Int; override def f: Int = 1 }
+class C23 { val f = lib.M.ask[C23a]("fields") }
+class C23a { val f = 1; val h = List(f) }
+class C24 { def f = 1 }
+class C25 { val f = 1; def g(x: Int) = List(x); type T = List[Int] }
+class C26 extends Mid { type T = Int; override def f = 2 }
+type L24 = List[Int]
+trait Mid extends Base { override def f: Any = "" }
+class In1(val q: Int) extends Base { def z = 1 }
+class In2(val q: Int) extends Base { def z = 1 }
+class In3(val q: Int) extends Base { def z = 1 }
+class V(val x: Int) extends AnyVal
+trait Base { type T; def f: Any = 1; def g(x: Int): Int = x }
+class ann extends scala.annotation.StaticAnnotation
+"#;
+
+/// What `ASKING_CALLS` prints.
+const ASKED_ANSWERS: &str = "\
+(a: scala.Int, b:  => scala.Predef.String)(c: In1)C01
+List(List(X), List(a, b))
+List(List(X), List(a, b))
+Signature(List(scala.Int, In1),C04)Signature(List(scala.collection.immutable.List, scala.Int),scala.Int)
+<init>,O,O$,T,a,b,f,l
+f,g,g
+a,b,h
+K,T,U
+List(a:scala.Int, b:scala.collection.immutable.List[In1])
+true true true
+List(ann, ann)
+scala.collection.immutable.List[scala.Int]
+scala.collection.immutable.List[java.lang.String]
+In1
+<init>,q,z
+List(In3, Base, Object, Matchable, Any)
+List(C17, In1, Base, Object, Matchable, Any)
+true
+scala.collection.immutable.List[In1]
+<init>,x,y
+C21a,C21b
+List(Base.f)
+java.lang.String
+true
+List(val f: scala.Int, def g(x: scala.Int): scala.collection.immutable.List[scala.Int], type T = scala.collection.immutable.List[scala.Int])
+List(C26.f)
+3
+";
+
+/// A transparent macro sees the definitions of its run that are not typed yet as dotty completes
+/// them: those later in its file, before it, and in a later file (#1416).
+#[test]
+fn transparent_macros_complete_the_definitions_they_read() {
+    let after = format!("{ASKING_CALLS}{ASKED_DEFINITIONS}");
+    let before = format!("{ASKED_DEFINITIONS}{ASKING_CALLS}");
+    prints_both_ways("samerunmacro-asked-after", ASKING_MACROS, &after, ASKED_ANSWERS);
+    prints_both_ways("samerunmacro-asked-before", ASKING_MACROS, &before, ASKED_ANSWERS);
+
+    let files = [("M.scala", ASKING_MACROS), ("Use.scala", ASKING_CALLS), ("Z.scala", ASKED_DEFINITIONS)];
+    compiles_and_prints("samerunmacro-asked-apart", &files, ASKED_ANSWERS);
+    let dir = root().join("tmp/jvm-test/samerunmacro-asked-apart-cp");
+    let run = compile_against_lib(&dir, ASKING_MACROS, &files[1..]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let Some(out) = run_use(&dir) else { return };
+    assert_eq!(out, ASKED_ANSWERS, "against the class path");
+}
+
+/// The cases of an enum and the order of annotations a transparent macro sees are dotty's, also for
+/// definitions not typed yet, in a later file with the macro on the class path (#1416).
+#[test]
+fn transparent_macros_see_enum_cases_and_annotations_of_later_definitions() {
+    let mac = r#"import scala.quoted.*
+class a1(n: Int) extends scala.annotation.StaticAnnotation
+class a2 extends scala.annotation.StaticAnnotation
+object Mac:
+  transparent inline def ask[A]: Any = ${ impl[A] }
+  def impl[A: Type](using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[A].typeSymbol
+    val members = s :: s.declarations.filter(d => Set("d", "Ty")(d.name))
+    Expr(s"${s.children.map(_.name)} ${members.map(_.annotations.map(_.tpe.typeSymbol.name))}")
+"#;
+    let calls = "object Use { val asked = List(Mac.ask[E], Mac.ask[O.F[Int]], Mac.ask[K]); \
+                 def main(args: Array[String]): Unit = asked.foreach(println) }\n";
+    let defs = "enum E { case A; case B(x: Int) }\nobject O { enum F[+T] { case N; case C(x: T) } }\n\
+                @a1(1) @a2 class K { @a1(1) @a2 def d = 1; @a2 @a1(1) type Ty = Int }\n";
+    let expected = "List(A, B) List(List())\nList(N, C) List(List())\n\
+                    List() List(List(a2, a1), List(a2, a1), List(a1, a2))\n";
+    prints_both_ways("samerunmacro-later-after", mac, &format!("{calls}{defs}"), expected);
+    prints_both_ways("samerunmacro-later-before", mac, &format!("{defs}{calls}"), expected);
+
+    let dir = root().join("tmp/jvm-test/samerunmacro-later-apart");
+    let run = compile_against_lib(&dir, mac, &[("Use.scala", calls), ("Z.scala", defs)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let Some(out) = run_use(&dir) else { return };
+    assert_eq!(out, expected);
+}
+
+/// `Select.unique` selects the inherited member a private one hides outside its class, and is
+/// refused for a member of both sides of an intersection with different types (#1417).
+#[test]
+fn unique_selections_give_the_member_dotty_selects() {
+    let mac = r#"import scala.quoted.*
+object Mac:
+  transparent inline def sel(inline x: Any, inline name: String): Any = ${ impl('x, 'name) }
+  def impl(x: Expr[Any], name: Expr[String])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    Select.unique(x.asTerm.underlyingArgument, name.valueOrAbort).asExpr
+"#;
+    let code = r#"class A(val a: Int)
+class B(a: Int, b: String) extends A(a + 1) { def own = Mac.sel(this, "a"); def text = b + a }
+object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.sel(new B(1, ""), "a"))
+    println(new B(1, "").own)
+"#;
+    prints_both_ways("samerunmacro-unique-private", mac, code, "2\n1\n");
+
+    let code = "trait T1 { def n: Any }\ntrait T2 { def n: Int }\n\
+                object Use { def f(x: T2 & T1) = Mac.sel(x, \"n\") }\n";
+    let (_, run) = compile_against("samerunmacro-unique-met", mac, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("both sides of an intersection"), "{stderr}");
+}
+
+/// A transparent macro reading a definition whose inferred type needs that of the value the macro
+/// initializes is a cycle, as in dotty (`Recursive value a needs type`), not an answer (#1416).
+#[test]
+fn transparent_macros_reading_definitions_that_need_them_do_not_compile() {
+    let code = "object Use { val a = lib.M.ask[D](\"memberType\") }\nclass D { val f = Use.a }\n";
+    let (_, run) = compile_against("samerunmacro-asked-cycle", ASKING_MACROS, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "the cycle is accepted");
+    assert!(stderr.to_lowercase().contains("cyclic") || stderr.contains("Recursive"), "{stderr}");
+}
+
 /// A macro that passes the method `f` of `f()` where a value is expected is refused, as dotty's
 /// E100; so is `Match.copy` of another kind of tree, by name (#1307).
 #[test]
@@ -2727,4 +2976,331 @@ fn unapplied_methods_as_values_and_unsupported_copies_are_refused() {
         assert!(!run.status.success(), "{call} is accepted");
         assert!(stderr.contains(reason), "{call}: {stderr}");
     }
+}
+
+/// `Select.unique` of an overloaded member fails with dotty's assertion, which the macro may
+/// catch; of a member several parents declare it selects the one dotty's `member` keeps (#1417).
+#[test]
+fn unique_selections_of_overloaded_members_fail_the_assertion() {
+    let mac = "import scala.quoted.*
+object Mac:
+  inline def sel(inline x: Any, inline name: String): String = ${ impl('x, 'name) }
+  def impl(x: Expr[Any], name: Expr[String])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val q = x.asTerm.underlyingArgument
+    try Expr(Select.unique(q, name.valueOrAbort).symbol.owner.name)
+    catch case e: AssertionError => Expr(e.getMessage)
+";
+    let code = "class C { def f: Int = 1; def f(x: Int): Int = x }
+trait A { def g: Int; def h(x: Int): Int = x }
+trait B { def g: Int; def h(x: String): Int = 1 }
+class D extends A, B { def g: Int = 1 }
+object Use:
+  val ab: A & B = new D
+  def main(args: Array[String]): Unit =
+    println(Mac.sel(new C, \"f\"))
+    println(Mac.sel(new D, \"g\"))
+    println(Mac.sel(ab, \"g\"))
+    println(Mac.sel(ab, \"h\"))
+";
+    let overloaded = |name: &str| {
+        format!(
+            "assertion failed: The symbol `{name}` is overloaded. The method Select.unique can only be \
+             used for non-overloaded symbols.\n"
+        )
+    };
+    let expected = format!("{}D\nB\n{}", overloaded("f"), overloaded("h"));
+    compiles_and_prints("samerunmacro-unique", &[("Mac.scala", mac), ("Use.scala", code)], &expected);
+}
+
+/// Type checks of type lambdas and types with them as arguments are decided as dotty decides
+/// them (#1419).
+#[test]
+fn type_checks_of_type_lambdas_are_decided() {
+    let mac = "import scala.quoted.*
+object Mac:
+  inline def sub[A <: AnyKind, B <: AnyKind]: String = ${ impl[A, B] }
+  def impl[A <: AnyKind: Type, B <: AnyKind: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val (a, b) = (TypeRepr.of[A], TypeRepr.of[B])
+    Expr(s\"${a <:< b} ${b <:< a} ${a =:= b}\")
+";
+    let code = "trait Cache[F[_], K]
+trait Co[+F[_]]
+trait P2[F[_, _]]
+trait HK[F[_[_]]]
+class Inv[A]
+object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.sub[Cache[({ type Out[In] = Option[Double] })#Out, Int], Cache[Option, Int]])
+    println(Mac.sub[Cache[[X] =>> Option[X], Int], Cache[Option, Int]])
+    println(Mac.sub[Co[[X] =>> Some[X]], Co[Option]])
+    println(Mac.sub[P2[[A, B] =>> Either[A, B]], P2[[A, B] =>> Either[B, A]]])
+    println(Mac.sub[HK[[F[_]] =>> F[Int]], HK[[F[_]] =>> F[String]]])
+    println(Mac.sub[[X <: String] =>> Option[X], [X] =>> Option[X]])
+    println(Mac.sub[[X] =>> X & Int, [X] =>> X])
+    println(Mac.sub[[X] => X => X, [Y] => Y => Any])
+";
+    let expected = "false false false\ntrue true true\ntrue false false\nfalse false false\n\
+                    false false false\nfalse true false\ntrue false false\ntrue false false\n";
+    compiles_and_prints("samerunmacro-lambdas", &[("Mac.scala", mac), ("Use.scala", code)], expected);
+}
+
+const PROJECTED_MACROS: &str = r#"import scala.quoted.*
+object Mac:
+  inline def code(inline x: Any): String = ${ impl('x) }
+  inline def plain(x: Any): String = ${ impl('x) }
+  def impl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    Expr(x.asTerm.show.replaceAll("\\s+", " "))
+  inline def member(inline c: C): String = code(c.a + 1)
+  inline def quoted(inline c: C): String = ${ impl('{ c.a + 1 }) }
+  inline def twice(inline x: Int): String = code(x * 2)
+class C(val a: Int, val b: Int)
+class I(val a: Int) { println("init") }
+case class P[A](a: A)
+"#;
+
+/// Calls whose arguments select parameters of new instances: reduced where the selection is the
+/// whole inline argument or in the inline method's own code, kept inside a larger argument and for
+/// a class with initialization code, the effects of the other arguments kept in order (dotty's
+/// `normalizeBinding` and `InlineTyper.typedSelect`).
+const PROJECTED_CALLS: &str = r#"object Use:
+  def f(): Int = { println("f"); 7 }
+  def g(): Int = { println("g"); 8 }
+  def main(args: Array[String]): Unit =
+    println(Mac.code(new C(1, 2).a))
+    println(Mac.code(P(1).a))
+    println(Mac.code(new C(1, 2).a + 1))
+    println(Mac.code(P(new C(1, 2)).a.a))
+    println(Mac.code(new I(1).a))
+    println(Mac.code(new C(f(), 2).a))
+    println(Mac.code(new C(1, f()).a))
+    println(Mac.code(new C(f(), g()).a))
+    println(Mac.code(new C(f(), g()).b))
+    println(Mac.code { f(); new C(1, 2).a })
+    println(Mac.code { val z = 1; new C(z, 2).a })
+    println(Mac.member(new C(1, 2)))
+    println(Mac.member(new C(new C(3, 4).a, 2)))
+    println(Mac.member(new C(f(), g())))
+    println(Mac.quoted(new C(1, 2)))
+    println(Mac.quoted(new C(new C(3, 4).a + 1, 2)))
+    println(Mac.twice(new C(3, 4).a))
+    println(Mac.twice(new C(3, 4).a + 1))
+"#;
+
+const PROJECTED: &str = "\
+1
+1
+new C(1, 2).a.+(1)
+P.apply[C](new C(1, 2)).a.a
+new I(1).a
+Use.f()
+{ Use.f() 1 }
+{ val ev$1: scala.Int = Use.f() Use.g() ev$1 }
+{ Use.f() Use.g() }
+{ Use.f() new C(1, 2).a }
+{ val z: scala.Int = 1 z }
+2
+4
+{ val ev$2: scala.Int = Use.f() Use.g() (ev$2: scala.Int) }.+(1)
+2
+5
+6
+new C(3, 4).a.+(1).*(2)
+";
+
+/// Macros see the arguments their inline method reduced as dotty's do (#1418).
+#[test]
+fn selections_from_new_instances_in_macro_arguments_are_reduced() {
+    let sources = [("Mac.scala", PROJECTED_MACROS), ("Use.scala", PROJECTED_CALLS)];
+    compiles_and_prints("samerunmacro-projected", &sources, PROJECTED);
+}
+
+/// Selections from a new instance that take no argument of the call: the instance made by a
+/// secondary constructor or with several clauses, whose field another argument initializes, and
+/// repeated parameters.
+#[test]
+fn selections_from_new_instances_give_the_values_of_the_fields() {
+    let code = r#"class Sec(val a: Int, val b: Int) { def this(x: Int) = this(x * 10, 9) }
+class Name(val a: Int) { def this(s: String) = this(s.length) }
+case class Two(a: Int)(val b: Int)
+class Vs(val n: Int, val xs: Int*)
+case class Cvs(n: Int, xs: Int*)
+object I:
+  inline def id(inline x: Any): Any = x
+  inline def a(inline s: Sec): Int = s.a
+  def t(x: Int) = { println("t" + x); x }
+object Use:
+  def main(args: Array[String]): Unit =
+    println(List(I.id(new Sec(1).a), I.a(new Sec(1)), I.id(new Sec(1, 2).a), I.id(new Name("abc").a)))
+    println(List(I.id(Two(1)(2).a), I.id(Two(1)(2).b)))
+    println(I.id(new Vs(1, I.t(2), 3).xs))
+    println(I.id(new Vs(1, I.t(2)).n))
+    println(I.id(Cvs(1, I.t(2)).n))
+    println(I.id(Cvs(I.t(1), 2).xs))
+    println(I.id(Cvs(1, Seq(4, 5)*).xs))
+"#;
+    let expected =
+        "List(10, 10, 1, 3)\nList(1, 2)\nt2\nArraySeq(2, 3)\nt2\n1\nt2\n1\nt1\nArraySeq(2)\nList(4, 5)\n";
+    compiles_and_prints("samerunmacro-fields", &[("Use.scala", code)], expected);
+}
+
+const CHECKED_POSITION_MACROS: &str = r#"import scala.quoted.*
+object Mac:
+  inline def arg(inline x: Any): Int = ${ argImpl('x) }
+  inline def id(inline x: Int): Int = x
+  inline def args(inline xs: Any*): Int = ${ argsImpl('xs) }
+  inline def own(inline x: Int): Int = ${ argImpl('{ x + 1 }) }
+  def shown(using q: Quotes)(x: Expr[Any]): Unit =
+    import q.reflect.*
+    val p = x.asTerm.pos
+    report.error(s"${p.sourceCode} ${p.start} ${p.end} ${p.startLine} ${p.startColumn} ${p.sourceFile.path}", p)
+  def argImpl(x: Expr[Any])(using Quotes): Expr[Int] = { shown(x); '{ 0 } }
+  def argsImpl(xs: Expr[Seq[Any]])(using Quotes): Expr[Int] =
+    xs match { case Varargs(es) => es.foreach(shown); case _ => }
+    '{ 0 }
+"#;
+
+const CHECKED_POSITIONS: &str = r#"import scala.compiletime.testing.*
+object Use:
+  def p(es: List[Error]): Unit = println(es.map(e => (e.message, e.lineContent, e.column)))
+  def main(args: Array[String]): Unit =
+    p(typeCheckErrors("Mac.arg(1 + 2)"))
+    p(typeCheckErrors("val z = 1;\n  Mac.arg(z + 2)"))
+    p(typeCheckErrors("Mac.arg(Mac.id(3))"))
+    p(typeCheckErrors("Mac.args(1 + 2, \"é\", 3)"))
+    println(typeChecks("Mac.arg(1 + 2)"))
+"#;
+
+/// A macro reports at its arguments in code of `typeCheckErrors`, with their positions in that code
+/// (#1381); a tree of the inline method's own quote there is refused.
+#[test]
+fn macro_arguments_in_checked_code_have_its_positions() {
+    let expected = r#"List((Some(1 + 2) 8 13 0 8 tasty-reflect,Mac.arg(1 + 2),8))
+List((Some(z + 2) 21 26 1 10 tasty-reflect,  Mac.arg(z + 2),10))
+List((Some(Mac.id(3)) 8 17 0 8 tasty-reflect,Mac.arg(Mac.id(3)),14))
+List((Some(3) 21 22 0 21 tasty-reflect,Mac.args(1 + 2, "é", 3),21), (Some("é") 16 19 0 16 tasty-reflect,Mac.args(1 + 2, "é", 3),16), (Some(1 + 2) 9 14 0 9 tasty-reflect,Mac.args(1 + 2, "é", 3),9))
+false
+"#;
+    prints_both_ways("samerunmacro-checked-args", CHECKED_POSITION_MACROS, CHECKED_POSITIONS, expected);
+
+    let code = "object Use { def f = scala.compiletime.testing.typeCheckErrors(\"Mac.own(1)\") }\n";
+    let (_, run) = compile_against("macro-checked-own", CHECKED_POSITION_MACROS, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("a position outside the sources"), "{stderr}");
+}
+
+/// Code of `typeChecks` calling an inline method that calls a macro of the run suspends the file
+/// with the `typeChecks` call, not that of the inline method, whose objects the code then lacked.
+#[test]
+fn inline_methods_calling_macros_of_the_run_in_checked_code_suspend_the_caller() {
+    let mac = r#"import scala.quoted.*
+import scala.compiletime.testing.*
+object Mac:
+  inline def mac(inline x: Int): Int = ${ impl('x) }
+  inline def via(inline x: Int): Int = mac(x)
+  inline def ok(inline s: String): Boolean = typeChecks(s)
+  def impl(x: Expr[Int])(using Quotes): Expr[Int] = '{ $x + 1 }
+"#;
+    let code = r#"import scala.compiletime.testing.*
+object Use:
+  def main(args: Array[String]): Unit =
+    println(typeChecks("Mac.via(1)"))
+    println(typeCheckErrors("Mac.via(1)"))
+    println(Mac.ok("Mac.via(1)"))
+    println(typeChecks("Mac.via(true)"))
+"#;
+    prints_both_ways("samerunmacro-checked-via", mac, code, "true\nList()\ntrue\nfalse\n");
+}
+
+/// The members a macro looks up from the symbol of an alias of a refinement, of a type lambda and
+/// of a bounded higher-kinded type are those of the class behind it, as dotty's `lookupPrefix`
+/// gives them (#1421).
+#[test]
+fn members_are_looked_up_through_refined_and_higher_kinded_aliases() {
+    let mac = r#"import scala.quoted.*
+trait D[A] { type R; type E <: AnyRef; def f(a: A): R; val v: Int = 1 }
+object D:
+  type Aux[R0, E0, A] = D[A] { type R = R0; type E = E0 }
+  type Plain = D[Int] { type R = Int }
+  type More[A] = D[A] { type X = A }
+  type Nest[A] = Aux[A, String, A]
+  type Upper[X] <: D[X]
+  type Curried = [X] =>> [Y] =>> D[Either[X, Y]]
+object Mac:
+  inline def ask: String = ${ impl }
+  def impl(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    def show(s: Symbol) = if s.isNoSymbol then "-" else s.fullName
+    val lines = List("Aux", "Plain", "More", "Nest", "Upper", "Curried").map { n =>
+      val s = TypeRepr.of[D.type].typeSymbol.typeMember(n)
+      s"$n ${List("R", "E", "X").map(n => show(s.typeMember(n)))} ${s.methodMember("f").map(show)} ${show(s.fieldMember("v"))}"
+    }
+    Expr(lines.mkString("\n"))
+"#;
+    let code = "object Use { def main(args: Array[String]): Unit = println(Mac.ask) }\n";
+    let members = "List(D.R, D.E, -) List(D.f) D.v\n";
+    let expected = ["Aux", "Plain", "More", "Nest", "Upper", "Curried"].map(|n| format!("{n} {members}"));
+    prints_both_ways("samerunmacro-alias-members", mac, code, &expected.concat());
+}
+
+/// An implicit argument a macro finds in code of `typeCheckErrors` has the position of the call in
+/// that code, or of the outer call in the file (#1381), and a listed message has no colors, as dotty's `Diagnostic.message`.
+#[test]
+fn implicits_found_in_checked_code_have_its_position() {
+    let mac = r#"import scala.quoted.*
+trait D[A]
+object D { implicit val int: D[Int] = new D[Int] {} }
+object Mac:
+  inline def errors(inline code: String): List[scala.compiletime.testing.Error] =
+    scala.compiletime.testing.typeCheckErrors(code)
+  transparent inline def find[A]: Int = ${ findImpl[A] }
+  transparent inline def colored[A]: Int = ${ coloredImpl[A] }
+  def findImpl[A: Type](using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val p = Expr.summon[D[A]].get.asTerm.pos
+    report.errorAndAbort(s"${p.sourceCode} ${p.start} ${p.end} ${p.startLine} ${p.sourceFile.name}", p)
+  def coloredImpl[A: Type](using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    report.errorAndAbort(TypeRepr.of[List[A]].show(using Printer.TypeReprAnsiCode) + " \u001b[1;31mred\u001b[0m \u001b[x")
+"#;
+    let code = r#"import scala.compiletime.testing.*
+object Use:
+  def p(es: List[Error]): Unit = println(es.map(e => (e.message, e.lineContent, e.column)))
+  def main(args: Array[String]): Unit =
+    p(typeCheckErrors("Mac.find[Int]"))
+    p(typeCheckErrors("val a = 1;\n  Mac.find[Int]"))
+    p(typeCheckErrors("Mac.colored[Int]"))
+    p(Mac.errors("val a = 1; Mac.find[Int]"))
+"#;
+    let checked = "List((Some() 0 0 0 tasty-reflect,Mac.find[Int],0))
+List((Some() 13 13 1 tasty-reflect,  Mac.find[Int],2))
+List((scala.collection.immutable.List[scala.Int] red \u{1b}[x,Mac.colored[Int],11))\n";
+    let through = "List((Some() 322 322 7 Use.scala,    p(Mac.errors(\"val a = 1; Mac.find[Int]\")),6))\n";
+    let expected = &format!("{checked}{through}");
+    prints_both_ways("samerunmacro-checked-found", mac, code, expected);
+}
+
+/// `Flags.show` of the constructors of Java classes (`assertTrue(new String(bytes) == "a")` of ZIO).
+#[test]
+fn flags_of_java_constructors_are_shown() {
+    let mac = r#"import scala.quoted.*
+object Mac:
+  inline def flags(inline x: Any): String = ${ impl('x) }
+  def impl(x: Expr[Any])(using Quotes): Expr[String] =
+    import quotes.reflect.*
+    x.asTerm.underlyingArgument match
+      case Apply(f, _) => Expr(s"${f.symbol.owner.fullName} ${f.symbol.flags.show}")
+"#;
+    let code = r#"object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.flags(new String(new Array[Byte](0))))
+    println(Mac.flags(new java.util.Date()))
+    println(Mac.flags(new ProcessBuilder("a", "b")))
+    println(Mac.flags(new java.util.ArrayList[Int](3)))
+    println(Mac.flags(new java.util.AbstractMap.SimpleEntry[Int, Int](1, 2)))
+"#;
+    let expected = "java.lang.String Flags.JavaDefined | Flags.Method\njava.util.Date Flags.JavaDefined | Flags.Method\njava.lang.ProcessBuilder Flags.JavaDefined | Flags.Method\njava.util.ArrayList Flags.JavaDefined | Flags.Method\njava.util.AbstractMap$.SimpleEntry Flags.JavaDefined | Flags.Method\n";
+    prints_both_ways("samerunmacro-java-constructors", mac, code, expected);
 }

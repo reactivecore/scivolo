@@ -39,6 +39,8 @@ pub struct Made {
     pub held_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, Option<tasty::FileId>>,
     /// The TASTy file of the trees of the macro's arguments that a library's inline method gave.
     pub inlined_files: rustc_hash::FxHashMap<typer::tpd::TNodeId, tasty::FileId>,
+    /// The trees of the macro's arguments written in the code of `typeChecks`.
+    pub checked_trees: rustc_hash::FxHashSet<typer::tpd::TNodeId>,
     /// The expressions of the quotes unpickled without holes and definitions, by their pickle.
     pub quote_cache: std::collections::HashMap<String, u32>,
     /// The copies of the trees filling quotes' holes.

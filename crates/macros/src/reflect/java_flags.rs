@@ -65,7 +65,7 @@ impl Host {
     /// Determines whether `c` is a class dotty reads from a Java class file or source, or the class
     /// of its object: one entered from such a file, a JDK class the library has as a Scala class,
     /// or a Java class of the Scala library.
-    fn is_java_class(&mut self, c: SymbolId) -> bool {
+    pub fn is_java_class(&mut self, c: SymbolId) -> bool {
         let object = c == self.u.defn().object || self.u.has_full_name(c, "java.lang.Object$");
         if !self.u.is_class(c) || object {
             return false;
@@ -95,7 +95,8 @@ impl Host {
 
         let Some(access) = self.u.java_member_access(m) else {
             let is_static = method && self.u.is_module_class(class);
-            let kept = scala & !(bit(OVERRIDE) | bit(CASE) | bit(LAZY));
+            let stable = if constructor { bit(STABLE) } else { 0 };
+            let kept = scala & !(stable | bit(OVERRIDE) | bit(CASE) | bit(LAZY));
             return kept | bit(JAVA_DEFINED) | if is_static { bit(STATIC) } else { 0 };
         };
         let has = |flag: u16| access & flag != 0;
@@ -106,7 +107,8 @@ impl Host {
             false if has(ACC_FINAL) => 0,
             false => bit(MUTABLE),
         };
-        scala & bit(STABLE)
+        let stable = if constructor { 0 } else { scala & bit(STABLE) };
+        stable
             | kind
             | visibility(access)
             | bit(JAVA_DEFINED)

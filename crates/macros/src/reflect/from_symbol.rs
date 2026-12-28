@@ -71,6 +71,7 @@ impl Host {
     /// `definitionFromSym` of a symbol without a tree); none for a package. It and those in it are
     /// marked `MadeFromSymbol`, but those of symbols made with them, which have no other.
     pub fn definition_from_symbol(&mut self, s: SymbolId) -> Fallible<Option<TNodeId>> {
+        self.known_declarations(s)?;
         let (first_tree, first_symbol) = (self.tpd.len(), self.u.next_symbol());
         let made = self.unmarked_from_symbol(s);
         for t in (first_tree..self.tpd.len()).map(TNodeId::new) {

@@ -81,6 +81,7 @@ impl Host {
             self.u.symbol(s).owner.filter(|_| constructor).and_then(|c| self.primary_constructor(c));
         let primary = primary.filter(|&p| p != s);
         if let Some(primary) = primary.filter(|_| sizes.iter().sum::<usize>() > params.len()) {
+            self.known(primary)?;
             let mut shared = self.u.symbol(primary).decls.clone();
             shared.retain(|&p| self.u.symbol(p).kind == Kind::TypeParam);
             params.splice(0..0, shared);
@@ -137,6 +138,9 @@ impl Host {
             return Ok(Vec::new());
         }
         if enum_class {
+            if let Some(companion) = self.companion_module(Some(s)) {
+                self.known(companion)?;
+            }
             return Ok(typer::sealed::enum_cases(&mut self.u, s));
         }
         if let Some(types) = self.u.decoded_children(s) {

@@ -32,6 +32,7 @@ mod member_denots;
 mod member_merge;
 mod members;
 mod method_infos;
+mod on_demand;
 mod ops;
 mod overload_ranking;
 mod overloads;

@@ -9,8 +9,8 @@ use tasty::TypeId;
 
 impl Inlining<'_> {
     /// Answers question `asked` of a macro: an implicit search, an argument found placed at the
-    /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), or the children
-    /// of a sealed class.
+    /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), the children
+    /// of a sealed class, or a definition completed.
     pub fn answer(&mut self, asked: &Question) -> Result<Answer, Unsupported> {
         let at = self.outermost_span;
         let search = match asked {
@@ -19,6 +19,11 @@ impl Inlining<'_> {
                 let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
                 let children = self.host.macro_children(lent, s).map_err(|r| Unsupported::from((at, r)))?;
                 return Ok(Answer::Children(children));
+            }
+            &Question::Complete(s) => {
+                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+                self.host.complete_for_macro(lent, s);
+                return Ok(Answer::Completed);
             }
         };
         match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {

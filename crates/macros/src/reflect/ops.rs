@@ -2,7 +2,8 @@
 //! runs each and its result.
 
 use super::decode::{
-    Args, At, Bits, Compared, Decode, Expr, Name, Num, OptSym, OptTree, Rest, Sym, Tree, Ty, TyShape, Units,
+    Args, At, Bits, Compared, Decode, Expr, KnownSym, KnownTy, Name, Num, OptSym, OptTree, Rest, Sym, Tree,
+    Ty, TyShape, Units,
 };
 use super::encode::Encode;
 use super::package_values::Seen;
@@ -46,9 +47,9 @@ ops! {
     "warning" => warning(at: OptTree, message: Name) -> ();
     "warningAt" => warning_at(at: At, message: Name) -> Fallible<()>;
     // type members
-    "typeMembers" => type_members(s: Sym) -> Fallible<Vec<SymbolId>>;
+    "typeMembers" => type_members(s: KnownSym) -> Fallible<Vec<SymbolId>>;
     "fieldMembers" => field_members(s: Sym, name: Name) -> Fallible<Vec<Seen>>;
-    "isAliasType" => is_alias_type(s: Sym) -> bool;
+    "isAliasType" => is_alias_type(s: KnownSym) -> bool;
     "requiredModule" => required_module(name: Name) -> Fallible<Seen>;
     // copies
     "copy" => copy(original: Expr, parts: Rest<OptTree>, name: Name) -> Fallible<i32>;
@@ -95,7 +96,7 @@ ops! {
     // classes
     "newClass" => new_class(owner: Sym, flags: Bits, name: Name) -> Fallible<SymbolId>;
     "newModule" => new_module(owner: Sym, name: Name) -> [SymbolId; 2];
-    "classParents" => class_parents(cls: Sym, parents: Rest<Ty>) -> Fallible<()>;
+    "classParents" => class_parents(cls: Sym, parents: Rest<KnownTy>) -> Fallible<()>;
     "classConstructor" => class_constructor(cls: Sym, info: Ty) -> Fallible<Vec<i32>>;
     "classSelfType" => class_self_type(cls: Sym, self_type: Ty) -> ();
     "classAnnotations" => class_annotations(cls: Sym, annots: Rest<Tree>) -> Fallible<()>;
@@ -133,24 +134,24 @@ ops! {
     "showTypeStructure" => show_type_structure(t: Ty) -> Fallible<Printed>;
     "typeString" => type_string(t: Ty) -> Fallible<Printed>;
     "typeName" => type_name(t: Ty) -> Fallible<String>;
-    "appliedTo" => applied_to(tycon: Ty, targs: Rest<Ty>) -> Fallible<TypeId>;
-    "dealias" => dealias(t: Ty) -> TypeId;
+    "appliedTo" => applied_to(tycon: KnownTy, targs: Rest<Ty>) -> Fallible<TypeId>;
+    "dealias" => dealias(t: KnownTy) -> TypeId;
     "translucentSuperType" => translucent_super_type(t: Ty) -> Fallible<TypeId>;
-    "simplified" => simplified(t: Ty) -> Fallible<TypeId>;
+    "simplified" => simplified(t: KnownTy) -> Fallible<TypeId>;
     "byName" => by_name(t: Ty) -> TypeId;
     "isSingleton" => is_singleton(t: Ty) -> bool;
     "baseClasses" => base_classes(t: Ty) -> Fallible<Vec<SymbolId>>;
     "memberType" => member_type(t: Ty, s: Sym) -> Fallible<TypeId>;
-    "termRef" => term_ref(qual: Ty, name: Name) -> Fallible<TypeId>;
+    "termRef" => term_ref(qual: KnownTy, name: Name) -> Fallible<TypeId>;
     "annotation" => annotation(t: Ty) -> Fallible<TNodeId>;
     "annotatedType" => annotated_type(underlying: Ty, annot: Tree) -> TypeId;
     "symbolRef" => symbol_type_ref(s: Seen) -> Fallible<i32>;
     "symbolTermRef" => symbol_term_ref(s: Seen) -> Fallible<i32>;
     // members
-    "primaryConstructor" => primary_constructor(s: Sym) -> Option<SymbolId>;
+    "primaryConstructor" => primary_constructor(s: KnownSym) -> Option<SymbolId>;
     "paramSymss" => param_symss(s: Sym) -> Fallible<Vec<i32>>;
-    "signature" => signature(s: Sym) -> Reflected;
-    "caseFields" => case_fields(s: Sym) -> Vec<SymbolId>;
+    "signature" => signature(s: KnownSym) -> Fallible<Reflected>;
+    "caseFields" => case_fields(s: KnownSym) -> Vec<SymbolId>;
     "companionClass" => companion_class(s: OptSym) -> Option<SymbolId>;
     "methodMembers" => method_members(s: Sym, name: Name) -> Fallible<Vec<SymbolId>>;
     "children" => children(s: Sym) -> Fallible<Vec<SymbolId>>;
@@ -179,7 +180,7 @@ ops! {
     "ref" => seen_ref(s: Seen) -> Fallible<TNodeId>;
     "closureOf" => closure_of(meth: Tree) -> Fallible<TNodeId>;
     "identRef" => ident_ref(t: Ty) -> Fallible<TNodeId>;
-    "selectUnique" => select_unique(qual: Tree, name: Name) -> Fallible<TNodeId>;
+    "selectUnique" => select_unique(qual: Tree, name: Name) -> Fallible<Vec<TNodeId>>;
     "selectOverloaded" => select_overloaded(qual: Tree, n: Num, rest: Rest<Num>, name: Name)
         -> Fallible<TNodeId>;
     "selectOverloadedReturning" =>
@@ -205,17 +206,17 @@ ops! {
     "widenTermRefByName" => widen_term_ref_by_name(t: Ty) -> Fallible<TypeId>;
     "classSymbol" => class_symbol(t: Ty) -> Fallible<Option<SymbolId>>;
     "baseType" => base_type(t: Ty, base: Sym) -> Fallible<TypeId>;
-    "selectType" => select_type(t: Ty, s: Sym) -> TypeId;
+    "selectType" => select_type(t: KnownTy, s: Sym) -> TypeId;
     "widen" => widen(t: Ty) -> Fallible<TypeId>;
     "refined" => refined(tpt: Tree, cls: Sym, defs: Rest<Tree>) -> Fallible<TNodeId>;
-    "dealiasKeepOpaques" => dealias_keep_opaques(t: Ty) -> TypeId;
+    "dealiasKeepOpaques" => dealias_keep_opaques(t: KnownTy) -> TypeId;
     "isSubtype" => is_subtype(a: Compared, b: Compared) -> Fallible<bool>;
     "isSameType" => is_same_type(a: Compared, b: Compared) -> Fallible<bool>;
     "typeIdentity" => type_identity(t: Ty) -> i32;
     "constantType" => constant_type(t: Ty) -> Fallible<Reflected>;
     "typeConstructorOf" => type_constructor_of(name: Name) -> Fallible<TypeId>;
     "substituteTypes" => substitute_types(t: Ty, pairs: Rest<(Sym, Ty)>) -> TypeId;
-    "isErasedFunctionType" => is_erased_function_type(t: Ty) -> bool;
+    "isErasedFunctionType" => is_erased_function_type(t: KnownTy) -> bool;
     // constants
     "constant" => constant(t: Tree) -> Fallible<Reflected>;
     "literal" => literal(kind: Num, bits: Bits, text: Units) -> Fallible<TNodeId>;
@@ -233,7 +234,7 @@ ops! {
     "name" => name(s: Sym) -> String;
     "fullName" => full_name(s: Sym) -> String;
     "info" => seen_info(s: Seen) -> Fallible<TypeId>;
-    "flags" => seen_flags(s: Seen) -> u64;
+    "flags" => seen_flags(s: Seen) -> Fallible<u64>;
     "flagsKnown" => seen_flags_known(s: Seen) -> Fallible<bool>;
     "kind" => seen_kind(s: Seen) -> i32;
     "moduleClass" => module_class(s: Sym) -> Option<SymbolId>;

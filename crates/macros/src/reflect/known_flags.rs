@@ -6,8 +6,8 @@ use tasty::tags::{MUTABLE, OBJECT};
 use tasty::{Kind, SymbolId};
 
 impl Host {
-    /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method of a Java
-    /// class read from a class file, those of a class read from the class path's TASTy, and those
+    /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method or constructor
+    /// of a Java class, those of a class read from the class path's TASTy, and those
     /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source.
     /// Not known is the `StableRealizable` of a value or parameter where trees that may use it as
     /// a path go untyped: those of an earlier run of the suspended files for its definitions, any
@@ -21,12 +21,14 @@ impl Host {
         if kind == Kind::Def && owner.is_some_and(java_class) {
             return Ok(true);
         }
+        if self.u.is_constructor(s) {
+            return Ok(owner.is_some_and(|o| self.is_java_class(o)));
+        }
         if kind == Kind::Class {
             return Ok(self.is_class_path_tasty(s));
         }
         let scala2_pickle = |o: SymbolId| self.u.is_scala2(o) && self.u.symbol(o).tree.is_none();
         Ok(kind.is_term()
-            && !self.u.is_constructor(s)
             && !self.u.is_java_defined(s)
             && !owner.is_some_and(scala2_pickle)
             && !self.may_be_used_as_path_unseen(s))

@@ -83,6 +83,9 @@ impl Host {
             if let Some(&at_hole) = self.made.at_holes.get(&o) {
                 self.made.at_holes.insert(c, at_hole);
             }
+            if self.made.checked_trees.contains(&o) {
+                self.made.checked_trees.insert(c);
+            }
             if let Some(&file) = self.made.inlined_files.get(&o) {
                 self.made.inlined_files.insert(c, file);
             }

@@ -1,5 +1,5 @@
-//! The answers of the typer to the implicit searches and questions of sealed children of earlier
-//! runs of an expansion, reused in the next run.
+//! The answers of the typer to the implicit searches, questions of sealed children and definitions
+//! to complete of earlier runs of an expansion, reused in the next run.
 
 use super::implicits::SEARCH;
 use super::{Fallible, Refusal};
@@ -10,6 +10,8 @@ use typer::tpd::{TNodeId, Tree as T};
 
 /// The refusal that stops a run asking the typer for the children of a sealed class.
 const CHILDREN: Refusal = Refusal::search("the children of a sealed class the typer answers");
+/// The refusal that stops a run asking the typer to complete a definition.
+const COMPLETE: Refusal = Refusal::search("a definition the typer completes");
 
 impl Host {
     /// Answers `search` as an earlier run's answer of the same search: `[1, tree]` for the one
@@ -26,10 +28,13 @@ impl Host {
             answered => answered.map(|(_, a)| a),
         };
         match answered {
-            Some(Answer::Found(t)) => Ok(vec![1, self.add_tree(t) as i32]),
+            Some(Answer::Found(t)) => {
+                self.note_found(t);
+                Ok(vec![1, self.add_tree(t) as i32])
+            }
             Some(Answer::Missing(_)) => Ok(vec![0, at.expect("found") as i32]),
             Some(Answer::Ambiguous(_)) => Ok(vec![2, at.expect("found") as i32]),
-            Some(Answer::Children(_)) | None => {
+            Some(Answer::Children(_) | Answer::Completed) | None => {
                 self.typer.wanted.get_or_insert(Question::Implicit(search));
                 Err(SEARCH)
             }
@@ -53,6 +58,18 @@ impl Host {
             _ => {
                 self.typer.wanted.get_or_insert(asked);
                 Err(CHILDREN)
+            }
+        }
+    }
+
+    /// Asks the typer to complete `s`; refused with `COMPLETE` until it has.
+    pub fn answered_completion(&mut self, s: SymbolId) -> Fallible<()> {
+        let asked = Question::Complete(s);
+        match self.typer.searched.iter().any(|(q, _)| *q == asked) {
+            true => Ok(()),
+            false => {
+                self.typer.wanted.get_or_insert(asked);
+                Err(COMPLETE)
             }
         }
     }

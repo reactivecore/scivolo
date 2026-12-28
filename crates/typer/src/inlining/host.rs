@@ -154,6 +154,9 @@ pub trait Host {
     fn macro_children(&mut self, _lent: Lent<'_>, _s: SymbolId) -> Result<Vec<SymbolId>, Refusal> {
         Err(Refusal::gap("Symbol.children of a sealed class outside the typer"))
     }
+    /// Completes `s`, a definition of the run a macro reads before it is typed (dotty's
+    /// `SymDenotation.info`).
+    fn complete_for_macro(&mut self, _lent: Lent<'_>, _s: SymbolId) {}
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.

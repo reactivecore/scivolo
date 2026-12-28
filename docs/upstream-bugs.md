@@ -86,6 +86,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
+| 205, 206 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3832,3 +3833,60 @@ the release binaries, run from the repository root:
      - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).
+
+205. **An inline argument `new C(x).a` becomes an argument of another parameter**: the inliner takes
+     the arguments of the call by the positions of the class's fields, also for a secondary
+     constructor and for several parameter clauses (`InlineReducer.reduceProjection`).
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Fields.scala`.
+
+       ```scala
+       // Fields.scala
+       class Sec(val a: Int, val b: Int) { def this(x: Int) = this(x * 10, 9) }
+       class Name(val a: Int) { def this(s: String) = this(s.length) }
+       case class Two(a: Int)(val b: Int)
+       object Fields:
+         inline def id(inline x: Any): Any = x
+         def main(args: Array[String]): Unit =
+           println(id(new Sec(1).a))
+           println(id(new Name("abc").a))
+           println(id(Two(1)(2).a))
+       ```
+
+     - **Expected**: `10`, `3`, `1`, as without `id`.
+     - **Observed**: `1`, `abc`, `2`.
+     - **Evidence**: the value of an expression changes by passing it to `id`; an `Int` is a
+       `String`. No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `10`, `3`, `1` (#1418).
+
+206. **A macro argument in code of `typeCheckErrors` has a position of the calling file**: where an
+     inline method calls `typeCheckErrors`, the offsets in the checked code are read in the file of
+     the call.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Checked.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def at(inline x: Any): Int = ${ impl('x) }
+         def impl(x: Expr[Any])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           report.errorAndAbort("at " + x.asTerm.pos.sourceCode, x.asTerm.pos)
+       ```
+
+       ```scala
+       // Checked.scala
+       import scala.compiletime.testing.*
+       object Checked:
+         inline def errors(inline code: String): List[Error] = typeCheckErrors(code)
+         def show(es: List[Error]) = println(es.map(e => (e.message, e.lineContent)))
+         def main(args: Array[String]): Unit =
+           show(typeCheckErrors("Mac.at(1 + 2)"))
+           show(errors("Mac.at(1 + 2)"))
+       ```
+
+     - **Expected**: `List((at Some(1 + 2),Mac.at(1 + 2)))` twice.
+     - **Observed**: the second line is `List((at Some(ked.s),// Checked.scala))`.
+     - **Evidence**: the text is no part of the checked code; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — the same line twice (#1381).

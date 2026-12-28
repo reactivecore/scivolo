@@ -35,6 +35,11 @@ impl Host {
         };
         let mut decls = class.map(|c| self.in_run_order(c)).unwrap_or_default();
         if let Some(c) = class {
+            self.known(c)?;
+            if let Some(proxied) = self.proxied_class(c) {
+                let constructors = self.u.decls_named(proxied, nme::CONSTRUCTOR);
+                self.known_all(&constructors)?;
+            }
             decls.extend(self.constructor_companions(c));
             decls.extend(self.proxy_applies(c));
         }

@@ -51,8 +51,9 @@ impl Inlining<'_> {
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
                 inlining.checked = true;
                 inlining.enclosing_call = enclosing_call;
+                let calling = self.outermost_span;
                 let unreported = |u: Unsupported| match u.refusal.kind {
-                    RefusalKind::Suspended if u.at.is_in_other_source() => Unsupported { at, ..u },
+                    RefusalKind::Suspended => Unsupported { at: calling, ..u },
                     _ => Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u },
                 };
                 let expanded = inlining.transform(typed, owner).map_err(unreported);
