@@ -41,6 +41,23 @@ class Other {
 }
 implicit def other(d: Direct): Other = Other()
 
+class Show[F[_]](n: String) { override def toString = n }
+object Show {
+  given any: [F[_]] => Show[F] = Show("any")
+  given st: Show[St] = Show("st")
+  given box: Show[Boxes.Box] = Show("box")
+}
+class Shown[F[_], A](val fa: F[A]) {
+  def before(using M: Show[F])(p: A => Int): String = M.toString
+  def plain(using M: Show[F])(s: String): String = M.toString
+  def after(p: A => Int)(using M: Show[F]): String = M.toString
+  def over(using M: Show[F])(p: A => Int): String = M.toString
+  def over(using M: Show[F])(s: String): String = M.toString
+}
+object Shown {
+  implicit def toShown[F[_], A](fa: F[A]): Shown[F, A] = new Shown(fa)
+}
+
 object Second {
   class A1 {
     def after(i: Int)(using s: Sh[Int]) = "A1 " + s.s
@@ -130,4 +147,18 @@ inline def first(inline code: String): String =
   println(first("""St(1).plain(1)"""))
   println(typeChecks("""St(1).before((x, y) => x)"""))
   println(first("""St("a").before(x => x)"""))
+  givens()
+}
+
+def givens(): Unit = {
+  import Shown.toShown
+  val shown = toShown(St(1))
+  println(shown.before(_ + 1) + shown.plain("a") + shown.after(_ + 1) + shown.over(_ + 1) + shown.over("a"))
+  println(Boxes.shown)
+}
+
+object Boxes {
+  class Box[A](val a: A)
+  import Shown.toShown
+  def shown = Box(1).before(_ + 1) + Box(1).plain("a") + Box(1).after(_ + 1) + Box(1).over(_ + 1) + Box(1).over("a")
 }
