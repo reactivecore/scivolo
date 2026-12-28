@@ -298,7 +298,11 @@ pub const PROGRAMS: &[Program] = &[
         "valthistype",
         "value class methods returning this type return the underlying value",
     ),
-    program("valtrystash", "valtrystash", "boxed value class arguments are stashed as objects around tries"),
+    program(
+        "valtrystash",
+        "valtrystash",
+        "boxed value class arguments and converted literals are stashed around tries",
+    ),
     program(
         "nestedobjlocals",
         "nestedobjlocals",

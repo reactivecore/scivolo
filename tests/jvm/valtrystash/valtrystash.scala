@@ -26,8 +26,12 @@ class Unpickler(reader: Reader):
         catch case ex: Exception => throw ex
         finally pos += 1
 
+def fromOne(l: Long): Long = 1 - (try l / l catch case _: ArithmeticException => 7L)
+def ofHalf(s: String): Double = 0.5f * (try s.toDouble catch case _: NumberFormatException => 3.0)
+
 @main def valtrystash(): Unit =
   val u = Unpickler(Reader())
   u.complete("f")
   u.complete("g")
   println(u.treeAtAddr.toList.sortBy(_._1.index))
+  println(s"${fromOne(0)} ${fromOne(5)} ${ofHalf("4")} ${ofHalf("x")}")

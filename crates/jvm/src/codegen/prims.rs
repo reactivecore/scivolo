@@ -54,16 +54,22 @@ impl Gen<'_, '_> {
         if self.desc_of(t) == NOTHING {
             return self.expr_as(b, t, to.slots());
         }
+        let at = b.code.stack();
         match (self.l.tpd.tree(t), to) {
-            (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => b.code.long(b.pool, v.into()),
-            (&Tree::Literal { value: Constant::Float(v) }, Kind::Double) => b.code.double(b.pool, v.into()),
+            (&Tree::Literal { value: Constant::Int(v) }, Kind::Long) => {
+                b.code.long(b.pool, v.into());
+                b.operand(at, 2, Operand::Desc("J"));
+            }
+            (&Tree::Literal { value: Constant::Float(v) }, Kind::Double) => {
+                b.code.double(b.pool, v.into());
+                b.operand(at, 2, Operand::Desc("D"));
+            }
             _ => {
                 self.expr(b, t)?;
                 let from = Kind::of(&self.desc_of(t));
                 match b.code.live() {
                     true => convert(b, from, to),
                     false => {
-                        let at = b.code.stack() - from.slots();
                         b.code.set_stack(at + to.slots());
                         b.operand(at, to.slots(), Operand::Desc(to.descriptor()));
                     }
