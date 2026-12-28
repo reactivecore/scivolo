@@ -323,7 +323,7 @@ jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
 jvm/opaquegivens	same		
-jvm/opaqueholders	differ	opaqueholders$package$.class	`new C(x).f` of an unused inline argument kept, dotty evaluates `x` only
+jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
