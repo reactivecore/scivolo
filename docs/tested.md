@@ -21,7 +21,7 @@ values of each row of `tests/instructions.tsv` ([performance.md](performance.md#
 | [Cats Effect](https://github.com/typelevel/cats-effect) | [v3.7.1](../tests/projects/cats-effect) | 7 of 7 | 4688 of 4688, not in CI | 7 of 7 | 4688 of 4688 |
 | [Chimney](https://github.com/scalalandio/chimney) | [2.1.3](../tests/projects/chimney) | 0 of 7 | 1613 of 1613 | 7 of 7 | 1686 of 1686 |
 | [circe](https://github.com/circe/circe) | [v0.14.17](../tests/projects/circe) | 14 of 14 | 2161 of 2161 | 14 of 14 | 2161 of 2161 |
-| [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 1 of 2 | 4 of 4 | 2 of 2 | 320 of 320 |
+| [doobie](https://github.com/typelevel/doobie) | [v1.0.0-RC14](../tests/projects/doobie) | 2 of 2 | 318 of 320 | 2 of 2 | 320 of 320 |
 | [fs2](https://github.com/typelevel/fs2) | [v3.16.0](../tests/projects/fs2) | 6 of 6 | 2342 of 2342, not in CI | 6 of 6 | 2342 of 2342 |
 | [jsoniter-scala](https://github.com/plokhotnyuk/jsoniter-scala) | [v2.45.0](../tests/projects/jsoniter-scala) | 3 of 3 | 843 of 843 | 3 of 3 | 843 of 843 |
 | [Kreuzberg](https://github.com/reactivecore/kreuzberg) | [v0.15.1](../tests/projects/kreuzberg) | 19 of 19 | 249 of 249 | 19 of 19 | 249 of 249 |
@@ -36,7 +36,7 @@ values of each row of `tests/instructions.tsv` ([performance.md](performance.md#
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 | 1 of 1 | 706 of 706 |
 | [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 85 of 85 | 7513 of 7513, not in CI | 85 of 85 | 7513 of 7513 |
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 | 1 of 1 | 149 of 149 |
-| [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 16 of 19 | 1444 of 1444 | 19 of 19 | 5306 of 5306 |
+| [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 18 of 19 | 5258 of 5260 | 19 of 19 | 5306 of 5306 |
 <!-- /projects -->
 
 Cats Effect: under load the tests of `lawsJVM` take most of the 20 minutes one sbt command may run (1116 s,
