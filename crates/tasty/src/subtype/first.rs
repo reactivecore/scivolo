@@ -105,7 +105,7 @@ impl Cmp<'_> {
             }
             Type::Var(v) => match self.settled_instance(v) {
                 Some(t) => self.recur(t, b),
-                None => self.var_below(a, v, b),
+                None => self.assumes_params || self.var_below(a, v, b),
             },
             Type::Wildcard(bounds) => match bounds.map(|t| *self.u.ty(t)) {
                 Some(Type::Bounds(lo, _)) => self.recur(lo, b),

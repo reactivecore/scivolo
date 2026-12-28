@@ -29,9 +29,12 @@ impl ViewSearch<'_> {
         {
             return Err(Refusal::gap("extension method in the implicit scope"));
         }
+        let eligibility = self.eligibility(t);
         if t.within_opaques(self.ctx.owner) {
             for group in [&mut scope.implicits, &mut scope.containers] {
-                group.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+                group.retain(|&c| {
+                    t.eligible_in_scope(c, None, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())
+                });
             }
         }
         Ok(scope)

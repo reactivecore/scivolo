@@ -4111,6 +4111,17 @@ fn givens_of_a_type_constructor_variable_do_not_fit_other_arguments() {
     check(&refused, &[&accepted]);
 }
 
+/// An inner given of a numeric class that widens to the one searched hides an outer given of its
+/// name, though it gives no value itself.
+#[test]
+fn givens_that_only_widen_hide_outer_ones() {
+    let program = |inner: &str| {
+        format!("given x: Long = 5L\nobject O {{ def f: Long = {{ given {inner} = 1; summon[Long] }} }}\n")
+    };
+    let missing = "No given instance of type Long";
+    check(&[(&program("x: Int"), missing), (&program("x: Short"), missing)], &[&program("y: Int")]);
+}
+
 #[test]
 fn bounds_propagated_too_deeply_are_refused() {
     let error = "unsupported type variable bounds propagated too deeply";

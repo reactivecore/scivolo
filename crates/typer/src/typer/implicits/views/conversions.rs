@@ -12,7 +12,6 @@ use super::super::misfits::{
 };
 use super::called_members::offered_members;
 use super::member_fits::{lacks_member, refines_member};
-use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
 use crate::ctx::{Ctx, Mode};
@@ -44,15 +43,9 @@ impl ViewSearch<'_> {
 
     fn applied_conversion(&self, t: &mut Typer<'_>, c: Candidate, widen: bool) -> Result<TNodeId, Refusal> {
         let (tree, goal, ctx) = (self.tree, self.goal, self.ctx);
-        if takes_other_class(t, c, t.tpd.tpe(tree)) {
-            return Err(OF_OTHER);
-        }
         let kind = view_kind(t, c);
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
-        }
-        if self.is_unseen_view(t, c) {
-            return Err(OF_OTHER);
         }
         t.history.count_try()?;
         let span = t.tpd.span(tree);

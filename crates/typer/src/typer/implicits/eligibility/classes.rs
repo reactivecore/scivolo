@@ -1,20 +1,11 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
-//   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
-//! Rejecting an implicit candidate before it is referenced and typed: one with explicit
-//! parameters for a goal other than a function type, as `try_implicit` does, or one whose
-//! declared result type cannot conform by the classes it and its type arguments refer to, type
-//! parameters and uninstantiated type variables taken as wildcards within their bounds (after
-//! dotty's `isCompatible` in `candidateKind`, `wildApprox`); eligibility by the value type
-//! (dotty's `filterMatching`).
+//! Rejecting an implicit by the classes its declared result type and the type searched refer to,
+//! type parameters and uninstantiated type variables taken as wildcards within their bounds.
 
-use super::super::Typer;
-use super::super::type_ops::CONTEXT_FUNCTION;
-use super::alt_types::alt_type;
-use super::as_good::may_conform;
-use super::candidates::Candidate;
-use super::function_goals::implicit_value_type;
-use super::search::ImplicitSearch;
+use super::super::super::Typer;
+use super::super::super::type_ops::CONTEXT_FUNCTION;
+use super::super::super::widening::widens;
 use crate::symbols::Completion;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
@@ -24,22 +15,6 @@ const DEPTH: u32 = 4;
 /// classes; `java.lang.Object` and the `ContextFunctionN` are the others.
 const SPECIAL: [&str; 8] =
     ["Any", "AnyKind", "AnyVal", "Matchable", "Singleton", "Nothing", "Null", "Product"];
-
-impl ImplicitSearch {
-    /// Whether candidate `c` gives a value that may conform to `pt` (dotty's `filterMatching`
-    /// for a value), its type parameters taken to fit any type (dotty's `Mode.TypevarsMissContext`)
-    /// and the open type variables of `pt` as wildcards (dotty's `wildProto`), the constraint
-    /// unchanged.
-    pub fn is_eligible(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
-        t.unconstrained(|t| {
-            let tpe = alt_type(t, c);
-            let tpe = t.poly_instance(tpe, c.sym, false);
-            let Some(value) = implicit_value_type(t, tpe, c.sym, self.pt) else { return false };
-            let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(self.pt));
-            may_conform(&mut t.types(), value, pt)
-        })
-    }
-}
 
 /// Whether the value of implicit `sym` cannot conform to `pt`: it takes explicit parameters
 /// and `pt` is no function type, or the class of its declared result type does not derive
@@ -58,7 +33,7 @@ pub fn cannot_fit(t: &mut Typer<'_>, sym: SymbolId, pt: TypeId) -> bool {
     }
     let (Some((ca, _)), Some((cb, ba))) = (nominal(t, tpe), nominal(t, pt)) else { return false };
     if !related(t.u, ca, cb) {
-        return true;
+        return !class_widens(t.u, ca, cb);
     }
     let tpe = t.u.dealias(tpe);
     let Some((_, aa)) = t.u.base_type(tpe, cb).and_then(|b| nominal(t, b)) else { return false };
@@ -102,6 +77,11 @@ pub fn related(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
         (Some(_), Some(_)) => true,
         _ => u.derives_from(sub, sup),
     }
+}
+
+/// Tells whether a value of class `sub` widens numerically to one of class `sup`, as `Int` to `Long`.
+pub fn class_widens(u: &mut Universe, sub: SymbolId, sup: SymbolId) -> bool {
+    widens(&u.full_name(sub), &u.full_name(sup))
 }
 
 /// The type variable `tpe` is, if not instantiated.

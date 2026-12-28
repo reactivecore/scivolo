@@ -10,6 +10,7 @@ use super::super::refusal::Refusal;
 use super::super::refusal_errors::AMBIGUOUS_GIVEN;
 use super::attempts::BestFirst;
 use super::candidates::Candidate;
+use super::eligibility::{Eligibility, Proto};
 use super::history::emitted;
 use super::misfits::{NOT_FOUND, OTHER_TYPE};
 use super::not_given::not_given_arg;
@@ -124,7 +125,9 @@ impl ImplicitSearch {
             return Err(if self.depth == 0 { NOT_FOUND } else { NESTED_UNDERSPECIFIED });
         }
         self.coherent = t.types().class_args(pt, CAN_EQUAL).is_some();
-        let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
+        let eligibility = Eligibility::new(Proto::Value(pt));
+        let contextual =
+            t.contextual_implicits(ctx, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())?;
         let levels = contextual.len();
         let mut contextual = contextual.into_iter();
         for _ in 0..=levels {
@@ -133,6 +136,7 @@ impl ImplicitSearch {
                 None => self.scope_implicits(t)?,
             };
             group.retain(|c| !self.ignored.contains(&c.sym));
+            let group = eligibility.eligible(t, &group);
             if let Some(found) = self.in_group(t, group)? {
                 return Ok(found);
             }
@@ -150,8 +154,11 @@ impl ImplicitSearch {
     /// opaque types around the search.
     fn scope_implicits(&self, t: &mut Typer<'_>) -> Result<Vec<Candidate>, Refusal> {
         let mut scope = t.implicit_scope(self.pt)?;
+        let eligibility = Eligibility::new(Proto::Value(self.pt));
         if t.within_opaques(self.ctx.owner) {
-            scope.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+            scope.retain(|&c| {
+                t.eligible_in_scope(c, None, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())
+            });
         }
         Ok(scope)
     }

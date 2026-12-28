@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::candidates::Candidate;
-use super::prefilter::cannot_fit;
+use super::eligibility::cannot_fit;
 use rustc_hash::FxHashMap;
 use tasty::{SymbolId, TypeId, TypeVars};
 

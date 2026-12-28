@@ -9,8 +9,7 @@ use super::candidates::Candidate;
 use super::dictionary::Dictionary;
 use super::failed_inlines::{FailedInlines, unless_failed};
 use super::measures::Measure;
-use super::memos::cannot_fit_memoized;
-use super::misfits::{DIVERGING, NOT_IMPLICIT, OTHER_TYPE};
+use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
 use super::search_limit::Tries;
 use super::views::ViewProto;
@@ -111,22 +110,7 @@ impl ImplicitSearch {
     /// whether its type fits, without its implicit arguments.
     pub fn tried(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
         let (pt, by_name) = (self.pt, self.by_name);
-        t.complete(c.sym);
-        if !t.u.symbol(c.sym).is_implicit() {
-            return Err(NOT_IMPLICIT);
-        }
         let info = t.u.info(c.sym);
-        let result = t.types().final_result(info);
-        if let Some(k) = t.u.class_symbol(result) {
-            t.complete(k);
-        }
-        t.complete_refined_members(result, pt);
-        if cannot_fit_memoized(t, c.sym, pt)
-            || t.types().is_function_type(pt) && !self.is_eligible(t, c)
-            || self.is_unseen_fit(t, c)
-        {
-            return Err(OTHER_TYPE);
-        }
         if self.diverges(t, c)? {
             return Err(DIVERGING);
         }

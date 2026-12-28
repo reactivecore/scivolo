@@ -42,31 +42,6 @@ impl TypeOps<'_> {
         let t = self.zonk(t);
         approx(self.u, self.constraint, t, &mut Vec::new())
     }
-
-    /// `t` with its uninstantiated type variables, taken to conform to and from every type, replaced
-    /// by unbounded wildcards, as is a member selected on one, `?p.T`, but for `F` in `F[A]`, which
-    /// fits only an applied type (dotty's comparisons under `Mode.TypevarsMissContext`).
-    pub fn vars_assumed(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        assume(self.u, t)
-    }
-}
-
-fn assume(u: &mut Universe, t: TypeId) -> TypeId {
-    u.map_type(t, &mut |u, part| {
-        if let Some((tycon, args)) = u.applied(part)
-            && u.var(tycon).is_some()
-        {
-            let mut args = args.to_vec();
-            args.iter_mut().for_each(|a| *a = assume(u, *a));
-            return Some(u.intern_applied(tycon, &args));
-        }
-        if let Some(prefix) = prefix_of(u, part) {
-            let assumed = assume(u, prefix);
-            return matches!(u.ty(assumed), Type::Wildcard(_)).then_some(assumed);
-        }
-        u.var(part).map(|_| u.intern_type(Type::Wildcard(None)))
-    })
 }
 
 fn approx(u: &mut Universe, constraint: &Constraint, t: TypeId, seen: &mut Vec<VarId>) -> TypeId {
@@ -134,18 +109,11 @@ fn params_as_wildcards(
     })
 }
 
-/// Finds the prefix that `t` selects a member on.
-fn prefix_of(u: &Universe, t: TypeId) -> Option<TypeId> {
-    match *u.ty(t) {
-        Type::Sym(prefix, _) => prefix,
-        Type::TypeRef(prefix, _) | Type::TermRef(prefix, _) => Some(prefix),
-        _ => None,
-    }
-}
-
-/// Finds the prefix that `t` selects a member on, if a type variable or a wildcard.
+/// Finds the prefix that `t` selects a member on, if one with a type variable or a wildcard.
 fn selected_prefix(u: &Universe, t: TypeId) -> Option<TypeId> {
-    let prefix = prefix_of(u, t)?;
+    let (Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _) | Type::TermRef(prefix, _)) = *u.ty(t) else {
+        return None;
+    };
     (u.var(prefix).is_some() || matches!(u.ty(prefix), Type::Wildcard(_))).then_some(prefix)
 }
 
