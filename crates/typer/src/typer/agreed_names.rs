@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write;
 use syntax::ast::Span;
 use syntax::config::{FileGroup, NamesExchange};
-use syntax::names::{Name, PrefixHash};
+use syntax::names::{ForcedKey, Name, PrefixHash};
 
 /// A `$N$` name or the one of a passing inline accessor as every process knows it: its file, then
 /// the number parsing gave it, or for one the typer made its offset and its index among the names
@@ -67,7 +67,7 @@ impl Typer<'_> {
     fn suspend_reordered_files(&mut self, forced: &[Told]) {
         let own = |file: &usize| self.files.stubbed.binary_search(file).is_err();
         let mine: BTreeSet<Told> = (self.fresh.forced_hashes().into_iter())
-            .map(|((slot, file, prefix), hash)| Told { slot, key: (file, forced_word(prefix, hash)) })
+            .map(|(k, hash)| Told { slot: k.typing, key: (k.file, forced_word(k.prefix, hash)) })
             .collect();
         let all: BTreeSet<Told> = forced.iter().cloned().collect();
         let read = |t: &Told| forced_prefix(&t.key.1).is_none_or(|p| self.fresh.is_read(t.key.0, p));
@@ -113,7 +113,7 @@ impl Typer<'_> {
                 }
             }
         }
-        for ((slot, file, prefix), hash) in self.fresh.forced_hashes() {
+        for (ForcedKey { typing: slot, file, prefix }, hash) in self.fresh.forced_hashes() {
             if owned(slot) {
                 write!(told, " {slot}:{file}:{}", forced_word(prefix, hash)).expect("writing to a string");
             }

@@ -757,3 +757,10 @@ fn orders_the_warnings_of_the_end_of_the_run_as_one_process() {
     assert!(at("Generated class") < at("feature warning"), "{stderr}");
     assert!(at("feature warning") < at("deprecation warning"), "{stderr}");
 }
+
+#[test]
+fn infers_the_result_a_jdk_method_gives_alike_beside_another_group() {
+    let int = "class IntArrays extends scala.math.Ordering[Array[Int]] {\n  def compare(x: Array[Int], y: Array[Int]) = ???\n}\n";
+    let any = "class AnyArrays[N] extends scala.math.Ordering[Array[N]] {\n  def compare(x: Array[N], y: Array[N]) = ???\n}\n";
+    assert_same_output("jdk-result", &[("A.scala", any), ("B.scala", int)]);
+}

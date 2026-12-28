@@ -5,7 +5,7 @@ mod fresh;
 mod kinds;
 
 use crate::token::{Token, keyword_at, keyword_spellings};
-pub use forced::PrefixHash;
+pub use forced::{ForcedKey, PrefixHash};
 pub use fresh::{FreshCounters, FreshNames, UniqueName};
 use hashbrown::HashTable;
 pub use kinds::spelled_name_kind;

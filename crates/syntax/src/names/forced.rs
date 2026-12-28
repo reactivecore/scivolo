@@ -19,6 +19,14 @@ pub struct Forced {
 /// The hash of a `Forced::prefix`.
 pub type PrefixHash = u64;
 
+/// The names of one prefix made in one file while another was typed.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub struct ForcedKey {
+    pub typing: usize,
+    pub file: usize,
+    pub prefix: PrefixHash,
+}
+
 /// Hashes prefix `prefix` of fresh names.
 fn prefix_hash(prefix: &str) -> PrefixHash {
     let mut hasher = FxHasher::default();
@@ -61,12 +69,12 @@ impl FreshNames {
         self.read.contains(&(file, prefix))
     }
 
-    /// Hashes the names of each prefix made in one file while another was typed, in order, by the
-    /// file typed, the file of the names and the prefix.
-    pub fn forced_hashes(&self) -> BTreeMap<(usize, usize, PrefixHash), u64> {
-        let mut hashers: BTreeMap<(usize, usize, PrefixHash), FxHasher> = BTreeMap::new();
+    /// Hashes the names of each prefix made in one file while another was typed, in order.
+    pub fn forced_hashes(&self) -> BTreeMap<ForcedKey, u64> {
+        let mut hashers: BTreeMap<ForcedKey, FxHasher> = BTreeMap::new();
         for forced in self.forced.iter() {
-            let key = (forced.typing, forced.file, prefix_hash(&forced.prefix));
+            let prefix = prefix_hash(&forced.prefix);
+            let key = ForcedKey { typing: forced.typing, file: forced.file, prefix };
             forced.hash(hashers.entry(key).or_default());
         }
         hashers.into_iter().map(|(key, hasher)| (key, hasher.finish())).collect()
@@ -106,7 +114,7 @@ mod tests {
         fresh.counting_file_unread(Span::at(8), 1, "x");
         fresh.counting_file(Span::at(9), 1, "y");
         let forced = fresh.forced_hashes();
-        let read: Vec<bool> = forced.keys().map(|&(_, file, prefix)| fresh.is_read(file, prefix)).collect();
+        let read: Vec<bool> = forced.keys().map(|k| fresh.is_read(k.file, k.prefix)).collect();
         assert_eq!(read.iter().filter(|&&r| r).count(), 1);
         assert_eq!(read.len(), 2);
     }

@@ -25,8 +25,9 @@ from the universe, many MRs of work.
   - `$N$` names (`val (a, b) = …`): by keys every process knows; all number the merged list,
     which is one process's order;
   - other names made while typing (`x$proxy1`, `contextual$1`, macros' `x$macro$1`): a hash of
-    those one file made while another was typed; a group whose files made them in another order
-    starts over with all bodies;
+    those of each prefix one file made while another was typed; a group whose files made them in
+    another order starts over with all bodies, unless the file has names of that prefix for inline
+    parameters only (`assertion$proxy1`), whose bindings inlining always drops;
   - inline accessors that take their receiver (`inline$x$i2`): as `$N$`, by where they are asked
     for, numbered per file and accessed name;
   - macro annotations in a file whose bodies are left out: the group starts over with all bodies
