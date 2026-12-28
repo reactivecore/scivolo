@@ -9,7 +9,7 @@ use std::time::Duration;
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
-use syntax::diag::{Diagnostics, Pass, ReportedAt};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Pass, ReportedAt};
 use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
@@ -78,9 +78,9 @@ pub fn compile_attributed<R>(
         u.set_jvm_target();
     }
     let whole = |refusal| vec![Attributed { refusal, files: Vec::new() }];
-    let sources = Sources::new(files).map_err(|e| whole(refused(e)))?;
+    let sources = Sources::new(files).map_err(|e| whole(Refusal::new(e)))?;
     let java = java_files(u);
-    let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(refused(e)))?;
+    let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(Refusal::new(e)))?;
     let errors_in = (&with_java, files.len());
     let (mut names, mut ast) = (Names::default(), Ast::default());
     let (mut fresh, mut parsed) = (FreshNames::default(), Diagnostics::default());
@@ -150,8 +150,8 @@ pub fn compile_attributed<R>(
     let suspended = std::mem::take(&mut typed.suspended).into_iter();
     let suspended: Vec<Attributed> = suspended.map(|r| typer_refusal(&sources, &parsed, r)).collect();
     let left_out: Vec<usize> = suspended.iter().flat_map(|a| a.files.iter().copied()).collect();
-    typed.diags.items.retain(|d| !d.offset.is_some_and(|o| left_out.contains(&with_java.index(o))));
-    let located = Sources::new(files).map_err(|e| whole(refused(e)))?;
+    let in_kept_file = |d: &Diagnostic| !d.offset.is_some_and(|o| left_out.contains(&with_java.index(o)));
+    let located = Sources::new(files).map_err(|e| whole(Refusal::new(e)))?;
     let cfgs: Vec<Config> = match units.is_empty() {
         true => vec![cfg],
         false => units.iter().map(|unit| unit.cfg).collect(),
@@ -162,7 +162,7 @@ pub fn compile_attributed<R>(
     let (dependencies, outlines) = (std::mem::take(&mut typed.dependencies), typed.outlines.split_off(0));
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
     let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb, outlines };
-    let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer));
+    let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer, left_out.clone()));
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
@@ -176,6 +176,10 @@ pub fn compile_attributed<R>(
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
+    let kept_error = |d: &Diagnostic| d.level == Level::Error && in_kept_file(d);
+    if lowered.is_ok() || typed.diags.items.iter().any(kept_error) {
+        typed.diags.items.retain(in_kept_file);
+    }
     timings.add_duration(Stage::Codegen, codegen);
     timings.add_duration(Stage::Lowering, start.elapsed().saturating_sub(codegen));
     if typed.diags.has_errors() {
@@ -189,12 +193,8 @@ pub fn compile_attributed<R>(
             _ => "the lowering",
         };
         let what = format!("{stage} does not support {}{}", e.what, at_point(&located, e.at));
-        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..refused(what) };
+        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..Refusal::new(what) };
         vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
     Ok(Attempt { out, diags: typed.diags, suspended })
-}
-
-fn refused(what: String) -> Refusal {
-    Refusal::new(what)
 }

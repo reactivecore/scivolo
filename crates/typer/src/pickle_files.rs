@@ -22,17 +22,20 @@ impl<S> Units<S> {
         typer.files.sources = sources;
     }
 
-    /// Pickles the top-level classes of typed source files `files`, left out for the macros of the
-    /// run they call, into `outlines` if `pickles_tasty`: their TASTy declares their classes to a
-    /// macro runner that lowers TASTy. A file that cannot be pickled has none.
+    /// Pickles the top-level classes of the suspended files of `declared_files` among `files` into
+    /// `outlines` if `pickles_tasty`: their TASTy declares their classes to a macro runner that
+    /// lowers TASTy. A file that cannot be pickled has none.
     pub fn pickle_outlines(&mut self, typer: &mut Typer, files: &[TNodeId]) {
-        if !self.pickles_tasty || files.is_empty() {
+        let declared = self.declared_files(typer, files).filter(|_| self.pickles_tasty);
+        let kept = self.files_left(typer, files).unwrap_or_default();
+        let suspended: Vec<TNodeId> = declared.into_iter().flatten().filter(|f| !kept.contains(f)).collect();
+        if suspended.is_empty() {
             return;
         }
         let sources = std::mem::take(&mut typer.files.sources);
         let outer = typer.u.profile_at(tasty::Place::of("pickling"));
         let doc_comments = doc_comments(typer);
-        for &f in files {
+        for f in suspended {
             let mut pickled = Vec::new();
             if pickle_one(typer, &sources, f, (&doc_comments, &mut pickled)).is_ok() {
                 self.outlines.extend(pickled);

@@ -30,6 +30,7 @@ pub mod stubbed_bodies;
 mod suspended_files;
 mod suspended_readers;
 mod symbols;
+mod synthetic_members;
 pub mod timings;
 pub mod timings_json;
 pub mod tpd;
@@ -48,8 +49,8 @@ use tpd::{TNodeId, Tpd};
 
 pub use completion::Request;
 pub use defn::selected_package_object;
-pub use finish::SyntheticMembers;
 pub use source_units::SourceUnit;
+pub use synthetic_members::SyntheticMembers;
 pub use typer::effective_constructors::effective_constructor_info;
 pub use typer::source_files::SourceFiles;
 pub use typer::type_apply::instantiate_poly;
@@ -87,8 +88,9 @@ pub struct Typed {
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
-    /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
-    /// let the others compile without them.
+    /// Where and why files of the unit were suspended, if `Units::keeps_suspended` let the others
+    /// compile without them. `root` still holds the trees of those the others may refer to, their
+    /// macro calls unexpanded, so that the lowering learns what it makes of their classes.
     pub suspended: Vec<Recorded>,
     /// The TASTy of the top-level classes of the suspended files that could be pickled, which
     /// declares them to a macro runner that lowers TASTy before they compile.
@@ -152,6 +154,9 @@ pub struct Units<S = ()> {
     own_file_suspensions: usize,
     /// The outlines of the unit being finished, `Typed::outlines`.
     outlines: Vec<pickle::Pickled>,
+    /// The files of the unit being finished that were suspended while typed and whose declarations
+    /// their later run may change, by index; none unless only suspensions refuse files so far.
+    undeclared: Option<Vec<usize>>,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.

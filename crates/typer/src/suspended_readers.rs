@@ -11,12 +11,16 @@ use tasty::{SymbolId, Type, TypeId, Universe};
 impl<S> Units<S> {
     /// Suspends each file of `files` that refers, in a term or a type, to a definition of a file
     /// of `Typer::retyping_suspensions` or to a member of one, and adds it to them, round by round
-    /// until a round finds no such file; only if each refusal so far suspends its own file.
+    /// until a round finds no such file; only if each refusal so far suspends its own file. A file
+    /// refused for more than the call itself, as an implicit candidate not tried, is one of them.
     pub fn suspend_readers(&mut self, typer: &mut Typer, files: &[TNodeId]) {
-        if !self.keeps_suspended
-            || typer.retyping_suspensions.is_empty()
-            || !self.suspend_own_files(self.refused.len())
-        {
+        if !self.keeps_suspended || !self.suspend_own_files(self.refused.len()) {
+            return;
+        }
+        let undecided = self.refused.iter().filter(|r| r.text != SUSPENDED.text);
+        let undecided: Vec<usize> = undecided.map(|r| typer.file_of(r.at)).collect();
+        typer.retyping_suspensions.extend(undecided);
+        if typer.retyping_suspensions.is_empty() {
             return;
         }
         let file_of = |typer: &Typer, f: TNodeId| typer.file_of(typer.tpd.span(f));

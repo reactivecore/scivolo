@@ -235,12 +235,16 @@ pub struct Waiting {
     /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first (Scala.js).
     refusal: Option<(Span, String)>,
     prepared: Option<Prepared>,
+    /// The files of the unit lowered only for the classes of the others, not generated, by index.
+    left_out: Vec<usize>,
 }
 
 impl Waiting {
-    /// Takes what typing the last unit of `units` left in them and in its `typed` trees.
-    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits) -> Self {
-        Waiting { refusal: typed.late_refusal.take(), prepared: units.synthetic_members.0.take() }
+    /// Takes what typing the last unit of `units` left in them and in its `typed` trees, whose
+    /// files `left_out` are not generated.
+    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits, left_out: Vec<usize>) -> Self {
+        let (refusal, prepared) = (typed.late_refusal.take(), units.synthetic_members.0.take());
+        Waiting { refusal, prepared, left_out }
     }
 }
 
@@ -270,6 +274,10 @@ pub fn lower_trees_after_prep<R>(
     let lowered = prepared.and_then(|mut prepared| {
         let mut lower = Lower::new((u, &mut prepared.definitions), tpd, (names, fresh), sources);
         lower.js.export_diags = prepared.export_diags;
+        let generate = |l: &mut Lower, root| {
+            l.drop_files(root, &waiting.left_out);
+            generate(l, root)
+        };
         lower_with_rules(lower, warnings, (root, waiting.refusal), cfgs, (backend, generate))
     });
     u.set_view(outer_view);

@@ -19,16 +19,16 @@ impl Gen<'_, '_> {
     /// Refuses the unit whose classes are collected if its lowering made other super accessors than
     /// its TASTy declares, `pickled`, each its class and name. Those of a class only one of them
     /// defines are not compared: a trait in a quote is not lowered, a copy of a local class in an
-    /// expansion not pickled.
+    /// expansion not pickled, a class of a suspended file neither generated nor pickled.
     pub fn check_super_accessors(&self, pickled: &[(SymbolId, String)]) -> lower::Result<()> {
         let u = &self.l.u;
+        let defined = |c: SymbolId| self.classes.values().any(|&d| d == Some(c));
         let made: Vec<(SymbolId, String)> = self
             .l
             .super_accessors()
             .filter_map(|a| Some((u.symbol(a).owner?, u.symbol(a).name.clone())))
-            .filter(|a| u.records_super_accessors(a.0))
+            .filter(|a| u.records_super_accessors(a.0) && defined(a.0))
             .collect();
-        let defined = |c: SymbolId| self.classes.values().any(|&d| d == Some(c));
         if made.iter().any(|a| !pickled.contains(a)) {
             return Err(Unsupported::new(Span::NONE, "super accessors the TASTy lacks"));
         }

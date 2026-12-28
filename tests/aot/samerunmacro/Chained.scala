@@ -11,3 +11,10 @@ object Chained:
   def greetImpl(name: Expr[String])(using Quotes): Expr[String] =
     val prefix = Base.boxed(Base.shout("dear ")).value
     '{ ${ Expr(prefix) } + $name }
+
+/** Its members get their fields and accessors in Kept.scala. */
+trait Greeting:
+  val start: String = Base.shout("hi")
+  var count = 1
+  object Nested:
+    val twice = start * 2
