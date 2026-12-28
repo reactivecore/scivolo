@@ -247,6 +247,26 @@ fn numbers_inline_accessors_alike_in_every_process() {
 }
 
 #[test]
+fn numbers_inline_accessors_first_asked_for_in_a_body_alike_in_every_process() {
+    let class = |name: &str| format!("class {name}(private[p] var x: Int)\n");
+    let get =
+        |def: &str, of: &str| format!("  transparent inline def {def}(c: {of}): Int = {{ c.x += 1; c.x }}\n");
+    let inline = format!(
+        "package p\n{}{}{}object O:\n  def first(c: Z): Int =\n    val r = z(c)\n    r\n{}{}{}",
+        class("X"),
+        class("Y"),
+        class("Z"),
+        get("x", "X"),
+        get("y", "Y"),
+        get("z", "Z")
+    );
+    let user = "package q\nobject U:\n  def y: Int = p.O.y(new p.Y(1))\n  def x: Int = p.O.x(new p.X(1))\n  \
+                def z: Int = p.O.z(new p.Z(1))\n";
+    let files = [("O.scala", inline.as_str()), ("U.scala", user), ("V.scala", "package q\nclass V\n")];
+    assert_same_output_in("accessor-setters", &files, [1, 2, 3], &[]);
+}
+
+#[test]
 fn numbers_names_of_macro_annotations_alike_in_every_process() {
     let traced = "package p\nimport macrolib.traced\nimport scala.annotation.experimental\n\
                   @experimental class C:\n  def f: Int =\n    @traced(\"m\") val x: Int = 1\n    x\n\

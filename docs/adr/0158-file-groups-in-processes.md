@@ -27,8 +27,10 @@ from the universe, many MRs of work.
   - other names made while typing (`x$proxy1`, `contextual$1`, macros' `x$macro$1`): a hash of
     those one file made while another was typed; a group whose files made them in another order
     starts over with all bodies;
-  - inline accessors of one name in a file (`inline$x$i2`) and macro annotations in a file whose
-    bodies are left out: the group starts over with all bodies without asking.
+  - inline accessors that take their receiver (`inline$x$i2`): as `$N$`, by where they are asked
+    for, numbered per file and accessed name;
+  - macro annotations in a file whose bodies are left out: the group starts over with all bodies
+    without asking.
 
   Names made after typing are numbered per file in tree order, from the file's own bodies.
 - **Other facts of the whole run come from what the processes tell**, not from the trees, as those
@@ -42,12 +44,14 @@ from the universe, many MRs of work.
   one `???` before typing, so macros and inlining run only for its own bodies. Kept are what
   another file's output reads: inline and macro members, members with an inferred type,
   annotated and synthetic members, default getters, constructors, bodies and statements that
-  call `super` (super accessors) or define a class (a sealed class's children), `js.native`,
+  call `super` (super accessors) or, in a file with a sealed class or an enum, define a class (its
+  children; a sealed class has none in another file), `js.native`,
   `js.undefined`, `deferred` and `uninitialized` bodies, a given alias of `this` or a name (left
   uncached, so a trait's implementing class has no lazy val of it), imports and exports; a
   template with statements keeps one, so its class still initializes something (`NoInits`). A
   derived instance (`derives`) gets the body `???`.
-- **Other files are neither pickled nor generated**: their classes leave the lowering once lambdas
+- **Other files are neither checked, hashed, pickled nor generated**: override checks, unused
+  checks, SemanticDB and Zinc's dependencies and hashes take the group's own files only; the classes of the others leave the lowering once lambdas
   and local classes are lifted, but for the base classes of the group's own, whose members mixin
   copies; their class files count by name only, for clashes and `InnerClasses`.
 - **Macros of the same run**: a group's run that suspends files for a macro implementation of
