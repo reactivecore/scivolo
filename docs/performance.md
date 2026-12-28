@@ -62,6 +62,13 @@ Scala Native's, below 1 is faster:
 
 Scala Native leaves out thread support in programs that start no system threads, `scivolo-aot` keeps it.
 
+## Compiler instructions
+
+`instructions:linux` runs `just instructions`: the CPU instructions of the release `scivolo-jvm` (one
+thread, counted by valgrind) for a one-line program, tasty-core and upickle-core against
+`tests/instructions.tsv`. The job prints the table with its own values; a commit that needs more on
+purpose, or fewer, puts them into the file. So does a change of the CI image (Rust, libc, JDK 17).
+
 ## Compile speed against scalac
 
 `scivolo-jvm --timings-json FILE` writes where a run's time goes: the wall time per stage, the self

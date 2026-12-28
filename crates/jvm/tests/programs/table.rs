@@ -1606,6 +1606,16 @@ pub const PROGRAMS: &[Program] = &[
         "calls whose qualifier is converted once more for their arguments (#1450)",
     ),
     program(
+        "partialmembers",
+        "partialmembers",
+        "functions passed for a partial function or another single abstract method type (#1507)",
+    ),
+    program(
+        "partialhandlers",
+        "partialhandlers",
+        "functions passed for a partial function to members of higher-kinded conversions (#1507)",
+    ),
+    program(
         "etaresultimplicits",
         "etaresultimplicits",
         "implicits of partial applications searched with the expected function result (#1350)",

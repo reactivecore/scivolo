@@ -46,6 +46,19 @@ impl Typer<'_> {
         self.diags.items.extend(kept);
     }
 
+    /// Keeps one of each diagnostic from `mark` on that completions reported repeatedly, of a
+    /// definition typed again with the argument around it, as `val y = x.foo` in
+    /// `w.m({ val y = x.foo; y })`, whose earlier reports dotty drops with the first typing.
+    pub fn unrepeat_completion_diags(&mut self, mark: usize) {
+        let since = self.diags.items.split_off(mark.min(self.diags.items.len()));
+        for d in since {
+            let of_completion = self.late.completion_diags.iter().any(|c| same(c, &d));
+            if !of_completion || !self.diags.items[mark..].iter().any(|k| same(k, &d)) {
+                self.diags.items.push(d);
+            }
+        }
+    }
+
     /// Determines whether a completion reported an error inside tree `t`.
     pub fn has_completion_error(&self, t: TNodeId) -> bool {
         let span = self.tpd.span(t);

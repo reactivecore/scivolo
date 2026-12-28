@@ -175,11 +175,8 @@ impl Host for Typer<'_> {
             let known = summoned_expansion_failure_text(self, pt, ctx);
             let known = known.or_else(|| summoned_unsynthesized_text(self, pt, noted, ctx));
             let known = known.or_else(|| summoned_not_found_text(self, pt));
-            match &known {
-                Some(text) => self.late.expansions.push(NotedText { at: noted, text: text.clone() }),
-                None => self.unlisted_messages(),
-            }
             let text = known.unwrap_or_else(|| MISSING_GIVEN.text.to_owned());
+            self.late.expansions.push(NotedText { at: noted, text: text.clone() });
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
         }));

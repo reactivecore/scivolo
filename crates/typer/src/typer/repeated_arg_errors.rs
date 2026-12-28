@@ -6,6 +6,7 @@
 use super::Typer;
 use super::overloads::unknown_param_function;
 use super::param_origins::CallParam;
+use super::retyped_arg_errors::is_search;
 use super::retyped_mismatches::{ArgErrors, has_span};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
@@ -52,8 +53,13 @@ impl Typer<'_> {
     /// again when it tries a conversion of `qual` (`tryWithImplicitOnQualifier`,
     /// `SelectionProto.isMatchedBy`, `FunProto.typedArgs`) unless one has errors only inside it
     /// (`FunProto.hasInnerErrors`): `w.m(w.n("s"))` has two errors, `w.l(xs :+ "s")` for
-    /// `l(xs: List[Int])` one. Where it is not known, or an error is one of the inferred type of a
-    /// definition, as `lazy val y = w.n("s")`, the messages are not listed.
+    /// `l(xs: List[Int])` one. The body of a function value with a parameter without a type
+    /// is typed once.
+    ///
+    /// The errors are not listed where their number is not known: for a function value with an
+    /// erroneous body as `x => x.foo`, unless `functions_searching_once` has it; for errors in one
+    /// and in an argument that is typed twice; and for an error of the inferred type of a
+    /// definition, as `lazy val y = w.n("s")`.
     pub fn repeat_retyped_arg_errors(&mut self, fun: NodeId, f: TNodeId, typed: &TypedArgs, pretyped: bool) {
         if pretyped
             || self.checked_code.is_none()
@@ -68,12 +74,14 @@ impl Typer<'_> {
             return;
         }
         let all = [typed.args, typed.lifted].concat();
-        if all.iter().any(|&a| self.has_completion_error(a) || self.arg_error(a, true, true)) {
+        let once = self.functions_searching_once(typed, &all);
+        let mut others = all.iter().filter(|a| !once.contains(a));
+        if others.any(|&a| self.has_completion_error(a) || self.arg_error(a, true, true)) {
             return self.unlisted_messages();
         }
 
         let Some(method) = self.tpd.sym(callee) else { return };
-        let found = self.errors_by_arg(typed, method);
+        let found = self.errors_by_arg(typed, &once, method);
         let has = |e| found.contains(&e);
         if has(ArgErrors::Inner) {
             return;
@@ -85,6 +93,42 @@ impl Typer<'_> {
             true => self.repeat_errors_in(&all),
             false => {}
         }
+    }
+
+    /// Tells whether `arg` is a function value that returns a definition of its body whose inferred
+    /// type is erroneous, as `x => { val r = sh(x); r }`.
+    fn returns_erroneous_definition(&mut self, arg: TNodeId) -> bool {
+        let T::Block { stats, expr } = *self.tpd.tree(arg) else { return false };
+        if !matches!(self.tpd.tree(expr), T::Closure { .. }) {
+            return false;
+        }
+        let Some(&def) = self.tpd.items(stats).last() else { return false };
+        let T::DefDef { rhs: Some(mut body), .. } = *self.tpd.tree(def) else { return false };
+        while let T::Block { expr, .. } | T::Typed { expr, .. } = *self.tpd.tree(body) {
+            body = expr;
+        }
+        let defined = matches!(self.tpd.tree(body), T::Ident { .. }) && self.tpd.sym(body).is_some();
+        defined && self.is_error(body)
+    }
+
+    /// Collects those of the arguments `all` of the call `typed` that are function values with a
+    /// parameter without a type and whose only errors are missing implicit arguments, as
+    /// `x => service[A].of(x)`: dotty reports these once. There are none where another argument has
+    /// errors.
+    fn functions_searching_once(&mut self, typed: &TypedArgs, all: &[TNodeId]) -> Vec<TNodeId> {
+        let (open, closed): (Vec<_>, Vec<_>) = all.iter().partition(|&&a| typed.is_open_function(self, a));
+        if closed.iter().any(|&a: &TNodeId| self.has_error_in(self.tpd.span(a))) {
+            return Vec::new();
+        }
+        let searches =
+            |t: &mut Self, a| !t.has_other_error_in(t.tpd.span(a)) && !t.returns_erroneous_definition(a);
+        open.into_iter().filter(|&a| searches(self, a)).collect()
+    }
+
+    /// Tells whether an error other than a missing implicit argument was reported inside `at`.
+    fn has_other_error_in(&self, at: Span) -> bool {
+        let inside = |d: &Diagnostic| d.start >= at.start() && d.end <= at.end();
+        self.diags.items.iter().any(|d| d.level == Level::Error && !is_search(d) && inside(d))
     }
 
     /// Tells whether an error was reported inside `at`.
@@ -103,12 +147,15 @@ impl Typer<'_> {
 
     /// Determines what the errors of each of the arguments `typed` of a call of `method` say
     /// about a second typing; of a lifted one or a packed sequence with errors, it is not known.
-    fn errors_by_arg(&mut self, typed: &TypedArgs, method: SymbolId) -> Vec<ArgErrors> {
+    /// The errors of the function values `once` are their own.
+    fn errors_by_arg(&mut self, typed: &TypedArgs, once: &[TNodeId], method: SymbolId) -> Vec<ArgErrors> {
         let mut found = Vec::new();
         for (i, &arg) in typed.args.iter().enumerate() {
             let Some(param) = typed.param(method, i) else { continue };
             let errors = match self.arg_errors(arg, param) {
+                ArgErrors::Inner => ArgErrors::Inner,
                 ArgErrors::Repeated if typed.is_open_function(self, arg) => ArgErrors::Own,
+                _ if once.contains(&arg) => ArgErrors::Own,
                 errors => errors,
             };
             let packed = matches!(*self.tpd.tree(arg), T::Typed { expr, .. }

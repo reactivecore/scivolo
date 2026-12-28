@@ -3,7 +3,7 @@
 //! The code of `scala.compiletime.testing.typeChecks` parsed and typed in the context of the
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
-use super::did_you_mean::{JDK_ROOTS, close};
+use super::did_you_mean::JDK_ROOTS;
 use super::implicits::OUTSIDE_BOUNDS;
 use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -19,7 +19,7 @@ use syntax::names::Names;
 use syntax::parse::Parser;
 use syntax::source::SourceFile;
 use tasty::tags::SYNTHETIC;
-use tasty::{Flags, Kind, Symbol, SymbolId, VarId};
+use tasty::{Flags, Kind, Symbol, SymbolId};
 
 /// The refusal of code of `typeChecks` with errors after a refusal an attempt in it undid.
 const UNDONE_REFUSAL: &str = "errors of typeChecks code after an undone refusal";
@@ -74,7 +74,6 @@ impl Typer<'_> {
         let completion_mark = self.late.completion_refusals.len();
         let around = self.history.enter_checked_code();
         let rejected_mark = self.history.failed_inlines.rejected_len();
-        let watched = self.constraint.watched_changes();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let outer_summons = std::mem::take(&mut self.checked_summons);
         let ctx = ctx.with_owner(dummy).with_mode(ctx.mode.without(Mode::CANDIDATE));
@@ -82,9 +81,6 @@ impl Typer<'_> {
         self.report_deferred_errors_since(typed, deferred_mark, mark);
         self.history.failed_inlines.truncate_rejected(rejected_mark);
         self.history.leave_checked_code(around);
-        if self.constraint.watched_changes() != watched {
-            self.unlisted_messages();
-        }
         let first_refusal = std::mem::replace(&mut self.checked_code, outer.1).and_then(|(_, n)| n);
         let refused = std::mem::replace(&mut self.unsupported, outer.0);
         let completed = self.checked_completion_refusal(completion_mark);
@@ -92,6 +88,9 @@ impl Typer<'_> {
         let rejected = refused.as_ref().is_some_and(outside_bounds);
         let refused = refused.or(completed).filter(|_| !rejected);
         let summons = std::mem::replace(&mut self.checked_summons, outer_summons);
+        if first_refusal.is_none() {
+            self.unrepeat_completion_diags(mark);
+        }
         let end = first_refusal.unwrap_or(self.diags.items.len()).max(mark);
         let errors = self.diags.items[mark..end].iter().filter(|d| d.level == Level::Error).count();
         let listed = match first_refusal {
@@ -125,8 +124,7 @@ impl Typer<'_> {
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
     /// pattern, if no binding of all levels of `ctx` and no root package of the JDK has its name;
-    /// `None` otherwise. With a binding or JDK root package of a name close to it, which dotty's
-    /// hint may suggest, the messages of the code are not listed.
+    /// `None` otherwise. Without dotty's hint of a close name.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
@@ -145,13 +143,7 @@ impl Typer<'_> {
         if names.iter().any(|&n| n == text || n.trim_end_matches('$') == text) {
             return None;
         }
-        let units: Vec<u16> = text.encode_utf16().collect();
-        let hinted = names.iter().any(|&n| close(&units, n) || close(&units, n.trim_end_matches('$')));
-        let error = self.error(id, super::errors::not_found(&text, name.is_type, ""));
-        if hinted {
-            self.unlisted_messages();
-        }
-        Some(error)
+        Some(self.error(id, super::errors::not_found(&text, name.is_type, "")))
     }
 
     /// Whether tree `id` is in the code of `typeChecks` being typed.
@@ -175,16 +167,9 @@ impl Typer<'_> {
         self.checked_summons = bodies.values().any(|&b| tpd.exists(b, without_fallback));
     }
 
-    /// Watches the bounds of type variables `vars` a `where:` clause of the code of `typeChecks`
-    /// explains, which dotty's message shows as they are after typing.
-    pub fn note_explained_bounds(&mut self, vars: &[VarId]) {
-        if self.checked_code.is_some() {
-            vars.iter().for_each(|&v| self.constraint.watch(v));
-        }
-    }
-
-    /// Marks the messages of the code of `typeChecks` reported so far as not certain, as a
-    /// refusal does, so that `typeCheckErrors` does not list them.
+    /// Marks the number or places of the errors of the code of `typeChecks` reported so far as not
+    /// known, as a refusal does, so that `typeCheckErrors` is refused; an error whose text alone
+    /// may differ from dotty's is listed.
     pub fn unlisted_messages(&mut self) {
         let reported = self.diags.items.len();
         if let Some((_, first)) = &mut self.checked_code {

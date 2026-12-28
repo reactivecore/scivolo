@@ -72,6 +72,8 @@ const JVM_PROGRAMS: [(&str, &str); 84] = [
     ("opaquepathviews", "opaquepathviews"),
     ("opaquepathmembers", "opaquepathmembers"),
     ("convertedqualifiers", "convertedqualifiers"),
+    ("partialmembers", "partialmembers"),
+    ("partialhandlers", "partialhandlers"),
     ("typescopegivens", "typescopegivens"),
     ("renamedgivens", "renamedgivens"),
     ("gadtblockcasts", "gadtblockcasts"),
