@@ -63,8 +63,7 @@ impl Dictionary {
             let tpt = t.type_tree(tpe, at, false);
             body.push(t.build().val_def(m, tpt, Some(rhs), at));
         }
-        t.history.names += 1;
-        let inst_name = format!("{LAZY_IMPLICIT}{}", t.history.names);
+        let inst_name = format!("{LAZY_IMPLICIT}{}", next_number(t, at));
         let inst = t.syms.define(t.u, t.names, &inst_name, Kind::Val, owner, f::EMPTY);
         t.u.set_info(inst, cls_type);
         let inst_ref = t.u.intern_type(Type::Sym(None, inst));
@@ -115,8 +114,7 @@ impl Dictionary {
     fn class(&self, t: &mut Typer<'_>) -> Result<(SymbolId, SymbolId), Refusal> {
         let serializable = t.resolve_full_name("java.io.Serializable", true);
         let serializable = serializable.ok_or(Refusal::gap("Serializable"))?;
-        t.history.names += 1;
-        let name = format!("{LAZY_IMPLICIT}{}", t.history.names);
+        let name = format!("{LAZY_IMPLICIT}{}", next_number(t, self.at));
         let cls = t.syms.define(t.u, t.names, &name, Kind::Class, self.owner, f::FINAL.or(f::SYNTHETIC));
         let parents = vec![type_ref(t.u, t.defn.object), type_ref(t.u, serializable)];
         t.u.set_parents(cls, parents);
@@ -167,6 +165,16 @@ impl Dictionary {
         let select = t.build().select(new, ctor, at);
         Ok(t.build().apply(select, &[], tpe, at))
     }
+}
+
+/// Takes the next number of a `$_lazy_implicit_$N` in the file of `at` (dotty's
+/// `LazyImplicitName.fresh`).
+pub fn next_number(t: &mut Typer<'_>, at: Span) -> u32 {
+    let file = t.file_of(at);
+    t.fresh.record_forced(file, at.start(), LAZY_IMPLICIT);
+    let last = t.history.names.entry(file).or_default();
+    *last += 1;
+    *last
 }
 
 /// Makes each reference in `tree` to a by-name implicit of `members` a selection of its member

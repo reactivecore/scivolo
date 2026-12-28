@@ -216,6 +216,24 @@ fn shares_the_annotations_of_a_file_alike_in_every_process() {
 }
 
 #[test]
+fn numbers_by_name_implicits_per_file_as_dotty() {
+    let shows = "trait Show[T] { def show(t: T): String }\ncase class Rec(next: Option[Rec])\nobject Show {\n  \
+                 given opt: [T] => (s: => Show[T]) => Show[Option[T]] { def show(t: Option[T]) = t.fold(\"\")(s.show) }\n  \
+                 given rec: (s: => Show[Option[Rec]]) => Show[Rec] { def show(t: Rec) = s.show(t.next) }\n}\n";
+    let files = [
+        ("Show.scala", shows),
+        ("A.scala", "class A { def a: String = summon[Show[Rec]].show(Rec(None)) }\n"),
+        ("B.scala", "class B { def b: String = summon[Show[Rec]].show(Rec(None)) }\n"),
+        ("C.scala", "class C { def c: Int = 1 }\n"),
+    ];
+    assert_same_output_in("by-name-implicits", &files, [1, 2, 4], &[]);
+    let written = self::files(&root().join("tmp/jvm-test/processes-by-name-implicits/out-1"));
+    for class in ["A$$_lazy_implicit_$2$1.class", "B$$_lazy_implicit_$2$1.class"] {
+        assert!(written.contains_key(class), "{:?}", written.keys());
+    }
+}
+
+#[test]
 fn numbers_inline_accessors_alike_in_every_process() {
     let user = "package q\nobject G:\n  def h(c: p.Y): Int =\n    val r = p.O.b(c)\n    r\n";
     let inline = "package p\nclass X(private[p] val x: Int)\nclass Y(private[p] val x: Int)\nobject O:\n  \
@@ -371,4 +389,14 @@ fn writes_nothing_and_reports_an_error_once_when_one_group_refuses() {
     let problems = records(&dir.join("report-2.tsv")).into_iter().filter(|r| r.starts_with("problem"));
     assert_eq!(problems.count(), 1);
     assert!(!records(&dir.join("report-2.tsv")).iter().any(|r| r.starts_with("class")));
+}
+
+#[test]
+fn calls_the_user_s_apply_of_a_private_case_class_typed_before_its_companion() {
+    let plat = "package p\nabstract class Plat { this: Conf.type =>\n  \
+                def default: Conf = { val a: Any = 2; apply(1, a) }\n}\n";
+    let conf = "package p\nfinal case class Conf private (n: Int, a: Any)\nobject Conf extends Plat {\n  \
+                def apply(n: Int, a: Any): Conf = new Conf(1 << n, a)\n  \
+                def apply(n: Int, a: String): Conf = apply(n, a: Any)\n}\n";
+    assert_same_output("private-apply", &[("Plat.scala", plat), ("Conf.scala", conf)]);
 }

@@ -6,7 +6,7 @@
 use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::candidates::Candidate;
-use super::dictionary::Dictionary;
+use super::dictionary::{Dictionary, next_number};
 use super::failed_inlines::{FailedInlines, unless_failed};
 use super::measures::Measure;
 use super::memos::cannot_fit_memoized;
@@ -16,6 +16,7 @@ use super::search_limit::Tries;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::TypeId;
 
@@ -46,8 +47,8 @@ pub struct Lazy {
 pub struct History {
     pub open: Vec<Open>,
     pub lazies: Vec<Lazy>,
-    /// The last `$_lazy_implicit_$N` the unit used.
-    pub names: u32,
+    /// The last `$_lazy_implicit_$N` each file that has one used.
+    pub names: FxHashMap<usize, u32>,
     tries: Tries,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
@@ -57,8 +58,8 @@ pub struct History {
     pub failed_inlines: FailedInlines,
 }
 
-/// The dictionary and its name counter, to restore after an attempt.
-pub type Snapshot = (Vec<Lazy>, u32);
+/// The dictionary and its name counters, to restore after an attempt.
+pub type Snapshot = (Vec<Lazy>, FxHashMap<usize, u32>);
 
 /// The refusal of a search whose dictionary depends on attempts dotty may not make.
 pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candidate");
@@ -70,7 +71,7 @@ impl History {
     }
 
     pub fn snapshot(&self) -> Snapshot {
-        (self.lazies.clone(), self.names)
+        (self.lazies.clone(), self.names.clone())
     }
 
     pub fn restore(&mut self, (lazies, names): Snapshot) {
@@ -178,8 +179,7 @@ fn linked(t: &mut Typer<'_>, tpe: TypeId, at: Span) -> Result<TNodeId, Refusal> 
     let i = match lazy_of(t, tpe) {
         Some(i) => i,
         None => {
-            t.history.names += 1;
-            let number = t.history.names;
+            let number = next_number(t, at);
             t.history.lazies.push(Lazy { tpe, number, refs: Vec::new(), rhs: None });
             t.history.lazies.len() - 1
         }
