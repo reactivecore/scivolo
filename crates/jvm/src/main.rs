@@ -112,7 +112,7 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    config.file_group = file_group;
+    config.set_file_group(file_group, processes::exchange_names);
     let group = file_group.map(|g| Group::new(g, &sources));
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Generate<'_, Vec<ClassBytes>>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
@@ -120,7 +120,7 @@ fn main() {
     let whole = compiled.is_err();
     let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
-    let suspended::Learned { mut dependencies, semanticdb } = learned;
+    let suspended::Learned { mut dependencies, semanticdb, sealed_enums } = learned;
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
     }
@@ -135,7 +135,8 @@ fn main() {
     let fatal = checked.fatal_refusal(&warnings);
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
-    let accepted = group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));
+    let agreed = |g: &Group| g.agree_on_classes(accepted && clash.is_ok(), &sealed_enums, &mut classes);
+    let accepted = group.as_ref().map_or(Ok(accepted), agreed).unwrap_or_else(|e| fail(&e));
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
@@ -189,7 +190,7 @@ fn main() {
     let run = Refused { refused: &refused, typings, leave_out_refused };
     let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
     processes::print(&shown, group.as_ref());
-    if fatal.is_some() || !refused.is_empty() {
+    if !accepted {
         std::process::exit(1);
     }
 }

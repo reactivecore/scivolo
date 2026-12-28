@@ -43,6 +43,9 @@ impl MakeInlineable {
         let name = t.u.symbol(sym).name.clone();
         let unique = t.fresh_name(span, &name, name_kinds::UNIQUE_INLINE);
         let suffix = t.names.text(unique)[name.len()..].to_owned();
+        if suffix != format!("{}1", name_kinds::UNIQUE_INLINE) {
+            t.accessors.numbered.push(span);
+        }
         let getter = name_kinds::inline_accessor(&format!("{name}{suffix}"));
         let access = Access { member: sym, setter: false };
         let Some(getter) = self.passing_accessor(t, host, &getter, access, &receiver, span) else {

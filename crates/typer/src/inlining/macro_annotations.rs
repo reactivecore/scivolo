@@ -38,6 +38,9 @@ impl Inlining<'_> {
                 i += 1;
                 continue;
             }
+            if self.host.lacks_bodies(self.tpd.span(stat)) {
+                return Err((self.tpd.span(stat), super::SUSPENDED).into());
+            }
             changed = true;
             let companion = self.companion_class_of(stat);
             let at = companion.and_then(|c| stats.iter().position(|&d| self.is_class_def(d, c)));

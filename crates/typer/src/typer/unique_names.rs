@@ -8,12 +8,23 @@ use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Span};
 use syntax::names::{FreshCounters, Name};
+use syntax::source::Offset;
 use tasty::{NameKind, SymbolId};
 
-/// The `$N$` names met, in order, with their files, and the symbols defined with them.
+/// A `$N$` name met: its file, itself unless only another process met it, and where.
+#[derive(Clone)]
+pub struct Met {
+    pub file: usize,
+    pub name: Option<Name>,
+    pub at: Offset,
+}
+
+/// The `$N$` names met, in order, and the symbols defined with them.
 #[derive(Clone, Default)]
 pub struct UniqueOrder {
-    met: Vec<(usize, Name)>,
+    pub met: Vec<Met>,
+    /// How many names were met when the typing of each file began, then when that of all ended.
+    pub typed_from: Vec<usize>,
     seen: FxHashSet<(usize, Name)>,
     syms: Vec<(SymbolId, usize)>,
 }
@@ -26,14 +37,19 @@ pub struct UniqueMark {
 }
 
 impl UniqueOrder {
+    /// Notes that the typing of the next file begins, or that of all ended.
+    pub fn begin_file(&mut self) {
+        self.typed_from.push(self.met.len());
+    }
+
     pub fn mark(&self) -> UniqueMark {
         UniqueMark { met: self.met.len(), syms: self.syms.len() }
     }
 
     /// Forgets the names met and the symbols recorded after `mark`.
     pub fn rollback(&mut self, mark: UniqueMark) {
-        for key in self.met.drain(mark.met.min(self.met.len())..) {
-            self.seen.remove(&key);
+        for met in self.met.drain(mark.met.min(self.met.len())..) {
+            met.name.map(|name| self.seen.remove(&(met.file, name)));
         }
         self.syms.truncate(mark.syms);
     }
@@ -65,9 +81,11 @@ impl Typer<'_> {
         self.fresh.reset_counters(mark.counters);
     }
 
-    /// Makes `under`, separator `sep` and the next number for both in the file of `span`.
+    /// Makes `under`, separator `sep` and the next number for both in the file of `span`, the file
+    /// entered for library code.
     pub fn fresh_name(&mut self, span: Span, under: &str, sep: &'static str) -> Name {
-        let file = self.file_of(span);
+        let own = self.file_of(span);
+        let file = self.fresh.counting_file(span, own, under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 
@@ -114,7 +132,7 @@ impl Typer<'_> {
         let order = &mut self.syms.uniques;
         for &n in names {
             if order.seen.insert((file, n)) {
-                order.met.push((file, n));
+                order.met.push(Met { file, name: Some(n), at: span.start() });
             }
         }
     }
@@ -125,9 +143,10 @@ impl Typer<'_> {
         let order = std::mem::take(&mut self.syms.uniques);
         let mut counts: FxHashMap<usize, usize> = FxHashMap::default();
         let mut renamed: FxHashMap<(usize, Name), (Name, u32)> = FxHashMap::default();
-        for &(file, n) in &order.met {
+        for &Met { file, name, .. } in &order.met {
             let count = counts.entry(file).or_default();
             *count += 1;
+            let Some(n) = name else { continue };
             let new = self.name(&format!("${count}$"));
             if new != n {
                 renamed.insert((file, n), (new, *count as u32));

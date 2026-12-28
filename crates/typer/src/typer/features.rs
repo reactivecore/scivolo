@@ -118,6 +118,7 @@ impl Typer<'_> {
     pub fn enter_file(&mut self, file: usize) -> usize {
         let outer = self.files.current;
         let Some(cfg) = self.files.cfgs.get(file).copied() else { return outer };
+        self.fresh.entered = file;
         if file != outer {
             let v = cfg.source_version;
             self.features = cfg.features;

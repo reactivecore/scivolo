@@ -1,21 +1,43 @@
 //! The part of a run one process of several writes: the output of a group of the files.
 
 use crate::ClassBytes;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io::{BufRead, Write};
 use syntax::config::FileGroup;
 use syntax::diag::Diagnostics;
 use syntax::source::{SourceFile, Sources};
 use typer::sbt::Dependencies;
 
-/// The line a process writes to stdout when its files are accepted, and the one it reads back from
-/// stdin when all processes' files are; it starts with a control character, which no program
-/// output is mistaken for.
+/// The start of the line a process writes to stdout when its files are accepted, before the Java
+/// enums they seal, and of the one it reads back from stdin when all processes' files are, with the
+/// enums of all; it starts with a control character, which no program output is mistaken for.
 pub const ACCEPTED: &str = "\u{1}scivolo: group accepted";
 
 /// The line a process writes to stdout when its files are refused, and the one it reads back from
 /// stdin when some process's files are.
 pub const REFUSED: &str = "\u{1}scivolo: group refused";
+
+/// The start of the line that tells the names a process's files met (`Typer::agree_on_names`), and
+/// of the one that answers with those of all processes.
+pub const NAMES: &str = "\u{1}scivolo: group names";
+
+/// Tells the process that started this one the names `told` of this group's files, and returns
+/// those of all groups; `None` where some group tells none, as its files are refused. Ends this
+/// process when the one that started it is gone, as nothing will be written.
+pub fn exchange_names(told: &str) -> Option<String> {
+    let Some(answer) = ask(&format!("{NAMES}{told}")) else { std::process::exit(1) };
+    Some(answer.strip_prefix(NAMES)?.to_owned())
+}
+
+/// Writes line `line` to stdout and reads the line that answers it from stdin; `None` when the
+/// process that started this one is gone.
+fn ask(line: &str) -> Option<String> {
+    let mut stdout = std::io::stdout();
+    writeln!(stdout, "{line}").and_then(|()| stdout.flush()).ok()?;
+    let mut answer = String::new();
+    let read = std::io::stdin().lock().read_line(&mut answer).ok()?;
+    (read > 0).then(|| answer.trim_end().to_owned())
+}
 
 /// The files of a run, by index, whose output this process writes (`--file-group`).
 pub struct Group {
@@ -63,14 +85,32 @@ impl Group {
         others.map(|(_, f)| f.name.as_str()).collect()
     }
 
-    /// Tells the process that started this one whether the group's files are `accepted`, and
-    /// determines whether all groups' are; not when that process is gone.
-    pub fn agree(&self, accepted: bool) -> bool {
-        let mut stdout = std::io::stdout();
-        let told =
-            writeln!(stdout, "{}", if accepted { ACCEPTED } else { REFUSED }).and_then(|()| stdout.flush());
-        let mut answer = String::new();
-        let heard = told.and_then(|()| std::io::stdin().lock().read_line(&mut answer));
-        heard.is_ok() && answer.trim_end() == ACCEPTED
+    /// Tells the process that started this one whether the group's files are `accepted`, and the
+    /// Java enums `sealed` they seal; returns those of all groups if all are accepted, none when
+    /// that process is gone.
+    pub fn agree(&self, accepted: bool, sealed: &BTreeSet<String>) -> Option<BTreeSet<String>> {
+        let names: Vec<&str> = sealed.iter().map(String::as_str).collect();
+        let line = if accepted { format!("{ACCEPTED} {}", names.join(" ")) } else { REFUSED.to_owned() };
+        let answer = ask(&line)?;
+        Some(answer.strip_prefix(ACCEPTED)?.split_whitespace().map(str::to_owned).collect())
+    }
+
+    /// Runs `agree` for `sealed`, the Java enums each run of this process seals, the first run with
+    /// the other groups' files, and marks in `classes`, the group's, those the other groups seal, as
+    /// one run of all files does; determines whether all files are accepted. A process of several
+    /// runs types all bodies, so its classes are marked already.
+    pub fn agree_on_classes(
+        &self,
+        accepted: bool,
+        sealed: &[BTreeSet<String>],
+        classes: &mut [ClassBytes],
+    ) -> Result<bool, String> {
+        let own = sealed.first().cloned().unwrap_or_default();
+        let Some(all) = self.agree(accepted, &own) else { return Ok(false) };
+        let others: BTreeSet<String> = all.difference(&own).cloned().collect();
+        if sealed.len() == 1 && !others.is_empty() {
+            classes.iter_mut().try_for_each(|c| classfile::seal_enums(&mut c.bytes, &others))?;
+        }
+        Ok(true)
     }
 }

@@ -276,6 +276,10 @@ impl Host for Typer<'_> {
         Typer::file_of(self, at)
     }
 
+    fn lacks_bodies(&self, at: Span) -> bool {
+        self.files.stubbed.binary_search(&Typer::file_of(self, at)).is_ok()
+    }
+
     fn source_line(&self, at: Span) -> Option<(String, usize)> {
         if !at.exists() || at.is_in_other_source() {
             return None;

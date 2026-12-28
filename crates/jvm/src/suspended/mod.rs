@@ -3,11 +3,13 @@
 //! backend.
 
 mod earlier_runs;
+mod learned;
 
 use crate::ClassBytes;
 use crate::files::class_files;
 use crate::macro_vm::LazyVm;
 use earlier_runs::EarlierRuns;
+pub use learned::Learned;
 use lower::{Isolated, Refusal};
 use macros::Macros;
 use std::collections::HashSet;
@@ -15,7 +17,6 @@ use std::path::{Path, PathBuf};
 use syntax::config::Config;
 use syntax::source::SourceFile;
 use tasty::Universe;
-use typer::sbt::Dependencies;
 use typer::tpd::TNodeId;
 
 /// Says why a third run of suspended files is refused once the macro VM cannot start the class
@@ -78,14 +79,6 @@ impl LaterMacros for LazyVm {
 pub type Generate<'a, R> =
     dyn FnMut(&mut lower::Lower, TNodeId, lower::output::Pickles) -> lower::Result<R> + 'a;
 
-/// What the runs learn of the sources besides their classes: what Zinc reads, and the SemanticDB
-/// occurrences of each file, a later run's after an earlier's.
-#[derive(Default)]
-pub struct Learned {
-    pub dependencies: Dependencies,
-    pub semanticdb: Vec<typer::semanticdb::Occurrences>,
-}
-
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
 /// gives with the class path entries it is handed before the `--cp` entries. While a run
 /// suspends files for macro implementations it defines, or for class path macros that name a class
@@ -95,7 +88,7 @@ pub struct Learned {
 /// threads, on the class path of the universe and of the macro runner `runner`; that directory is
 /// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
 /// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
-/// with all bodies, as the earlier runs' classes would hold the other groups' left-out bodies.
+/// with all bodies, as its output depends on those it left out.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
@@ -103,8 +96,7 @@ pub fn compile<R: Output>(
     runner: &mut dyn LaterMacros,
     (out, threads): (&Path, usize),
 ) -> Result<(Isolated<R>, Learned), Refusal> {
-    let kept_all = || sources.iter().map(|s| lower::copied(s, false)).collect::<Vec<SourceFile>>();
-    let mut kept = kept_all();
+    let mut kept: Vec<SourceFile> = sources.iter().map(|s| lower::copied(s, false)).collect();
     let mut done: Isolated<R> = Isolated::default();
     let mut learned = Learned::default();
     let mut extra = Vec::new();
@@ -113,14 +105,22 @@ pub fn compile<R: Output>(
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(&mut *runner as &mut dyn Macros);
+        let tells_enums = config.file_group.is_some() && backend == lower::Backend::Jvm;
         let (mut found, mut outlines) = (Learned::default(), Vec::new());
         let mut generate_run = |l: &mut lower::Lower, root, mut pickles: lower::output::Pickles| {
-            found.dependencies = std::mem::take(&mut pickles.dependencies);
-            found.semanticdb = std::mem::take(&mut pickles.semanticdb);
+            found.take(&mut pickles);
             outlines = outline_files(l, &mut pickles);
-            generate(l, root, pickles)
+            let generated = generate(l, root, pickles)?;
+            found.sealed_enums = tells_enums.then(|| crate::sealed_java_enums(l)).into_iter().collect();
+            Ok(generated)
         };
         let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
+        let suspended = suspends(&run);
+        let leaving_out = config.file_group.as_mut().filter(|g| !g.all_bodies);
+        if let Some(group) = leaving_out.filter(|_| suspended) {
+            group.all_bodies = true;
+            continue;
+        }
         let run = match run {
             Ok(run) => run,
             Err(mut refusal) => {
@@ -128,8 +128,7 @@ pub fn compile<R: Output>(
                 break Err(refusal);
             }
         };
-        learned.dependencies.merge(found.dependencies);
-        learned.semanticdb.extend(found.semanticdb);
+        learned.include(found);
         done.typings += run.typings;
         done.timings.include(&run.timings);
         done.diags.append(run.diags);
@@ -137,13 +136,8 @@ pub fn compile<R: Output>(
         let progress = !run.out.is_empty() || new_outlines > 0;
         done.out.include(run.out);
         done.refused = run.refused;
-        let suspended = done.refused.iter().any(|r| r.refusal.kind == Some(typer::RefusalKind::Suspended));
         if !suspended || !progress {
             break only_refusal(&mut done, sources);
-        }
-        if config.file_group.take().is_some() {
-            (kept, done, learned) = (kept_all(), Isolated::default(), Learned::default());
-            continue;
         }
         keep_refused(&mut kept, &done, sources);
         extra = vec![earlier.dir.clone()];
@@ -152,6 +146,15 @@ pub fn compile<R: Output>(
         }
     };
     outcome.map(|()| (done, learned))
+}
+
+/// Determines whether `run` suspends a file.
+fn suspends<R>(run: &Result<Isolated<R>, Refusal>) -> bool {
+    let suspended = |r: &Refusal| r.kind == Some(typer::RefusalKind::Suspended);
+    match run {
+        Ok(run) => run.refused.iter().any(|r| suspended(&r.refusal)),
+        Err(refusal) => suspended(refusal),
+    }
 }
 
 /// Fails with the refusal of the one source of `sources` if `done` compiled nothing of it, with the

@@ -113,12 +113,16 @@ impl<S: SyntheticMembers> Units<S> {
         let start = Started::now();
         let mut typed = Vec::new();
         self.own_file_suspensions = 0;
-        if let Some(group) = self.file_group {
+        let leaving_group = self.file_group.filter(|g| !g.all_bodies);
+        let leaves_bodies = leaving_group.is_some();
+        if let Some(group) = leaving_group {
             stub_other_groups(&mut typer, group, &file_roots);
         }
         typer.record_capture_syntax();
         for (file, roots) in file_roots.iter().enumerate() {
             let from = typer.diags.items.len();
+            typer.syms.uniques.begin_file();
+            typer.fresh.typing(leaves_bodies.then_some(file));
             typer.enter_file(file);
             typer.u.profile_at(Place::file("bodies", file));
             typed.extend(roots.iter().map(|&r| typer.typed(r, typer::Pt::Any, ctx)));
@@ -127,6 +131,8 @@ impl<S: SyntheticMembers> Units<S> {
             self.own_file_suspensions += refusals.iter().filter(|r| suspends(&typer, r, file)).count();
             self.refused.extend(refusals);
         }
+        typer.syms.uniques.begin_file();
+        typer.fresh.typing(None);
         typer.u.profile_at(Place::of("bodies"));
         typer.typed_java_source_annotations(ctx);
         typer.check_java_source_bounds();

@@ -1,5 +1,6 @@
 //! Interned simple names.
 
+mod forced;
 mod fresh;
 mod kinds;
 

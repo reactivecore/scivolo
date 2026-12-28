@@ -1,8 +1,10 @@
 //! A run of scivolo-jvm in several processes (`--processes`) writes what one process writes.
 
 use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 /// Files whose output reads another file's inline method, trait setter, case class, derived
 /// instance, default argument and inferred type.
@@ -132,20 +134,152 @@ fn records(path: &Path) -> Vec<String> {
 /// others with their bodies left out; asserts that both write the same files and records, and
 /// returns the stdout of both runs.
 fn assert_same_output(name: &str, files_of_run: &[(&str, &str)]) -> [String; 2] {
+    let each = u16::try_from(files_of_run.len()).expect("a few files");
+    assert_same_output_in(name, files_of_run, [1, each], &[])
+}
+
+/// Runs `assert_same_output` in each of `counts` processes, the first 1, on the class path `cp`.
+fn assert_same_output_in<const N: usize>(
+    name: &str,
+    files_of_run: &[(&str, &str)],
+    counts: [u16; N],
+    cp: &[PathBuf],
+) -> [String; N] {
     let (dir, paths) = sources(name, files_of_run);
-    let each = u16::try_from(paths.len()).expect("a few files");
-    let stdouts = [1, each].map(|processes| {
-        let run = compile(&dir, &paths, processes);
+    counts.map(|processes| {
+        let run = compile_on(&dir, &paths, processes, cp);
         assert!(run.status.success(), "{processes}: {}", String::from_utf8_lossy(&run.stderr));
+        let (one, many) = (files(&dir.join("out-1")), files(&dir.join(format!("out-{processes}"))));
+        assert!(!one.is_empty());
+        assert_eq!(one.keys().collect::<Vec<_>>(), many.keys().collect::<Vec<_>>());
+        let differing: Vec<&String> = one.keys().filter(|f| one[*f] != many[*f]).collect();
+        assert!(differing.is_empty(), "{processes}: {differing:?}");
+        let [one, many] = [1, processes].map(|n| records(&dir.join(format!("report-{n}.tsv"))));
+        assert_eq!(one, many);
         String::from_utf8_lossy(&run.stdout).into_owned()
-    });
-    let (one, many) = (files(&dir.join("out-1")), files(&dir.join(format!("out-{each}"))));
-    assert!(!one.is_empty());
-    assert_eq!(one.keys().collect::<Vec<_>>(), many.keys().collect::<Vec<_>>());
-    let differing: Vec<&String> = one.keys().filter(|f| one[*f] != many[*f]).collect();
-    assert!(differing.is_empty(), "{differing:?}");
-    assert_eq!(records(&dir.join("report-1.tsv")), records(&dir.join(format!("report-{each}.tsv"))));
-    stdouts
+    })
+}
+
+#[test]
+fn numbers_pattern_vals_alike_in_every_process() {
+    let a = "object P:\n  def pair: (Int, Int) = (1, 2)\nclass C1:\n  def f: Int =\n    val (a, b) = P.pair\n    \
+             a + b\ntrait T:\n  val (x, y) = P.pair\n";
+    let files = [
+        ("A.scala", a),
+        ("B.scala", "class D extends T\n"),
+        ("Main.scala", "object Main:\n  def main(args: Array[String]): Unit = println(D().x + C1().f)\n"),
+        ("U.scala", "trait U extends T:\n  val (v, w) = (x, y)\nclass E extends U\n"),
+    ];
+    assert_same_output_in("pattern-vals", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_the_patterns_another_file_asks_for_first_alike_in_every_process() {
+    let sum = "for { x <- List(1); y = x + 1; if y > 0; (a, b) = (y, x) } yield a + b\n";
+    let late = format!(
+        "package p\nobject Late:\n  def f: List[Int] =\n    {sum}  def g =\n    {sum}\
+         trait Later:\n  val (v, w) = (7, 8)\n  lazy val (l, m) = (9, 10)\n"
+    );
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
+        ("Second.scala", "package p\nclass Second extends Later:\n  def s: Int = v + l\n"),
+        ("Late.scala", late.as_str()),
+        ("Third.scala", "package p\nclass Third extends Later:\n  val (i, j) = (w, 1)\n"),
+    ];
+    assert_same_output_in("asked-first", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_other_names_of_bodies_another_file_asks_for_first_alike_in_every_process() {
+    let late = "package p\nobject Inl:\n  transparent inline def twice(x: Int): Int = x + x\n  \
+                def ctx[T](f: Int ?=> T): T = f(using 1)\nobject Late:\n  def one: Int = 1\n  \
+                def f: Int =\n    Inl.twice(one + 1) + Inl.ctx(summon[Int])\n  \
+                def g =\n    List(Inl.twice(one + 3) + Inl.ctx(summon[Int]))\n";
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Late.g.size\n"),
+        ("Second.scala", "package p\nobject Second:\n  def s: Int = First.h\n"),
+        ("Late.scala", late),
+        ("Third.scala", "package p\nclass Third:\n  def t: Int = Late.f\n"),
+    ];
+    assert_same_output_in("other-names", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn shares_the_annotations_of_a_file_alike_in_every_process() {
+    let late = "package p\nimport scala.annotation.implicitNotFound\nclass mark(s: String) extends scala.annotation.StaticAnnotation\n\
+                final case class Pair[@mark(\"t\") A, @specialized(Int) B](@mark(\"a\") a: A, b: B)\n";
+    let files = [
+        ("First.scala", "package p\nobject First:\n  def h: Int = Pair(1, 2).a\n"),
+        ("Second.scala", "package p\nobject Second:\n  def s: Any = Pair.unapply(Pair(1, \"s\"))\n"),
+        ("Late.scala", late),
+        ("Third.scala", "package p\nclass Third:\n  def t: Any = Pair(3, 4).copy(b = 5)\n"),
+    ];
+    assert_same_output_in("annotation-trees", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_by_name_implicits_per_file_as_dotty() {
+    let shows = "trait Show[T] { def show(t: T): String }\ncase class Rec(next: Option[Rec])\nobject Show {\n  \
+                 given opt: [T] => (s: => Show[T]) => Show[Option[T]] { def show(t: Option[T]) = t.fold(\"\")(s.show) }\n  \
+                 given rec: (s: => Show[Option[Rec]]) => Show[Rec] { def show(t: Rec) = s.show(t.next) }\n}\n";
+    let files = [
+        ("Show.scala", shows),
+        ("A.scala", "class A { def a: String = summon[Show[Rec]].show(Rec(None)) }\n"),
+        ("B.scala", "class B { def b: String = summon[Show[Rec]].show(Rec(None)) }\n"),
+        ("C.scala", "class C { def c: Int = 1 }\n"),
+    ];
+    assert_same_output_in("by-name-implicits", &files, [1, 2, 4], &[]);
+    let written = self::files(&root().join("tmp/jvm-test/processes-by-name-implicits/out-1"));
+    for class in ["A$$_lazy_implicit_$2$1.class", "B$$_lazy_implicit_$2$1.class"] {
+        assert!(written.contains_key(class), "{:?}", written.keys());
+    }
+}
+
+#[test]
+fn numbers_inline_accessors_alike_in_every_process() {
+    let user = "package q\nobject G:\n  def h(c: p.Y): Int =\n    val r = p.O.b(c)\n    r\n";
+    let inline = "package p\nclass X(private[p] val x: Int)\nclass Y(private[p] val x: Int)\nobject O:\n  \
+                  transparent inline def a(c: X): Int = c.x\n  transparent inline def b(c: Y): Int = c.x\n";
+    let both = "package q\nobject H:\n  def k: Int = p.O.a(new p.X(1)) + p.O.b(new p.Y(3))\n";
+    let files =
+        [("G.scala", user), ("O.scala", inline), ("H.scala", both), ("I.scala", "package q\nclass I\n")];
+    assert_same_output_in("accessors", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn numbers_names_of_macro_annotations_alike_in_every_process() {
+    let traced = "package p\nimport macrolib.traced\nimport scala.annotation.experimental\n\
+                  @experimental class C:\n  def f: Int =\n    @traced(\"m\") val x: Int = 1\n    x\n\
+                  @experimental trait T:\n  @traced(\"m\") val x: Int = 2\n";
+    let user = "package p\n@scala.annotation.experimental class D extends T\n";
+    let files = [
+        ("T.scala", traced),
+        ("D.scala", user),
+        ("E.scala", "package p\nclass E\n"),
+        ("F.scala", "package p\nclass F\n"),
+    ];
+    let jar = root().join("tests/macros/lib/macros-jvm.jar");
+    assert_same_output_in("annotations", &files, [1, 2, 4], &[jar]);
+}
+
+#[test]
+fn numbers_synthetic_names_alike_in_every_process() {
+    let many = "package p\nobject Many:\n  def f(xs: List[Int]): Int =\n    lazy val z = xs.size\n    \
+                def go(i: Int): Int = if i > z then i else go(i + 1)\n    val k = new Object { override def toString = \"k\" }\n    \
+                xs.map(_ + go(1)).foldLeft(0)(_ + _) + k.toString.size\n  class Local:\n    \
+                lazy val z: Int = 3\n    def r(xs: List[Int]): Int =\n      xs.foreach(x => if x > 1 then return x)\n      0\n  \
+                inline def anon: Object = new Object { override def toString = \"i\" }\n\
+                trait Lazy:\n  lazy val z: Int = 1\n  val fn: Int => Int = x => x + z\n  def d(x: Int = 1)(y: Int = x): Int = x + y\n  \
+                val t: PartialFunction[Int, Int] = { case 1 => 2 }\n";
+    let user = "package p\nclass User extends Lazy:\n  lazy val q: Int = Many.f(List(1)) + d()()\n  \
+                val o = Many.anon\n  def u = { val o = Many.anon; val f = (x: Int) => x + q; f(1) }\n";
+    let files = [
+        ("Many.scala", many),
+        ("User.scala", user),
+        ("Other.scala", "package p\nclass Other extends Lazy:\n  def g = Many.Local().r(Nil) + fn(2)\n"),
+        ("Last.scala", "package p\nobject Last extends Lazy:\n  val s = Many.anon.toString\n"),
+    ];
+    assert_same_output_in("synthetic", &files, [1, 2, 4], &[]);
 }
 
 #[test]
@@ -257,4 +391,222 @@ fn writes_nothing_and_reports_an_error_once_when_one_group_refuses() {
     let problems = records(&dir.join("report-2.tsv")).into_iter().filter(|r| r.starts_with("problem"));
     assert_eq!(problems.count(), 1);
     assert!(!records(&dir.join("report-2.tsv")).iter().any(|r| r.starts_with("class")));
+}
+
+#[test]
+fn calls_the_user_s_apply_of_a_private_case_class_typed_before_its_companion() {
+    let plat = "package p\nabstract class Plat { this: Conf.type =>\n  \
+                def default: Conf = { val a: Any = 2; apply(1, a) }\n}\n";
+    let conf = "package p\nfinal case class Conf private (n: Int, a: Any)\nobject Conf extends Plat {\n  \
+                def apply(n: Int, a: Any): Conf = new Conf(1 << n, a)\n  \
+                def apply(n: Int, a: String): Conf = apply(n, a: Any)\n}\n";
+    assert_same_output("private-apply", &[("Plat.scala", plat), ("Conf.scala", conf)]);
+}
+
+#[test]
+fn derives_in_the_code_of_type_check_errors() {
+    let codec = "package p\nimport scala.compiletime.*\nimport scala.deriving.Mirror\ntrait Codec[A]\n\
+                 object Codec:\n  inline def derived[A]: Codec[A] = inline summonInline[Mirror.Of[A]] match\n    \
+                 case m: Mirror.SumOf[A] => error(\"no codec\")\n";
+    let errors = "package p\nobject Errors:\n  \
+                  val all = compiletime.testing.typeCheckErrors(\"enum E derives Codec { case A, B }\")\n";
+    let other = "package p\nobject Other:\n  def body: Int = { val x = 1; x + 1 }\n";
+    let files = [("Codec.scala", codec), ("Errors.scala", errors), ("Other.scala", other)];
+    assert_same_output("checked-code", &files);
+}
+
+#[test]
+fn records_the_hash_of_an_inline_method_of_another_group_alike() {
+    let inner = "package p\nimport scala.quoted.*\nobject Inner:\n  \
+                 def before(using Quotes): Expr[Int] = '{ ${ Expr(1) } + ${ Expr(2) } }\n  \
+                 def impl(using Quotes): Expr[Int] = '{ 3 }\n  inline def f: Int = ${ impl }\n";
+    let outer = "package p\nobject Outer:\n  inline def g: Int = Inner.f\n";
+    assert_same_output("inline-hash", &[("Inner.scala", inner), ("Outer.scala", outer)]);
+}
+
+#[test]
+fn marks_the_java_enums_another_group_matches_on_alike_in_every_process() {
+    let files = [
+        ("A.scala", "package p\nclass A { def s: Thread.State = null }\n"),
+        (
+            "B.scala",
+            "package p\nclass B { def f(x: Thread.State): Int = x match { case Thread.State.NEW => 1; case _ => 2 } }\n",
+        ),
+        (
+            "C.scala",
+            "package p\nimport java.util.Map.Entry\nclass C { def e(x: Entry[Int, Int]): Int = x.getKey }\n",
+        ),
+        (
+            "D.scala",
+            "package p\nclass D { def l = java.util.Locale.Category.DISPLAY; def s: Thread.State = Thread.State.NEW }\n",
+        ),
+    ];
+    assert_same_output_in("java-enums", &files, [1, 2, 4], &[]);
+}
+
+#[test]
+fn orders_the_constants_of_a_jdk_enum_by_the_references_of_all_files() {
+    let files = [
+        (
+            "A.scala",
+            "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n",
+        ),
+        (
+            "B.scala",
+            "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+             inline def labels(using m: Mirror.SumOf[DayOfWeek]) = compiletime.constValueTuple[m.MirroredElemLabels]\n  \
+             def all = labels\n  def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n",
+        ),
+    ];
+    assert_same_output_in("jdk-enum-order", &files, [1, 2, 2], &[]);
+}
+
+#[test]
+fn counts_the_warnings_not_shown_after_those_of_all_phases() {
+    let deprecated = "package w\nobject D { @deprecated(\"x\", \"1\") def d = 1 }\n";
+    let user = |name: &str| {
+        format!(
+            "package w\nobject {name} {{\n  def f = D.d\n  \
+             def g(a: Int): Int = {{ List(a).foreach(i => return i); 3 }}\n}}\n"
+        )
+    };
+    let (e, f) = (user("E"), user("F"));
+    let files = [("D.scala", deprecated), ("E.scala", e.as_str()), ("F.scala", f.as_str())];
+    let stderr = assert_same_stderr("warning-count", &files, &[]);
+    let last = stderr.lines().last().expect("a warning");
+    assert!(last.contains("there were 2 deprecation warnings"), "{stderr}");
+}
+
+/// The time a refused run may take.
+const REFUSED_WITHIN: Duration = Duration::from_secs(120);
+
+/// A file whose group refuses it.
+const REFUSED: (&str, &str) = ("R.scala", "package p\nobject R:\n  val r: Int = missing\n");
+
+/// Compiles `files`, one of which is refused, on `cp` in `processes` processes, and returns the
+/// sorted lines of stderr; asserts that the run ends in time, fails and writes nothing.
+fn refusals(name: &str, files: &[(&str, &str)], cp: &[PathBuf], processes: u16) -> Vec<String> {
+    let (dir, paths) = sources(&format!("{name}-{processes}"), files);
+    let out = dir.join("out");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    cp.iter().for_each(|entry| _ = command.arg("--cp").arg(entry));
+    command.args(["--no-javac", "--processes", &processes.to_string(), "-d"]).arg(&out).args(&paths);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut child = command.spawn().expect("running scivolo-jvm");
+    let start = Instant::now();
+    while child.try_wait().expect("a status").is_none() {
+        if start.elapsed() > REFUSED_WITHIN {
+            let _ = child.kill();
+            panic!("{name}: {processes} processes do not end");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let run = child.wait_with_output().expect("the output");
+    assert_eq!(run.status.code(), Some(1), "{name}: {processes}");
+    assert!(self::files(&out).is_empty(), "{name}: {processes}");
+    let mut lines: Vec<String> = String::from_utf8_lossy(&run.stderr)
+        .replace(&format!("{name}-{processes}"), name)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn reports_the_refusals_of_every_group_when_one_refuses_first() {
+    let files = [
+        (
+            "A.scala",
+            "package p\nfinal case class Conf private (n: Int, a: Any)\n\
+             object Conf extends Plat { def apply(n: Int): Conf = new Conf(1 << n, 0) }\n",
+        ),
+        (
+            "B.scala",
+            "package p\nabstract class Plat { this: Conf.type => def default = { val a: Any = 2; apply(1, a) } }\n",
+        ),
+        (
+            "Main.scala",
+            "package p\nobject Main:\n  def main(a: Array[String]): Unit =\n    println(Conf.default)\n    println(Conf(3))\n",
+        ),
+    ];
+    let one = refusals("refusals", &files, &[], 1);
+    assert_eq!(one.len(), 3, "{one:?}");
+    assert_eq!(one, refusals("refusals", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_that_accepts() {
+    let files = [REFUSED, PROGRAM[0], PROGRAM[1]];
+    let one = refusals("refusal-accepted", &files, &[], 1);
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!(one, refusals("refusal-accepted", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_that_starts_over() {
+    let files = [
+        REFUSED,
+        (
+            "A.scala",
+            "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n",
+        ),
+        (
+            "B.scala",
+            "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+             def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n",
+        ),
+    ];
+    let one = refusals("refusal-over", &files, &[], 1);
+    assert_eq!(one.len(), 1, "{one:?}");
+    assert_eq!(one, refusals("refusal-over", &files, &[], 3));
+}
+
+#[test]
+fn reports_a_refusal_once_beside_a_group_whose_process_dies() {
+    let lib = "package lib\nimport scala.quoted.*\nobject Dies:\n  \
+               def end(using Quotes): Expr[Int] = { System.exit(3); Expr(1) }\n  \
+               inline def dies: Int = ${ end }\n";
+    let (dir, paths) = sources("dies-library", &[("L.scala", lib)]);
+    let library = compile(&dir, &paths, 1);
+    assert!(library.status.success(), "{}", String::from_utf8_lossy(&library.stderr));
+    let files = [
+        REFUSED,
+        ("D.scala", "package p\nobject D:\n  def d: Int = lib.Dies.dies\n"),
+        ("E.scala", "package p\nobject E\n"),
+    ];
+    let many = refusals("refusal-dies", &files, &[dir.join("out-1")], 3);
+    assert_eq!(many.len(), 1, "{many:?}");
+    assert!(many[0].contains("R.scala"), "{many:?}");
+}
+
+/// Runs the process of group `group` of 2 of the files `paths`, answers what it tells as if the
+/// other group accepted its files without telling any name, and counts the times it asks for the
+/// names of all: once per typing with the other group's bodies left out.
+fn name_exchanges(dir: &Path, paths: &[PathBuf], group: usize) -> usize {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.args([&format!("--file-group={group}/2"), "--no-javac", "-d"]).arg(dir.join("out")).args(paths);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = command.spawn().expect("running scivolo-jvm");
+    let (Some(mut answers), Some(told)) = (child.stdin.take(), child.stdout.take()) else {
+        panic!("no pipes")
+    };
+    let mut exchanges = 0;
+    for line in BufReader::new(told).lines() {
+        let line = line.expect("a line");
+        exchanges += usize::from(line.contains("scivolo: group names"));
+        writeln!(answers, "{line}").expect("an answer");
+    }
+    assert!(child.wait().expect("a status").success(), "group {group}");
+    exchanges
+}
+
+#[test]
+fn starts_over_without_typing_the_files_left_first() {
+    let day = "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n";
+    let mirror = "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+                  def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n";
+    let (dir, paths) = sources("typings", &[("A.scala", day), ("B.scala", mirror)]);
+    let exchanges = [0, 1].map(|group| name_exchanges(&dir, &paths, group));
+    assert_eq!(exchanges, [1, 1]);
 }

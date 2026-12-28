@@ -49,7 +49,8 @@ pub fn compile_sources_isolated(
 /// call compiles the others without them, not typed again, as dotty's run goes on without its
 /// suspended units. Refuses the whole unit where it has one file, or no refusal of an attempt
 /// lies in a file not left out already, naming the first file refused before, if any; with
-/// `cfg.needs_every_file` also at the first refusal if no file is suspended. The warnings
+/// `cfg.needs_every_file` also at the first refusal if no file is suspended. Refuses the unit of a
+/// file group without all bodies at the first suspension, as it starts over. The warnings
 /// of the files left out come before those of the outcome, in the unit's warnings or the whole
 /// unit's refusal.
 pub fn compile_isolated<R>(
@@ -81,7 +82,7 @@ pub fn compile_isolated<R>(
         let lent = macros.as_deref_mut().map(|m| m as &mut dyn Macros);
         let attempt = compile_attributed(&mut u, &left.kept, cfg, (lent, true), generate, &mut timings);
         timings.add_profile(&mut u);
-        let refusals = match attempt {
+        let mut refusals = match attempt {
             Ok(Attempt { out, mut diags, suspended }) => {
                 let unplaced = left.leave_out((suspended, true), typings);
                 if unplaced.iter().all(|a| left.covers(&a.files)) {
@@ -92,6 +93,10 @@ pub fn compile_isolated<R>(
             }
             Err(refusals) => refusals,
         };
+        let leaves_bodies_out = cfg.file_group.is_some_and(|g| !g.all_bodies);
+        if leaves_bodies_out && let Some(at) = refusals.iter().position(|a| suspends_file(&a.refusal)) {
+            return Err(refusals.swap_remove(at).refusal);
+        }
         let before = left.refused.len();
         let whole = cfg.needs_every_file && !left.suspends(&refusals);
         let mut refusals = if whole { refusals } else { left.leave_out((refusals, false), typings) };
@@ -129,7 +134,7 @@ impl LeftOut<'_> {
     fn suspends(&self, refusals: &[Attributed]) -> bool {
         let before = self.refused.iter().map(|r| &r.refusal);
         let mut all = before.chain(refusals.iter().map(|a| &a.refusal));
-        all.any(|r| r.kind == Some(RefusalKind::Suspended))
+        all.any(suspends_file)
     }
 
     /// Leaves out the files `refusals` of typing `typing` lie in, with their warnings; the
@@ -157,6 +162,11 @@ impl LeftOut<'_> {
         }
         stay
     }
+}
+
+/// Determines whether refusal `r` suspends the file it lies in.
+fn suspends_file(r: &Refusal) -> bool {
+    r.kind == Some(RefusalKind::Suspended)
 }
 
 /// Copies file `f`; its text blanked if `blanked`, so that the other files keep their offsets.

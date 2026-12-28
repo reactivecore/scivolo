@@ -137,6 +137,8 @@ pub struct Units<S = ()> {
     /// The group of the next unit's files this process compiles; the other files' bodies are
     /// left out (`stubbed_bodies`).
     pub file_group: Option<syntax::config::FileGroup>,
+    /// How the processes of the run agree on the numbers of `$N$` names.
+    pub names_exchange: Option<syntax::config::NamesExchange>,
     /// The SemanticDB occurrences of the unit being finished, `Typed::semanticdb`.
     occurrences: Vec<semanticdb::Occurrences>,
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
