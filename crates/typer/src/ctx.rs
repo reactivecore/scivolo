@@ -208,6 +208,12 @@ impl Ctx {
         Ctx { owner, ..self }
     }
 
+    /// Determines the context of code expanded in an implicit candidate but typed after the search,
+    /// as the expansion of an inline conversion: with views and with messages for its misfits.
+    pub fn outside_candidate(self) -> Self {
+        self.with_mode(self.mode.without(Mode::NO_VIEWS).without(Mode::CANDIDATE))
+    }
+
     pub fn with_mode(self, mode: Mode) -> Ctx {
         Ctx { mode, ..self }
     }

@@ -56,8 +56,7 @@ impl Typer<'_> {
         if !matches!(self.u.ty(widened), Type::Method { .. } | Type::Poly { .. })
             && self.enclosing_inline(ctx.owner).is_none()
         {
-            self.inline_ctxs
-                .insert(tree, ctx.with_mode(ctx.mode.without(Mode::NO_VIEWS).without(Mode::CANDIDATE)));
+            self.inline_ctxs.insert(tree, ctx.outside_candidate());
         }
     }
 
