@@ -3,11 +3,11 @@
 //! Whether an implicit may give a value of a type (dotty's `valueTypeCandidateKind`).
 
 use super::super::super::Typer;
-use super::super::alt_types::alt_type;
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
 use super::super::function_goals::implicit_value_type;
 use super::super::memos::cannot_fit_memoized;
+use super::reference_type;
 use tasty::TypeId;
 
 /// Tells whether candidate `c` gives a value that may conform to `pt`; one with explicit
@@ -19,10 +19,13 @@ pub fn gives_value(t: &mut Typer<'_>, c: Candidate, pt: TypeId) -> bool {
         return false;
     }
     t.unconstrained(|t| {
-        let tpe = alt_type(t, c);
+        let tpe = reference_type(t, c);
         let tpe = t.poly_instance(tpe, c.sym, false);
         let Some(value) = implicit_value_type(t, tpe, c.sym, pt) else { return false };
-        let (value, pt) = (t.context_result(value), t.context_result(pt));
+        let widened = t.u.widen(value);
+        let result = t.context_result(widened);
+        let value = if result == widened { value } else { result };
+        let pt = t.context_result(pt);
         let pt = t.types().wild_approx(pt);
         may_conform(&mut t.types(), value, pt)
     })

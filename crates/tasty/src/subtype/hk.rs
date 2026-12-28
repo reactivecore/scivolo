@@ -64,7 +64,7 @@ impl Cmp<'_> {
         };
         let mark = self.vars.mark();
         let constructor = match from_below {
-            _ if v.is_some_and(|v| self.is_assumed_constructor(v, adapted)) => true,
+            _ if self.assumes_params => v.is_none_or(|v| self.is_assumed_constructor(v, adapted)),
             true => self.recur_fresh(adapted, var),
             false => self.recur_fresh(var, adapted),
         };

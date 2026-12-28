@@ -38,9 +38,6 @@ impl Cmp<'_> {
     /// Tells whether the comparison takes type constructor variable `v` to fit constructor `tycon`:
     /// any whose parameters have the variances `v` declares.
     pub fn is_assumed_constructor(&mut self, v: VarId, tycon: TypeId) -> bool {
-        if !self.assumes_params {
-            return false;
-        }
         let (_, hi) = self.vars.bounds(v);
         let Some(binder) = self.u.lambda(hi).map(|l| l.binder) else { return true };
         let tycon = self.eta_expand(tycon).unwrap_or(tycon);

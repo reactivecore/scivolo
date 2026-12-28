@@ -14,7 +14,7 @@ use super::super::Typer;
 use super::candidates::Candidate;
 use super::views::Goal;
 use crate::ctx::Ctx;
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 
 /// What an implicit search looks for (dotty's expected type, a `ViewProto` for a view).
 #[derive(Clone, Copy)]
@@ -88,6 +88,19 @@ impl<'a> Eligibility<'a> {
             }
             Proto::Value(_) => false,
         }
+    }
+}
+
+/// Determines the type of candidate `c` as compared with the type searched (dotty's `normalize` of
+/// its reference): the reference to a value, which fits its singleton type and by whose path its
+/// members are named, or the declared type of a method, the class of a given kept.
+pub fn reference_type(t: &mut Typer<'_>, c: Candidate) -> TypeId {
+    let tpe = t.ref_type(c.prefix, c.sym);
+    let info = t.method_info(tpe).unwrap_or(tpe);
+    match *t.u.ty(info) {
+        Type::Method { .. } | Type::Poly { .. } => info,
+        Type::ByName(result) => result,
+        _ => tpe,
     }
 }
 

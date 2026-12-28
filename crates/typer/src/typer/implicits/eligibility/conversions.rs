@@ -5,7 +5,6 @@
 //! `viewCandidateKind`).
 
 use super::super::super::Typer;
-use super::super::alt_types::alt_type;
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
 use super::super::views::Goal;
@@ -14,6 +13,7 @@ use super::super::views::conversions::selectable_after_view;
 use super::super::views::member_fits::lacks_member;
 use super::super::views::view_kinds::{ViewKind, candidate_value, extension_members, view_kind};
 use super::param_classes::takes_other_class;
+use super::reference_type;
 use crate::ctx::Ctx;
 use tasty::{ANY, Binding, SymbolId, Type, TypeId};
 
@@ -47,9 +47,12 @@ pub fn extends(t: &mut Typer<'_>, c: Candidate, from: TypeId, name: &str) -> boo
     let Ok(methods) = extension_members(t, value, name) else { return true };
     !methods.is_empty()
         && t.unconstrained(|t| {
+            let tpe = reference_type(t, c);
+            let tpe = t.poly_instance(tpe, c.sym, false);
+            let container = t.strip_implicit_clauses(tpe, c.sym).0;
             let from = source(t, from);
             methods.into_iter().any(|m| {
-                let method = t.ref_type(Some(value), m);
+                let method = t.ref_type(Some(container), m);
                 let info = t.method_info(method).unwrap_or(method);
                 Conversion::of(t, info, m)
                     .is_none_or(|extension| Conversion { bounded: false, ..extension }.may_take(t, from))
@@ -59,7 +62,7 @@ pub fn extends(t: &mut Typer<'_>, c: Candidate, from: TypeId, name: &str) -> boo
 
 fn may_convert(t: &mut Typer<'_>, c: Candidate, from: TypeId, (goal, ctx): (Goal, Ctx)) -> bool {
     let from = source(t, from);
-    let tpe = alt_type(t, c);
+    let tpe = reference_type(t, c);
     let Some(conversion) = Conversion::of(t, tpe, c.sym) else { return true };
     if !conversion.may_take(t, from) {
         return false;
