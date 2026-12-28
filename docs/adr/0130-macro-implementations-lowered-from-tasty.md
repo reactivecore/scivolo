@@ -56,6 +56,15 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
   NIR, so an expansion that runs the class's code misses it, a `NoClassDefFoundError` that
   suspends the calling file as dotty's `Interpreter.suspendOnMissing` does. Any other file has
   no outline, and its classes stay missing.
+- **Suspended files in the first run's lowering** (#1500): dotty's phases derive what a class makes
+  of the classes it extends or uses (trait setters, accessors of outer classes, super accessors,
+  bridges) from the symbols of any unit of the run, suspended or not. Our phases enter it while
+  they walk the class, so a run lowers, beside the files it keeps, the trees of the suspended
+  files whose declarations are final (those with an outline), their macro calls as ordinary
+  calls, and drops them before it generates code; their diagnostics come from their later run.
+  A file that refers to any other suspended file is suspended with it.
+  A later run numbers a file's `$N$` names (pattern values) as the run that suspended it, as the
+  kept classes refer to them.
 - **Classes compiled again** (#1389): sbt deletes the class files of the sources it compiles
   again, so a class path macro may name a class only the run's sources define. The provider
   records the top-level names each lowered file refers to and its universe lacks
@@ -96,6 +105,10 @@ compiled before (ADR 0112). TASTy holds the bodies after `PostTyper`, before `In
 - The earlier runs' typed symbols kept for the later runs: rejected, each run types in a new
   universe; their TASTy differs from the typed symbols only where dotty's unpickler skips a
   reduction the typer makes.
+- Every file that refers to a suspended one suspended too: rejected, dotty accepts a file that
+  defines a macro and extends a trait of the file that calls it.
+- The files kept typed again against the outlines of the suspended ones: rejected, it types them
+  twice, where lowering the suspended files costs less.
 - NIR of the run's classes lowered in the run that typed them, as `scivolo-aot` has it: rejected,
   that universe has the JVM's view of the library, not Scala Native's (ADR 0112).
 

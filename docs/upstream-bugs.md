@@ -90,7 +90,7 @@ number it on.
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
-| 204–207 | dotty | not reported | no |
+| 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
@@ -3981,6 +3981,42 @@ the release binaries, run from the repository root:
        `3`; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `3` (#1441).
+
+208. **A pattern value of a trait in a suspended file gets another name in the trait than in a class
+     of another file**: the file is typed again in the next run, where its `$N$` names get other
+     numbers, while the class was compiled against those of the first run.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` with
+
+       ```scala
+       // M.scala
+       import scala.quoted.*
+       object M {
+         def i(x: Expr[Int])(using Quotes): Expr[Int] = x
+         inline def m(inline x: Int): Int = ${ i('x) }
+       }
+       ```
+
+       ```scala
+       // T.scala
+       class Caller { def k = M.m(7) }
+       object P { def pair: (Int, Int) = (1, 2) }
+       trait T1 { val (x, y) = P.pair }
+       ```
+
+       ```scala
+       // A.scala
+       class E1 extends T1
+       object Main { def main(args: Array[String]): Unit = println(E1().y) }
+       ```
+
+     - **Expected**: `2`.
+     - **Observed**: `AbstractMethodError: Receiver class E1 does not define or inherit an
+       implementation of the resolved method 'abstract void T1$_setter_$T1$$$4_$eq(scala.Tuple2)'
+       of interface T1`.
+     - **Evidence**: an accepted program fails at run time; with `Caller` in a file of its own it
+       prints `2`; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `2` (#1500).
 
 210. **An element of type `Nothing` stored in a primitive array makes a class file the JVM refuses,
      or crashes the backend**: `genArrayOp` loads the value at its own type and stores it with the

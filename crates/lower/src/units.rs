@@ -3,13 +3,14 @@
 use crate::attributed::{
     Attributed, at_point, file_at, java_files, refusal, type_errors, typer_refusal, warnings_of,
 };
+use crate::isolated::Attempt;
 use crate::output::Pickles;
 use crate::{NirFile, Refusal};
 use std::time::Duration;
 use syntax::ast::Ast;
 use syntax::config::Config;
 use syntax::desugar::Desugar;
-use syntax::diag::{Diagnostics, Pass, ReportedAt};
+use syntax::diag::{Diagnostic, Diagnostics, Level, Pass, ReportedAt};
 use syntax::names::{FreshNames, Names};
 use syntax::parse::Parser;
 use syntax::source::{SourceFile, Sources};
@@ -17,7 +18,7 @@ use tasty::Universe;
 use typer::inlining::Macros;
 use typer::timings::{Stage, Started, Timings};
 use typer::tpd::TNodeId;
-use typer::{Fallback, Recorded, SourceUnit};
+use typer::{Fallback, MetUniques, Recorded, SourceUnit};
 
 /// The NIR files and warnings of `files` under settings `cfg`, each file's language imports
 /// added for it, typed together so that each sees the definitions of all, their macro calls
@@ -46,26 +47,19 @@ pub fn compile_units<R>(
         impl FnOnce(&mut crate::Lower, TNodeId, Pickles) -> crate::Result<R>,
     ),
 ) -> Result<(R, Diagnostics), Refusal> {
-    let mut timings = Timings::default();
-    let compiled = compile_attributed(u, files, cfg, (macros, false), (backend, generate), &mut timings);
+    let (mut timings, unit) = (Timings::default(), (cfg, &MetUniques::default()));
+    let compiled = compile_attributed(u, files, unit, (macros, false), (backend, generate), &mut timings);
     compiled.map(|a| (a.out, a.diags)).map_err(|mut r| r.swap_remove(0).refusal)
-}
-
-/// What `compile_attributed` makes of a unit: the output and warnings of the files it compiles,
-/// and the refusals of the files it left out, suspended for macros of the run they call.
-pub struct Attempt<R> {
-    pub out: R,
-    pub diags: Diagnostics,
-    pub suspended: Vec<Attributed>,
 }
 
 /// `compile_units`, its refusals attributed to the files they lie in: one or more, the first
 /// the one `compile_units` gives; adds the time of its stages to `timings`. With `leaves_out`,
-/// a unit whose only refusals suspend some files compiles the others without them.
+/// a unit whose only refusals suspend some files compiles the others without them. `met` are the
+/// `$N$` names an earlier run of the files met.
 pub fn compile_attributed<R>(
     u: &mut Universe,
     files: &[SourceFile],
-    cfg: Config,
+    (cfg, met): (Config, &MetUniques),
     (macros, leaves_out): (Option<&mut dyn Macros>, bool),
     (backend, generate): (
         crate::Backend,
@@ -78,9 +72,9 @@ pub fn compile_attributed<R>(
         u.set_jvm_target();
     }
     let whole = |refusal| vec![Attributed { refusal, files: Vec::new() }];
-    let sources = Sources::new(files).map_err(|e| whole(refused(e)))?;
+    let sources = Sources::new(files).map_err(|e| whole(Refusal::new(e)))?;
     let java = java_files(u);
-    let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(refused(e)))?;
+    let with_java = Sources::new(files.iter().chain(&java)).map_err(|e| whole(Refusal::new(e)))?;
     let errors_in = (&with_java, files.len());
     let (mut names, mut ast) = (Names::default(), Ast::default());
     let (mut fresh, mut parsed) = (FreshNames::default(), Diagnostics::default());
@@ -126,6 +120,7 @@ pub fn compile_attributed<R>(
     typer.names_exchange = cfg.names_exchange;
     typer.late_refusals = backend == crate::Backend::Js;
     typer.keeps_suspended = leaves_out;
+    typer.met_uniques = met.clone();
     let typed = typer.type_units(u, &mut ast, (&mut names, &mut fresh), &units, macros);
     timings.include(&typer.timings);
     drop(ast);
@@ -151,8 +146,8 @@ pub fn compile_attributed<R>(
     let suspended = std::mem::take(&mut typed.suspended).into_iter();
     let suspended: Vec<Attributed> = suspended.map(|r| typer_refusal(&sources, &parsed, r)).collect();
     let left_out: Vec<usize> = suspended.iter().flat_map(|a| a.files.iter().copied()).collect();
-    typed.diags.items.retain(|d| !d.offset.is_some_and(|o| left_out.contains(&with_java.index(o))));
-    let located = Sources::new(files).map_err(|e| whole(refused(e)))?;
+    let in_kept_file = |d: &Diagnostic| !d.offset.is_some_and(|o| left_out.contains(&with_java.index(o)));
+    let located = Sources::new(files).map_err(|e| whole(Refusal::new(e)))?;
     let cfgs: Vec<Config> = match units.is_empty() {
         true => vec![cfg],
         false => units.iter().map(|unit| unit.cfg).collect(),
@@ -163,7 +158,8 @@ pub fn compile_attributed<R>(
     let (dependencies, outlines) = (std::mem::take(&mut typed.dependencies), typed.outlines.split_off(0));
     let (classes, semanticdb) = (std::mem::take(&mut typed.pickles), std::mem::take(&mut typed.semanticdb));
     let pickles = Pickles { classes, refused: unpickled, dependencies, semanticdb, outlines };
-    let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer));
+    let unit = (typed.root, crate::Waiting::of(&mut typed, &mut typer, left_out.clone()));
+    let met_uniques = std::mem::take(&mut typer.met_uniques);
     drop(typer);
     typed.tpd.shrink();
     let (mut in_backend, mut codegen, start) = (false, Duration::ZERO, Started::now());
@@ -177,6 +173,10 @@ pub fn compile_attributed<R>(
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered =
         crate::lower_trees_after_prep(u, trees, unit, (&mut names, &mut fresh), sources, (backend, generate));
+    let kept_error = |d: &Diagnostic| d.level == Level::Error && in_kept_file(d);
+    if lowered.is_ok() || typed.diags.items.iter().any(kept_error) {
+        typed.diags.items.retain(in_kept_file);
+    }
     timings.add_duration(Stage::Codegen, codegen);
     timings.add_duration(Stage::Lowering, start.elapsed().saturating_sub(codegen));
     if typed.diags.has_errors() {
@@ -190,12 +190,8 @@ pub fn compile_attributed<R>(
             _ => "the lowering",
         };
         let what = format!("{stage} does not support {}{}", e.what, at_point(&located, e.at));
-        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..refused(what) };
+        let refusal = Refusal { warnings: warnings_of(&typed.diags), ..Refusal::new(what) };
         vec![Attributed { refusal, files: file_at(&located, e.at) }]
     })?;
-    Ok(Attempt { out, diags: typed.diags, suspended })
-}
-
-fn refused(what: String) -> Refusal {
-    Refusal::new(what)
+    Ok(Attempt { out, diags: typed.diags, suspended, met_uniques })
 }

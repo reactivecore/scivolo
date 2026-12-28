@@ -29,6 +29,11 @@ pub struct UniqueOrder {
     syms: Vec<(SymbolId, usize)>,
 }
 
+/// The `$N$` names of a unit's files in the order the typer met them, each the index of its file and
+/// its text before the numbering: a later run that starts from them numbers a file alike.
+#[derive(Clone, Default)]
+pub struct MetUniques(Vec<(usize, String)>);
+
 /// The lengths of a `UniqueOrder` at one point.
 #[derive(Clone, Copy, PartialEq)]
 pub struct UniqueMark {
@@ -53,6 +58,13 @@ impl UniqueOrder {
         }
         self.syms.truncate(mark.syms);
     }
+
+    /// Meets `name` of file `file` at `at`, unless met before.
+    fn meet(&mut self, file: usize, name: Name, at: Offset) {
+        if self.seen.insert((file, name)) {
+            self.met.push(Met { file, name: Some(name), at });
+        }
+    }
 }
 
 /// The `$N$` names met and the counters of the other fresh names at one point.
@@ -70,6 +82,14 @@ impl NameMark {
 }
 
 impl Typer<'_> {
+    /// Meets the names `met` of an earlier run of the unit, before any other.
+    pub fn start_uniques(&mut self, met: &MetUniques) {
+        for (file, text) in &met.0 {
+            let name = self.name(text);
+            self.syms.uniques.meet(*file, name, 0);
+        }
+    }
+
     /// Records the fresh names made so far.
     pub fn name_mark(&self) -> NameMark {
         NameMark { uniques: self.syms.uniques.mark(), counters: self.fresh.counters() }
@@ -129,18 +149,15 @@ impl Typer<'_> {
     /// Meets `names`, made by the typer at `span`.
     pub fn meet_uniques(&mut self, span: Span, names: &[Name]) {
         let file = self.file_of(span);
-        let order = &mut self.syms.uniques;
-        for &n in names {
-            if order.seen.insert((file, n)) {
-                order.met.push(Met { file, name: Some(n), at: span.start() });
-            }
-        }
+        names.iter().for_each(|&n| self.syms.uniques.meet(file, n, span.start()));
     }
 
     /// Renames the symbols defined with `$N$` names, and the trees that define or refer to them,
-    /// to `$1$`, `$2$`, … of their file in the order their names were met.
-    pub fn renumber_uniques(&mut self) {
+    /// to `$1$`, `$2$`, … of their file in the order their names were met; returns that order.
+    pub fn renumber_uniques(&mut self) -> MetUniques {
         let order = std::mem::take(&mut self.syms.uniques);
+        let named = order.met.iter().filter_map(|m| Some((m.file, self.text(m.name?).to_owned())));
+        let met = MetUniques(named.collect());
         let mut counts: FxHashMap<usize, usize> = FxHashMap::default();
         let mut renamed: FxHashMap<(usize, Name), (Name, u32)> = FxHashMap::default();
         for &Met { file, name, .. } in &order.met {
@@ -160,7 +177,7 @@ impl Typer<'_> {
             }
         }
         if syms.is_empty() {
-            return;
+            return met;
         }
         for (&s, &(new, num)) in &syms {
             let text = self.text(new).to_owned();
@@ -179,5 +196,6 @@ impl Typer<'_> {
                 name.name = new;
             }
         }
+        met
     }
 }

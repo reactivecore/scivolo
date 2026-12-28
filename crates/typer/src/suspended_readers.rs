@@ -11,12 +11,16 @@ use tasty::{SymbolId, Type, TypeId, Universe};
 impl<S> Units<S> {
     /// Suspends each file of `files` that refers, in a term or a type, to a definition of a file
     /// of `Typer::retyping_suspensions` or to a member of one, and adds it to them, round by round
-    /// until a round finds no such file; only if each refusal so far suspends its own file.
+    /// until a round finds no such file; only if each refusal so far suspends its own file. A file
+    /// refused for more than the call itself, as an implicit candidate not tried, is one of them.
     pub fn suspend_readers(&mut self, typer: &mut Typer, files: &[TNodeId]) {
-        if !self.keeps_suspended
-            || typer.retyping_suspensions.is_empty()
-            || !self.suspend_own_files(self.refused.len())
-        {
+        if !self.keeps_suspended || !self.suspend_own_files(self.refused.len()) {
+            return;
+        }
+        let undecided = self.refused.iter().filter(|r| r.text != SUSPENDED.text);
+        let undecided: Vec<usize> = undecided.map(|r| typer.file_of(r.at)).collect();
+        typer.retyping_suspensions.extend(undecided);
+        if typer.retyping_suspensions.is_empty() {
             return;
         }
         let file_of = |typer: &Typer, f: TNodeId| typer.file_of(typer.tpd.span(f));
@@ -51,17 +55,20 @@ struct Read {
 }
 
 impl Read {
-    /// Finds the span of a tree in `t` that refers to one of the definitions or has a type that
-    /// mentions one.
+    /// Finds a tree in file `t` that refers to one of the definitions or has a type that mentions
+    /// one; its span, or that of the tree around it that lies in the file if it is inlined code.
     fn reference_in(&mut self, typer: &Typer, t: TNodeId) -> Option<Span> {
         let tpd = &typer.tpd;
-        let mut todo = vec![t];
-        while let Some(t) = todo.pop() {
+        let file = typer.file_of(tpd.span(t));
+        let is_own = |at: Span| at.exists() && !at.is_in_other_source() && typer.file_of(at) == file;
+        let mut todo = vec![(t, tpd.span(t))];
+        while let Some((t, around)) = todo.pop() {
+            let at = Some(tpd.span(t)).filter(|&at| is_own(at)).unwrap_or(around);
             let by_symbol = tpd.sym(t).is_some_and(|s| self.is_read(typer.u, s));
             if by_symbol || tpd.get(t).tpe.is_some_and(|tpe| self.mentions(typer.u, tpe)) {
-                return Some(tpd.span(t));
+                return Some(at);
             }
-            todo.extend(tpd.children(t).iter());
+            todo.extend(tpd.children(t).iter().map(|&c| (c, at)));
         }
         None
     }

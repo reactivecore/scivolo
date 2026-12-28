@@ -80,15 +80,16 @@ pub type Generate<'a, R> =
     dyn FnMut(&mut lower::Lower, TNodeId, lower::output::Pickles) -> lower::Result<R> + 'a;
 
 /// Compiles `sources` as `lower::compile_isolated` does, each attempt in a universe that `open`
-/// gives with the class path entries it is handed before the `--cp` entries. While a run
-/// suspends files for macro implementations it defines, or for class path macros that name a class
-/// of a file it compiles, and compiles some other file or makes the first outline of a file, the
-/// suspended and refused files are compiled again in a new run, the output of the earlier runs
-/// in a directory of this process beside output `out`, emptied first and written on `threads`
-/// threads, on the class path of the universe and of the macro runner `runner`; that directory is
-/// removed afterwards. The timings of the runs add up, and so does what Zinc learns of them, as
-/// dotty's runs tell one callback. A run of a file group (ADR 0158) that suspends starts over
-/// with all bodies, as its output depends on those it left out.
+/// gives with the class path entries it is handed before the `--cp` entries. While a run suspends
+/// files for macro implementations it defines, or for class path macros that name a class of a file
+/// it compiles, and compiles some other file or makes the first outline of a file, the suspended and
+/// refused files are compiled again in a new run, the output of the earlier runs in a directory of
+/// this process beside output `out`, emptied first and written on `threads` threads, on the class
+/// path of the universe and of the macro runner `runner`; that directory is removed afterwards. A
+/// later run numbers the `$N$` names of a file as the run that suspended it. The timings of the runs
+/// add up, and so does what Zinc learns of them, as dotty's runs tell one callback. A run of a file
+/// group (ADR 0158) that suspends starts over with all bodies, as its output depends on those it
+/// left out.
 pub fn compile<R: Output>(
     open: &mut dyn FnMut(&[PathBuf]) -> Universe,
     sources: &[SourceFile],
@@ -101,7 +102,7 @@ pub fn compile<R: Output>(
     let mut learned = Learned::default();
     let mut extra = Vec::new();
     let mut earlier = EarlierRuns::beside(out);
-    let mut outlined: HashSet<String> = HashSet::new();
+    let (mut outlined, mut met) = (HashSet::<String>::new(), lower::MetUniques::default());
     let outcome = loop {
         let mut open_run = || open(&extra);
         let macros = Some(&mut *runner as &mut dyn Macros);
@@ -114,7 +115,8 @@ pub fn compile<R: Output>(
             found.sealed_enums = tells_enums.then(|| crate::sealed_java_enums(l)).into_iter().collect();
             Ok(generated)
         };
-        let run = lower::compile_isolated(&mut open_run, &kept, config, macros, (backend, &mut generate_run));
+        let backend = (backend, &mut generate_run);
+        let run = lower::compile_isolated(&mut open_run, &kept, (config, &met), macros, backend);
         let suspended = suspends(&run);
         let leaving_out = config.file_group.as_mut().filter(|g| !g.all_bodies);
         if let Some(group) = leaving_out.filter(|_| suspended) {
@@ -140,6 +142,7 @@ pub fn compile<R: Output>(
             break only_refusal(&mut done, sources);
         }
         keep_refused(&mut kept, &done, sources);
+        met = run.met_uniques;
         extra = vec![earlier.dir.clone()];
         if let Err(e) = hand_over(&mut earlier, &done.out.files(), &outlines, runner, threads) {
             break Err(Refusal::new(e));
