@@ -57,7 +57,7 @@ impl<S: SyntheticMembers> Units<S> {
         let mut unused = crate::check_unused::UnusedChecks::default();
         let mut late_checks = typed_diags..typed_diags;
         if !typer.diags.has_errors()
-            && let Some(root) = self.kept_root(&mut typer, typed, files)
+            && let Some(root) = self.own_root(&mut typer, typed, files)
         {
             typer.check_variances(root);
             typer.check_applied_types(root);
@@ -72,8 +72,8 @@ impl<S: SyntheticMembers> Units<S> {
                 late_checks.end = typer.diags.items.len();
             }
             typer.check_stage_levels(root);
-            if let Some(kept) = self.kept_files(&typer, files) {
-                unused = typer.check_unused(&kept);
+            if let Some(own) = self.own_files(&typer, files) {
+                unused = typer.check_unused(&own);
             }
             self.note(&mut typer);
         }
@@ -148,8 +148,8 @@ impl<S: SyntheticMembers> Units<S> {
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.typed(typer, &kept);
         }
-        if let Some(kept) = self.semanticdb.then(|| self.kept_files(typer, files)).flatten() {
-            self.occurrences = crate::semanticdb::extract(typer, &kept);
+        if let Some(own) = self.semanticdb.then(|| self.own_files(typer, files)).flatten() {
+            self.occurrences = crate::semanticdb::extract(typer, &own);
         }
         typer.quote_bodies.iter().for_each(|&body| typer.tpd.keep_typer_templates(body));
         self.add_synthetic_members(typer, typed, files);

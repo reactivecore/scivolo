@@ -62,11 +62,16 @@ pub struct ExtractApi {
 }
 
 impl ExtractApi {
-    /// Hashes the API of the classes not local of typed files `files`.
+    /// Hashes the API of the classes not local of typed files `files`, but of those another process
+    /// compiles, whose inline methods the others may refer to.
     pub fn run(mut self, typer: &mut Typer, files: &[TNodeId]) -> Vec<ClassHashes> {
         crate::special::repeated_param_class(typer.u);
         for &f in files {
+            let entered = self.classes.len();
             self.enter(typer, f);
+            if typer.files.is_left_out(typer.file_of(typer.tpd.span(f))) {
+                self.classes.truncate(entered);
+            }
         }
         let classes = std::mem::take(&mut self.classes);
         classes.into_iter().map(|c| self.class_hashes(typer, c)).collect()

@@ -603,6 +603,51 @@ fn gives_a_macro_that_reads_stdin_its_end_in_every_process() {
 }
 
 #[test]
+fn sees_the_children_of_sealed_classes_and_enums_defined_in_bodies_of_another_group() {
+    let shapes = "package p\nsealed trait Shape\ncase object Dot extends Shape\n\
+                  object Shapes:\n  def line(n: Int): Shape =\n    case class Line(n: Int) extends Shape\n    Line(n)\n  \
+                  def other: Shape = new Shape {}\n\
+                  enum Color:\n  case Red, Green\n  case Mix(a: Color, b: Color)\n";
+    let user = "package p\nobject Use:\n  def f(s: Shape): Int = s match\n    case Dot => 1\n  \
+                def g(c: Color): Int = c match\n    case Color.Red => 1\n    case Color.Mix(_, _) => 2\n";
+    let stderr = assert_same_stderr("sealed-children", &[("Shapes.scala", shapes), ("Use.scala", user)], &[]);
+    assert!(stderr.contains("It would fail on pattern case: _: p.Shape"), "{stderr}");
+    assert!(stderr.contains("It would fail on pattern case: Green"), "{stderr}");
+}
+
+#[test]
+fn refuses_children_of_a_sealed_class_of_another_file_alike_in_every_process() {
+    let sealed = ("S.scala", "package p\nsealed trait S\ncase object A extends S\n");
+    let object = "package p\nobject B:\n  def b: S =\n    case object Inner extends S\n    Inner\n";
+    let anonymous = "package p\nobject C:\n  def c: S = new S {}\n";
+    let files = [sealed, ("B.scala", object), ("C.scala", anonymous)];
+    for processes in [1, 3] {
+        let refused = refusals("sealed-elsewhere", &files, &[], processes).join("\n");
+        for at in ["B.scala:4:16", "C.scala:3:13"] {
+            let error = format!("{at}: Cannot extend sealed trait S in a different source file");
+            assert_eq!(refused.matches(&error).count(), 1, "{processes}: {refused}");
+        }
+    }
+}
+
+#[test]
+fn infers_the_types_of_members_of_another_group_from_classes_in_their_bodies() {
+    let defs = "package p\nimport scala.reflect.Selectable\n\
+                trait Named { def name: String }\nobject Hide:\n  opaque type Id = Int\n  \
+                def id(n: Int): Id = n\n  extension (i: Id) def text: String = i.toString\n\
+                object Defs:\n  def explicit: Named = new Named { def name = \"e\" }\n  \
+                val anonymous = new Named with Selectable { def name = \"a\"; val more: Int = 2 }\n  \
+                def structural = new Selectable { def size: Int = 3; def id: Hide.Id = Hide.id(4) }\n  \
+                def local =\n    class L(val n: Int) extends Named { def name = n.toString }\n    L(5)\n  \
+                val opaque = Hide.id(6)\n";
+    let user = "package p\nimport Hide.text\nobject Use:\n  \
+                val a = Defs.anonymous\n  def m = Defs.anonymous.more\n  val s = Defs.structural\n  \
+                def size = s.size\n  def id = s.id.text\n  val l = Defs.local\n  def name = l.name\n  \
+                val o = Defs.opaque\n  def text = o.text\n  val e = Defs.explicit\n";
+    assert_same_output("inferred", &[("Defs.scala", defs), ("Use.scala", user)]);
+}
+
+#[test]
 fn counts_the_warnings_not_shown_of_all_groups_in_the_report() {
     let deprecated = "package w\nobject D { @deprecated(\"x\", \"1\") def d = 1 }\n";
     let e = "package w\nobject E { def f: Int = D.d; def g = D.d }\n";

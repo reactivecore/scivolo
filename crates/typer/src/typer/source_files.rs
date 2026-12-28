@@ -30,6 +30,11 @@ impl SourceFiles {
         self.starts.partition_point(|&s| s <= at)
     }
 
+    /// Determines whether another process compiles file `file`, whose members' bodies are left out.
+    pub fn is_left_out(&self, file: usize) -> bool {
+        self.stubbed.binary_search(&file).is_ok()
+    }
+
     /// Determines the offset source file `file` starts at.
     pub fn start(&self, file: usize) -> Offset {
         file.checked_sub(1).map_or(0, |f| self.starts[f])
