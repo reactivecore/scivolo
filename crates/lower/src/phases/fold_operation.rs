@@ -8,13 +8,15 @@ use syntax::ast::constant::Constant;
 use typer::tpd::{TNodeId, Tree};
 
 /// Gives `t`, an operation on constants under type ascriptions, as `(2: Int) == 2` left of `two(1)
-/// == 2` with `inline def two(x: Int): Int = x + x`, the constant type of its result.
+/// == 2` with `inline def two(x: Int): Int = x + x`, the constant type of its result, of which
+/// `first_transform` makes a literal.
 pub fn fold(l: &mut Lower, t: TNodeId) {
+    let known = |l: &Lower, op: TNodeId| l.tpd.sym(op).is_some_and(|m| l.u.is_known_pure_op(m));
     let folded = match *l.tpd.tree(t) {
-        Tree::Select { qualifier, name } => {
+        Tree::Select { qualifier, name } if known(l, t) => {
             operand(l, qualifier).and_then(|x| typer::fold_unop(l.names.text(name.name), &x))
         }
-        Tree::Apply { fun, args } => {
+        Tree::Apply { fun, args } if known(l, fun) => {
             let (&Tree::Select { qualifier, name }, &[arg]) = (l.tpd.tree(fun), l.tpd.items(args)) else {
                 return;
             };

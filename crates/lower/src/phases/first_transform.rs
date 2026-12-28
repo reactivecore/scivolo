@@ -66,13 +66,12 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     if super::get_class::fold(l, t, inits) {
         return;
     }
-    if is_constant_op(l, t, inits) {
-        super::fold_operation::fold(l, t);
-        if let Some(lit) = literal(l.u, l.tpd.tpe(t)) {
-            l.tpd.get_mut(t).tree = lit;
-            l.tpd.get_mut(t).sym = None;
-            return;
-        }
+    if is_constant_op(l, t, inits)
+        && let Some(lit) = literal(l.u, l.tpd.tpe(t))
+    {
+        l.tpd.get_mut(t).tree = lit;
+        l.tpd.get_mut(t).sym = None;
+        return;
     }
     if is_constant_block(l, t) {
         let tpe = match *l.u.ty(l.tpd.tpe(t)) {
