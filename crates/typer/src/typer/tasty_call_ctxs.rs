@@ -1,13 +1,23 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
-//! The contexts of the inline calls of a unit read from TASTy, rebuilt from the trees around them.
+//! The contexts of the inline calls of a unit read from TASTy, or in the expansion of a transparent
+//! call, rebuilt from the trees around them.
 
 use super::Typer;
 use crate::ctx::{Ctx, Level};
 use crate::inlining::import_selectors;
 use crate::tpd::{List, TNodeId, Tree as T};
 use tasty::SymbolId;
+
+/// The inline calls a walk records the contexts of.
+#[derive(Clone, Copy, PartialEq)]
+enum Calls {
+    /// All, outside the expansions of the typer.
+    All,
+    /// Those that have a context, also in expansions.
+    Known,
+}
 
 impl Typer<'_> {
     /// Records the context of each inline call of unit `root` read from TASTy, as the typer of its
@@ -20,22 +30,48 @@ impl Typer<'_> {
     /// of its call, which the calls in it without one of their own expand in.
     pub fn record_tasty_call_ctxs(&mut self, root: TNodeId) {
         let ctx = Ctx::root(self);
-        self.call_ctxs_in(root, ctx);
+        self.call_ctxs_in(root, ctx, Calls::All);
+    }
+
+    /// Gives the inline calls that have a context, in the expansion `t` of a transparent call in
+    /// `ctx`, the scopes and the owner around them in `t`, where a macro may have copied, dropped
+    /// or added definitions, as the `given` of `vals { given Name = n; named }` (dotty's
+    /// `TreeMapWithImplicits`, by which its `Inlining` phase finds them).
+    pub fn rescope_calls(&mut self, t: TNodeId, ctx: Ctx) {
+        self.call_ctxs_in(t, ctx, Calls::Known);
+    }
+
+    /// Records the context `ctx` of `call`, if it is an inline call; only its scopes and owner in
+    /// one of the `Known` calls.
+    fn call_ctx_at(&mut self, call: TNodeId, ctx: Ctx, calls: Calls) {
+        if calls == Calls::All {
+            self.record_inline_call(call, ctx);
+        } else if let Some(own) = self.inline_ctxs.get_mut(&call) {
+            (own.level, own.owner) = (ctx.level, ctx.owner);
+        }
     }
 
     /// Records the contexts of the inline calls in `t`, which is in `ctx`.
-    fn call_ctxs_in(&mut self, t: TNodeId, ctx: Ctx) {
+    fn call_ctxs_in(&mut self, t: TNodeId, ctx: Ctx, calls: Calls) {
         match *self.tpd.tree(t) {
+            T::Inlined { call, bindings, expansion } if calls == Calls::Known => {
+                if let Some(call) = call {
+                    self.call_ctx_at(call, ctx, calls);
+                }
+                for c in self.tpd.items(bindings).to_vec().into_iter().chain([expansion]) {
+                    self.call_ctxs_in(c, ctx, calls);
+                }
+            }
             T::PackageDef { pid, stats } => {
                 let Some(pkg) = self.tpd.sym(pid) else { return };
                 let level = self.levels.push(Some(ctx.level), Level::Members(pkg));
-                self.stats_ctxs(stats, Ctx { owner: pkg, level, ..ctx });
+                self.stats_ctxs(stats, Ctx { owner: pkg, level, ..ctx }, calls);
             }
             T::TypeDef { rhs, .. } => {
                 let T::Template { body, .. } = *self.tpd.tree(rhs) else { return };
                 let Some(cls) = self.tpd.sym(t) else { return };
                 let cctx = self.class_ctx(cls, ctx);
-                self.stats_ctxs(body, cctx);
+                self.stats_ctxs(body, cctx, calls);
             }
             T::DefDef { paramss, rhs, .. } => {
                 let Some(meth) = self.tpd.sym(t).filter(|&m| !self.u.is_constructor(m)) else { return };
@@ -43,27 +79,27 @@ impl Typer<'_> {
                 let params: Vec<TNodeId> = clauses.iter().flat_map(|&c| self.tpd.items(c).to_vec()).collect();
                 let mctx = self.within_defs(Ctx { owner: meth, ..ctx }, &params);
                 if let Some(rhs) = rhs {
-                    self.call_ctxs_in(rhs, mctx);
+                    self.call_ctxs_in(rhs, mctx, calls);
                 }
             }
             T::ValDef { rhs, .. } => {
                 let (Some(v), Some(rhs)) = (self.tpd.sym(t), rhs) else { return };
-                self.call_ctxs_in(rhs, Ctx { owner: v, ..ctx });
+                self.call_ctxs_in(rhs, Ctx { owner: v, ..ctx }, calls);
             }
             T::Block { stats, expr } => {
                 let defs = self.tpd.items(stats).to_vec();
                 let bctx = self.within_defs(ctx, &defs);
-                let after = self.stats_ctxs(stats, bctx);
-                self.call_ctxs_in(expr, after);
+                let after = self.stats_ctxs(stats, bctx, calls);
+                self.call_ctxs_in(expr, after, calls);
             }
             T::CaseDef { pat, guard, body } => {
                 let mut binds = Vec::new();
                 self.binds_in(pat, &mut binds);
                 let level = self.levels.push(Some(ctx.level), Level::Scope(binds));
                 let cctx = Ctx { level, ..ctx };
-                self.call_ctxs_in(pat, ctx);
+                self.call_ctxs_in(pat, ctx, calls);
                 for c in guard.into_iter().chain([body]) {
-                    self.call_ctxs_in(c, cctx);
+                    self.call_ctxs_in(c, cctx, calls);
                 }
             }
             T::Inlined { call, .. } => {
@@ -73,9 +109,9 @@ impl Typer<'_> {
             }
             T::QuotePattern { .. } | T::SplicePattern { .. } => {}
             _ => {
-                self.record_inline_call(t, ctx);
+                self.call_ctx_at(t, ctx, calls);
                 for c in self.tpd.children(t) {
-                    self.call_ctxs_in(c, ctx);
+                    self.call_ctxs_in(c, ctx, calls);
                 }
             }
         }
@@ -83,7 +119,7 @@ impl Typer<'_> {
 
     /// Records the contexts of the inline calls of statements `stats` in `ctx`, each import in
     /// the context of the statements after it (dotty's `mapStatements`); the context after them.
-    fn stats_ctxs(&mut self, stats: List, mut ctx: Ctx) -> Ctx {
+    fn stats_ctxs(&mut self, stats: List, mut ctx: Ctx, calls: Calls) -> Ctx {
         for s in self.tpd.items(stats).to_vec() {
             match *self.tpd.tree(s) {
                 T::Import { expr, selectors, export: false } => {
@@ -92,7 +128,7 @@ impl Typer<'_> {
                     ctx = self.typed_import_ctx(ctx, (qual, expr), selectors);
                 }
                 T::Import { .. } => {}
-                _ => self.call_ctxs_in(s, ctx),
+                _ => self.call_ctxs_in(s, ctx, calls),
             }
         }
         ctx

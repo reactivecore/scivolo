@@ -356,6 +356,39 @@ fn overloaded_calls_choose_as_the_typer() {
     prints_in_one_run_and_two("overloaded-calls", lib, code, include_str!("overloaded_calls/Use.check"));
 }
 
+/// An inline call in a block that a transparent macro takes apart searches in the scopes of the
+/// block it builds: the givens copied, added and dropped, imported and of a class (#1478).
+#[test]
+fn calls_in_a_rebuilt_block_find_its_givens() {
+    let lib = include_str!("rebuilt_blocks/GivensLib.scala");
+    let code = include_str!("rebuilt_blocks/Givens.scala");
+    prints_in_one_run_and_two("rebuilt-givens", lib, code, include_str!("rebuilt_blocks/Givens.check"));
+
+    let lib = include_str!("rebuilt_blocks/ValuesLib.scala");
+    let code = include_str!("rebuilt_blocks/Values.scala");
+    prints_in_one_run_and_two("rebuilt-values", lib, code, include_str!("rebuilt_blocks/Values.check"));
+}
+
+/// The definitions of an argument a macro puts into another definition by `underlyingArgument` get
+/// symbols of that place (#1464), also those dotty crashes on (upstream bug 212).
+#[test]
+fn definitions_of_an_underlying_argument_are_copied() {
+    let lib = include_str!("rebuilt_blocks/TakenLib.scala");
+    let code = include_str!("rebuilt_blocks/Taken.scala");
+    prints_in_one_run_and_two("taken-definitions", lib, code, include_str!("rebuilt_blocks/Taken.check"));
+
+    let code = "def t(i: Int): Int = { print(s\"$i \"); i }
+@main def run(): Unit =
+  println(M.opVal { lazy val a = t(6); a + a })
+  println(M.gVal { given Int = t(6); summon[Int] })
+  println(M.opName { val a = t(6); a + a })
+  println(M.opVal(M.opVal { val a = t(1); a + a }))
+  println(List(1, 2).map(i => M.opVal { val a = t(i); a + a }))
+";
+    let expected = "6 6 24\n6 6 12\n6 24\n1 1 1 1 8\n1 1 2 2 List(4, 8)\n";
+    prints_in_one_run_and_two("taken-lazy-definitions", lib, code, expected);
+}
+
 /// Defines inline givens whose expansions report errors and inline methods that check code.
 const CHECKED: &str = r#"import scala.quoted.*
 import scala.compiletime.error

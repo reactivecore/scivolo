@@ -33,20 +33,25 @@ impl Inlining<'_> {
     }
 }
 
-/// Gives the outermost definitions in `t`, but in the calls of `Inlined` trees, owner `owner`.
+/// Gives the definitions in `t`, but in the calls of `Inlined` trees, whose owner is not defined in
+/// `t` an owner: the innermost value or method of `t` around them, else `owner`.
 pub fn reown(tpd: &Tpd, u: &mut Universe, t: TNodeId, owner: SymbolId) {
-    let (mut todo, mut defs) = (vec![t], Vec::new());
-    while let Some(n) = todo.pop() {
+    let (mut todo, mut defs) = (vec![(t, owner)], Vec::new());
+    while let Some((n, around)) = todo.pop() {
         let tree = tpd.tree(n);
+        let mut inner = around;
         if matches!(tree, T::DefDef { .. } | T::ValDef { .. } | T::TypeDef { .. } | T::Bind { .. }) {
-            defs.extend(tpd.sym(n));
+            defs.extend(tpd.sym(n).map(|s| (s, around)));
+            let value = matches!(tree, T::DefDef { .. } | T::ValDef { .. });
+            inner = tpd.sym(n).filter(|_| value).unwrap_or(around);
         }
-        todo.extend(tpd.children(n).into_iter().filter(|&c| !is_kept_call(tree, c)));
+        let children = tpd.children(n).into_iter().filter(|&c| !is_kept_call(tree, c));
+        todo.extend(children.map(|c| (c, inner)));
     }
-    let defined: FxHashSet<SymbolId> = defs.iter().copied().collect();
-    for s in defs {
+    let defined: FxHashSet<SymbolId> = defs.iter().map(|&(s, _)| s).collect();
+    for (s, around) in defs {
         if u.owner_past_dummy(s).is_some_and(|o| !defined.contains(&o)) {
-            u.move_with_block(s, owner);
+            u.move_with_block(s, around);
         }
     }
 }
