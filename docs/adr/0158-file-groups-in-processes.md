@@ -59,6 +59,7 @@ from the universe, many MRs of work.
   stops and tells the parent, which ends all processes and compiles the files itself. So it is for
   macros of the same run: a group stops at the first file suspended for a macro implementation of
   the run, as its classes hold left-out implementations.
+  Under `-Yretain-trees` macros may read any body, so each group stops at its start.
 - **A process writes its group's output only**, a class counted to the file of the top-level
   class it is in or lifted out of, also a class of inlined code (dotty's compilation unit):
   class files, TASTy, Scala.js IR, SemanticDB, and
@@ -97,6 +98,8 @@ from the universe, many MRs of work.
   order; no file defines one, so sbt recompiles the same files.
 - A body that one process does not type cannot refuse another's files: a refused file fails the
   run through its own group, and the parent refuses the whole run.
+- Each process has its macros' state of its own: a macro that counts its calls in a `var` starts at
+  zero in every group, so its expansions differ from those of one process.
 - A run that defines macros it calls gains nothing. The output of macros expanded before it is
   left to one process comes twice.
 - Messages come in one process's order where it reports them by pass and file; where it does

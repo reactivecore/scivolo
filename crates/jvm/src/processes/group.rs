@@ -36,9 +36,17 @@ pub struct Group {
 
 impl Group {
     /// Makes the run of `config` compile only the files of `group` among `sources`, the run's Scala
-    /// files, its names agreed with the other groups' processes; takes stdin for their answers.
-    pub fn join(group: FileGroup, sources: &[SourceFile], config: &mut Config) -> Result<Group, String> {
+    /// files, its names agreed with the other groups' processes; takes stdin for their answers. Leaves
+    /// the run to one process if the macros see retained trees, which hold left-out bodies.
+    pub fn join(
+        group: FileGroup,
+        sources: &[SourceFile],
+        (config, macros): (&mut Config, &macros::Settings),
+    ) -> Result<Group, String> {
         let parent: &'static Parent = Box::leak(Box::new(Parent::take_stdin()?));
+        if macros.retain_trees {
+            leave_run(parent);
+        }
         config.file_group = Some(group);
         let exchange = Box::new(|told: &str| parent.exchange_names(told));
         config.names_exchange = Some(NamesExchange(Box::leak(exchange)));
@@ -85,8 +93,7 @@ impl Group {
     /// it then compiles all files itself.
     pub fn leave_suspended<T>(&self, compiled: &Result<T, Refusal>) {
         if compiled.as_ref().is_err_and(is_suspension) {
-            self.parent.ask(ALONE);
-            std::process::exit(1);
+            leave_run(self.parent);
         }
     }
 
@@ -136,4 +143,10 @@ impl Group {
         }
         Ok(true)
     }
+}
+
+/// Tells the process that started this one, `parent`, to compile all files itself, and ends.
+fn leave_run(parent: &Parent) -> ! {
+    parent.ask(ALONE);
+    std::process::exit(1)
 }

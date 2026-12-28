@@ -640,6 +640,18 @@ fn names_a_group_whose_process_ends_without_a_message() {
     assert_eq!(found, (2, 1, 1), "{beside:?}");
 }
 
+#[test]
+fn shows_macros_the_retained_bodies_of_another_group() {
+    let lib = "package lib\nimport scala.quoted.*\nobject Trees:\n  \
+               def shown[T: Type](using Quotes): Expr[String] =\n    import quotes.reflect.*\n    \
+               Expr(TypeRepr.of[T].typeSymbol.declaredMethod(\"f\").map(_.tree.show).mkString)\n  \
+               inline def f[T]: String = ${ shown[T] }\n";
+    let cp = [macro_library("retained-library", lib)];
+    let user = "//> using option -Yretain-trees\npackage p\nobject B:\n  def b: String = lib.Trees.f[A]\n";
+    let files = [("A.scala", "package p\nclass A:\n  def f: Int = 1 + 41\n"), ("B.scala", user)];
+    assert_same_output_in("retained", &files, [1, 2], &cp);
+}
+
 #[cfg(unix)]
 #[test]
 fn gives_a_macro_that_reads_stdin_its_end_in_every_process() {
