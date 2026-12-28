@@ -3,9 +3,8 @@ repository = "https://github.com/zio/zio"
 tag = "v2.1.28"
 commit = "5e1cbe833745ff1389b4bc8246f4af8e473a3f5a"
 jdk = 17
-# The sbt projects on Scala 3 and the JVM. Refused, with other gaps of the macro reflection: the tests
-# of `coreTestsJVM` (#1400, #1408, #1409), `streamsTestsJVM` (#1400, #1408), `managedTestsJVM` (#1381)
-# and `testTestsJVM` (#1381, #1409), on which `testMagnoliaTestsJVM` depends.
+# The sbt projects on Scala 3 and the JVM. Refused: the tests of `coreTestsJVM` (#1443) and
+# `testTestsJVM` (#1447), on which `testMagnoliaTestsJVM` depends.
 modules = [
     "stacktracerJVM", "internalMacrosJVM", "coreJVM", "streamsJVM", "testsJVM", "testRunnerJVM", "concurrentJVM",
     "managedJVM", "macrosJVM", "testMagnoliaJVM", "testRefinedJVM", "testScalaCheckJVM", "testJunitRunner",
