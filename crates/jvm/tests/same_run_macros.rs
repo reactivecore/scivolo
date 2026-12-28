@@ -1619,6 +1619,33 @@ object Use:
     assert_eq!(String::from_utf8_lossy(&run.stdout), "made\n");
 }
 
+/// The macro of a given that only an ineligible extension container needs, one that takes the receiver
+/// by what the case knows, does not run (#1363).
+#[test]
+fn macros_of_givens_of_ineligible_containers_do_not_run() {
+    let mac = "import scala.quoted.*
+object Mac:
+  var runs = 0
+  def evImpl(using Quotes): Expr[Ev] = { runs += 1; '{ Ev() } }
+  def runsImpl(using Quotes): Expr[Int] = { runs += 1; Expr(runs) }
+  transparent inline def count: Int = ${ runsImpl }
+";
+    let ev = "class Ev
+object Ev { transparent inline given Ev = ${ Mac.evImpl } }
+";
+    let code = "enum Is[T] { case AnInt extends Is[Int] }
+class Sh[A]
+object Sh { given ints: (e: Ev) => Ints = Ints(); given all: All = All() }
+class Ints { extension (s: Sh[Int]) def foo: String = \"ints\" }
+class All { extension [A](s: Sh[A]) def foo: String = \"all\" }
+object Use:
+  def h[X](w: Is[X], s: Sh[X]): String = w match { case Is.AnInt => s.foo + Mac.count }
+  def main(args: Array[String]): Unit = println(h(Is.AnInt, Sh[Int]()))
+";
+    let sources = [("Mac.scala", mac), ("Ev.scala", ev), ("Use.scala", code)];
+    compiles_and_prints("samerunmacro-ineligible", &sources, "all1\n");
+}
+
 const PROJECTION_MAC: &str = "package lib
 import scala.quoted.*
 class C:

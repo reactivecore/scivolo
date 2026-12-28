@@ -1690,4 +1690,9 @@ pub const PROGRAMS: &[Program] = &[
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",
     ),
+    program(
+        "unseencontainers",
+        "unseencontainers",
+        "extension containers that fit only by what a case knows complete no definition (#1363)",
+    ),
 ];
