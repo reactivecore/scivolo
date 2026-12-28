@@ -28,7 +28,8 @@ impl Gadt {
         let Some(of) = u.symbol(s).owner.filter(|_| u.symbol(s).kind == Kind::TypeParam) else {
             return false;
         };
-        let poly = self.poly_owners.contains(&of).then(|| u.symbol(of).owner);
+        let site = u.symbol(of).owner;
+        let poly = site.filter(|s| self.poly_owners.get(s).is_some_and(|polys| polys.contains(&of)));
         let (mut owner, mut in_method) = (Some(ctx.owner), false);
         while let Some(o) = owner {
             match u.symbol(o).kind {
@@ -39,7 +40,7 @@ impl Gadt {
                     continue;
                 }
             }
-            if o == of || poly.is_some_and(|p| u.symbol(o).owner == p) {
+            if o == of || poly.is_some() && u.symbol(o).owner == poly {
                 return true;
             }
             owner = u.symbol(o).owner;

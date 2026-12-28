@@ -56,7 +56,7 @@ impl Typer<'_> {
         };
         let (a, b) = (self.tpd.tpe(thenp), self.tpd.tpe(elsep));
         let tpe = self.branch_lub(a, b);
-        let (thenp, elsep) = (self.gadt_adapted(thenp, tpe), self.gadt_adapted(elsep, tpe));
+        let (thenp, elsep) = (self.gadt_adapted_branch(thenp, tpe), self.gadt_adapted_branch(elsep, tpe));
         self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None)
     }
 

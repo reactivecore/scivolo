@@ -83,7 +83,8 @@ impl Synthesizer {
             return self.factory_manifest(t, kind, nme::WILDCARD_TYPE, tpe, &[nothing, upper]).map(Some);
         }
         let class = t.u.class_symbol(tpe);
-        let abstract_type = t.referenced(tpe).is_some_and(|s| {
+        let tycon = t.u.applied(tpe).map_or(tpe, |(tycon, _)| tycon);
+        let abstract_type = t.referenced(tycon).is_some_and(|s| {
             let s = t.u.symbol(s);
             s.kind == Kind::TypeParam || s.kind == Kind::Type && !s.flags.has(tasty::tags::OPAQUE)
         });

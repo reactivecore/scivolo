@@ -4,7 +4,6 @@
 //! Type applications: explicit `f[T]` (dotty's `typedTypeApply`), the arguments outside their
 //! bounds recorded for the check after typing, and the substitution of type parameters.
 
-use super::protos::PolyProto;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
@@ -21,12 +20,11 @@ fn type_arg_ctx(fun_name: Option<&str>, ctx: Ctx) -> Ctx {
 
 impl Typer<'_> {
     pub fn typed_type_apply(&mut self, id: NodeId, fun: NodeId, args: List, pt: Pt, ctx: Ctx) -> TNodeId {
-        let poly = self.poly_protos.len();
         let arg_ids = self.ast.items(args).to_vec();
         if let Some(named) = self.named_type_apply(id, fun, &arg_ids, pt, ctx) {
             return named;
         }
-        self.poly_protos.push(PolyProto { args: arg_ids.clone(), ctx, pt, typed: None });
+        let poly = self.poly_proto(id, arg_ids.clone(), pt, ctx);
         let f = self.typed(fun, Pt::PolyFun(poly), ctx);
         let fun_name = self.tpd.sym(f).map(|s| self.u.full_name(s));
         let class_of = fun_name.as_deref() == Some("scala.Predef$.classOf");
@@ -54,7 +52,9 @@ impl Typer<'_> {
             return error;
         }
         let mut outside = Vec::new();
-        let mut tpe = match self.instantiation(f, &arg_types, false, Some(&mut outside)) {
+        let instantiated =
+            self.without_body_relations(|t| t.instantiation(f, &arg_types, false, Some(&mut outside)));
+        let mut tpe = match instantiated {
             Ok(tpe) => tpe,
             Err(what) => return self.unsupported(id, what),
         };

@@ -27,7 +27,7 @@ impl Typer<'_> {
     ) -> TNodeId {
         let flags = self.u.symbol(sym).flags;
         if !flags.has(MACRO) || flags.has(INLINE) {
-            return self.typed(rhs, Pt::Type(result), ctx);
+            return self.in_method_body(ctx, false, |t| t.typed(rhs, Pt::Type(result), ctx));
         }
         let intrinsic = matches!(*self.ast.tree(rhs), Tree::Ident { name } if self.text(name.name) == "???");
         if !intrinsic {

@@ -45,7 +45,7 @@ impl Typer<'_> {
         let (trial, before) = (Trial::start(self), self.constraint.attempt());
         let same = self.in_gadt_case(|t| {
             let level = t.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
-            t.gadt.case_level(t.u, level);
+            t.gadt.open_at(t.u, level, None);
             let pat_ctx = Ctx { level, mode: ctx.mode.with(Mode::PATTERN), ..ctx };
             let pat = t.typed(pat, Pt::Type(selector), pat_ctx);
             let unbound = match *t.tpd.tree(pat) {

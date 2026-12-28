@@ -33,6 +33,7 @@ pub const ALONE: &[&str] = &[
     "superaccessors",
     "superargclasses",
     "bridgesignatures",
+    "boundclasstags",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -56,6 +57,22 @@ pub const PROGRAMS: &[Program] = &[
         "mirrormisfits",
         "mirrormisfits",
         "a given whose mirror has other elements gives way to the next",
+    ),
+    program(
+        "methodbodybounds",
+        "methodbodybounds",
+        "types a method body relates by the bounds of the type parameters around it",
+    ),
+    program(
+        "typescopegivens",
+        "typescopegivens",
+        "givens of a type's implicit scope do not see the bounds of cases and method bodies",
+    ),
+    program("renamedgivens", "renamedgivens", "imported givens hide each other by their original names"),
+    program(
+        "gadtblockcasts",
+        "gadtblockcasts",
+        "blocks and sequence arguments cast to types known by the bounds of cases and method bodies",
     ),
     program(
         "enumsinclassbodies",
@@ -1553,5 +1570,56 @@ pub const PROGRAMS: &[Program] = &[
         "convertedqualifiers",
         "convertedqualifiers",
         "calls whose qualifier is converted once more for their arguments (#1450)",
+        "etaresultimplicits",
+        "etaresultimplicits",
+        "implicits of partial applications searched with the expected function result (#1350)",
+    ),
+    program(
+        "deepenedviews",
+        "deepenedviews",
+        "ambiguous conversions told apart by what is selected or expected of their member (#1348)",
+    ),
+    program(
+        "extoverloads",
+        "extoverloads",
+        "overloads called with type arguments told apart by what follows them (#1364)",
+    ),
+    program(
+        "gadtmembers",
+        "gadtmembers",
+        "members of the types that match cases give to type parameters (#1386)",
+    ),
+    program("proxyfunctions", "proxyfunctions", "constructor calls without new as function values (#1388)"),
+    program("singletonselves", "singletonselves", "objects of traits with the self type Singleton"),
+    program("calleeparams", "calleeparams", "function parameters typed by a generic callee (#1400)"),
+    program(
+        "boundedcallees",
+        "boundedcallees",
+        "function parameters typed by a callee whose type parameters bound each other (#1400)",
+    ),
+    program(
+        "wildcardtycons",
+        "wildcardtycons",
+        "members of a type constructor parameter given a lambda over a wildcard (#1401)",
+    ),
+    program(
+        "typemembergivens",
+        "typemembergivens",
+        "givens searched for a type member of an argument (#1436)",
+    ),
+    program(
+        "cyclicmembergivens",
+        "cyclicmembergivens",
+        "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
+    ),
+    program(
+        "pathresultargs",
+        "pathresultargs",
+        "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
+    program(
+        "boundclasstags",
+        "boundclasstags",
+        "class tags of applied class type parameters and abstract types (#1438)",
     ),
 ];

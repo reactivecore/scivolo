@@ -72,7 +72,7 @@ impl ViewSearch<'_> {
     /// Gives the reference to candidate `c` if it is a value with one extension method `name`
     /// that takes the tree as its receiver, or with several of which one does; an implicit
     /// method applied to type variables and implicit arguments first (dotty's `hasExtMethod`).
-    pub fn try_extension(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
+    pub fn fitting_container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
         if !offers_extension(t, c, name)? {
             return Err(NOT_IMPLICIT);
         }

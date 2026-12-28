@@ -7,14 +7,16 @@ use syntax::ast::Span;
 use tasty::{SymbolId, Type};
 
 impl Typer<'_> {
-    /// Notes an error at `at` if the self type of class `cls` does not conform to a parent's
-    /// given self type seen from `cls`, reported by `report_refchecks_errors`; refuses the class
-    /// if that type still mentions the parent's `this` or type members (dotty's
-    /// `checkSelfAgainstParents`).
+    /// Notes an error at `at` if the self type of class `cls`, `O.type` for an object `O`, does not
+    /// conform to a parent's given self type seen from `cls`, reported by
+    /// `report_refchecks_errors`; refuses the class if that type still mentions the parent's `this`
+    /// or type members (dotty's `checkSelfAgainstParents`).
     pub fn check_parent_selves(&mut self, cls: SymbolId, at: Span) -> Result<(), Refusal> {
         let own = self.u.self_type(cls);
         let class = crate::defn::type_ref(self.u, cls);
         let this = self.u.intern_type(Type::This(class));
+        let module = self.u.is_module_class(cls).then(|| self.u.source_module(cls)).flatten();
+        let object = module.map(|m| self.u.intern_type(Type::Sym(None, m)));
         for p in self.u.parents(cls) {
             let Some(pc) = self.u.class_symbol(p) else { continue };
             self.ensure_self(pc);
@@ -25,7 +27,6 @@ impl Typer<'_> {
                 Type::Sym(_, t) => u.is_type_symbol(t) && u.symbol(t).owner == Some(pc),
                 _ => false,
             });
-            let module = self.u.is_module_class(cls).then(|| self.u.source_module(cls)).flatten();
             let own_module = self.u.sym_of(s).is_some_and(|m| Some(m) == module);
             if own_parts {
                 return Err(Refusal::gap("class not conforming to a parent's self type"));
@@ -34,7 +35,7 @@ impl Typer<'_> {
             self.complete_named_type_members(own, s);
             self.complete_refined_members(own, s);
             let outer = self.u.set_checks_bounds_or_self_type(true);
-            let conforms = self.u.is_subtype(own, s);
+            let conforms = self.u.is_subtype(own, s) || object.is_some_and(|o| self.u.is_subtype(o, s));
             self.u.set_checks_bounds_or_self_type(outer);
             if !own_module && !conforms {
                 let (own_s, s) = (self.u.show_user(own), self.u.show_user(s));

@@ -55,22 +55,12 @@ impl Typer<'_> {
     /// `new C` for the constructor proxy `C` that identifier `id` named `name` refers to.
     pub fn proxy_ident(&mut self, id: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
         let text = self.text(name.name).to_owned();
-        let found = match self.find_ref(&text, true, ctx) {
-            Ok(Some(found)) => found.syms.first().map(|&c| (found.prefix, c)),
-            Ok(None) => return self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx),
-            Err(_) => None,
+        let Some((prefix, class)) = self.proxied_class(&text, ctx) else {
+            return match self.find_ref(&text, true, ctx) {
+                Ok(None) => self.not_found_called(id, name, matches!(pt, Pt::Fun(_)), ctx),
+                _ => self.no_proxy(id, name, ctx),
+            };
         };
-        let found = found.and_then(|(prefix, s)| match self.u.symbol(s).kind == Kind::Type {
-            true if !self.is_exported_class(s) => {
-                self.package_class_alias(s).map(|c| (None, c)).or_else(|| self.proxy_class(&text, ctx))
-            }
-            _ if !self.needs_constructor_proxies(s) && !self.is_exported_class(s) => {
-                self.proxy_class(&text, ctx)
-            }
-            _ => Some((prefix, s)),
-        });
-        let found = found.filter(|&(_, c)| self.needs_constructor_proxies(c) || self.is_exported_class(c));
-        let Some((prefix, class)) = found else { return self.no_proxy(id, name, ctx) };
         if let Err(what) = self.check_reference(class, prefix, ctx) {
             return self.unsupported(id, what);
         }
@@ -130,29 +120,6 @@ impl Typer<'_> {
         let name = TName { is_type: true, ..name };
         let tpt = self.tpd.node(T::Select { qualifier: qual, name }, span, Some(tpe), Some(class));
         Some(self.proxy_new(tpt, pt, ctx))
-    }
-
-    /// The class of a package without a companion object that type alias `s`, a class member,
-    /// stands for, such as `java.lang.Exception` for `scala.Exception`.
-    fn package_class_alias(&mut self, s: SymbolId) -> Option<SymbolId> {
-        let alias_owner = self.u.symbol(s).owner?;
-        if self.u.symbol(alias_owner).kind != Kind::Class {
-            return None;
-        }
-        let tpe = self.u.intern_type(Type::Sym(None, s));
-        let dealiased = self.u.dealias(tpe);
-        if !matches!(self.u.ty(dealiased), Type::Sym(..) | Type::TypeRef(..)) {
-            return None;
-        }
-        let c = self.u.class_symbol(dealiased)?;
-        let owner = self.u.symbol(c).owner?;
-        if self.u.symbol(c).kind != Kind::Class || self.u.symbol(owner).kind != Kind::Package {
-            return None;
-        }
-        let name = self.u.symbol(c).name.clone();
-        let decls = self.u.decls_named(owner, &name);
-        let companion = decls.iter().any(|&d| self.u.symbol(d).flags.has(OBJECT));
-        (!companion).then_some(c)
     }
 
     /// `new C` for `f`, a reference to the companion object of class `C` without an `apply`

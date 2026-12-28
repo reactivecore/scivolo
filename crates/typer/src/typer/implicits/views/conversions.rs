@@ -47,6 +47,9 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
+        if self.is_unseen_view(t, c) {
+            return Err(OF_OTHER);
+        }
         t.history.count_try()?;
         let span = t.tpd.span(tree);
         let fun = candidate_ref(t, c, span.start_pos(), ctx)?;

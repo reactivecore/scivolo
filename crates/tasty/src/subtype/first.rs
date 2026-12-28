@@ -148,6 +148,7 @@ impl Cmp<'_> {
                     && self.recur_approx(a, lo, false)
                     && (!self.untrusted || self.recur_approx(a, hi, false))
                     || self.gadt_above(a, b)
+                    || self.above_by_hidden_gadt(a, b)
                     || self.lifted_right(a, b)
                     || self.fourth_try(a, b)
             }

@@ -8,10 +8,10 @@ use syntax::config::SourceVersion;
 use tasty::tags::{LAZY, MUTABLE, OBJECT, PRIVATE};
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId};
 
-/// The bounds of the declarations of one type member, seen from the type that has it.
-struct MemberBounds {
-    name: String,
-    bounds: Vec<(TypeId, TypeId)>,
+/// Holds the bounds of the declarations of one type member, seen from the type that has it.
+pub struct MemberBounds {
+    pub name: String,
+    pub bounds: Vec<(TypeId, TypeId)>,
 }
 
 impl Typer<'_> {
@@ -65,8 +65,8 @@ impl Typer<'_> {
         members.iter().find_map(|m| self.conflicting_bounds(m)).or_else(|| self.base_problem(t))
     }
 
-    /// The message for the bounds of `member` if a lower bound does not conform to an upper one.
-    fn conflicting_bounds(&mut self, member: &MemberBounds) -> Option<String> {
+    /// Gives the message for the bounds of `member` if a lower bound does not conform to an upper one.
+    pub fn conflicting_bounds(&mut self, member: &MemberBounds) -> Option<String> {
         let bounds = &member.bounds;
         let consistent =
             bounds.iter().all(|&(lo, _)| bounds.iter().all(|&(_, hi)| self.u.is_subtype(lo, hi)));

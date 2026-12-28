@@ -11,6 +11,7 @@ mod direction;
 mod lambda_params;
 mod levels;
 mod unify;
+mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
@@ -317,7 +318,7 @@ impl TypeVars for Constraint {
             let lub = u.lub(e.lo, lo);
             (lub, lub)
         };
-        if self.propagating && lo == e.lo && self.is_open_var(u, e.hi) {
+        if self.propagating && lo == e.lo && u.has_var(e.hi) {
             return true;
         }
         if !self.add_bound(u, v, (lo, true), e.hi, (lo, e.hi), unchecked) {

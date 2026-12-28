@@ -3,23 +3,48 @@
 //! Parameter types of function values from the method their body applies (dotty's
 //! `calleeType` in `typedFunctionValue`).
 
+use super::typed_callees::CalleeParams;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use names::nme;
-use syntax::ast::{Ast, NodeId, Tree};
+use syntax::ast::{Ast, Attrs, NodeId, TName, Tree};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// The types of `params` from the method `body` applies, `f(… x1, …, xN …)` with each
-    /// parameter an argument once and `f` a path to a single method of parameter types not
-    /// referring to the parameters, fully defined unless `f` is typed already (dotty's
-    /// `TypedSplice`); `None` otherwise. A qualifier of `f` is typed in `ctx` and spliced.
-    pub fn callee_param_types(&mut self, params: &[NodeId], body: NodeId, ctx: Ctx) -> Option<Vec<TypeId>> {
-        let mut b = body;
-        while let Tree::Parens { t } = *self.ast.tree(b) {
-            b = t;
+    /// Gives the types of `params` from the function `body` applies, `f(… x1, …, xN …)` with each
+    /// parameter an argument once and none in `f`, and the body to type (dotty's `calleeType`):
+    /// those `f`, a path to a single method, declares if they are fully defined or `f` is typed
+    /// already (dotty's `TypedSplice`), else those of `f` typed ahead (`typed_callee_params`), as
+    /// of the generic `g` of `g(_)`; `None` if neither has any, and for an infix `a op x`. A
+    /// qualifier of `f` is typed in `ctx` and spliced. The contextual `(using x1, …, xN) => f`
+    /// takes them from `contextual_callee_types`.
+    pub fn callee_params(&mut self, params: &[NodeId], body: NodeId, ctx: Ctx) -> Option<CalleeParams> {
+        if let Some((types, body)) = self.contextual_callee_types(params, body, ctx) {
+            return Some(CalleeParams { types, body });
         }
-        let Tree::Apply { fun, args } = *self.ast.tree(b) else { return None };
+        let mut app = body;
+        while let Tree::Parens { t } = *self.ast.tree(app) {
+            app = t;
+        }
+        let Tree::Apply { fun, .. } = *self.ast.tree(app) else { return None };
+        if self.ast.attrs(app).contains(Attrs::WAS_TYPED_INFIX) {
+            return None;
+        }
+        let positions = self.param_positions(params, app)?;
+
+        if let Some(types) = self.declared_param_types(app, &positions, ctx) {
+            return Some(CalleeParams { types, body });
+        }
+        match self.splices.contains_key(&fun) {
+            true => None,
+            false => self.typed_callee_params(app, &positions, ctx),
+        }
+    }
+
+    /// Finds the position of each of `params` among the arguments of application `app`; `None` if
+    /// one is no argument, several, or occurs in the function (dotty's `paramIndex`).
+    fn param_positions(&self, params: &[NodeId], app: NodeId) -> Option<Vec<usize>> {
+        let Tree::Apply { fun, args } = *self.ast.tree(app) else { return None };
         let args = self.ast.items(args).to_vec();
         let mut index = Vec::new();
         for &p in params {
@@ -36,27 +61,22 @@ impl Typer<'_> {
             }
             index.push(i);
         }
+        Some(index)
+    }
+
+    /// The types the method that `app` applies declares for its parameters at `positions`, fully
+    /// defined unless the function of `app` is typed already; `None` for a `using` clause that
+    /// `app` does not pass itself.
+    fn declared_param_types(&mut self, app: NodeId, positions: &[usize], ctx: Ctx) -> Option<Vec<TypeId>> {
+        let Tree::Apply { fun, .. } = *self.ast.tree(app) else { return None };
         let typed = self.splices.contains_key(&fun);
         let (method, _) = self.callee_method(fun, ctx)?;
         let method = if self.u.method(method).is_some() { method } else { self.apply_info(method)? };
-        let formals = self.u.method(method)?.param_types();
-        let mut types = Vec::new();
-        for i in index {
-            let &p = formals.get(i)?;
-            let local = |s: &Self, t: TypeId| {
-                s.u.any_part(t, &mut |u, part| {
-                    matches!(*u.ty(part), Type::Param(..) | Type::ByName(_))
-                        || u.sym_of(part).is_some_and(|s| u.symbol(s).kind == Kind::Param)
-                })
-            };
-            let p = if let Some(elem) = self.repeated_elem(p) { self.seq_of(elem)? } else { p };
-            let value = if let Type::ByName(t) = *self.u.ty(p) { t } else { p };
-            if local(self, value) || !typed && !self.is_fully_defined(p) {
-                return None;
-            }
-            types.push(p);
+        if self.u.method(method)?.contextual && !self.ast.attrs(app).contains(Attrs::USING_APPLY) {
+            return None;
         }
-        Some(types)
+        let types = self.param_types_at(method, positions)?;
+        (typed || types.iter().all(|&p| self.is_fully_defined(p))).then_some(types)
     }
 
     /// The info of the single method path `fun` refers to, its qualifier typed in `ctx` and
@@ -65,6 +85,9 @@ impl Typer<'_> {
         if let Some(&typed) = self.splices.get(&fun) {
             let tpe = self.tpd.tpe(typed);
             return Some((self.method_info(tpe).unwrap_or(tpe), None));
+        }
+        if let Some(constructor) = self.proxy_callee(fun, ctx) {
+            return Some(constructor);
         }
         match *self.ast.tree(fun) {
             Tree::Ident { name } if !name.is_type => {
@@ -98,11 +121,7 @@ impl Typer<'_> {
             }
             Tree::Select { qualifier, name } if !name.is_type && self.is_path_tree(qualifier) => {
                 let text = self.text(name.name).to_owned();
-                let qual = self.typed(qualifier, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
-                let qualifier = self.spliced(qual);
-                self.ast.get_mut(fun).tree = Tree::Select { qualifier, name };
-                let tpe = self.zonk(self.tpd.tpe(qual));
-                let tpe = self.u.widen(tpe);
+                let tpe = self.callee_qualifier(fun, qualifier, name, ctx);
                 let syms: Vec<_> = self
                     .type_members(tpe, &text)
                     .into_iter()
@@ -156,12 +175,28 @@ impl Typer<'_> {
         Some(self.u.member_info(tpe, s))
     }
 
-    /// Whether `t` is a path of identifiers and selections.
-    fn is_path_tree(&self, t: NodeId) -> bool {
+    /// Types `qualifier` of the called selection `fun` of member `name` in `ctx` and splices it:
+    /// its type, widened.
+    pub fn callee_qualifier(&mut self, fun: NodeId, qualifier: NodeId, name: TName, ctx: Ctx) -> TypeId {
+        let qual = match self.splices.get(&qualifier) {
+            Some(&typed) => typed,
+            None => {
+                let typed = self.typed(qualifier, Pt::Any, ctx.with_mode(Mode::QUALIFIER));
+                let qualifier = self.spliced(typed);
+                self.ast.get_mut(fun).tree = Tree::Select { qualifier, name };
+                typed
+            }
+        };
+        let tpe = self.zonk(self.tpd.tpe(qual));
+        self.u.widen(tpe)
+    }
+
+    /// Whether `t` is a path of identifiers and selections, or a typed one.
+    pub fn is_path_tree(&self, t: NodeId) -> bool {
         match *self.ast.tree(t) {
             Tree::Ident { .. } | Tree::This { .. } => true,
             Tree::Select { qualifier, .. } => self.is_path_tree(qualifier),
-            _ => false,
+            _ => self.splices.contains_key(&t),
         }
     }
 }

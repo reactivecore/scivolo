@@ -22,6 +22,9 @@ impl Typer<'_> {
         let (redundant_apply, readapt_ctx) = (ctx.mode.is(Mode::REDUNDANT_APPLY), ctx);
         let ctx = ctx.with_mode(ctx.mode.without(Mode::REDUNDANT_APPLY));
         let Some(tpe) = self.tpd.get(tree).tpe else { return tree };
+        if apply_selected && self.is_proxy_apply(tree) {
+            return tree;
+        }
         if matches!(self.u.ty(tpe), Type::Error) || matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
             return tree;
         }
@@ -45,6 +48,9 @@ impl Typer<'_> {
             if ctx.mode.is(Mode::ASSIGNMENT_LHS) {
                 return tree;
             }
+            if self.is_proxy_apply(tree) {
+                return self.proxy_apply_not_value(tree);
+            }
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
             let _ = self.constrain_applied_result(meth, info, pt);
@@ -61,7 +67,7 @@ impl Typer<'_> {
         }
         if let Some(Type::Method { params, result, implicit: false, .. }) = &method {
             if let Some(arity) = self.eta_arity(tree, pt)
-                && !self.is_constructor_ref(tree)
+                && (!self.is_constructor_ref(tree) || self.is_proxy_method(tree))
                 && !self.is_inline_implicit_ref(tree)
                 && !ctx.mode.is(Mode::PATTERN)
             {
@@ -77,6 +83,7 @@ impl Typer<'_> {
                 };
             }
             if self.u.params_of(*params).is_empty()
+                && !self.is_proxy_apply(tree)
                 && (self.is_constructor_ref(tree) || self.is_auto_applicable(tree))
             {
                 let apply = self.build().apply(tree, &[], *result, span.to_synthetic());
@@ -117,7 +124,7 @@ impl Typer<'_> {
             if let Some(ascribed) = self.opaque_ascribed(tree, pt, lifts) {
                 return ascribed;
             }
-            return self.gadt_adapted_in(tree, pt);
+            return self.gadt_adapted_simplified(tree, pt);
         }
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);
@@ -158,7 +165,7 @@ impl Typer<'_> {
         }
         match self.converted(tree, Goal::Conform(pt), ctx) {
             Ok(Some(converted)) => converted,
-            Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_in(tree, pt),
+            Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_simplified(tree, pt),
             Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
                 self.adapt(tree, Pt::Type(defined), ctx)

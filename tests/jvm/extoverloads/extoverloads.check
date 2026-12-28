@@ -1,0 +1,27 @@
+List(3, 3)
+3
+Some(3)
+Some(3)
+2
+conv int 1
+conv string a
+plain
+plain 4
+5
+bnd int
+cur string
+cur int
+dep a
+dep a b
+g string
+g int
+k string
+k int
+m int
+m using
+7
+d stringd keye stringe key
+List(3, 3)
+List(3, 3)
+extension of First, extension of First
+member of Second, first

@@ -11,6 +11,9 @@ use super::Goal;
 use names::nme;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
+/// The classes whose values convert a tree of their first type argument to their second.
+pub const VIEW_CLASSES: [&str; 2] = ["scala.Conversion", "scala.<:<"];
+
 /// How an implicit converts a tree.
 #[derive(Clone, Copy, PartialEq)]
 pub enum ViewKind {
@@ -62,7 +65,7 @@ pub fn extension_members(t: &mut Typer<'_>, value: TypeId, name: &str) -> Result
 /// Tells whether a value of type `v` derives from `Conversion` or `<:<`.
 pub fn is_view_type(t: &mut Typer<'_>, v: TypeId) -> bool {
     let v = t.u.widen(v);
-    ["scala.Conversion", "scala.<:<"]
+    VIEW_CLASSES
         .iter()
         .any(|name| t.resolve_full_name(name, true).is_some_and(|b| t.u.base_type(v, b).is_some()))
 }

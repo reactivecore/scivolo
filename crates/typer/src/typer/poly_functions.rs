@@ -187,7 +187,7 @@ impl Typer<'_> {
             f::METHOD.or(f::SYNTHETIC),
         );
         self.u.unenter(owner);
-        self.gadt.poly_owners.insert(owner);
+        self.gadt.poly_owners.entry(ctx.owner).or_default().push(owner);
         owner
     }
 

@@ -122,6 +122,8 @@ mod full_refs;
 mod function_parts;
 mod function_types;
 mod gadt;
+mod gadt_ahead;
+mod gadt_bodies;
 mod gadt_cases;
 mod gadt_cast;
 mod gadt_full_bounds;
@@ -235,7 +237,9 @@ mod poly_function_values;
 mod poly_functions;
 mod protected_paths;
 mod protos;
+mod proxied_class;
 mod proxy_access;
+mod proxy_applies;
 mod pure_applies;
 mod purity;
 mod purity_warnings;
@@ -344,6 +348,7 @@ mod type_refinements;
 mod type_tests;
 mod type_trees;
 mod type_var_apply;
+mod typed_callees;
 mod unapply;
 mod unapply_args;
 mod unchecked_tests;
@@ -370,7 +375,7 @@ mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
 mod wildcard_type_args;
-mod zonk;
+pub(crate) mod zonk;
 mod zonk_trees;
 
 use crate::constraint::Site;
@@ -454,6 +459,8 @@ pub struct Typer<'a> {
     /// The term member each qualifier being typed is selected for, and what is expected of the
     /// member (dotty's `SelectionProto`).
     pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The constructors that `C.apply` of constructor proxies refers to (`marked_proxy_apply`).
+    pub proxy_applies: FxHashMap<TNodeId, proxy_applies::ProxyApply>,
     /// Whether a lookup only asks if an extension method of a name is visible, and so completes
     /// no member to compare it with another.
     pub probing_extensions: bool,
@@ -630,6 +637,7 @@ impl<'a> Typer<'a> {
             extension_receivers: Default::default(),
             preset_refs: FxHashMap::default(),
             selected_members: FxHashMap::default(),
+            proxy_applies: FxHashMap::default(),
             probing_extensions: false,
             late_views: Default::default(),
             selection_protos: Vec::new(),

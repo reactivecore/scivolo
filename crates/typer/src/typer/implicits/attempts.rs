@@ -35,7 +35,15 @@ impl Typer<'_> {
 
     /// Whether `search` finds an argument, the constraint unchanged.
     pub fn search_succeeds(&mut self, search: ImplicitSearch) -> Result<bool, Refusal> {
-        let (result, clean, linked) = self.speculatively(|t| search.run(t));
+        self.trial_succeeds(|t| search.run(t))
+    }
+
+    /// Whether the implicit search `f` runs finds an argument, the constraint unchanged.
+    pub fn trial_succeeds(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<TNodeId, Refusal>,
+    ) -> Result<bool, Refusal> {
+        let (result, clean, linked) = self.speculatively(f);
         match result {
             _ if !clean => Err(NESTED_OUTSIDE),
             _ if linked => Err(STALE),

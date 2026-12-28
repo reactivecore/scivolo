@@ -1,0 +1,16 @@
+effect
+List(1, 2, 3, 4, 5)
+one
+a
+List(6, 7, 1, a)
+List(9, 3, 9)
+ArraySeq(1, 2)
+ArraySeq(1, 2)
+List(1, 2)
+List(1, 2)
+a,b
+List(3, 3, ints 3, [1, 2], strings ab, [a, b])
+block
+List(1m, 2m, 3m)
+4
+List(5m)

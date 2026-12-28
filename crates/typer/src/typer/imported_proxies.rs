@@ -107,7 +107,12 @@ impl Typer<'_> {
 /// is an application, where a package's constructor proxy beats an imported term.
 pub fn applied_name(pt: Pt, ctx: Ctx) -> Ctx {
     match pt {
-        Pt::Fun(_) | Pt::PolyFun(_) => ctx.adding(Mode::APPLIED_NAME),
+        Pt::Fun(_) | Pt::PolyFun(_) => applying(ctx),
         _ => ctx,
     }
+}
+
+/// Gives `ctx` for the lookup of the function of an application.
+pub fn applying(ctx: Ctx) -> Ctx {
+    ctx.adding(Mode::APPLIED_NAME)
 }

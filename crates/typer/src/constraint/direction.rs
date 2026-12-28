@@ -70,6 +70,18 @@ impl Constraint {
         lo != NOTHING || self.bottom_bounded.contains(&v.0)
     }
 
+    /// The declared lower bound of `v`, `Nothing` if it has none.
+    pub fn declared_lower(&self, v: VarId) -> TypeId {
+        self.declared.get(v.0 as usize).map_or(NOTHING, |&(lo, _)| lo)
+    }
+
+    /// Replaces the upper bound of `v` by `zonked`, the same type with its instantiated variables
+    /// replaced by their instances.
+    pub fn resolve_upper(&mut self, v: VarId, zonked: TypeId) {
+        let (lo, _) = self.bounds(v);
+        self.set(v, lo, zonked);
+    }
+
     /// The declared upper bound of `v`, if it has one.
     pub fn declared_upper(&self, v: VarId) -> Option<TypeId> {
         self.declared_vars.contains(&v.0).then(|| self.declared[v.0 as usize].1)

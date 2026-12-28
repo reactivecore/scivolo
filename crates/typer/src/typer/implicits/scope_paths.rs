@@ -40,12 +40,12 @@ impl ImplicitScope {
     pub fn add_members(&mut self, t: &mut Typer<'_>, class: SymbolId, prefix: TypeId) {
         let key = static_form(t.u, prefix);
         for sym in implicit_members(t, class, true) {
-            self.add_implicit(t.u, Candidate { sym, prefix: Some(prefix) });
+            self.add_implicit(t.u, Candidate::of_type(sym, Some(prefix)));
         }
         let Some((p, sym)) = t.u.sym_ref(key) else { return };
         let static_object = t.u.is_module(sym) && t.u.is_static_symbol(sym);
         if !self.containers.iter().any(|d| d.sym == sym && (static_object || d.prefix == p)) {
-            self.containers.push(Candidate { sym, prefix: p });
+            self.containers.push(Candidate::of_type(sym, p));
         }
     }
 

@@ -78,7 +78,7 @@ impl Typer<'_> {
     pub fn check_overrides(&mut self, cls: SymbolId, span: Span) {
         let site = crate::defn::type_ref(self.u, cls);
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
-        OverrideChecks { cls, span, site, bases }.run(self);
+        self.without_body_relations(|t| OverrideChecks { cls, span, site, bases }.run(t));
     }
 
     /// Checks the classes with macro annotations on them or their declarations for unimplemented

@@ -36,7 +36,7 @@ impl ViewSearch<'_> {
         for &c in &found {
             let tried = t.explored(|t| {
                 let q = member.try_conversion(t, c, false).ok()?;
-                member_fits(t, q, name, &args, result, self.ctx)
+                member_fits(t, (c, q), name, &args, result, self.ctx)
             });
             match tried.result {
                 None => return found,
