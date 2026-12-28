@@ -1,0 +1,11 @@
+Methods: path any, name int, literal int, ascribed any, int
+Values: path any, name int, literal int
+Within: path int, name int, literal int
+Local: path int, literal int
+ByImport: path any, name int, literal int
+InnerImport: path int, name int, literal int
+ToOpaque: path -1, name -1
+Arguments: path any, name ints, plain ints
+Bounded: path any, name int, literal int
+Constructor: path any, name ints, plain ints
+Givens: path any, name int, literal int

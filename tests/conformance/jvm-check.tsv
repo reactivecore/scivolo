@@ -308,7 +308,9 @@ jvm/opaquegivens	same
 jvm/opaqueholders	differ	opaqueholders$package$.class	`new C(x).f` of an unused inline argument kept, dotty evaluates `x` only
 jvm/opaqueinlinematch	same		
 jvm/opaquepathinlines	same		
+jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
+jvm/opaquepathviews	same		
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)

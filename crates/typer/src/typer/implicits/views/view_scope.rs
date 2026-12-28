@@ -9,10 +9,10 @@ use super::{Goal, ViewSearch};
 use tasty::{Kind, Type, TypeId};
 
 impl ViewSearch<'_> {
-    /// Collects the implicit scope of a view of `from`, widened, to the goal, without conversions
-    /// that fit only inside the opaque types around the search, with the containers of extension
-    /// methods in the scope of `from`; fails when the scope holds an extension method of
-    /// the selected name itself (dotty's `ViewProto` of `argument.tpe.widen`).
+    /// Collects the implicit scope of a view of `from`, widened, to the goal, with the containers
+    /// of extension methods in that of `from`, those that are eligible outside the opaque types
+    /// around the search; fails when the scope holds an extension method of the selected name itself
+    /// (dotty's `ViewProto` of `argument.tpe.widen`).
     pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, Refusal> {
         let from = t.u.widen(from);
         let mut scope = ImplicitScope::of(t, from)?;
@@ -30,7 +30,9 @@ impl ViewSearch<'_> {
             return Err(Refusal::gap("extension method in the implicit scope"));
         }
         if t.within_opaques(self.ctx.owner) {
-            scope.implicits.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+            for group in [&mut scope.implicits, &mut scope.containers] {
+                group.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+            }
         }
         Ok(scope)
     }

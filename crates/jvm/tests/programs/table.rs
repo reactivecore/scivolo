@@ -1539,4 +1539,14 @@ pub const PROGRAMS: &[Program] = &[
         "lambdaparamgivens",
         "givens that a type lambda's ignored parameter makes eligible (#1449)",
     ),
+    program(
+        "opaquepathviews",
+        "opaquepathviews",
+        "conversions of opaque types named by path inside their object (#1406)",
+    ),
+    program(
+        "opaquepathmembers",
+        "opaquepathmembers",
+        "members of opaque types named by path by conversions and given extensions (#1406)",
+    ),
 ];
