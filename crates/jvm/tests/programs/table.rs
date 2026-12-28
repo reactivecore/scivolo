@@ -1708,7 +1708,7 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "valuecandidates",
         "valuecandidates",
-        "givens of a type constructor variable, and of a body that checks a conversion (#1484, #1498)",
+        "givens that fit by their declared type or not, and of a body that checks a conversion (#1482, #1484, #1498)",
     ),
     program(
         "eligiblecandidates",

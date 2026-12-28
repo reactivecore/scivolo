@@ -11,7 +11,8 @@ use super::super::memos::cannot_fit_memoized;
 use tasty::TypeId;
 
 /// Tells whether candidate `c` gives a value that may conform to `pt`; one with explicit
-/// parameters gives none unless `pt` is a function type.
+/// parameters gives none unless `pt` is a function type. Context function types are compared by
+/// their results (dotty's `normalize`).
 pub fn gives_value(t: &mut Typer<'_>, c: Candidate, pt: TypeId) -> bool {
     complete_result(t, c, pt);
     if cannot_fit_memoized(t, c.sym, pt) {
@@ -21,6 +22,7 @@ pub fn gives_value(t: &mut Typer<'_>, c: Candidate, pt: TypeId) -> bool {
         let tpe = alt_type(t, c);
         let tpe = t.poly_instance(tpe, c.sym, false);
         let Some(value) = implicit_value_type(t, tpe, c.sym, pt) else { return false };
+        let (value, pt) = (t.context_result(value), t.context_result(pt));
         let pt = t.types().wild_approx(pt);
         may_conform(&mut t.types(), value, pt)
     })

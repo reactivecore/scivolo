@@ -47,10 +47,75 @@ object Checks {
   def run: String = summon[M[Int]].n
 }
 
+/** Givens whose declared type does not fit, though their expansion or adapted value would. */
+object Declared {
+  trait M[-T] { def n: String }
+  def mm[T](s: String): M[T] = new M[T] { def n = s }
+  object Module
+  def f[T](t: T)(using m: M[T]): String = m.n
+
+  object Expanded {
+    object Other { given low: [T] => M[T] = mm("low ") }
+    import Other.low
+    object Inner {
+      transparent inline given int: M[Int] = mm("int ")
+      def run: String = f(Module) + f("a") + f(1) + f(None) + f(Nil)
+    }
+  }
+  object Alone {
+    transparent inline given int: M[Int] = mm("int")
+    def run: String = "module " + typeChecks("f(Module)")
+  }
+  class Discarded[T](a: T) {
+    given g: T = a
+    def unit(using x: Unit): String = "unit"
+    def run: String = "unit " + typeChecks("unit")
+  }
+}
+
+/** Goals that are context function types. */
+object Functions {
+  trait M[-T] { def n: String }
+  def mm[T](s: String): M[T] = new M[T] { def n = s }
+  class R; class U[T]
+  given U[Int] = U()
+  given [T] => U[List[T]] = U()
+  object M { given g0: [F[_]] => M[F[Int]] = mm("g0 ") }
+  def fc[T](using m: U[Int] ?=> M[T]): String = m.n
+  object Low {
+    given low: M[Any] = mm("low ")
+    object Inner { import M.g0; def run: String = fc[R] + fc[List[Int]] }
+  }
+  object Bounded {
+    trait B[-T]
+    given b: [A <: P] => B[A] = new B[A] {}
+    def fb[T](using x: U[T] ?=> B[T]): String = "b"
+    def run: String = "bounded " + typeChecks("fb[R]")
+  }
+}
+
+/** A type constructor variable with a lower bound, looked for beside a conversion that does not fit. */
+object Constructor {
+  class M[F[_]](val n: String)
+  class S[A]
+  class Sub extends S[Int]
+  object M { given ms: M[S] = M("ms") }
+  class Ops[F[_], A](fa: F[A]) { def show(s: String): String = s }
+  implicit def ops[A](fa: S[A]): Ops[S, A] = Ops(fa)
+  extension [F[_], A](fa: F[A]) def show(using m: M[F])(a: A): String = m.n
+  def run: String = Sub().show(1)
+}
+
 @main def valuecandidates(): Unit = {
   println("1 " + Constructors.A.run)
   println("2 " + Constructors.B.run)
   println("3 " + Constructors.C.Inner.run)
   println("4 " + Constructors.D.run)
   println("5 " + Checks.run)
+  println("6 " + Declared.Expanded.Inner.run)
+  println("7 " + Declared.Alone.run)
+  println("8 " + Declared.Discarded(1).run)
+  println("9 " + Functions.Low.Inner.run)
+  println("10 " + Functions.Bounded.run)
+  println("11 " + Constructor.run)
 }
