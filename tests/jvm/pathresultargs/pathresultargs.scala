@@ -34,6 +34,11 @@ type Aux[A, B] = Gen[A] { type R = B }
 def gen[A, B](f: A => B): Aux[A, B] = new Gen[A] { type R = B; def to(a: A) = f(a) }
 def const[A, B](b: B): Gen[A] { type R = B } = new Gen[A] { type R = B; def to(a: A) = b }
 def run[A](g: Gen[A], a: A): g.R = g.to(a)
+class Cell[T]
+def cell[A](g: Gen[A]): Cell[g.R] = Cell()
+def above[A, B >: A](a: A, b: B)(using c: Codec[B]): String = c.n
+def below[A, B <: A](a: Cell[A], b: B)(using c: Codec[B]): String = c.n
+def same[T](a: T, b: T)(using c: Codec[T]): String = c.n
 @main def pathresultargs(): Unit = {
   println(send(inOut(streams), "kiwi"))
   println(sendT(inOut(streams), "kiwi"))
@@ -65,4 +70,9 @@ def run[A](g: Gen[A], a: A): g.R = g.to(a)
   println(sendC(Endpoint[Boolean, Int]("i"), identity(run(const(true), 2))))
   println(Map(run(gen((x: Int) => x + 1), 2) -> run(gen((x: Int) => "v"), 2)).apply(3).length)
   println(Map(run(const(3), 2) -> run(const("v"), 2)).apply(3).length)
+  println(above(run(const("a"), 1), run(const("b"), 1)))
+  println(below(cell(const[Int, String]("a")), run(const("b"), 1)))
+  println(below(cell(const[Int, String]("a")), "b"))
+  println(same(if str == null then run(const("a"), 1) else run(const("b"), 1), "c"))
+  println(Option(run(const(1), 2)).getOrElse(0) + 1)
 }

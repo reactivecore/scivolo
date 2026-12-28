@@ -4,7 +4,7 @@
 
 use super::Cmp;
 use crate::SymbolId;
-use crate::types::{Type, TypeId};
+use crate::types::{Type, TypeId, VarId};
 
 impl Cmp<'_> {
     /// Looks up the member named type `t` selects on a type variable in the variable's instance,
@@ -37,5 +37,20 @@ impl Cmp<'_> {
             on = (Some(instance), member.unwrap_or(on.1));
         }
         on
+    }
+
+    /// Determines the instance of type variable `v`: of a type member selected on another variable,
+    /// as `?P.St`, what the refinement of that one's instance makes it an alias of, as `Int` for
+    /// `?P := (x : S { type St = Int })` (dotty's `replace` of `?P` in the constraint, a
+    /// `derivedSelect`).
+    pub fn settled_instance(&mut self, v: VarId) -> Option<TypeId> {
+        let instance = self.vars.instance(v)?;
+        let Type::Sym(Some(prefix), member) = *self.u.ty(instance) else { return Some(instance) };
+        let on = self.u.var(prefix).and_then(|p| self.vars.instance(p));
+        let Some(on) = on.filter(|&t| matches!(self.u.ty(t), Type::Skolem(..) | Type::Refined(..))) else {
+            return Some(instance);
+        };
+        let info = self.u.refinement_info(on, member);
+        Some(info.and_then(|i| self.u.type_alias(i)).unwrap_or(instance))
     }
 }

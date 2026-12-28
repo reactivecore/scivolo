@@ -16,7 +16,7 @@ impl Cmp<'_> {
         }
         match *self.u.ty(b) {
             Type::Error => true,
-            Type::Var(v) => match self.vars.instance(v) {
+            Type::Var(v) => match self.settled_instance(v) {
                 Some(t) => self.recur(a, t),
                 None => self.second_try(a, b),
             },
@@ -103,7 +103,7 @@ impl Cmp<'_> {
                 }
                 self.third_try(a, b)
             }
-            Type::Var(v) => match self.vars.instance(v) {
+            Type::Var(v) => match self.settled_instance(v) {
                 Some(t) => self.recur(t, b),
                 None => self.var_below(a, v, b),
             },

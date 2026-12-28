@@ -37,6 +37,7 @@ impl Typer<'_> {
             };
             if let Some(v) = self.u.var(var) {
                 self.constraint.add_upper(self.u, v, hi);
+                self.constraint.mark_dependent(v);
             }
             vars.push(var);
         }
