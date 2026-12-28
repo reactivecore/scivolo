@@ -65,8 +65,11 @@ impl Inlining<'_> {
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
         self.in_macro_result = outer;
-        if made_in_call && let Ok(r) = retyped {
-            self.tpd.mark(r, Mark::SplicedInCall);
+        if let Ok(r) = retyped {
+            self.tpd.keep_definitions(r);
+            if made_in_call {
+                self.tpd.mark(r, Mark::SplicedInCall);
+            }
         }
         retyped.map(Some)
     }

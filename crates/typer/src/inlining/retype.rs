@@ -68,7 +68,9 @@ impl Inlining<'_> {
                         new_owner: Some(owner),
                         ..TreeTypeMap::default()
                     };
-                    self.copy(&mut m, rhs, &mut |_, _, _| None)
+                    let arg = self.copy(&mut m, rhs, &mut |_, _, _| None)?;
+                    self.tpd.forget_definitions(arg);
+                    Ok(arg)
                 }
                 None if self.is_local_inline_val(t) => Ok(self.const_to_literal(t)),
                 None => self.ident_as_select(t),

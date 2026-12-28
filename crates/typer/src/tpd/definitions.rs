@@ -1,7 +1,7 @@
 //! The trees that define each symbol, indexed as macros ask for them.
 
 use super::{TNodeId, Tpd, Tree as T};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::SymbolId;
 
 /// The definitions among the trees seen so far by symbol; a tree changed since may be none any more.
@@ -12,6 +12,8 @@ pub struct Definitions {
     seen: usize,
     /// The trees looked at that may have changed since.
     changed: Vec<TNodeId>,
+    /// The symbols without the definition tree dotty's `Symbol.defTree` is.
+    forgotten: FxHashSet<SymbolId>,
 }
 
 impl Definitions {
@@ -44,6 +46,38 @@ impl Tpd {
         let mut found: Vec<TNodeId> = trees.filter(|&t| self.defined(t) == Some(s)).collect();
         found.sort_unstable_by_key(|t| t.index());
         found
+    }
+
+    /// Notes that the symbols defined in `t`, a copy of an inline argument or binding in the place
+    /// of a reference, do not keep their definition trees: dotty copies it with fresh symbols and
+    /// does not type the copy again (`Inliner.integrate`).
+    pub fn forget_definitions(&mut self, t: TNodeId) {
+        let defined = self.symbols_defined_in(t);
+        self.definitions.forgotten.extend(defined);
+    }
+
+    /// Notes that the symbols defined in `t`, a macro's result typed again, keep their definition
+    /// trees (dotty's `InlineTyper.typedUnadapted`).
+    pub fn keep_definitions(&mut self, t: TNodeId) {
+        for s in self.symbols_defined_in(t) {
+            self.definitions.forgotten.remove(&s);
+        }
+    }
+
+    /// Whether `s` keeps its definition tree, unless `forget_definitions` noted that it does not.
+    pub fn keeps_definition(&self, s: SymbolId) -> bool {
+        !self.definitions.forgotten.contains(&s)
+    }
+
+    /// Lists the symbols the definitions in `t` define, outside the calls `Inlined` trees keep.
+    pub fn symbols_defined_in(&self, t: TNodeId) -> Vec<SymbolId> {
+        let (mut todo, mut defined) = (vec![t], Vec::new());
+        while let Some(t) = todo.pop() {
+            defined.extend(self.defined(t));
+            let call = if let T::Inlined { call, .. } = *self.tree(t) { call } else { None };
+            todo.extend(self.children(t).into_iter().filter(|&c| Some(c) != call));
+        }
+        defined
     }
 
     /// The symbol tree `t` defines, if it is a definition.

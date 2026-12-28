@@ -81,7 +81,7 @@ impl Inlining<'_> {
         span: Span,
     ) -> Result<Option<String>, Unsupported> {
         let mut r = super::Reflect { u: &mut *self.u, tpd: &mut *self.tpd, names: &mut *self.names, span };
-        let underlying = r.underlying(arg);
+        let underlying = r.underlying(arg, &mut |r, s| r.tpd.definitions(s).last().copied());
         let mut code = self.stripped(underlying);
         let meth = self.tpd.sym(self.tpd.meth_part(code)).map(|m| self.u.symbol(m));
         if meth.is_some_and(|m| m.kind == Kind::Def && m.flags.has(INLINE)) {
