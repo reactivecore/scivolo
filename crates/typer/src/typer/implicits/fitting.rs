@@ -8,6 +8,7 @@ use super::candidates::Candidate;
 use super::history::STALE;
 use super::search::AMBIGUOUS;
 use crate::tpd::TNodeId;
+use syntax::names::FreshCounters;
 
 /// What `attempt` on one candidate gave.
 pub enum Trial {
@@ -18,6 +19,32 @@ pub enum Trial {
     Misfit,
     /// A nested search found ambiguous candidates.
     Ambiguous,
+}
+
+/// What an undone trial leaves behind: the number of diagnostics, the fresh names made, and the number
+/// of candidates recorded as failing their inline expansion.
+struct Traces {
+    reported: usize,
+    names: FreshCounters,
+    rejected: usize,
+}
+
+impl Traces {
+    fn of(t: &Typer<'_>) -> Self {
+        let (reported, rejected) = (t.diags.items.len(), t.history.failed_inlines.rejected_len());
+        Traces { reported, names: t.fresh.counters(), rejected }
+    }
+
+    fn unchanged(&self, t: &Typer<'_>) -> bool {
+        let now = Traces::of(t);
+        self.reported == now.reported && self.rejected == now.rejected && self.names.is_copy_of(&now.names)
+    }
+
+    fn restore(self, t: &mut Typer<'_>) {
+        t.retract_diags(self.reported);
+        t.fresh.reset_counters(self.names);
+        t.history.failed_inlines.truncate_rejected(self.rejected);
+    }
 }
 
 /// The candidates of `group` that `attempt` accepts, each tried with the constraint, the
@@ -42,10 +69,9 @@ pub fn fitting_eligible<'a>(
 ) -> Result<Vec<Candidate>, Refusal> {
     collected(t, group, |t, c| {
         complete_candidate(t, c)?;
-        let (reported, names) = (t.diags.items.len(), t.fresh.counters());
+        let before = Traces::of(t);
         let tried = trial(t, c, &mut attempt);
-        let silent = t.diags.items.len() == reported && t.fresh.counters().is_copy_of(&names);
-        if silent && matches!(tried, Ok(Trial::Misfit)) {
+        if matches!(tried, Ok(Trial::Misfit)) && before.unchanged(t) {
             return tried;
         }
 
@@ -54,8 +80,7 @@ pub fn fitting_eligible<'a>(
             _ if !clean => Err(CANDIDATE_OUTSIDE),
             true => tried,
             false => {
-                t.retract_diags(reported);
-                t.fresh.reset_counters(names);
+                before.restore(t);
                 Ok(Trial::Misfit)
             }
         }
