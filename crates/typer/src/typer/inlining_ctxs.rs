@@ -13,12 +13,14 @@ impl Typer<'_> {
     /// of a `typeChecks` in a non-transparent inline method (`TreeMapWithImplicits`): the members
     /// of the classes and packages around and the imports are visible, but of the parameters,
     /// local definitions and pattern variables only the givens and implicits, and of a class's
-    /// parent calls its parameters. There are no facts about nulls, and each class's level is one
-    /// of `ScopeLevels::plain_classes`.
+    /// parent calls its parameters; the arguments of `this(...)` see the members of the class, as
+    /// the rest of the constructor does. There are no facts about nulls, and each class's level is
+    /// one of `ScopeLevels::plain_classes`.
     pub fn inlining_phase_ctx(&mut self, ctx: Ctx) -> Ctx {
         let mut inside = Vec::new();
         let mut level = Some(ctx.level);
         while let Some(l) = level.filter(|&l| !self.is_of_package(l)) {
+            let l = self.scope_levels.this_call_bodies.get(&l).copied().unwrap_or(l);
             inside.push(l);
             level = self.levels.outer(l);
         }

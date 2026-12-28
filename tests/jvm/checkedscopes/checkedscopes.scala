@@ -44,6 +44,11 @@ class Child(value: Int) extends Parent(checks("value")) {
   def this(text: String) = this(if (checks("text")) 1 else 2)
 }
 
+class Self(val sees: List[Boolean]) {
+  val member = 1
+  def this(plain: Int)(using context: Int) = this(List(checks("plain"), checks("context"), checks("member")))
+}
+
 object Imported { val imported = 1 }
 
 def parameters(plain: Int)(using context: Int) = List(checks("plain"), checks("context"))
@@ -65,6 +70,7 @@ def pattern(o: Option[Int]) = o match {
   println(new Caller(1).fromMembers)
   println(new Caller(1).shadowed)
   println(new Child(1).sees)
+  println(new Self(1)(using 2).sees)
   println(parameters(1)(using 2))
   println(pattern(Some(1)))
 
