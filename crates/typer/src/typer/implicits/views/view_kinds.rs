@@ -141,7 +141,7 @@ fn opaque_no_view(t: &mut Typer<'_>, v: TypeId) -> bool {
 
 /// The type of the value candidate `c` gives after its type and implicit parameters, or the
 /// number of parameters of its first explicit clause, also one after leading implicit clauses.
-fn candidate_value(t: &mut Typer<'_>, c: Candidate) -> Result<TypeId, usize> {
+pub fn candidate_value(t: &mut Typer<'_>, c: Candidate) -> Result<TypeId, usize> {
     t.complete(c.sym);
     let tpe = t.ref_type(c.prefix, c.sym);
     let mut info = t.method_info(tpe).unwrap_or(tpe);

@@ -1000,6 +1000,11 @@ pub const PROGRAMS: &[Program] = &[
         "opaqueholders",
         "members of opaque types of classes named by constructor proxies and aliases (#1424)",
     ),
+    program(
+        "shadowedconversions",
+        "shadowedconversions",
+        "conversions an inner one of the same name does not hide as it does not fit (#1423)",
+    ),
     program("thisintersectionvalues", "Main", "members of values of a type `K & this.type` in `K` (#1405)"),
     program(
         "thisaliasvalues",

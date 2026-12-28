@@ -420,6 +420,7 @@ jvm/selftypeproxies	same
 jvm/selftypeviews	same		
 jvm/sequenceargviews	same		
 jvm/shadowedcaseclass	same		
+jvm/shadowedconversions	same		
 jvm/shapelessgeneric	same		
 jvm/showingdefaults	same		
 jvm/shownargs	same		

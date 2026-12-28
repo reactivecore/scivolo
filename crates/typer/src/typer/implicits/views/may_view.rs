@@ -33,7 +33,7 @@ impl Typer<'_> {
         arg: Option<CallArg>,
         ctx: Ctx,
     ) -> bool {
-        let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| true) else { return true };
+        let Ok(visible) = self.contextual_implicits(ctx, &mut |_, _| false) else { return true };
         let predef = self.resolve_full_name("scala.Predef$", true);
         let mut candidates = Vec::new();
         for c in visible.into_iter().flatten() {
