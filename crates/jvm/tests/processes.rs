@@ -601,3 +601,14 @@ fn gives_a_macro_that_reads_stdin_its_end_in_every_process() {
     ];
     assert_same_output_in("reads", &files, [1, 2], &cp);
 }
+
+#[test]
+fn counts_the_warnings_not_shown_of_all_groups_in_the_report() {
+    let deprecated = "package w\nobject D { @deprecated(\"x\", \"1\") def d = 1 }\n";
+    let e = "package w\nobject E { def f: Int = D.d; def g = D.d }\n";
+    let f = "package w\nobject F { val f: Int = D.d }\n";
+    let files = [("D.scala", deprecated), ("E.scala", e), ("F.scala", f)];
+    assert_same_output("warning-count-report", &files);
+    let stderr = assert_same_stderr("warning-count-typed", &files, &[]);
+    assert!(stderr.contains("there were 3 deprecation warnings"), "{stderr}");
+}

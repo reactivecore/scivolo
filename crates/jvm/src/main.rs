@@ -118,11 +118,14 @@ fn main() {
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
     let whole = compiled.is_err();
-    let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
+    let (Isolated { out: mut classes, refused, typings, mut diags, mut timings }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
     let suspended::Learned { mut dependencies, semanticdb, sealed_enums } = learned;
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
+    }
+    if let Some(group) = &group {
+        group.keep_warnings(&mut diags, &sources).unwrap_or_else(|e| fail(&e));
     }
     let mut warnings = checked.shown_warnings(diags, &sources);
     if !nowarn && !tasty_only {
@@ -135,7 +138,8 @@ fn main() {
     let fatal = checked.fatal_refusal(&warnings);
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
-    let agreed = |g: &Group| g.agree_on_classes(accepted && clash.is_ok(), &sealed_enums, &mut classes);
+    let agreed =
+        |g: &Group| g.agree_on_classes(accepted && clash.is_ok(), &sealed_enums, &mut classes, &mut warnings);
     let accepted = group.as_ref().map_or(Ok(accepted), agreed).unwrap_or_else(|e| fail(&e));
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {

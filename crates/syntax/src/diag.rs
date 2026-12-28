@@ -109,6 +109,8 @@ pub struct Diagnostic {
     pub category: Option<Category>,
     /// The full name of the deprecated definition a deprecation warning is about.
     pub origin: Option<String>,
+    /// The option that shows the warnings a summary counts, and their number.
+    pub counted: Option<(&'static str, usize)>,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -213,6 +215,7 @@ impl Diagnostics {
             reported,
             category: None,
             origin: None,
+            counted: None,
         };
         self.items.push(d);
     }

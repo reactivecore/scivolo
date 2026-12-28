@@ -81,8 +81,10 @@ impl<'a> Reporting<'a> {
         }
         for (category, n) in counted {
             let mut summary = Diagnostics::default();
-            summary.warning_unpositioned(summary_text(category, n));
+            let option = category.option().unwrap_or_default();
+            summary.warning_unpositioned(summary_text(option, n));
             let mut summary = summary.items.remove(0);
+            summary.counted = Some((option, n));
             summary.phase = Phase::RunEnd;
             self.issue(summary, &mut out, &mut Vec::new());
         }
@@ -191,9 +193,8 @@ fn unused_nowarns(suppressions: &[Suppression]) -> Diagnostics {
     out
 }
 
-/// Dotty's summary of `n` warnings of `category` counted.
-fn summary_text(category: Category, n: usize) -> String {
-    let option = category.option().unwrap_or_default();
+/// Words dotty's summary of `n` warnings counted that `option` shows.
+pub fn summary_text(option: &str, n: usize) -> String {
     let name = option.trim_start_matches('-');
     match n {
         1 => format!("there was 1 {name} warning; re-run with {option} for details"),
