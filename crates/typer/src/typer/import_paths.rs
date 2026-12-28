@@ -7,7 +7,7 @@ use super::imports::{ImportEntry, ImportInfo};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
-use rustc_hash::FxHashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::{NodeId, Tree};
 use tasty::{SymbolId, Type, TypeId};
 
@@ -21,6 +21,9 @@ pub struct ScopeLevels {
     pub path_level: Option<LevelId>,
     /// The level of the constructor body each context of `this(...)` arguments was made from.
     pub this_call_bodies: FxHashMap<LevelId, LevelId>,
+    /// The levels of classes in contexts of the inlining phase, which see neither the name nor the
+    /// type of the class's self (dotty's `Context.denotNamed`).
+    pub plain_classes: FxHashSet<LevelId>,
     /// The level each import tree opens.
     pub imports: FxHashMap<NodeId, LevelId>,
     /// The level of each nested package clause, whose statements are indexed with the enclosing ones.

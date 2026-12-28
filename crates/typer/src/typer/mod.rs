@@ -159,6 +159,7 @@ mod inline_anon_classes;
 mod inline_host;
 mod inline_refs;
 mod inlined_access;
+mod inlining_ctxs;
 mod interpolate;
 mod irrefutable;
 mod java_children;
@@ -405,7 +406,7 @@ use tasty::{Kind, OpaqueView, SymbolId, Universe};
 pub use const_ops::{fold_binop, fold_unop};
 pub use constants::convert_to;
 pub use features::source_versions;
-pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
+pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::{Recorded, Refusal, RefusalKind};
@@ -523,6 +524,9 @@ pub struct Typer<'a> {
     pub checked_summons: bool,
     /// The call of `typeChecks` whose code is being typed or expanded, empty for none.
     pub checked_call: crate::inlining::CheckedCall,
+    /// The expansion around the implicit search that runs, if it is one after the typer outside the
+    /// code of `typeChecks`.
+    pub around_search: Option<Box<crate::inlining::AroundSearch>>,
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
@@ -674,6 +678,7 @@ impl<'a> Typer<'a> {
             checked_code: None,
             checked_summons: false,
             checked_call: Default::default(),
+            around_search: None,
             retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),

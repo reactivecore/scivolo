@@ -97,10 +97,15 @@ impl ImplicitSearch {
             (false, false) => self.context_applied_implicit(t, applied)?,
             (false, true) => applied,
         };
-        let tree =
-            expanded_as_implicit(t, |t| t.inlined_transparent(tree, Pt::Type(pt), ctx).unwrap_or(tree))?;
+        let tree = match ctx.after_typer {
+            true => tree,
+            false => {
+                expanded_as_implicit(t, |t| t.inlined_transparent(tree, Pt::Type(pt), ctx).unwrap_or(tree))?
+            }
+        };
         t.record_inline_call(tree, ctx);
         let tree = expanded_after_typer(t, tree, ctx)?;
+        t.link_copied_refs(tree);
         t.record_implicit_type_quote(tree, ctx);
         let tpe = t.tpd.tpe(tree);
         let result = t.method_info(tpe).unwrap_or(tpe);

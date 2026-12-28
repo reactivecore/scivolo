@@ -10,8 +10,8 @@ use super::refusal_errors::MISSING_GIVEN;
 use super::{Refusal, RefusalKind, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
-    Inlining, Lent, MacroCall, MacroError, OverloadedCall,
+    AnnotationCall, AroundSearch, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host,
+    ImportSelector, Inlining, Lent, MacroCall, MacroError, OverloadedCall,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -123,6 +123,10 @@ impl Host for Typer<'_> {
         Ctx { level: self.levels.push(Some(ctx.level), level), ..ctx }
     }
 
+    fn inlining_phase_ctx(&mut self, lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        self.on_lent(lent, |t| Typer::inlining_phase_ctx(t, ctx))
+    }
+
     fn within_import(&mut self, ctx: Ctx, path: (TypeId, TNodeId), selectors: Vec<ImportSelector>) -> Ctx {
         self.typed_import_ctx(ctx, path, selectors)
     }
@@ -149,12 +153,13 @@ impl Host for Typer<'_> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let first_var = self.constraint.count();
+        self.history.failed_inlines.start_search();
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
                 Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
-                Err(r) => Err(r),
+                Err(r) => Err(self.refused_search(r, ctx)),
             }));
         self.swap_lent((u, tpd, names, fresh));
         found.unwrap_or_else(|panic| resume_unwind(panic))
@@ -406,8 +411,8 @@ impl Host for Typer<'_> {
         self.suspending(expanded, call.span, false)
     }
 
-    fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
-        Some(&mut self.history.failed_inlines)
+    fn swap_around_search(&mut self, around: Option<Box<AroundSearch>>) -> Option<Box<AroundSearch>> {
+        std::mem::replace(&mut self.around_search, around)
     }
 
     fn refusal_mark(&self) -> Option<crate::typer::RefusalMark> {

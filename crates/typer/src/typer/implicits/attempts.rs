@@ -21,8 +21,8 @@ pub const NESTED_OUTSIDE: Refusal = Refusal::gap("nested implicit search outside
 /// What trying the best candidate of a group first gave.
 pub enum BestFirst {
     Found(TNodeId),
-    /// It does not fit.
-    Failed,
+    /// This candidate does not fit.
+    Failed(Candidate),
     /// Not tried, or its success not decisive.
     Skipped,
 }
@@ -72,13 +72,18 @@ impl Typer<'_> {
         }
     }
 
-    /// Runs `f` as the trial of an implicit search and abandons it (`TyperMark::abandon_search`);
-    /// gives its result, whether it recorded no refusal, and whether it changed the dictionary.
+    /// Runs `f` as the trial of an implicit search and abandons it (`TyperMark::abandon_search`),
+    /// with the diagnostics of the candidates that expanded in it; gives its result, whether it
+    /// recorded no refusal, and whether it changed the dictionary.
     pub fn speculatively<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> (T, bool, bool) {
         let before = TyperMark::trial(self);
         let result = f(self);
         let (clean, linked) = (!before.reports.recorded(self), before.linked(self));
+        let diags = before.reports.diags();
         before.abandon_search(self);
+        if self.around_search.is_some() {
+            self.retract_diags(diags);
+        }
         (result, clean, linked)
     }
 }
@@ -128,7 +133,7 @@ impl ImplicitSearch {
             }
             Ok(_) => Ok(BestFirst::Skipped),
             Err(r) if r.is_misfit() && linked => Err(STALE),
-            Err(r) if r.is_misfit() => Ok(BestFirst::Failed),
+            Err(r) if r.is_misfit() => Ok(BestFirst::Failed(c)),
             Err(r) => Err(r),
         };
         before.abandon_search(t);

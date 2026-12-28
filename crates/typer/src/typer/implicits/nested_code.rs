@@ -5,6 +5,8 @@
 
 use super::super::Typer;
 use super::history::{History, Lazy};
+use crate::tpd::{TNodeId, Tree};
+use names::name_kinds::LAZY_IMPLICIT;
 
 /// What the history held before the code of a `typeChecks` was typed.
 pub struct AroundChecked {
@@ -36,6 +38,25 @@ impl History {
 }
 
 impl Typer<'_> {
+    /// Adds the references to by-name implicits in `tree`, the expansion of an inline candidate that
+    /// copied them, to those the dictionary replaces, as in `inline given w: (next: => W) => W`.
+    pub fn link_copied_refs(&mut self, tree: TNodeId) {
+        if self.history.lazies.is_empty() {
+            return;
+        }
+        for t in self.tpd.subtrees(tree) {
+            let Tree::Ident { name } = *self.tpd.tree(t) else { continue };
+            if self.tpd.sym(t).is_some() {
+                continue;
+            }
+            let Some(number) = self.names.text(name.name).strip_prefix(LAZY_IMPLICIT) else { continue };
+            let lazy = self.history.lazies.iter_mut().find(|l| number.parse() == Ok(l.number));
+            if let Some(lazy) = lazy.filter(|l| !l.refs.contains(&t)) {
+                lazy.refs.push(t);
+            }
+        }
+    }
+
     /// Runs `f` without the open implicit searches, for a definition completed inside them.
     pub fn outside_searches<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         let open = std::mem::take(&mut self.history.open);

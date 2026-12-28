@@ -1009,6 +1009,31 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
+    program(
+        "checkedscopes",
+        "checkedscopesMain",
+        "the code of `typeChecks` in an inline method sees the caller's givens, members and imports only",
+    ),
+    program(
+        "recursiveinlinegivens",
+        "recursiveinlinegivensMain",
+        "inline givens that need themselves by name refer to themselves after their expansion",
+    ),
+    program(
+        "failingcandidates",
+        "failingcandidatesMain",
+        "inline givens whose expansion fails are no candidates, also below `NotGiven`",
+    ),
+    program(
+        "misfitderivation",
+        "misfitderivationMain",
+        "a derivation that fails for a nested field gives way to the fallback in a macro's search",
+    ),
+    program(
+        "transparentmacrogivens",
+        "transparentmacrogivensMain",
+        "transparent inline givens with a macro body are found after the typer",
+    ),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),

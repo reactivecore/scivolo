@@ -69,6 +69,7 @@ jvm/caselambdashapes	same
 jvm/catchbinds	same		
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
+jvm/checkedscopes	differ	checkedscopes$package$.class	the hint of a message and an unused lazy given of an inline body (cosmetic)
 jvm/classbeforetrait	same		
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
@@ -122,6 +123,7 @@ jvm/extensionalternatives	same
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
 jvm/extoverloads	same		
+jvm/failingcandidates	differ	failingcandidates$package$.class	the numbers of unused pattern names (cosmetic)
 jvm/fboundedfromproduct	differ	FbNode$.class FbPair$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
@@ -298,6 +300,7 @@ jvm/memberarrays	same
 jvm/memberscope	same		
 jvm/methodbodybounds	same		
 jvm/mirrormisfits	same		
+jvm/misfitderivation	differ	misfitderivation$package$.class	the number of a lifted parameter (cosmetic)
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedimportproxies	same		
@@ -434,6 +437,7 @@ jvm/rebuiltinlined	same
 jvm/receivermembers	differ	receivermembers$package$Made$1.class receivermembers$package$Made$2.class receivermembers$package$Made$3.class receivermembers$package$Made$4.class receivermembers$package$Own$1.class	the line of the constructor of a class a macro makes (cosmetic)
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
+jvm/recursiveinlinegivens	differ	recursiveinlinegivens$package$$_lazy_implicit_$12$1.class recursiveinlinegivens$package$$_lazy_implicit_$15$1.class recursiveinlinegivens$package$$_lazy_implicit_$18$1.class recursiveinlinegivens$package$$_lazy_implicit_$2$1.class recursiveinlinegivens$package$$_lazy_implicit_$5$1.class recursiveinlinegivens$package$$_lazy_implicit_$8$1.class recursiveinlinegivens$package$$anon$12.class recursiveinlinegivens$package$$anon$14.class recursiveinlinegivens$package$$anon$7.class recursiveinlinegivens$package$$anon$8.class recursiveinlinegivens$package$$anon$9.class recursiveinlinegivens$package$.class	the proxies of by-name arguments that refer to the given itself, line numbers (cosmetic)
 jvm/refinedargs	same		
 jvm/refinedimplicitimports	same		
 jvm/refinedmembervariance	same		
@@ -516,7 +520,7 @@ jvm/structuralvarargs	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/substitutedlambdas	scalac failed		compiles against its lib
 jvm/summonallmap	same		
-jvm/summonedallinlines	differ	summonedallinlines$package$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/summonedallinlines	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same		
 jvm/superaccessors	same		
@@ -551,6 +555,7 @@ jvm/traits	same
 jvm/traitsupercaptures	differ	traitsupercaptures$.class traitsupercaptures$K$1.class traitsupercaptures$P$1.class traitsupercaptures$Q$1.class	upstream bugs 100, 121 (case 3)
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
+jvm/transparentmacrogivens	differ	transparentmacrogivens$package$.class transparentmacrogivens/Rec$.class	line numbers of a macro (cosmetic)
 jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		

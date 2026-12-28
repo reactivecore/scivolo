@@ -69,7 +69,8 @@ impl Reducer<'_, '_> {
                     false => self.summon_binding(tpe, &binds, at)?,
                 };
                 let Some(evidence) = evidence else { return Ok(false) };
-                self.new_term_binding(map, s, evidence, Span::at(span.point()));
+                let bound = self.new_term_binding(map, s, evidence, Span::at(span.point()));
+                self.i.reown(evidence, bound);
                 true
             }
             T::Bind { name, body } => {
@@ -171,8 +172,8 @@ impl Reducer<'_, '_> {
         Ok(true)
     }
 
-    /// Binds a copy of pattern variable `s` to `rhs` at `at`.
-    fn new_term_binding(&mut self, map: &mut Bindings, s: SymbolId, rhs: TNodeId, at: Span) {
+    /// Binds a copy of pattern variable `s`, which it returns, to `rhs` at `at`.
+    fn new_term_binding(&mut self, map: &mut Bindings, s: SymbolId, rhs: TNodeId, at: Span) -> SymbolId {
         let tpe = self.i.tpd.tpe(rhs);
         let info = self.widen_inline_scrutinee(tpe);
         let old = self.i.u.symbol(s);
@@ -192,6 +193,7 @@ impl Reducer<'_, '_> {
         let rhs = self.i.const_to_literal(rhs);
         let def = self.val_def(copied, rhs, at);
         map.push((Some(s), def));
+        copied
     }
 
     /// A reference to the term `t` refers to, at `at` (dotty's `ref`).
