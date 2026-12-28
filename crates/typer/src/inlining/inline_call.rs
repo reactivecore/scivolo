@@ -4,10 +4,10 @@
 //! other call by an `Inlined` tree of its body (dotty's `Inlines.inlineCall`, `InlineCall.expand`).
 
 use super::{Inlining, Unsupported, expand};
-use crate::tpd::{TNodeId, Tree as T};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use syntax::ast::Span;
 use tasty::tags::{INLINE, TRANSPARENT};
-use tasty::{Kind, OpaqueView, SymbolId, Type};
+use tasty::{Kind, OpaqueView, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
     /// Call `call`, owned by `owner`, of the inline method defined by `def`, expanded; what is
@@ -167,10 +167,27 @@ impl Inlining<'_> {
         let tpe = super::prefix_seen::class_params_seen(self.u, tpe);
         let expanded = if this_proxied { self.tpd.tpe(expansion) } else { tpe };
         let expansion = self.sealed(&locals, expansion, tpe)?;
-        let bindings = self.tpd.list(&bindings);
-        let inlined =
-            self.tpd.node(T::Inlined { call: Some(call), bindings, expansion }, span, Some(tpe), None);
+        let inlined = self.inlined_node(call, &bindings, expansion, tpe);
         self.sealed_opaques(inlined, call, &locals, expanded)
+    }
+
+    /// Makes the `Inlined` tree of `call`, marked `InlinedAfterTyper` for an outermost call the
+    /// inliner expands after typing.
+    fn inlined_node(
+        &mut self,
+        call: TNodeId,
+        bindings: &[TNodeId],
+        expansion: TNodeId,
+        tpe: TypeId,
+    ) -> TNodeId {
+        let bindings = self.tpd.list(bindings);
+        let span = self.tpd.span(call);
+        let tree = T::Inlined { call: Some(call), bindings, expansion };
+        let inlined = self.tpd.node(tree, span, Some(tpe), None);
+        if self.depth == 0 && !self.transparent_only {
+            self.tpd.mark(inlined, Mark::InlinedAfterTyper);
+        }
+        inlined
     }
 
     /// Refuses `expansion` if an inline call is left in it, unless it `failed` with an error, else

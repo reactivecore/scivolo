@@ -1120,6 +1120,48 @@ object L:
     }
 }
 
+/// A macro sees an operation on an expanded inline call unfolded unless a type changed, as that of
+/// a call without parameters does; an `inline` argument substituted in an inline method is folded
+/// (#1442).
+#[test]
+fn operations_on_expanded_inline_calls_are_folded_as_dotty_does() {
+    let mac = "import scala.quoted.*
+object I {
+  inline def two(x: Int): Int = x + x
+  transparent inline def tr(x: Int): Int = x + x
+  inline def bi: Int = 2
+  inline def str: String = \"a\"
+  inline def nested(inline x: Boolean): Boolean = x && true
+}
+object M {
+  inline def at(inline v: Any): String = ${ a('v) }
+  inline def by(v: Any): String = ${ a('v) }
+  inline def via(inline v: Int): String = at(v + 1 == 3)
+  def a(v: Expr[Any])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    Expr(v.asTerm.underlyingArgument.show)
+  }
+}
+";
+    let calls = [
+        ("M.at(I.two(1) == 2)", "(2: scala.Int).==(2)"),
+        ("M.by(I.two(1) == 2)", "(2: scala.Int).==(2)"),
+        ("M.at(I.two(1) + 1 == 3)", "(2: scala.Int).+(1).==(3)"),
+        ("M.at(-I.two(1))", "(2: scala.Int).unary_-"),
+        ("M.at(I.nested(I.two(1) == 2))", "((2: scala.Int).==(2).&&(true): scala.Boolean)"),
+        ("M.at(I.tr(1) == 2)", "true"),
+        ("M.via(I.two(1))", "true"),
+        ("M.at(-I.bi)", "-2"),
+        ("M.at(1 + I.bi)", "3"),
+        ("M.at(I.bi + 1)", "(2: scala.Int).+(1)"),
+        ("M.at(I.str + \"b\")", "(\"a\": scala.Predef.String).+(\"b\")"),
+    ];
+    let printed: String = calls.iter().map(|(call, _)| format!("    println({call})\n")).collect();
+    let code = format!("object Use {{\n  def main(args: Array[String]): Unit = {{\n{printed}  }}\n}}\n");
+    let expected: String = calls.iter().map(|(_, shown)| format!("{shown}\n")).collect();
+    prints_both_ways("samerunmacro-folded", mac, &code, &expected);
+}
+
 /// A macro recursing without end in `typeCheckErrors` is refused for its stack overflow, on every
 /// platform, where dotty fails on the stack trace in its message (`tests/neg/stackoverflowmacro`).
 #[test]
@@ -3303,4 +3345,95 @@ object Mac:
 "#;
     let expected = "java.lang.String Flags.JavaDefined | Flags.Method\njava.util.Date Flags.JavaDefined | Flags.Method\njava.lang.ProcessBuilder Flags.JavaDefined | Flags.Method\njava.util.ArrayList Flags.JavaDefined | Flags.Method\njava.util.AbstractMap$.SimpleEntry Flags.JavaDefined | Flags.Method\n";
     prints_both_ways("samerunmacro-java-constructors", mac, code, expected);
+}
+
+/// `Term.underlying` and `underlyingArgument` keep the references to the definitions in a macro's
+/// argument, to those the macro makes and to those of a quote read again, so that their right-hand
+/// sides run once (#1441); others are replaced by what dotty's symbols keep, in the last quote
+/// without its bug (`docs/upstream-bugs.md`, 207).
+#[test]
+fn underlying_terms_evaluate_the_arguments_of_inlined_calls_once() {
+    let mac = r#"import scala.quoted.*
+object I:
+  inline def two(x: Int, y: Int): Int = y + x + x
+  inline def by(x: => Int): Int = x + x
+  inline def nested(x: Int): Int = two(x, x) + x
+object Mac:
+  inline def body(inline v: Int): Int = ${ bodyImpl('v) }
+  inline def bodyVal(v: Int): Int = ${ bodyImpl('v) }
+  def bodyImpl(v: Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    v.asTerm.underlying match
+      case Inlined(_, bs, e) => Block(bs, '{ ${ e.asExprOf[Int] } * ${ e.asExprOf[Int] } }.asTerm).asExprOf[Int]
+      case t => t.asExprOf[Int]
+  inline def argument(inline v: Int): Int = ${ argumentImpl('v) }
+  def argumentImpl(v: Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    v.asTerm.underlyingArgument.asExprOf[Int]
+  inline def let(inline v: Int): Int = ${ letImpl('v) }
+  def letImpl(v: Expr[Int])(using Quotes): Expr[Int] =
+    import quotes.reflect.*
+    val t = ValDef.let(Symbol.spliceOwner, v.asTerm)(r => '{ ${ r.asExprOf[Int] } + ${ r.asExprOf[Int] } }.asTerm)
+    t.underlying.asExprOf[Int]
+  inline def show(inline v: Any): String = ${ showImpl('v) }
+  inline def showVal(v: Any): String = ${ showImpl('v) }
+  inline def inBody(inline v: Int): String = { val z = v; show(z + z) }
+  def showImpl(v: Expr[Any])(using Quotes): Expr[String] = Expr(shown(v))
+  def shown(v: Expr[Any])(using Quotes): String =
+    import quotes.reflect.*
+    val (u, a) = (v.asTerm.underlying.show, v.asTerm.underlyingArgument.show)
+    s"$u | $a".replaceAll("proxy[0-9]+", "p").replaceAll("\\s+", " ")
+  inline def inQuotes(inline v: Int): String = ${ quotesImpl('v) }
+  def quotesImpl(v: Expr[Int])(using Quotes): Expr[String] =
+    def quote = '{ val q = 5; q + q }
+    val outside = '{ val o = 6; o }
+    Expr(List(quote, quote, '{ val r = $outside; 1 }, '{ val r = $v; r }).map(shown).mkString("\n"))
+"#;
+    let code = r#"object Use:
+  val sb = new StringBuilder
+  def t(i: Int): Int = { sb.append(i).append(' '); i }
+  def p(i: Int): Unit = { println(s"$i: ${sb.toString.trim}"); sb.clear() }
+  def main(args: Array[String]): Unit =
+    p(Mac.body(I.two(t(1), t(2))))
+    p(Mac.body(I.nested(t(1))))
+    p(Mac.body(I.by(t(1))))
+    p(Mac.body { val a = t(3); a + a })
+    p(Mac.bodyVal(I.two(t(1), t(2))))
+    p(Mac.argument(I.two(t(1), t(2))))
+    p(Mac.let(t(1)))
+    val local = t(4)
+    val inlined = I.two(t(5), t(6))
+    sb.clear()
+    p(Mac.body(local))
+    p(Mac.body(inlined))
+    println(Mac.show(I.two(t(1), local)))
+    println(Mac.show(inlined))
+    println(Mac.showVal { val a = t(1); a + local })
+    println(Mac.inBody(I.by(t(1))))
+    println(Mac.inQuotes(t(1)))
+"#;
+    let by = "{ def x$p: scala.Int = Use.t(1) (x$p.+(x$p): scala.Int) }";
+    let expected = format!(
+        "16: 1 2
+16: 1
+4: 1 1 1 1
+6: 3
+16: 1 2 1 2 2 1 1 2 1 1
+4: 1 2
+2: 1
+4: 4
+16: 5 6
+{{ val x$p: scala.Int = Use.t(1) (Use.t(4).+(x$p).+(x$p): scala.Int) }} | \
+{{ val x$p: scala.Int = Use.t(1) (local.+(x$p).+(x$p): scala.Int) }}
+I.two(Use.t(5), Use.t(6)) | inlined
+{{ val a: scala.Int = Use.t(1) Use.t(1).+(Use.t(4)) }} | {{ val a: scala.Int = Use.t(1) a.+(local) }}
+{by}.+({by}) | z.+(z)
+{{ val q: scala.Int = 5 5.+(5) }} | {{ val q: scala.Int = 5 q.+(q) }}
+{{ val q: scala.Int = 5 q.+(q) }} | {{ val q: scala.Int = 5 q.+(q) }}
+{{ val r: scala.Int = {{ val o: scala.Int = 6 (o: scala.Int) }} 1 }} | \
+{{ val r: scala.Int = {{ val o: scala.Int = 6 (o: scala.Int) }} 1 }}
+{{ val r: scala.Int = Use.t(1) (Use.t(1): scala.Int) }} | {{ val r: scala.Int = Use.t(1) (r: scala.Int) }}
+"
+    );
+    prints_both_ways("samerunmacro-underlying", mac, code, &expected);
 }

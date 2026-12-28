@@ -1,0 +1,13 @@
+List((Found:    String
+Required: Env[Int & R, Unit],31,Typer))
+List((Found:    String
+Required: Env[Int & R, Unit],31,Typer))
+List((Found:    String
+Required: Env[Int, Unit],24,Typer))
+List((Found:    Int
+Required: Env[Int, Unit],24,Typer))
+List((Found:    String
+Required: Int,26,Typer))
+List((Found:    String
+Required: Env[Int, Unit],32,Typer))
+List()

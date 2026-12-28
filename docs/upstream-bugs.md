@@ -86,7 +86,7 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
-| 205, 206 | dotty | not reported | no |
+| 205–207 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3890,3 +3890,30 @@ the release binaries, run from the repository root:
      - **Evidence**: the text is no part of the checked code; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — the same line twice (#1381).
+
+207. **`Term.underlying` of a quote with a filled hole puts the empty hole back**: the symbol of a
+     value in the quote keeps the definition read before the holes are filled.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def m(inline v: Int): Int = ${ impl('v) }
+         def impl(v: Expr[Int])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           '{ val r = $v; r + 1 }.asTerm.underlying.asExprOf[Int]
+       ```
+
+       ```scala
+       // Use.scala
+       @main def run(): Unit = println(Mac.m("ab".length))
+       ```
+
+     - **Expected**: `3`.
+     - **Observed**: the compiler crashes: `java.lang.AssertionError: Unexpected tree in genLoad:
+       Hole(true,0,List(),EmptyTree)`.
+     - **Evidence**: a crash; the same tree without a hole, `'{ val r = "ab".length; r + 1 }`, gives
+       `3`; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `3` (#1441).

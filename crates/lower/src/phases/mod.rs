@@ -62,6 +62,7 @@ mod extension_methods;
 mod extension_symbols;
 mod first_transform;
 mod fold_condition;
+mod fold_operation;
 mod format_checker;
 mod format_interpolator;
 mod format_spec;

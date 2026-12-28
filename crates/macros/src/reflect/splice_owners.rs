@@ -33,7 +33,7 @@ impl Host {
 
     /// The innermost owner under `t` of `placeholder`: `None` if `t` does not hold it,
     /// `Some(None)` if no definition is around it.
-    fn definition_around(&mut self, t: TNodeId, placeholder: TNodeId) -> Option<Option<SymbolId>> {
+    pub fn definition_around(&mut self, t: TNodeId, placeholder: TNodeId) -> Option<Option<SymbolId>> {
         if t == placeholder {
             return Some(None);
         }
