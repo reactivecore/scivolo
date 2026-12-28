@@ -2887,6 +2887,64 @@ fn transparent_macros_complete_the_definitions_they_read() {
     assert_eq!(out, ASKED_ANSWERS, "against the class path");
 }
 
+/// The cases of an enum and the order of annotations a transparent macro sees are dotty's, also for
+/// definitions not typed yet, in a later file with the macro on the class path (#1416).
+#[test]
+fn transparent_macros_see_enum_cases_and_annotations_of_later_definitions() {
+    let mac = r#"import scala.quoted.*
+class a1(n: Int) extends scala.annotation.StaticAnnotation
+class a2 extends scala.annotation.StaticAnnotation
+object Mac:
+  transparent inline def ask[A]: Any = ${ impl[A] }
+  def impl[A: Type](using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    val s = TypeRepr.of[A].typeSymbol
+    val members = s :: s.declarations.filter(d => Set("d", "Ty")(d.name))
+    Expr(s"${s.children.map(_.name)} ${members.map(_.annotations.map(_.tpe.typeSymbol.name))}")
+"#;
+    let calls = "object Use { val asked = List(Mac.ask[E], Mac.ask[O.F[Int]], Mac.ask[K]); \
+                 def main(args: Array[String]): Unit = asked.foreach(println) }\n";
+    let defs = "enum E { case A; case B(x: Int) }\nobject O { enum F[+T] { case N; case C(x: T) } }\n\
+                @a1(1) @a2 class K { @a1(1) @a2 def d = 1; @a2 @a1(1) type Ty = Int }\n";
+    let expected = "List(A, B) List(List())\nList(N, C) List(List())\n\
+                    List() List(List(a2, a1), List(a2, a1), List(a1, a2))\n";
+    prints_both_ways("samerunmacro-later-after", mac, &format!("{calls}{defs}"), expected);
+    prints_both_ways("samerunmacro-later-before", mac, &format!("{defs}{calls}"), expected);
+
+    let dir = root().join("tmp/jvm-test/samerunmacro-later-apart");
+    let run = compile_against_lib(&dir, mac, &[("Use.scala", calls), ("Z.scala", defs)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let Some(out) = run_use(&dir) else { return };
+    assert_eq!(out, expected);
+}
+
+/// `Select.unique` selects the inherited member a private one hides outside its class, and is
+/// refused for a member of both sides of an intersection with different types (#1417).
+#[test]
+fn unique_selections_give_the_member_dotty_selects() {
+    let mac = r#"import scala.quoted.*
+object Mac:
+  transparent inline def sel(inline x: Any, inline name: String): Any = ${ impl('x, 'name) }
+  def impl(x: Expr[Any], name: Expr[String])(using Quotes): Expr[Any] =
+    import quotes.reflect.*
+    Select.unique(x.asTerm.underlyingArgument, name.valueOrAbort).asExpr
+"#;
+    let code = r#"class A(val a: Int)
+class B(a: Int, b: String) extends A(a + 1) { def own = Mac.sel(this, "a"); def text = b + a }
+object Use:
+  def main(args: Array[String]): Unit =
+    println(Mac.sel(new B(1, ""), "a"))
+    println(new B(1, "").own)
+"#;
+    prints_both_ways("samerunmacro-unique-private", mac, code, "2\n1\n");
+
+    let code = "trait T1 { def n: Any }\ntrait T2 { def n: Int }\n\
+                object Use { def f(x: T2 & T1) = Mac.sel(x, \"n\") }\n";
+    let (_, run) = compile_against("samerunmacro-unique-met", mac, code);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && stderr.contains("both sides of an intersection"), "{stderr}");
+}
+
 /// A transparent macro reading a definition whose inferred type needs that of the value the macro
 /// initializes is a cycle, as in dotty (`Recursive value a needs type`), not an answer (#1416).
 #[test]
@@ -3056,6 +3114,35 @@ new C(3, 4).a.+(1).*(2)
 fn selections_from_new_instances_in_macro_arguments_are_reduced() {
     let sources = [("Mac.scala", PROJECTED_MACROS), ("Use.scala", PROJECTED_CALLS)];
     compiles_and_prints("samerunmacro-projected", &sources, PROJECTED);
+}
+
+/// Selections from a new instance that take no argument of the call: the instance made by a
+/// secondary constructor or with several clauses, whose field another argument initializes, and
+/// repeated parameters.
+#[test]
+fn selections_from_new_instances_give_the_values_of_the_fields() {
+    let code = r#"class Sec(val a: Int, val b: Int) { def this(x: Int) = this(x * 10, 9) }
+class Name(val a: Int) { def this(s: String) = this(s.length) }
+case class Two(a: Int)(val b: Int)
+class Vs(val n: Int, val xs: Int*)
+case class Cvs(n: Int, xs: Int*)
+object I:
+  inline def id(inline x: Any): Any = x
+  inline def a(inline s: Sec): Int = s.a
+  def t(x: Int) = { println("t" + x); x }
+object Use:
+  def main(args: Array[String]): Unit =
+    println(List(I.id(new Sec(1).a), I.a(new Sec(1)), I.id(new Sec(1, 2).a), I.id(new Name("abc").a)))
+    println(List(I.id(Two(1)(2).a), I.id(Two(1)(2).b)))
+    println(I.id(new Vs(1, I.t(2), 3).xs))
+    println(I.id(new Vs(1, I.t(2)).n))
+    println(I.id(Cvs(1, I.t(2)).n))
+    println(I.id(Cvs(I.t(1), 2).xs))
+    println(I.id(Cvs(1, Seq(4, 5)*).xs))
+"#;
+    let expected =
+        "List(10, 10, 1, 3)\nList(1, 2)\nt2\nArraySeq(2, 3)\nt2\n1\nt2\n1\nt1\nArraySeq(2)\nList(4, 5)\n";
+    compiles_and_prints("samerunmacro-fields", &[("Use.scala", code)], expected);
 }
 
 const CHECKED_POSITION_MACROS: &str = r#"import scala.quoted.*

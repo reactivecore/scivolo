@@ -13,9 +13,9 @@ use typer::tpd::{Mark, TNodeId, Tree as T};
 
 impl Host {
     /// The annotations of `s`, those of a subclass of `cls` if given (dotty's `Annotation.matches`);
-    /// a member of a Java source and a definition of the unit not typed yet have those the typer
-    /// kept, a definition of a quote those read with it; `Any` and `Object` have none. Refused as
-    /// `completed` refuses.
+    /// a member of a Java source has those the typer kept, a definition of the unit not typed yet
+    /// too, last first as dotty lists them, a definition of a quote those read with it; `Any` and
+    /// `Object` have none. Refused as `completed` refuses.
     pub fn annotations(&mut self, s: SymbolId, cls: Option<SymbolId>) -> Fallible<Vec<TNodeId>> {
         self.completed(s)?;
         let java = self.u.is_java_defined(s).then(|| self.typer.annotations.get(&s).cloned()).flatten();
@@ -36,7 +36,8 @@ impl Host {
             }
             (None, None) if self.is_constructor_proxy(s) => Vec::new(),
             (None, None) if self.u.definition_point(s).is_some() => {
-                self.typer.annotations.get(&s).cloned().unwrap_or_default()
+                let written = self.typer.annotations.get(&s).cloned().unwrap_or_default();
+                written.into_iter().rev().collect()
             }
             (None, None) => {
                 let d = self.u.defn();

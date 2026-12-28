@@ -138,6 +138,9 @@ impl Host {
             return Ok(Vec::new());
         }
         if enum_class {
+            if let Some(companion) = self.companion_module(Some(s)) {
+                self.known(companion)?;
+            }
             return Ok(typer::sealed::enum_cases(&mut self.u, s));
         }
         if let Some(types) = self.u.decoded_children(s) {

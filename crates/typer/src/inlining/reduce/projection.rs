@@ -23,6 +23,8 @@ struct NewInstance {
 }
 
 impl Reducer<'_, '_> {
+    /// Finds the instance `t` creates by the primary constructor of its class or by a synthetic
+    /// `apply`; none by a secondary constructor, whose parameters are not the fields.
     fn new_instance(&mut self, t: TNodeId) -> Option<NewInstance> {
         let i = &mut *self.i;
         match i.tpd.tree(t).clone() {
@@ -34,10 +36,13 @@ impl Reducer<'_, '_> {
                 };
                 if let T::Select { qualifier, .. } = *i.tpd.tree(callee)
                     && let T::New { tpt } = *i.tpd.tree(qualifier)
-                    && i.tpd.sym(callee).is_some_and(|s| i.u.symbol(s).name == nme::CONSTRUCTOR)
                 {
                     let tpe = i.tpd.tpe(tpt);
                     let cls = i.u.class_symbol(tpe)?;
+                    let primary = i.u.decls_named(cls, nme::CONSTRUCTOR).first().copied()?;
+                    if i.tpd.sym(callee) != Some(primary) {
+                        return None;
+                    }
                     return Some(NewInstance { cls, args, prefix: Vec::new(), precomputed: false });
                 }
                 let meth = i.tpd.sym(callee)?;
@@ -76,7 +81,8 @@ impl Reducer<'_, '_> {
     }
 
     /// `t` as the argument it selects if it is `new C(args).x` for a class `C` without
-    /// initialization code and parameter `x`, else `t`.
+    /// initialization code and parameter `x`, else `t`; also `t` where the arguments of a repeated
+    /// parameter would be kept, which are no value outside the call.
     pub fn reduce_projection(&mut self, t: TNodeId) -> Result<TNodeId, Unsupported> {
         match *self.i.tpd.tree(t) {
             T::Select { qualifier, .. } => {
@@ -95,9 +101,12 @@ impl Reducer<'_, '_> {
                     let args: Vec<TNodeId> = n.args[range].to_vec();
                     args.into_iter().filter(|&a| !r.i.is_elideable(a)).collect::<Vec<_>>()
                 };
-                let trailing = impure(self, k + 1..n.args.len());
+                let (leading, trailing) = (impure(self, 0..k), impure(self, k + 1..n.args.len()));
+                if [arg].iter().chain(&trailing).any(|&a| self.is_repeated(a)) {
+                    return Ok(t);
+                }
                 let arg = self.followed_by(arg, &trailing)?;
-                let stats = [n.prefix, impure(self, 0..k)].concat();
+                let stats = [n.prefix, leading].concat();
                 let span = stats.iter().fold(self.i.tpd.span(arg), |s, &x| s.union(self.i.tpd.span(x)));
                 let tree = self.i.seq(&stats, arg)?;
                 self.i.tpd.get_mut(tree).span = span;
@@ -117,6 +126,12 @@ impl Reducer<'_, '_> {
             }
             _ => Ok(t),
         }
+    }
+
+    /// Determines whether `arg` holds the arguments of a repeated parameter.
+    fn is_repeated(&mut self, arg: TNodeId) -> bool {
+        let tpe = self.i.tpd.tpe(arg);
+        self.i.u.repeated_elem(tpe).is_some()
     }
 
     /// The value of `arg` with the statements `trailing` evaluated after it: `{ trailing; arg }` for
