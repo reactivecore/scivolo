@@ -7,7 +7,7 @@
 use super::super::{Pt, Refusal, Typer};
 use super::candidates::{Candidate, candidate_ref};
 use super::misfits::{NOT_IMPLICIT, OTHER_TYPE};
-use super::search::ImplicitSearch;
+use super::search::{AMBIGUOUS, ImplicitSearch};
 use crate::tpd::TNodeId;
 use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
@@ -143,8 +143,9 @@ impl ImplicitSearch {
     }
 }
 
-/// The tree `typing` gives; a misfit if it reports an error or fails by a misfit.
-fn typed_as_implicit<'a>(
+/// The tree `typing` gives; a misfit if it reports an error or fails by a misfit, `AMBIGUOUS` if by
+/// a nested ambiguity.
+pub fn typed_as_implicit<'a>(
     t: &mut Typer<'a>,
     typing: impl FnOnce(&mut Typer<'a>) -> TNodeId,
 ) -> Result<TNodeId, Refusal> {
@@ -156,7 +157,7 @@ fn typed_as_implicit<'a>(
         return Err(OTHER_TYPE);
     }
     let Some(inner) = inner else { return Ok(adapted) };
-    if let Some(misfit) = super::MISFITS.into_iter().find(|&r| inner.is(r)) {
+    if let Some(misfit) = super::MISFITS.into_iter().chain([AMBIGUOUS]).find(|&r| inner.is(r)) {
         return Err(misfit);
     }
     t.unsupported.get_or_insert(inner);

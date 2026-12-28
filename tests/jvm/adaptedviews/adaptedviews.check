@@ -1,0 +1,7 @@
+List(context, context.foo, context.bar, context.apply, context, context, context)
+List(context, context, companion)
+List(List(1)List(2), 12)
+List(given, given, given.foo, given.bar, given, given+given)
+List(given, companion, given, companion)
+List(inv 1, overloaded, ext 1)
+bounded

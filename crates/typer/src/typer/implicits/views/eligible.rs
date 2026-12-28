@@ -61,7 +61,7 @@ impl ViewSearch<'_> {
         }
 
         let value = t.wildcard_result(conversion.result, Some(c.sym));
-        let value = after_context_functions(t, value);
+        let value = t.context_result(value);
         let Goal::Conform(pt) = self.goal else { return self.may_select(t, value) };
         let value = captured(t, value);
         let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(pt));
@@ -144,13 +144,4 @@ fn captured(t: &mut Typer<'_>, tpe: TypeId) -> TypeId {
     };
     let captured_args: Vec<TypeId> = args.iter().map(|&a| captured(t, a)).collect();
     if captured_args == args { tpe } else { t.u.intern_applied(tycon, &captured_args) }
-}
-
-/// Determines the result of `value` after the context functions it gives, as `M` for
-/// `DummyImplicit ?=> M` (dotty's `normalize`).
-fn after_context_functions(t: &mut Typer<'_>, mut value: TypeId) -> TypeId {
-    while let Some((_, result)) = t.context_function_parts(value) {
-        value = result;
-    }
-    value
 }

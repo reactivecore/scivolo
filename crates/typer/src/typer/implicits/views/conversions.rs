@@ -5,6 +5,7 @@
 
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
+use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION,
 };
@@ -12,9 +13,10 @@ use super::member_fits::{lacks_member, refines_member};
 use super::param_classes::takes_other_class;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::protected_access::javalib_only;
 use crate::tpd::TNodeId;
+use names::nme;
 use tasty::tags::{PROTECTED, PROTECTEDqualified};
 use tasty::{Binding, SymbolId, Type, TypeId};
 
@@ -77,6 +79,9 @@ impl ViewSearch<'_> {
             t.u.is_necessary_subtype_in(result, pt, &mut t.constraint);
         }
         let arg_tpe = t.tpd.tpe(tree);
+        if by_name && t.has_captured_arg(arg_tpe) {
+            return Err(OF_OTHER);
+        }
         let arg = if !by_name && let Some(c) = t.captured_wildcards(arg_tpe).filter(|&c| t.conforms(c, param))
         {
             t.cast_to_captured(tree, c)?
@@ -100,6 +105,7 @@ impl ViewSearch<'_> {
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
+                let value = t.context_result(value);
                 let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
                     return Err(TO_OTHER);
@@ -114,15 +120,8 @@ impl ViewSearch<'_> {
         }
         let spans = (span.end_pos(), span.to_synthetic());
         let converted = t.viewing(c, goal, |t| t.with_implicit_args(converted, spans, ctx, 1))?;
+        let converted = t.viewing(c, goal, |t| self.adapted_to_goal(t, converted, from))?;
         let result = t.tpd.tpe(converted);
-        let pt = match goal {
-            Goal::Conform(pt) if t.conforms(result, pt) => Pt::Type(pt),
-            Goal::Conform(_) => return Err(TO_OTHER),
-            _ => Pt::Any,
-        };
-        t.interpolate(converted, pt, from)?;
-        let result = t.zonk(result);
-        t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
             && !t.u.is_nothing_ref(result)
             && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
@@ -135,6 +134,31 @@ impl ViewSearch<'_> {
             t.check_implicit_conversion_use(c.sym, converted, pt, ctx);
         }
         Ok(converted)
+    }
+
+    /// Adapts the application `converted` of a conversion to the goal without converting it once
+    /// more, its type variables of id `from` or later interpolated: a context function it gives is
+    /// applied to its implicit arguments, unless its `apply` is what the goal selects, and
+    /// wildcards of its type are captured (dotty's `typed(Apply(conv, arg), pt)` in
+    /// `typedImplicit`).
+    fn adapted_to_goal(
+        &self,
+        t: &mut Typer<'_>,
+        converted: TNodeId,
+        from: usize,
+    ) -> Result<TNodeId, Refusal> {
+        let result = t.tpd.tpe(converted);
+        let mode = self.ctx.mode.with(Mode::NO_VIEWS);
+        let (pt, mode) = match self.goal {
+            Goal::Conform(pt) => {
+                t.conforms_or_undo(result, pt);
+                (Pt::Type(pt), mode)
+            }
+            goal if goal.member() == Some(nme::APPLY) => (Pt::Any, mode.with(Mode::APPLY_QUALIFIER)),
+            _ => (Pt::Any, mode),
+        };
+        t.interpolate_zonked(converted, pt, from)?;
+        typed_as_implicit(t, |t| t.adapt(converted, pt, self.ctx.with_mode(mode)))
     }
 
     /// Applies conversion value `fun` to its implicit arguments and selects its `apply`, its type

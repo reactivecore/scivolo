@@ -11,13 +11,15 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
 
-/// Tells whether `result`, a conversion's result before its implicit arguments, is a class type
+/// Tells whether `result`, a conversion's result before its implicit arguments and context function
+/// applications, is a class type
 /// other than `Nothing`, refined or not, without the member `goal` selects, so that the conversion
 /// is no candidate and its implicit arguments are not searched (dotty's
 /// `SelectionProto.isMatchedBy` in `candidateKind`).
 pub fn lacks_member(t: &mut Typer<'_>, result: TypeId, goal: Goal) -> bool {
     let Some(name) = goal.member() else { return false };
     let value = t.strip_implicit(result);
+    let value = t.context_result(value);
     let value = t.zonk(value);
     let class_type = without_refinements(t, value);
     t.u.class_symbol(class_type).is_some()

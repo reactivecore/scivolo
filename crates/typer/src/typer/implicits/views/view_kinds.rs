@@ -107,6 +107,7 @@ impl TypeOps<'_> {
         let Binding { params, result, implicit: false, .. } = self.u.method(info)? else { return None };
         let [(_, param)] = *params else { return Some(false) };
         let result = self.strip_implicit(result);
+        let result = self.context_result(result);
         Some(
             self.may_accept(param, q, matches!(goal, Goal::Conform(_)))
                 && match goal {

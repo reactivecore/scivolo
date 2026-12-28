@@ -71,25 +71,25 @@ impl Typer<'_> {
         let _ = self.constrain_applied_result(meth, result, pt);
     }
 
-    /// Constrains the result type `result` of an application of `meth` to conform to `pt`
-    /// (dotty's `constrainResult`), only necessary constraints kept: normalized, a method as the
-    /// function it is eta-expanded to, not at all against `Unit`; under a `pt` with type
-    /// variables after the implicit clauses, approximated by wildcards where it refers to their
-    /// parameters.
+    /// Constrains the result type `result` of an application of `meth` to conform to `pt` and
+    /// tells whether it may (dotty's `constrainResult`), only necessary constraints kept:
+    /// normalized, a method as the function it is eta-expanded to, not at all against `Unit`; under
+    /// a `pt` with type variables after the implicit clauses, approximated by wildcards where it
+    /// refers to their parameters.
     pub fn constrain_applied_result(
         &mut self,
         meth: Option<SymbolId>,
         result: TypeId,
         pt: Pt,
-    ) -> Result<(), Refusal> {
-        let Pt::Type(p) = pt else { return Ok(()) };
+    ) -> Result<bool, Refusal> {
+        let Pt::Type(p) = pt else { return Ok(true) };
         let p = self.result_pt(meth, result, p);
         let defined = self.is_fully_defined(p);
         let stripped = self.strip_implicit(result);
         let stripped = self.zonk(stripped);
         self.refinement_result(result, meth, pt)?;
         if defined && crate::defn::referenced_class(self.u, p) == Some(self.defn.unit) {
-            return Ok(());
+            return Ok(true);
         }
         let follow = !self.is_context_function_type(p);
         let value = match defined {
@@ -105,10 +105,7 @@ impl Typer<'_> {
                 self.proto_normalized((value, meth), p, follow, 8)
             }
         };
-        if let Some(value) = value {
-            self.u.is_necessary_subtype_in(value, p, &mut self.constraint);
-        }
-        Ok(())
+        Ok(value.is_none_or(|value| self.u.is_necessary_subtype_in(value, p, &mut self.constraint)))
     }
 
     /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose

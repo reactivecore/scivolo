@@ -15,7 +15,7 @@ use syntax::ast::{NodeId, TName, Tree};
 use tasty::{TypeId, TypeVars};
 
 /// How many nested context function results or variable bounds are followed.
-const MAX_NESTING: u32 = 32;
+pub const MAX_NESTING: u32 = 32;
 
 impl Typer<'_> {
     /// Whether parameter `p` is a `given` one.
@@ -115,18 +115,6 @@ impl Typer<'_> {
     /// Whether `t` is a context function type (dotty's `isContextFunctionType`).
     pub fn is_context_function_type(&mut self, t: TypeId) -> bool {
         !matches!(self.as_context_function(t), Ok(None))
-    }
-
-    /// `t` with context function types replaced by their results, repeatedly (dotty's
-    /// `normalize` of a value type).
-    pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
-        for _ in 0..MAX_NESTING {
-            match self.context_function_parts(t) {
-                Some((_, result)) => t = result,
-                None => break,
-            }
-        }
-        t
     }
 
     /// `t`, or the upper bound of the uninstantiated type variable it is, transitively (dotty's
