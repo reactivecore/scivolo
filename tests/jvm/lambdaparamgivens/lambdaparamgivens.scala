@@ -64,6 +64,14 @@ object Outer {
     given r: R[(c: String) => c.type] = R("singleton")
     val s = summon[R[(c: String) => String]].n
   }
+  object ToDependentFun {
+    trait C { type T }
+    given r: R[(c: C) => Int] = R("function")
+    val s = summon[R[(c: C) => c.T]].n
+  }
+  object ToSingletonFun { given r: R[Int => Int] = R("function"); val s = summon[R[(c: Int) => c.type]].n }
+  object WildArray { given x: TC[Array] = TC("array"); val s = summon[TC[[X] =>> Array[? <: X]]].n }
+  object WildArg { given r: R[Array[Int]] = R("ints"); val s = summon[R[Array[? >: Int <: Int]]].n }
   object Refined { given r: R[{ def m(x: String): x.type }] = R("refined"); val s = summon[R[{ def m(x: String): String }]].n }
 }
 
@@ -92,6 +100,7 @@ object Views {
   println(s"SameA ${SameA.s}, TwoArgs ${TwoArgs.s}, Variant ${Variant.s}, VariantFits ${VariantFits.s}")
   println(s"Higher ${Higher.s}, HigherIgnored ${HigherIgnored.s}, PolyFun ${PolyFun.s}, PolyFunOther ${PolyFunOther.s}")
   println(s"DependentFun ${DependentFun.s}, SingletonFun ${SingletonFun.s}, Refined ${Outer.Refined.s}")
+  println(s"ToDependentFun ${ToDependentFun.s}, ToSingletonFun ${ToSingletonFun.s}, WildArray ${WildArray.s}, WildArg ${WildArg.s}")
   println(s"Views: Ignored ${Views.Ignored.s}, Other ${Views.Other.s}, SameF ${Views.SameF.s}")
   println(s"SameFFits ${Views.SameFFits.s}, Value ${Views.Value.s}")
 }

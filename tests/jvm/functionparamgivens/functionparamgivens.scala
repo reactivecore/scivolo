@@ -20,6 +20,9 @@ object N2 extends Lo2 {
   given bools: N2[Boolean, Boolean] = new N2[Boolean, Boolean] { def n = "Booleans" }
   given same: [A] => N2[A, Int] = new N2[A, Int] { def n = "Int" }
 }
+trait NB[T] { def n: String }
+trait LoB { given low: [T] => NB[T] = new NB[T] { def n = "low" } }
+object NB extends LoB { given above: [T >: Int] => NB[T] = new NB[T] { def n = "above Int" } }
 
 class S { type St }
 type W[T] = S { type St = T }
@@ -44,6 +47,7 @@ def g3[A, B](f: A => B)(using n: N2[A, B]): String = n.n
 def gg[A, B](f: (A => B) => Int)(using n: N[A]): String = n.n
 def two[A, B](f: A => B, g: A => B)(using n: N[A]): String = n.n
 def same[A, B](f: A => B, a: A)(using n: N[A]): String = n.n
+def gb[A, B](f: A => B)(using n: NB[A]): String = n.n
 def ord[A, B](f: A => B)(using o: Ordering[A]): String = o.getClass.getName
 
 @main def functionparamgivens(): Unit = {
@@ -76,4 +80,5 @@ def ord[A, B](f: A => B)(using o: Ordering[A]): String = o.getClass.getName
   println("29 " + loc(true))
   println("31 " + gf((x: Boolean) => 1))
   println("32 " + gf(if s == null then fq(of(true)) else fq(of(true))))
+  println("33 " + gb(fq(of(1))) + ", " + gb(fq(of(1: Int | Boolean))) + ", " + gb(fq(of[Any](1))) + ", " + gb(fq(of("a"))))
 }

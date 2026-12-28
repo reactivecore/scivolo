@@ -41,7 +41,7 @@ impl Cmp<'_> {
     /// Whether argument `x` conforms to `y` at a place of `variance`, each compared as a fresh
     /// comparison; a wildcard `x` against a type `y` by its bounds, at an invariant place only if
     /// `captures` and its capture lies within its bounds and `y`'s, else as `captured`, its
-    /// parameter selected on the left-hand path (dotty's `compareCaptured`).
+    /// parameter selected on the left-hand type (dotty's `compareCaptured`).
     fn sub_arg(
         &mut self,
         x: TypeId,
@@ -67,23 +67,26 @@ impl Cmp<'_> {
             }
             (None, None) => match variance {
                 1 => self.recur(x, y),
-                -1 => self.recur(y, x),
-                _ => self.instantiated(x) == self.instantiated(y) || self.recur(y, x) && self.recur(x, y),
+                -1 => self.recur_fresh(y, x),
+                _ => {
+                    self.instantiated(x) == self.instantiated(y) || self.recur_fresh(y, x) && self.recur(x, y)
+                }
             },
         }
     }
 
-    /// Selects type parameter `p` on the left-hand type of the comparison if that is a path whose
-    /// type has `p`'s class as a base class with the arguments `args`, as `streams.S` of
+    /// Selects type parameter `p` on the left-hand type of the comparison if that is a path, or any
+    /// type where the comparison takes type parameters to fit any type (`assumes_params`), whose type
+    /// has `p`'s class as a base class with the arguments `args`, as `streams.S` of
     /// `streams: Streams[? >: T]` (dotty's `compareCaptured` on `leftRoot`).
     fn captured_param(&mut self, p: SymbolId, args: &[TypeId]) -> Option<TypeId> {
-        let root = self.left_root.filter(|&r| self.is_stable(r))?;
+        let root = self.left_root.filter(|&r| self.assumes_params || self.is_stable(r))?;
         let member = match *self.u.ty(root) {
             Type::Sym(_, s) => Some(s),
             Type::TermRef(..) => self.u.resolve_ref(root),
             _ => None,
         };
-        if member.is_some_and(|s| !self.u.is_stable_member(s)) {
+        if !self.assumes_params && member.is_some_and(|s| !self.u.is_stable_member(s)) {
             return None;
         }
         let class = self.u.symbol(p).owner?;

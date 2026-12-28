@@ -60,7 +60,7 @@ impl<'a> Typer<'a> {
         let mut outer: Option<(u32, Prec, Option<SymbolId>)> = None;
         let within_opaques = self.within_opaques(ctx.owner);
         for mut refs in chain.into_iter().rev() {
-            if within_opaques && refs.owner.is_some() {
+            if within_opaques {
                 refs.cands.retain(|&c| self.eligible_in_scope(c, refs.owner, eligible));
             }
             let level = match outer {

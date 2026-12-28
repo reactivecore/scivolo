@@ -14,11 +14,20 @@ impl Typer<'_> {
         defined.is_some()
     }
 
-    /// Tells whether `tpe` conforms to `pt` once the type variables in `pt` are instantiated, which
-    /// is kept if so.
-    pub fn expected_defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
-        let defined = self.constraining(|t| t.defined_fail_bottom(pt).filter(|&d| t.conforms(tpe, d)));
-        defined.is_some()
+    /// Tells whether `tpe` conforms to `pt` once the type variables in `tpe` are instantiated or, if
+    /// that cannot be done or does not do, then those in `pt`; the constraint is kept only if it
+    /// does. `[A >: Int] => N[A]` does not fit `N[?p.St]` for `St = Int | Boolean`: `A` is `Int`
+    /// (dotty's `recover` in `adaptToSubType`).
+    pub fn either_defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
+        let fits = self.constraining(|t| {
+            let defined = t.defined_fail_bottom(tpe).unwrap_or(tpe);
+            if defined != tpe && t.conforms_or_undo(defined, pt) {
+                return Some(());
+            }
+            let pt = t.defined_fail_bottom(pt)?;
+            t.conforms(defined, pt).then_some(())
+        });
+        fits.is_some()
     }
 
     /// `t` with its type variables instantiated, `None` with the constraint as it was if it has
