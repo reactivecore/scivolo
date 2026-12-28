@@ -174,6 +174,10 @@ impl Typer<'_> {
         let converted = if no_views { Ok(None) } else { self.converted(tree, Goal::Conform(pt), ctx) };
         match converted {
             Ok(Some(converted)) => converted,
+            Ok(None) if no_views && !self.may_be_defined_further(tpe, pt) => {
+                self.unsupported_at(span, OTHER_TYPE);
+                tree
+            }
             Ok(None) if self.defined_further(tpe, pt) => self.gadt_adapted_simplified(tree, pt),
             Ok(None) if self.defined_fail_bottom(tpe).is_some() => self.adapt(tree, Pt::Type(pt), ctx),
             Ok(None) if let Some(defined) = self.defined_fail_bottom(pt) => {
