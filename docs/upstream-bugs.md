@@ -3769,6 +3769,7 @@ the release binaries, run from the repository root:
      - **Evidence**: a program refused for valid code of a macro; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `5` (case 3, #1393).
+
 194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
      `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
      (`approximateParent`), which `List[Int]` is not.
@@ -3791,6 +3792,7 @@ the release binaries, run from the repository root:
      - **Evidence**: the warning contradicts the run; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
+
 200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
      `ElimRepeated.adaptToArray`).
      - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
@@ -3809,6 +3811,7 @@ the release binaries, run from the repository root:
        reached the compiler backend while compiling …/bug.scala: NoType`.
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — the VM and the JVM print `x-y` (case 3, `tests/jvm/unionvarargs`).
+
 201. **An array of a wildcard type passed on by an inline varargs parameter is cast to `Seq`**
      (dotty 3.9.0).
      - The compiled method casts the `Array[? <: String]` to `Seq`, before `Arrays.asList` is called.
