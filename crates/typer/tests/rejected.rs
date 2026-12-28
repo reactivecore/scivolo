@@ -128,20 +128,15 @@ fn function_parameters_without_a_type() {
 }
 
 /// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: in a block passed to an overloaded method, and of a tuple that a match type gives.
+/// error: in a block passed to an overloaded method.
 #[test]
 fn function_parameters_dotty_infers_are_refused() {
     if universe().is_none() {
         return;
     }
-    for text in [
-        "val s = collection.immutable.SortedSet.empty[String]\n\
-         val a = s.collect { val n = 0; { case m => m } }\n",
-        "def foo[T <: Tuple : Tuple.IsMappedBy[Option]](t: T)(f: Tuple.InverseMap[T, Option] => Int) = null\n\
-         val y = foo(Option(1), Option(2), Option(3))(_ + _ + _)\n",
-    ] {
-        assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()), "{text}");
-    }
+    let text = "val s = collection.immutable.SortedSet.empty[String]\n\
+                val a = s.collect { val n = 0; { case m => m } }\n";
+    assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()));
 }
 
 /// A type argument of another kind than its parameter is an error: E056 for a type constructor

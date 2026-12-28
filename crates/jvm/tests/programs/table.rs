@@ -1750,4 +1750,24 @@ pub const PROGRAMS: &[Program] = &[
         "unseencontainers",
         "extension containers that fit only by what a case knows complete no definition (#1363)",
     ),
+    program(
+        "namedtuplelambdas",
+        "namedtuplelambdas",
+        "lambdas of several parameters over collections of named and plain tuples (#1499)",
+    ),
+    program(
+        "inversemaplambdas",
+        "inversemaplambdas",
+        "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
+    ),
+    program(
+        "convertedtupledargs",
+        "convertedtupledargs",
+        "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",
+    ),
+    program(
+        "typedtupledargs",
+        "typedtupledargs",
+        "lambdas of several typed parameters for overloads some of which take a tuple (#1499)",
+    ),
 ];

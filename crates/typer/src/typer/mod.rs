@@ -74,6 +74,7 @@ mod context_bounds;
 mod context_functions;
 mod control;
 mod copied_sums;
+mod correct_product;
 mod cyclic_bounds;
 mod default_args;
 mod default_getter_companions;

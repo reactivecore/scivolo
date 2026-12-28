@@ -34,9 +34,11 @@ pub use applicability::ArgMatch;
 pub use compatible::view_exists;
 pub use errors::method_text;
 pub use mapped::{leading_implicit, undefaulted_alternative};
+pub use named::formal_of_arg;
 pub use normalized::normalized_compatible;
-pub use shapes::{formal_at, unblocked_all, unknown_param_function};
+pub use shapes::unknown_param_function;
 pub use term_member::has_member;
+pub use tupled_args::formal_takes_tuple;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};

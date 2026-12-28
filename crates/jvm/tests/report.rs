@@ -125,6 +125,18 @@ fn reports_the_warnings_of_files_with_errors() {
     }
 }
 
+/// Lambdas of several parameters over named tuples call the collection's methods, not the
+/// deprecated `IterableOnceExtensionMethods` (#1499).
+#[test]
+fn reports_no_deprecation_for_lambdas_over_named_tuples() {
+    let source = root().join("tests/jvm/namedtuplelambdas/namedtuplelambdas.scala");
+    let text = std::fs::read_to_string(source).expect("the program");
+    let (run, records, _, _) =
+        report("named-tuple-lambdas", &["--scalac-option=-deprecation"], &[("N.scala", &text)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+}
+
 #[test]
 fn reports_the_warnings_of_the_parser() {
     let warned = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
