@@ -238,6 +238,8 @@ ops! {
     "flagsKnown" => seen_flags_known(s: Seen) -> Fallible<bool>;
     "kind" => seen_kind(s: Seen) -> i32;
     "moduleClass" => module_class(s: Sym) -> Option<SymbolId>;
+    // quotes of Scala 3.0 and 3.1
+    "typeHoles" => type_holes(pickled: Name) -> Fallible<Vec<i32>>;
     // positions
     "expansionPos" => expansion_pos() -> Answer;
     "pos" => pos(t: Tree) -> Answer;

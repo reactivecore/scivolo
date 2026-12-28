@@ -1917,7 +1917,9 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces, both programs; still not shown to be a bug (above).
     - **scivolo**: no — ours searches from the call site (case 3, #862;
       `tests/jvm/inlinearggivens`): the JVM and the VM print `global`, `global`, `global`, `site`,
-      `site`, and `global` for the second program.
+      `site`, and `global` for the second program. Where a given the call saw is gone, as the
+      parameter of a context function argument (`inline s: TC[Long] ?=> String`), ours takes
+      `body` as dotty does (#1478).
 
 <!-- -->
 68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
@@ -3978,3 +3980,31 @@ the release binaries, run from the repository root:
        `3`; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `3` (#1441).
+
+212. **`Term.underlyingArgument` uses the definitions of an argument twice without copying them**:
+     the macro's result defines the same lazy value as the value of the argument beside it.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def m(v: Int): Int = ${ impl('v) }
+         def impl(v: Expr[Int])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           '{ lazy val f = $v; f + f }.asTerm.underlyingArgument.asExprOf[Int]
+       ```
+
+       ```scala
+       // Use.scala
+       def t(i: Int): Int = { print(s"$i "); i }
+       @main def run(): Unit = println(Mac.m { lazy val a = t(6); a + a })
+       ```
+
+     - **Expected**: `6 6 24`, as with `val a`: the argument is evaluated for its value and in `f`.
+     - **Observed**: the compiler crashes in `genBCode`: `java.util.NoSuchElementException: key not
+       found: val a$lzy2`. With `inline def m(v: => Int)` and `val a` it crashes in `lambdaLift`:
+       `Could not find proxy for val a: Int`.
+     - **Evidence**: a crash; `val a` gives the expected output; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `6 6 24`, and `6 24` for `v: => Int` with `val a` (#1464).

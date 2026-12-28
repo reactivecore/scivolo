@@ -73,8 +73,12 @@ impl Host {
         self.u.poly(info).is_none() && clauses.len() == 1 && clauses[0].1.is_empty()
     }
 
-    /// Whether term members `a` and `b` of `site` are the same member, one overriding the other.
+    /// Whether term members `a` and `b` of `site` are the same member, one overriding the other:
+    /// they have one target name and match (dotty's `matches`).
     pub fn same_member(&mut self, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
+        if self.u.symbol(a).run_name() != self.u.symbol(b).run_name() {
+            return false;
+        }
         match (self.u.symbol(a).kind == Kind::Def, self.u.symbol(b).kind == Kind::Def) {
             (true, true) => self.u.matches(site, a, b) || self.is_nullary(a) && self.is_nullary(b),
             (true, false) => self.is_nullary(a),

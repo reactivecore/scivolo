@@ -36,6 +36,7 @@ mod top_level;
 mod tpts;
 mod type_annotations;
 mod type_binds;
+mod type_holes;
 
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use syntax::ast::{Span, TName};
@@ -48,6 +49,7 @@ pub use quotes::{Quote, QuoteHole, QuotedType, Unpickled, quote, quoted_type};
 pub use stubs::{Stubbed, UNSUPPORTED_PREFIX, throw_unsupported};
 pub use top_level::{TopLevel, top_level};
 pub use type_annotations::read_annotation;
+pub use type_holes::type_hole_indices;
 
 /// Why a body is outside the subset read.
 pub type Refusal = &'static str;

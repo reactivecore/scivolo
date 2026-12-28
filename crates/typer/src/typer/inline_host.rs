@@ -11,7 +11,7 @@ use super::{Refusal, RefusalKind, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
     AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
-    Inlining, Lent, MacroCall, MacroError,
+    Inlining, Lent, MacroCall, MacroError, OverloadedCall,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -343,6 +343,19 @@ impl Host for Typer<'_> {
 
     fn complete_for_macro(&mut self, lent: Lent<'_>, s: SymbolId) {
         self.on_lent(lent, |t| t.complete(s));
+    }
+
+    fn overloaded(
+        &mut self,
+        lent: Lent<'_>,
+        call: &OverloadedCall,
+        in_call: (Span, Option<Ctx>),
+    ) -> Result<Option<SymbolId>, Refusal> {
+        self.on_lent(lent, |t| t.chosen_for_macro(call, in_call))
+    }
+
+    fn sam_for_macro(&mut self, lent: Lent<'_>, function: TypeId, formal: TypeId) -> Option<TypeId> {
+        self.on_lent(lent, |t| t.sam_parent(function, formal))
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {

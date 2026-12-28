@@ -56,6 +56,7 @@ impl Typer<'_> {
         }
         match self.expand_transparent(tree, meth, pt, ctx) {
             Ok(inlined) => {
+                self.rescope_calls(inlined, ctx);
                 if let T::Inlined { call: Some(call), .. } = *self.tpd.tree(inlined) {
                     self.inline_ctxs.insert(call, ctx);
                 }
