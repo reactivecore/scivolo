@@ -16,5 +16,3 @@ object Chained:
 trait Greeting:
   val start: String = Base.shout("hi")
   var count = 1
-  object Nested:
-    val twice = start * 2

@@ -28,16 +28,22 @@ struct Program {
 const PROGRAMS: &[Program] = &[
     Program {
         name: "values",
-        suspended: "trait T1 { val x = 3; var y = 4; val (p, q) = (1, 2); lazy val l = 5; object O { val n = x } }
-trait T2 { val s: { def z: Int } = new { def z = 5 }; val u: Int | String = 1; val f: Int => Int = _ + 1 }
+        suspended: "trait T1 { val x = 3; var y = 4; val (p, q) = (1, 2) }
+trait T2 { val s: { def z: Int } = new { def z = 5 }; val u: Int | String = 1; val f: Int => Int = _ + 1 }",
+        kept: "class E1 extends T1
+class E2 extends T2 { def r = f(1) }",
+        main: "val e = E1(); e.y += 1; println((e.x, e.y, e.p, e.q, E2().u, E2().r))",
+        prints: "(3,5,1,2,1,2)\n",
+    },
+    Program {
+        name: "lazies",
+        suspended: "trait T1 { val x = 3; lazy val l = x + 2; object O { val n = x + 1; class I { val z = n } } }
 trait P1(val a: Int, b: Int) { val sum = a + b }
 trait C1 { final val c = 3; final val d: Int = 4; private val h = 5; private var i = 6; def inc = { i += 1; h + i } }",
-        kept: "class E1 extends T1
-class E2 extends T2 { def r = f(1) }
+        kept: "class E1 extends T1 { def f = new O.I().z }
 class E3 extends P1(1, 2) with C1",
-        main: "val e = E1(); e.y += 1; println((e.x, e.y, e.p, e.q, e.l, e.O.n))
-println((E2().u, E2().r)); println((E3().sum, E3().c, E3().d, E3().inc))",
-        prints: "(3,5,1,2,5,3)\n(1,2)\n(3,3,4,12)\n",
+        main: "val e = E1(); println((e.l, e.O.n, e.f)); println((E3().sum, E3().c, E3().d, E3().inc))",
+        prints: "(5,4,4)\n(3,3,4,12)\n",
     },
     Program {
         name: "between",

@@ -4,4 +4,4 @@ package samerun
 class Kept extends Greeting:
   def next: String =
     count += 1
-    start + count + Nested.twice
+    start + count
