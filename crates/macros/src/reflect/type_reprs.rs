@@ -10,7 +10,7 @@ use tasty::tags::OPAQUE;
 use tasty::{Kind, NO_TYPE, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
-/// How many aliases `dealias_keeping` and `class_behind` follow at most.
+/// How many aliases `dealias_keeping`, `known_parts` and `class_behind` follow at most.
 pub const DEALIAS_STEPS: u32 = 100;
 
 impl Host {

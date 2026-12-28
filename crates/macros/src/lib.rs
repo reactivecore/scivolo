@@ -46,7 +46,7 @@ impl Macros for VmMacros<'_> {
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
         if let Some(run) = call.parked
-            && let Some(resumed) = self.resume(&mut lent, call, run)
+            && let Some(resumed) = self.resume(&mut lent, (call, annotations), run)
         {
             return resumed;
         }

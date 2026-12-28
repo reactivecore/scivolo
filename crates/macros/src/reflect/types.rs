@@ -115,6 +115,7 @@ impl Host {
     pub fn is_subtype(&mut self, a: TypeId, b: TypeId) -> Fallible<bool> {
         self.completed_parts(a)?;
         self.completed_parts(b)?;
+        self.known_refined(a, b)?;
         if let Some(holds) = self.is_subtype_of_none(a, b) {
             return holds;
         }

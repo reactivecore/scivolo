@@ -4,6 +4,7 @@
 //! `Symbol.signature`: per parameter clause the number of type parameters or the erased names of
 //! the value parameters' types, and the erased name of the result type.
 
+use super::Fallible;
 use crate::host::Host;
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 use vm::Reflected;
@@ -11,12 +12,15 @@ use vm::Reflected;
 impl Host {
     /// A number of type parameters per type clause and -1 per value parameter; the value
     /// parameters' names and then the result's, separated by `\0` (dotty's `NotAMethod`, no
-    /// numbers and an empty text, for a symbol other than a method with parameters).
-    pub fn signature(&mut self, s: SymbolId) -> Reflected {
-        let mut t = self.u.info(s);
+    /// numbers and an empty text, for a symbol other than a method with parameters); refused as
+    /// `known_erasure` refuses.
+    pub fn signature(&mut self, s: SymbolId) -> Fallible<Reflected> {
+        let info = self.u.info(s);
+        self.known_erasure(info)?;
+        let mut t = typer::effective_constructor_info(&mut self.u, s, info, None);
         let method = matches!(self.u.ty(t), Type::Poly { .. } | Type::Method { .. });
         if self.u.symbol(s).kind != Kind::Def || !method {
-            return (Vec::new(), Some(Vec::new()));
+            return Ok((Vec::new(), Some(Vec::new())));
         }
         let (mut numbers, mut names) = (Vec::new(), Vec::new());
         loop {
@@ -40,7 +44,7 @@ impl Host {
             _ => self.sig_name(t),
         };
         names.push(result);
-        (numbers, Some(names.join("\0").encode_utf16().collect()))
+        Ok((numbers, Some(names.join("\0").encode_utf16().collect())))
     }
 
     /// The name of the erasure of `t` in a signature (dotty's `sigName`): a class by its full

@@ -51,6 +51,7 @@ impl Host {
     }
 
     pub fn ref_(&mut self, s: SymbolId) -> Fallible<TNodeId> {
+        self.known(s)?;
         self.reflect().ref_(s)
     }
 
@@ -112,7 +113,9 @@ impl Host {
     /// `Select(qual, s)`, of the member of `qual`'s type that `s` stands for (`member_on_receiver`).
     pub fn select(&mut self, qual: TNodeId, s: SymbolId) -> Fallible<TNodeId> {
         let prefix = self.tpd.tpe(qual);
+        self.known_parts(prefix)?;
         let member = self.member_on_receiver(prefix, s)?;
+        self.known(member)?;
         self.reflect().select(qual, member)
     }
 

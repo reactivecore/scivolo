@@ -19,6 +19,7 @@ impl Host {
     /// `G[Int]`.
     pub fn select_unique(&mut self, qual: TNodeId, name: String) -> Fallible<Vec<TNodeId>> {
         let tpe = self.tpd.tpe(qual);
+        self.known_parts(tpe)?;
         let terms = match self.package_of_type(tpe) {
             Some(p) => self.package_members(p, &name, false)?,
             None => self.denoted_terms(tpe, &name, true)?,
@@ -30,7 +31,10 @@ impl Host {
         }
         match terms[..] {
             [] => unsupported("Select.unique of a member its qualifier lacks"),
-            [m] => Ok(vec![self.reflect().select(qual, m)?]),
+            [m] => {
+                self.known(m)?;
+                Ok(vec![self.reflect().select(qual, m)?])
+            }
             _ => Ok(Vec::new()),
         }
     }
@@ -82,6 +86,7 @@ impl Host {
 
     /// `qual.m[targs]`, at the start of the expansion.
     pub fn selected(&mut self, qual: TNodeId, m: SymbolId, targs: &[TypeId]) -> Fallible<TNodeId> {
+        self.known(m)?;
         let sel = self.reflect().select(qual, m)?;
         let fun = match targs.is_empty() {
             true => sel,

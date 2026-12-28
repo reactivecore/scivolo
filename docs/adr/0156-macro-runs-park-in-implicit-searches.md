@@ -20,6 +20,9 @@ of the searches. dotty runs the macro once and has no limit.
 - **Children**: `Symbol.children` of a sealed class without TASTy is a question of the same kind
   (`Question::Children`): the typer completes the classes beside it as dotty's `children` does,
   also while the unit is typed. A macro annotation reads the typed classes instead.
+- **Definitions**: a transparent macro that reads a definition of the run still to be typed asks
+  the typer to complete it (`Question::Complete`), as dotty's completers do on demand. The host
+  asks before it reads, never answers from what it knows of a pending definition.
 - **State**: what belongs to one expansion (arguments, number, unsupported feature, failed
   modules, result cell) is one `Expansion`, moved into the parked run and back, so a nested
   expansion does not overwrite it. The parked runs form a stack, innermost last.
