@@ -79,6 +79,10 @@ impl Typer<'_> {
         };
         let f = match f {
             Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
+            Ok(f) if self.is_error(f) => {
+                self.type_args_of_erroneous(f, proto);
+                return self.error_tree(self.ast.span(id));
+            }
             Ok(f) => f,
             Err(what) => return self.unsupported(id, what),
         };

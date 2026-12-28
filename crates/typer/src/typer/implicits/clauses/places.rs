@@ -19,7 +19,7 @@ impl ImplicitClause {
     /// `parameter ord of method max in trait IterableOnceOps`, `a context parameter of method
     /// sorted` for a context bound, `parameter of (Int) ?=> Int` for a context function.
     pub fn place(&self, t: &mut Typer<'_>, param: &str) -> Option<String> {
-        if !t.history.open.is_empty() {
+        if !t.history.is_outermost() {
             return None;
         }
         if self.is_function_apply(t) {

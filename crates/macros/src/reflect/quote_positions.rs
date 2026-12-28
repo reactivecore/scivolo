@@ -16,18 +16,26 @@ const OUTSIDE: Refusal = Refusal::gap("a position outside the sources of the uni
 
 impl Host {
     /// Answers the position of `span`, a part of the span of `t`, in a library's source if `t` is
-    /// the tree of a quote pickled there or a tree inside it, or code of the macro's argument that
-    /// an inline method of the library gave: a number past those of the run's sources, and the
-    /// offsets the TASTy file records. Refuses another tree and a file with trees of several
-    /// sources.
+    /// the tree of a quote pickled there or a tree inside it, code of the macro's argument that
+    /// an inline method of the library gave, or a tree made at an expansion in the quote of another
+    /// macro: a number past those of the run's sources, and the offsets the TASTy file records.
+    /// Refuses another tree and a file with trees of several sources.
     pub fn quote_pos(&self, t: TNodeId, span: Span) -> Answer {
         let (file, span) = match self.made.at_holes.get(&t) {
             Some(&at_hole) => at_hole.ok_or(OUTSIDE)?,
             None => {
+                let quoted = || self.tpd.quote_source(t);
                 let inlined = || self.made.inlined_files.get(&t).copied();
-                (self.quote_file(t).or_else(inlined).ok_or(OUTSIDE)?, span)
+                let made = || self.typer.expansion_file.filter(|_| span == self.expansion);
+                let file = self.quote_file(t).or_else(quoted).or_else(inlined).or_else(made);
+                (file.ok_or(OUTSIDE)?, span)
             }
         };
+        self.library_pos(file, span)
+    }
+
+    /// Answers the position of `span` in the only source of TASTy file `file` of the class path.
+    pub fn library_pos(&self, file: FileId, span: Span) -> Answer {
         if !span.exists() {
             return Err(OUTSIDE);
         }
@@ -142,8 +150,8 @@ impl Host {
         let source = match self.made.symbol_files.iter().find(of_number) {
             Some(&f) => self.u.file_source(f),
             None => {
-                let mut files = self.made.quote_files.values().chain(self.made.inlined_files.values());
-                files.find(of_number).and_then(|&f| self.u.only_source(f))
+                let made = self.made.quote_files.values().chain(self.made.inlined_files.values());
+                made.chain(self.tpd.quote_files()).find(of_number).and_then(|&f| self.u.only_source(f))
             }
         };
         match source {

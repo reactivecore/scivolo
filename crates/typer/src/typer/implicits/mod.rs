@@ -23,6 +23,7 @@ mod measures;
 mod member_names;
 mod memos;
 mod misfits;
+mod nested_code;
 mod not_given;
 mod offered;
 mod opaque_scopes;

@@ -10,35 +10,54 @@ impl Typer<'_> {
     /// type (`p.O.T` of `type T[X]`) or a wildcard (`?`, `? <: Hi`) and a class or type in a package or through objects from one, and
     /// it is not a singleton.
     pub fn message_text(&mut self, t: TypeId) -> Option<String> {
-        self.message_text_named(t, false)
+        self.message_text_named(t, false, false)
+    }
+
+    /// Shows `t` as dotty's `MissingImplicitArgument` does: as `message_text`, also the type
+    /// parameters of methods (`Show[R]`); `None` if two of those in it share a name.
+    pub fn given_text(&mut self, t: TypeId) -> Option<String> {
+        let params = self.type_parts(t).into_iter().filter(|&p| self.is_method_type_param(p));
+        let params: Vec<SymbolId> =
+            params.collect::<Vec<_>>().into_iter().filter_map(|p| self.u.sym_of(p)).collect();
+        if !self.named_apart(&params) {
+            return None;
+        }
+        self.message_text_named(t, false, true)
     }
 
     /// Shows types `types` as dotty's `implicitNotFound` texts do: as `message_text`, also
-    /// classes local to a method or value (`Unknown`, `A.this.B`, `a.B`); `None` if two of the
-    /// classes or types shown are distinct and share a name, which dotty marks `Box²`.
+    /// classes local to a method or value (`Unknown`, `A.this.B`, `a.B`) and type parameters of
+    /// methods; `None` if two of the classes or types shown are distinct and share a name, which
+    /// dotty marks `Box²`.
     pub fn local_message_texts(&mut self, types: &[TypeId]) -> Option<Vec<String>> {
-        let texts = types.iter().map(|&t| self.message_text_named(t, true)).collect::<Option<Vec<_>>>()?;
+        let texts =
+            types.iter().map(|&t| self.message_text_named(t, true, true)).collect::<Option<Vec<_>>>()?;
         let mut shown: Vec<SymbolId> = Vec::new();
         for &t in types {
             for part in self.type_parts(t) {
-                let Some(s) = self.named_symbol(part) else { continue };
-                let name = &self.u.symbol(s).name;
-                if shown.iter().any(|&o| o != s && self.u.symbol(o).name == *name) {
-                    return None;
-                }
-                shown.push(s);
+                shown.extend(self.named_symbol(part));
             }
         }
-        Some(texts)
+        self.named_apart(&shown).then_some(texts)
     }
 
-    /// `message_text`, with classes local to a method or value if `local`.
-    fn message_text_named(&mut self, t: TypeId, local: bool) -> Option<String> {
+    /// Tells whether no two distinct symbols of `shown` share a name.
+    fn named_apart(&self, shown: &[SymbolId]) -> bool {
+        let name = |s: SymbolId| &self.u.symbol(s).name;
+        shown.iter().enumerate().all(|(i, &s)| shown[..i].iter().all(|&o| o == s || name(o) != name(s)))
+    }
+
+    /// `message_text`, with classes local to a method or value if `local` and type parameters of
+    /// methods if `params`.
+    fn message_text_named(&mut self, t: TypeId, local: bool, params: bool) -> Option<String> {
         if matches!(self.u.ty(t), Type::This(_) | Type::TermRef(..)) || self.term_symbol(t).is_some() {
             return None;
         }
         let mut wildcard = false;
         for part in self.type_parts(t) {
+            if params && self.is_method_type_param(part) {
+                continue;
+            }
             let singleton = matches!(self.u.ty(part), Type::Constant(..) | Type::Str(_));
             let combined = matches!(self.u.ty(part), Type::And(..) | Type::Or(..));
             let bounds = matches!(self.u.ty(part), Type::Bounds(..));
@@ -108,13 +127,14 @@ impl Typer<'_> {
         false
     }
 
-    /// The class or type type reference `part` refers to; `None` for another part or symbol.
+    /// The class, type or type parameter that type reference `part` refers to; `None` for another
+    /// part or symbol.
     fn named_symbol(&mut self, part: TypeId) -> Option<SymbolId> {
         let sym = match *self.u.ty(part) {
             Type::Sym(_, s) => s,
             Type::TypeRef(p, n) => self.u.resolve(p, n, true)?,
             _ => return None,
         };
-        matches!(self.u.symbol(sym).kind, Kind::Class | Kind::Type).then_some(sym)
+        matches!(self.u.symbol(sym).kind, Kind::Class | Kind::Type | Kind::TypeParam).then_some(sym)
     }
 }

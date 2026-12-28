@@ -136,7 +136,7 @@ impl Inlining<'_> {
                 i.reown(copy, m.syms.get(&owner).copied().unwrap_or(owner));
             }
             if at_hole {
-                i.position_at(copy, i.tpd.span(hole));
+                i.position_at(copy, hole);
             }
             Some(copy)
         })?;
