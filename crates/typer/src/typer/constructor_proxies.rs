@@ -4,13 +4,14 @@
 //! Constructor proxies: `C(args)` typed as `new C(args)` when `C` names a class but no value with
 //! an `apply` member (dotty's `addConstructorProxies`, `newExpr`).
 
+use super::paths::MAX_PATH_DEPTH;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::tags::{ABSTRACT, CASE, INVISIBLE, OBJECT, PROTECTED, SYNTHETIC, TRAIT};
-use tasty::{Flags, Kind, Symbol, SymbolId, Type, Universe};
+use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
 /// Whether class `c` gets constructor proxies (dotty's `needsConstructorProxies`).
 pub fn needs_constructor_proxies(u: &Universe, c: SymbolId) -> bool {
@@ -172,7 +173,10 @@ impl Typer<'_> {
             _ if self.u.is_same_from_every_path(class) => crate::defn::type_ref(self.u, class),
             Type::Sym(prefix, _) if is_module => self.ref_type(prefix, class),
             Type::This(_) => crate::defn::type_ref(self.u, class),
-            _ if self.u.is_static_owner(module_class) => crate::defn::type_ref(self.u, class),
+            _ if self.u.is_static_owner(module_class) => {
+                let prefix = self.object_prefix(tpe, module_class);
+                self.ref_type(prefix, class)
+            }
             _ => return None,
         };
         let span = self.tpd.span(f);
@@ -187,6 +191,20 @@ impl Typer<'_> {
         };
         let tpt = self.tpd.node(tree, span, Some(tpe), Some(class));
         Some(self.proxy_new(tpt, pt, ctx))
+    }
+
+    /// Finds the prefix object class `object` is selected from in what `tpe` widens to, `Ids` for
+    /// `Exp.C` of `object Exp { export Ids.C }`; `None` without one.
+    fn object_prefix(&mut self, mut tpe: TypeId, object: SymbolId) -> Option<TypeId> {
+        for _ in 0..MAX_PATH_DEPTH {
+            if let Some((prefix, s)) = self.u.sym_ref(tpe)
+                && (s == object || self.u.module_class(s) == Some(object))
+            {
+                return prefix;
+            }
+            tpe = self.u.by_name(tpe).or_else(|| self.u.widen_once(tpe))?;
+        }
+        None
     }
 
     /// `new tpt` selecting its constructor (dotty's `newExpr`).
