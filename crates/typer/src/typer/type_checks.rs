@@ -72,13 +72,15 @@ impl Typer<'_> {
         let (mark, erasure_mark) = (self.diags.items.len(), self.late.erasure.items.len());
         let (expansion_mark, deferred_mark) = (self.late.expansions.len(), self.deferred_marks());
         let completion_mark = self.late.completion_refusals.len();
-        let failed_mark = self.history.failed_inlines.len();
+        let around = self.history.enter_checked_code();
+        let rejected_mark = self.history.failed_inlines.rejected_len();
         let watched = self.constraint.watched_changes();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
         let outer_summons = std::mem::take(&mut self.checked_summons);
         let typed = self.typed(block, Pt::Any, ctx.with_owner(dummy));
         self.report_deferred_errors_since(typed, deferred_mark, mark);
-        self.history.failed_inlines.truncate(failed_mark);
+        self.history.failed_inlines.truncate_rejected(rejected_mark);
+        self.history.leave_checked_code(around);
         if self.constraint.watched_changes() != watched {
             self.unlisted_messages();
         }

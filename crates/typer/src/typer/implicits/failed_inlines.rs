@@ -21,6 +21,9 @@ pub const FAILED_EXPANSION: Refusal = Refusal::misfit("implicit whose inline exp
 pub struct FailedInlines {
     failed: Vec<(SymbolId, TypeId)>,
     passed: FxHashSet<(SymbolId, TypeId)>,
+    /// The candidates that failed their inline expansion in the searches of the code of the
+    /// `typeChecks` being typed, for the messages of those searches.
+    rejected: Vec<(SymbolId, TypeId)>,
     /// The candidates of the last search after the typer that failed their inline expansion, in
     /// the order found.
     expanded: Vec<ExpansionFailure>,
@@ -67,9 +70,19 @@ impl FailedInlines {
         self.failed.push((method, tpe));
     }
 
-    /// Tells whether a call of `method` of a type `same` accepts failed.
-    pub fn has_failed(&self, method: SymbolId, mut same: impl FnMut(TypeId) -> bool) -> bool {
-        self.failed.iter().any(|&(m, t)| m == method && same(t))
+    /// Tells whether a candidate calling `method` failed in a search of the checked code.
+    pub fn is_rejected(&self, method: SymbolId) -> bool {
+        self.rejected.iter().any(|&(m, _)| m == method)
+    }
+
+    /// The number of candidates recorded as failed in the searches of the checked code.
+    pub fn rejected_len(&self) -> usize {
+        self.rejected.len()
+    }
+
+    /// Forgets the candidates recorded as failed after the first `len`.
+    pub fn truncate_rejected(&mut self, len: usize) {
+        self.rejected.truncate(len);
     }
 
     /// The number of failed calls recorded.
@@ -126,25 +139,27 @@ pub fn unless_failed(t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusa
     }
 }
 
-/// Tells whether candidate tree `tree` in `ctx` calls an inline method whose expansion reports an
-/// error where dotty's search expands it: in the code of a `typeChecks` in the expansion of an
-/// inline method that is not transparent, typed in the inlining phase (`Inlines.needsInlining`).
-/// Records the call as failed.
-pub fn fails_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Result<bool, Refusal> {
+/// Expands candidate tree `tree` in `ctx` where dotty's search does (`Inlines.needsInlining`): a call
+/// of an inline method in the code of a `typeChecks` in the expansion of an inline method that is not
+/// transparent, which is typed in the inlining phase; gives another tree back. A misfit, recorded for
+/// the message of the search, if the expansion reports an error. Each search expands anew, as another
+/// scope may have other implicits for the calls of `summonInline` in it.
+pub fn expanded_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
     let expands = t.checked_code.is_some()
         && ctx.after_typer
         && ctx.staging == 0
         && t.enclosing_inline(ctx.owner).is_none();
     let method = candidate_method(&t.tpd, tree).filter(|&m| t.u.symbol(m).flags.has(INLINE));
-    let Some(method) = method.filter(|_| expands) else { return Ok(false) };
-    unless_failed(t, tree)?;
+    let Some(method) = method.filter(|_| expands) else { return Ok(tree) };
 
     t.define_tree(tree, true)?;
-    let fails = t.with_inlining(false, |i| i.candidate_fails(tree, ctx.owner));
-    let fails = fails.map_err(|e| e.refusal)?;
-    let tpe = t.tpd.tpe(tree);
-    if fails && !t.history.failed_inlines.has_failed(method, |f| f == tpe) {
-        t.history.failed_inlines.add(method, tpe);
+    let failed = t.history.failed_inlines.len();
+    let expanded = t.with_inlining(false, |i| i.expanded_candidate(tree, ctx.owner));
+    t.history.failed_inlines.truncate(failed);
+    if let Some(expanded) = expanded.map_err(|e| e.refusal)? {
+        return Ok(expanded);
     }
-    Ok(fails)
+    let tpe = t.tpd.tpe(tree);
+    t.history.failed_inlines.rejected.push((method, tpe));
+    Err(FAILED_EXPANSION)
 }

@@ -492,6 +492,88 @@ List(R is Int)
     prints_in_one_run_and_two("checked", CHECKED, CHECKED_USE, expected);
 }
 
+/// Defines inline givens whose expansion depends on the scope of the search, checks code itself or
+/// counts its runs, and inline methods that check code.
+const SEARCHED: &str = r#"import scala.quoted.*
+import scala.compiletime.{error, summonInline}
+import scala.compiletime.testing.typeChecks
+trait No[R]
+object No:
+  inline given no[R]: No[R] = ${ impl[R] }
+  def impl[R: Type](using Quotes): Expr[No[R]] =
+    import quotes.reflect.*
+    if TypeRepr.of[R] =:= TypeRepr.of[Int] then report.errorAndAbort("no Int")
+    '{ new No[R] {} }
+trait X
+trait W[T]
+trait Low { given low[T]: W[T] = new W[T] {} }
+object W extends Low { inline given high[T]: W[T] = { summonInline[X]; summonInline[No[T]]; error("high") } }
+trait V
+object V { inline given v: V = { summonInline[X]; null } }
+trait Checks[T]
+object Checks:
+  inline given c[T]: Checks[T] = inline if typeChecks("summon[No[Int]]") then error("Int") else null
+trait Again
+object Again:
+  inline given a: Again = inline if typeChecks("summon[Again]") then error("found") else null
+trait Counted
+object Counted:
+  var runs = 0
+  inline given c: Counted = ${ impl }
+  def impl(using Quotes): Expr[Counted] = { runs += 1; '{ null } }
+  inline def count: Int = ${ countImpl }
+  def countImpl(using Quotes): Expr[Int] = Expr(runs)
+object Lib:
+  inline def checks(inline code: String): Boolean = typeChecks(code)
+"#;
+
+/// Checks code whose searches meet the givens of [`SEARCHED`] in several scopes, its conversions,
+/// extension methods, overloads and comparisons.
+const SEARCHED_USE: &str = r#"import scala.compiletime.error
+import scala.compiletime.testing.typeChecks
+import scala.language.implicitConversions
+import scala.util.NotGiven
+class A; class B(val s: String); class C
+trait LowViews { given low: Conversion[A, B] = _ => B("low") }
+object A extends LowViews { inline given high: Conversion[A, B] = error("high") }
+object C { inline implicit def view(c: C): B = error("view") }
+trait Show[T] { extension (t: T) def show: String }
+trait LowShow { given low[T]: Show[T] = null }
+object Show extends LowShow { inline given high[T]: Show[T] = error("high") }
+def over(b: B): Int = 1
+def over(i: Int): Int = 2
+class P; class Q
+inline given CanEqual[P, Q] = error("not comparable")
+@main def run(): Unit =
+  println((Lib.checks("{ given X = null; summon[V] }"), Lib.checks("summon[V]"), Lib.checks("summon[W[String]]")))
+  println((Lib.checks("summon[NotGiven[V]]; { given X = null; summon[V] }"), Lib.checks("{ given X = null; summon[V] }; summon[V]")))
+  println((Lib.checks("summon[Checks[Int]]"), typeChecks("summon[Checks[Int]]"), Lib.checks("summon[Again]")))
+  println((Lib.checks("summon[Counted]"), Counted.count, Lib.checks("summon[Counted]"), Counted.count))
+  println((Lib.checks("val b: B = new A"), Lib.checks("(new A).s"), typeChecks("val b: B = new A"), Lib.checks("(new C).s")))
+  println((Lib.checks("import Show.given; 1.show"), Lib.checks("import Show.high; 1.show")))
+  println((Lib.checks("over(new A)"), Lib.checks("over(new B(\"\"))"), Lib.checks("over(1)")))
+  println((Lib.checks("1 == \"\""), typeChecks("1 == \"\"")))
+  locally { import scala.language.strictEquality; println((Lib.checks("new P == new Q"), Lib.checks("new Q == new P"))) }
+"#;
+
+/// The searches of code that an inline method checks expand each inline given in its own scope and
+/// once, also as a conversion or for an extension method, and check that code again where the given
+/// does; overloads take no conversions there and `==` needs no `CanEqual`, as with dotty (#1469).
+#[test]
+fn searches_of_code_checked_in_inline_methods_expand_givens_in_their_scope() {
+    let expected = "(true,false,true)
+(true,false)
+(true,true,true)
+(true,1,true,2)
+(true,true,false,false)
+(true,false)
+(false,true,true)
+(true,false)
+(true,true)
+";
+    prints_in_one_run_and_two("searched", SEARCHED, SEARCHED_USE, expected);
+}
+
 /// Code that the inline methods of two library files give an argument is refused where the file of
 /// a tree is not known, never placed in the wrong file.
 #[test]
