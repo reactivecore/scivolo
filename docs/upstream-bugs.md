@@ -84,8 +84,8 @@ whether scivolo has the bug (**scivolo**) and whether the upstream side reproduc
 | 182 | dotty | not reported | no |
 | 183 | dotty | not reported | yes (#1370) |
 | 184 | dotty | not reported | no |
-| 187, 188, 194 | dotty | not reported | no |
-| 193 | dotty | not reported | no |
+| 187, 188, 193, 194 | dotty | not reported | no |
+| 200, 201 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -3738,28 +3738,6 @@ the release binaries, run from the repository root:
      - **Checked**: 2026-12-27, reproduces on the JVM.
      - **scivolo**: no — E030 at 9:9 alone, `null` (#1384).
 
-194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
-     `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
-     (`approximateParent`), which `List[Int]` is not.
-     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 HkCase.scala`.
-
-       ```scala
-       // HkCase.scala
-       sealed trait Exp[T]
-       case class Lit(i: Int) extends Exp[Int]
-       case class Lst(i: List[Int]) extends Exp[List[Int]]
-       object HkCase:
-         def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
-           case Lst(_) => "Lst"
-           case _ => "other"
-         def main(args: Array[String]): Unit = println(g[List, Int](Lst(Nil)))
-       ```
-
-     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
-     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `Lst`.
-     - **Evidence**: the warning contradicts the run; no upstream report searched.
-     - **Checked**: 2026-12-27, reproduces on the JVM.
-     - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
 193. **A macro cannot select a member of an argument whose opaque type is named by its path**: inside
      the object, `Ids.Id` conforms to `Int` only through `liftToThis`, so the pattern `'{ $y: Int }`
      matches, but the expansion selects `+` from the argument itself, whose type `Ids.Id` has no
@@ -3791,3 +3769,63 @@ the release binaries, run from the repository root:
      - **Evidence**: a program refused for valid code of a macro; no upstream report searched.
      - **Checked**: 2026-12-27, reproduces with 3.9.0 and 3.10.1.
      - **scivolo**: no — prints `5` (case 3, #1393).
+194. **A case of `Exp[F[A]]` with a bounded `F` is called unreachable, and is taken**: for the check
+     `F[A]` stands for a type below `Iterable[X]` with the parameter `X` of `F` itself
+     (`approximateParent`), which `List[Int]` is not.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 HkCase.scala`.
+
+       ```scala
+       // HkCase.scala
+       sealed trait Exp[T]
+       case class Lit(i: Int) extends Exp[Int]
+       case class Lst(i: List[Int]) extends Exp[List[Int]]
+       object HkCase:
+         def g[F[X] <: Iterable[X], A](x: Exp[F[A]]) = x match
+           case Lst(_) => "Lst"
+           case _ => "other"
+         def main(args: Array[String]): Unit = println(g[List, Int](Lst(Nil)))
+       ```
+
+     - **Expected**: no E030 at 7:9, since the case is taken (the E121 at 8:9 is right).
+     - **Observed**: `[E030] Match case Unreachable Warning` at 7:9, then the run prints `Lst`.
+     - **Evidence**: the warning contradicts the run; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — no warning at 7:9, nor the one at 8:9, `Lst` (#1385).
+200. **A union of sequence types passed to Java varargs crashes the backend** (dotty 3.9.0,
+     `ElimRepeated.adaptToArray`).
+     - `elemType` of `Seq[Int] | List[String]` finds no base type `Seq[T]` and gives `NoType`,
+       which becomes the type argument of `seqToArray` and the class of its `classOf`.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       @main def bug(): Unit =
+         val ints: Seq[Int] = List(1, 2)
+         val strings = List("x", "y")
+         println(String.format("%s-%s", (if ints.isEmpty then ints else strings)*))
+       ```
+
+     - **Expected**: `x-y`.
+     - **Observed**: compiler crash, `java.lang.AssertionError: an unexpected type representation
+       reached the compiler backend while compiling …/bug.scala: NoType`.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `x-y` (case 3, `tests/jvm/unionvarargs`).
+201. **An array of a wildcard type passed on by an inline varargs parameter is cast to `Seq`**
+     (dotty 3.9.0).
+     - The compiled method casts the `Array[? <: String]` to `Seq`, before `Arrays.asList` is called.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 bug.scala`
+
+       ```scala
+       inline def chars(inline b: CharSequence*): java.util.List[CharSequence] =
+         java.util.Arrays.asList[CharSequence](b*)
+
+       @main def bug(): Unit =
+         val a: Array[? <: String] = Array("a")
+         println(chars(a*))
+       ```
+
+     - **Expected**: `[a]`, as for `val a: Array[String]`.
+     - **Observed**: `java.lang.ClassCastException: class [Ljava.lang.String; cannot be cast to class
+       scala.collection.immutable.Seq`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-27, reproduces on the JVM.
+     - **scivolo**: no — the VM and the JVM print `[a]` (case 3, `tests/jvm/unionvarargs`).

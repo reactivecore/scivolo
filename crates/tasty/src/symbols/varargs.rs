@@ -5,7 +5,7 @@ use super::{Kind, SymbolId, Universe};
 use crate::types::{Type, TypeId};
 
 /// JDK methods with varargs that javalib has: class, method, number of parameters.
-const VARARGS: [(&str, &str, usize); 43] = [
+const VARARGS: [(&str, &str, usize); 45] = [
     ("java.io.PrintStream", "format", 2),
     ("java.io.PrintStream", "printf", 2),
     ("java.io.PrintWriter", "format", 2),
@@ -16,6 +16,8 @@ const VARARGS: [(&str, &str, usize); 43] = [
     ("java.lang.String", "format", 3),
     ("java.lang.String", "formatted", 1),
     ("java.lang.String", "join", 2),
+    ("java.lang.System$.Logger", "log", 3),
+    ("java.lang.System$.Logger", "log", 4),
     ("java.nio.channels.FileChannel", "open", 2),
     ("java.nio.channels.FileChannel", "open", 3),
     ("java.nio.file.Path", "of", 2),

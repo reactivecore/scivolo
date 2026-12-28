@@ -1600,4 +1600,21 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardtycons",
         "members of a type constructor parameter given a lambda over a wildcard (#1401)",
     ),
+    program(
+        "typeonlymethods",
+        "typeonlymethods",
+        "results of methods with only type parameters are operands and converted (#1411)",
+    ),
+    program("objectvarargs", "objectvarargs", "sequences passed on to Java methods with `Object...` (#1396)"),
+    program(
+        "inlinejavavarargs",
+        "inlinejavavarargs",
+        "inline varargs passed on to Java make arrays of the argument's element class (#1387)",
+    ),
+    program(
+        "unionvarargs",
+        "unionvarargs",
+        "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
+    ),
+    program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
 ];

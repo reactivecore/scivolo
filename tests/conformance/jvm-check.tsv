@@ -17,6 +17,7 @@ jvm/andrefinements	same
 jvm/annotatedequality	same		
 jvm/annotatedextractorargs	same		
 jvm/annotatedmemberargs	same		
+jvm/annotatedprefix	same		
 jvm/annotatedsams	same		
 jvm/annotatedselectors	same		
 jvm/annotationconstants	same		
@@ -167,6 +168,7 @@ jvm/inlinedmacroerrors	same
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
 jvm/inlinegivens	same		
+jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
@@ -314,6 +316,7 @@ jvm/nothingcaptures	same
 jvm/nothingconstructors	same		
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
+jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
 jvm/opaqueclasssymbol	same		
@@ -524,6 +527,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typeonlymethods	differ	typeonlymethods$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/typescopegivens	same		
 jvm/typevarmismatches	same		
 jvm/undeterminedqualifiers	same		
@@ -532,6 +536,7 @@ jvm/unionargs	same
 jvm/unionclauses	same		
 jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unionprefixes	scalac failed		compiles against its lib
+jvm/unionvarargs	scalac failed		dotty crashes, upstream bug 200 (case 3)
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
 jvm/unitvalueclassfields	same		
