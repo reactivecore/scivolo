@@ -7,6 +7,7 @@ jvm/aliasextractorobjects	same
 jvm/aliasextractors	same		
 jvm/aliasimplements	same		
 jvm/aliaslambdanesting	same		
+jvm/aliaslambdas	scalac failed		compiles against its lib
 jvm/aliasoverrides	scalac failed		compiles against its lib
 jvm/aliasparents	scalac failed		compiles against its lib
 jvm/aliasshadowedproxies	same		
