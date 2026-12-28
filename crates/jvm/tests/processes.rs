@@ -1,6 +1,7 @@
 //! A run of scivolo-jvm in several processes (`--processes`) writes what one process writes.
 
 use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -577,4 +578,35 @@ fn reports_a_refusal_once_beside_a_group_whose_process_dies() {
     let many = refusals("refusal-dies", &files, &[dir.join("out-1")], 3);
     assert_eq!(many.len(), 1, "{many:?}");
     assert!(many[0].contains("R.scala"), "{many:?}");
+}
+
+/// Runs the process of group `group` of 2 of the files `paths`, answers what it tells as if the
+/// other group accepted its files without telling any name, and counts the times it asks for the
+/// names of all: once per typing with the other group's bodies left out.
+fn name_exchanges(dir: &Path, paths: &[PathBuf], group: usize) -> usize {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    command.args([&format!("--file-group={group}/2"), "--no-javac", "-d"]).arg(dir.join("out")).args(paths);
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = command.spawn().expect("running scivolo-jvm");
+    let (Some(mut answers), Some(told)) = (child.stdin.take(), child.stdout.take()) else {
+        panic!("no pipes")
+    };
+    let mut exchanges = 0;
+    for line in BufReader::new(told).lines() {
+        let line = line.expect("a line");
+        exchanges += usize::from(line.contains("scivolo: group names"));
+        writeln!(answers, "{line}").expect("an answer");
+    }
+    assert!(child.wait().expect("a status").success(), "group {group}");
+    exchanges
+}
+
+#[test]
+fn starts_over_without_typing_the_files_left_first() {
+    let day = "package p\nimport java.time.DayOfWeek\nobject A:\n  def day: DayOfWeek = DayOfWeek.FRIDAY\n";
+    let mirror = "package p\nimport java.time.DayOfWeek\nimport scala.deriving.Mirror\nobject B:\n  \
+                  def ordinal = summon[Mirror.SumOf[DayOfWeek]].ordinal(A.day)\n";
+    let (dir, paths) = sources("typings", &[("A.scala", day), ("B.scala", mirror)]);
+    let exchanges = [0, 1].map(|group| name_exchanges(&dir, &paths, group));
+    assert_eq!(exchanges, [1, 1]);
 }
