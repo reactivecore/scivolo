@@ -1549,4 +1549,9 @@ pub const PROGRAMS: &[Program] = &[
         "opaquepathmembers",
         "members of opaque types named by path by conversions and given extensions (#1406)",
     ),
+    program(
+        "convertedqualifiers",
+        "convertedqualifiers",
+        "calls whose qualifier is converted once more for their arguments (#1450)",
+    ),
 ];
