@@ -412,3 +412,12 @@ fn derives_in_the_code_of_type_check_errors() {
     let files = [("Codec.scala", codec), ("Errors.scala", errors), ("Other.scala", other)];
     assert_same_output("checked-code", &files);
 }
+
+#[test]
+fn records_the_hash_of_an_inline_method_of_another_group_alike() {
+    let inner = "package p\nimport scala.quoted.*\nobject Inner:\n  \
+                 def before(using Quotes): Expr[Int] = '{ ${ Expr(1) } + ${ Expr(2) } }\n  \
+                 def impl(using Quotes): Expr[Int] = '{ 3 }\n  inline def f: Int = ${ impl }\n";
+    let outer = "package p\nobject Outer:\n  inline def g: Int = Inner.f\n";
+    assert_same_output("inline-hash", &[("Inner.scala", inner), ("Outer.scala", outer)]);
+}
