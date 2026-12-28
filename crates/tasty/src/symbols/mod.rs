@@ -73,6 +73,7 @@ mod subst_approx;
 mod super_accessors;
 mod symbol;
 mod table;
+mod this_values;
 mod type_params;
 mod unresolved;
 mod varargs;
