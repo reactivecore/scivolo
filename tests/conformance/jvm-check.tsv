@@ -82,6 +82,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/constructorvariances	same		
 jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
