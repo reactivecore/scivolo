@@ -5,7 +5,7 @@
 use super::{Boxing, Sig};
 use names::nme;
 use std::collections::HashSet;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
     /// A method type: type parameters at the top, of an extension method then its value
@@ -14,6 +14,7 @@ impl Sig<'_> {
         let mut tparams = Vec::new();
         let mut vparams = Vec::new();
         let mut clauses = Vec::new();
+        let mut integrated = false;
         loop {
             match *self.u.ty(t) {
                 Type::Poly { binder, params, result } => {
@@ -38,11 +39,13 @@ impl Sig<'_> {
                     let outer = usize::from(self.constructor && names.first() == Some(&nme::OUTER));
                     vparams.extend(params.iter().take(keep).skip(outer).map(|&(_, p)| p));
                     t = self.context_result(result, &mut vparams);
+                    integrated |= t != result;
                 }
                 _ => break,
             }
         }
         let t = self.u.singleton_param_type(t, &clauses);
+        self.void |= integrated && self.u.erase(t) == Erased::Unit;
         vparams.retain(|&p| !self.u.is_erased_param(p));
         if let Some(c) = self.extended.filter(|_| top) {
             let class_params = self.u.type_params(c).into_iter();
@@ -151,15 +154,19 @@ impl Sig<'_> {
         out
     }
 
-    /// The result type of context function type `t` with its parameter types added to `vparams`,
-    /// the method type of a refined context function type with erased parameters (`(erased x: A)
-    /// ?=> B`), else `t` (dotty's `collectMethodParams`).
+    /// The result type of context function type `t`, also of a dependent one (`(x: A) ?=> x.T`) or
+    /// one with erased parameters, with its parameter types added to `vparams`, else `t` (dotty's
+    /// `collectMethodParams`).
     fn context_result(&mut self, t: TypeId, vparams: &mut Vec<TypeId>) -> TypeId {
         let d = self.u.dealias_opaque(t);
-        if let Some(info) = self.u.poly_function_apply(d)
-            && matches!(self.u.ty(info), Type::Method { contextual: true, .. })
+        if let Type::Refined(_, _, info) = *self.u.ty(d)
+            && self.u.is_context_function_type(d)
+            && let Some(m) = self.u.method(info)
         {
-            return info;
+            let (binder, names, types, result) = (m.binder, m.names(), m.param_types(), m.result);
+            let result = self.u.subst(result, binder, &names, &types);
+            vparams.extend(types);
+            return self.context_result(result, vparams);
         }
         let Some((tycon, args)) = self.u.applied(d) else { return t };
         let mut args = args.to_vec();

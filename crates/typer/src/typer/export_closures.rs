@@ -10,15 +10,19 @@ use names::{name_kinds, nme};
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{Attrs, Span, TName, Tree};
+use tasty::TypeId;
 
 impl Typer<'_> {
-    /// Forwarder body `rhs` of a context function type as `(x$0: A, …) ?=> rhs.apply(x$0, …)`
-    /// typed in `ctx`, else `rhs` (dotty's `etaExpandCFT`).
+    /// Forwarder body `rhs` of a context function type, also of one with erased parameters such as
+    /// `Int throws E`, as `(x$0: A, …) ?=> rhs.apply(x$0, …)` typed in `ctx`, else `rhs` (dotty's
+    /// `etaExpandCFT`).
     pub fn eta_expand_cft(&mut self, rhs: TNodeId, at: Span, ctx: Ctx) -> TNodeId {
         let tpe = self.tpd.tpe(rhs);
         let tpe = self.u.widen(tpe);
-        let Some((formals, _)) = self.context_function_parts(tpe) else { return rhs };
-        let Some(&apply) = self.type_members(tpe, nme::APPLY).first() else { return rhs };
+        let plain = self.context_function_parts(tpe).map(|(formals, _)| (formals, Vec::new()));
+        let parts = plain.or_else(|| self.erased_context_function(tpe).map(|(formals, _, e)| (formals, e)));
+        let Some((formals, erased)) = parts else { return rhs };
+        let Some(selected) = self.selected_apply(rhs, tpe, at) else { return rhs };
 
         let mut params = Vec::new();
         let mut ids = Vec::new();
@@ -28,7 +32,8 @@ impl Typer<'_> {
             let typed = self.type_tree(formal, at, false);
             self.splices.insert(tpt, typed);
             let name = TName { name: self.name(&name_kinds::synthetic_param(i)), is_type: false };
-            let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN));
+            let flags = if erased.get(i) == Some(&true) { f::GIVEN.or(f::ERASED) } else { f::GIVEN };
+            let mods = self.ast.mods(Modifiers::with_flags(flags));
             let param = self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods });
             self.ast.with_span(param, at);
             params.push(param);
@@ -37,11 +42,6 @@ impl Typer<'_> {
             ids.push(id);
         }
 
-        let selected = self.build().select(rhs, apply, at);
-        let prefix = self.tpd.tpe(rhs);
-        let prefix = self.widen_if_unstable(prefix);
-        let selected_type = self.ref_type(Some(prefix), apply);
-        self.tpd.get_mut(selected).tpe = Some(selected_type);
         let fun = self.ast.node(Tree::TypeTree);
         self.ast.with_span(fun, at);
         self.splices.insert(fun, selected);
@@ -62,5 +62,20 @@ impl Typer<'_> {
             self.syms.set_flags(self.u, anon, flags.and_not(f::ARTIFACT));
         }
         closure
+    }
+
+    /// The `apply` of `fun`, of context function type `tpe`, selected at `at`: the member of its
+    /// class, or of the refinement of a function type with erased parameters.
+    fn selected_apply(&mut self, fun: TNodeId, tpe: TypeId, at: Span) -> Option<TNodeId> {
+        let prefix = self.tpd.tpe(fun);
+        let prefix = self.widen_if_unstable(prefix);
+        if let Some(selected) = self.poly_apply(fun, prefix, at) {
+            return Some(selected);
+        }
+        let &apply = self.type_members(tpe, nme::APPLY).first()?;
+        let selected = self.build().select(fun, apply, at);
+        let selected_type = self.ref_type(Some(prefix), apply);
+        self.tpd.get_mut(selected).tpe = Some(selected_type);
+        Some(selected)
     }
 }

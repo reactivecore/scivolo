@@ -821,6 +821,24 @@ fn inherited_context_results_fit_dotty_s() {
     assert_prints(run_use(&one, &one));
 }
 
+/// Classes of tests/jvm/tastylib/contextforms/use.scala inherit methods of lib.scala whose context
+/// function result is a match type's, dependent or of `Unit`, and export `throws` methods. dotty
+/// prints the same without `matched`, which crashes it (`integrateContextResults`).
+#[test]
+fn context_results_of_other_forms_are_parameters() {
+    if let Some(out) = lib_and_use_output("contextforms") {
+        assert_eq!(
+            out,
+            "(7,7)\nfailed\n(4,a)\n\
+             public abstract void Accessing.Accessing$$super$unit(int,int)\n\
+             public default scala.collection.immutable.List<java.lang.String> \
+             Forms.dependent(int,java.lang.String)\n\
+             public default void Accessing.unit(int,int)\n\
+             public default void Forms.unit(int,int)\n"
+        );
+    }
+}
+
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]

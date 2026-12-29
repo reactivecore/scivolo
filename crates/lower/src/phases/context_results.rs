@@ -37,14 +37,15 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
             }
         }
     }
-    flatten_inherited(l, &trees, &defined);
+    flatten_inherited(l, &trees, &defined)?;
 
     let mut flattened: Vec<Flattened> = Vec::new();
     for t in trees {
         let Some(m) = l.tpd.sym(t) else { continue };
         let reference = matches!(l.tpd.tree(t), Tree::Ident { .. } | Tree::Select { .. });
         if reference && !defined.contains(&m) {
-            let other = flatten(l, m).filter(|_| flattened.iter().all(|f| f.m != m));
+            let at = l.tpd.span(t);
+            let other = flatten(l, m, at)?.filter(|_| flattened.iter().all(|f| f.m != m));
             flattened.extend(other.map(|(clauses, depth)| Flattened { m, clauses, depth }));
         } else if own.contains(&t) {
             let info = l.u.info(m);
