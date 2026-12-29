@@ -172,6 +172,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inapplicableextensions	same		
 jvm/infixuntupling	same		
+jvm/inheritedopaques	differ	Person$.class Person.class	an inherited opaque type of a type parameter is erased to Object
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
 jvm/inheritedtypemembers	scalac failed		compiles against its lib
@@ -468,6 +469,7 @@ jvm/sambridgesgeneric	same
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/schedulestates	scalac failed		compiles against its lib
+jvm/searchowners	differ	Caller.class searchowners$package$.class	line of an inlined initializer, the numbers of unused parameter names (cosmetic)
 jvm/selectableblock	same		
 jvm/selfaliaspatterns	differ	Box.class	upstream bug 73 (case 3)
 jvm/selfboundtasty	scalac failed		compiles against its lib

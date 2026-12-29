@@ -1,0 +1,6 @@
+(age int refined, string)
+age int refined, name string refined, any
+age, name, none
+shown age, shown name, any
+List(false, true)
+List(true, false, false)
