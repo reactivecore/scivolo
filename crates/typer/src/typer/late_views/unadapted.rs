@@ -72,8 +72,8 @@ impl Typer<'_> {
     /// Types `a`, positional argument `i` of `proto`, against its parameter type `formal` as
     /// `arg_against` does with `pre`, `a` typed before if any, and records how `a` fared; if `a`
     /// is not typed yet and `start_keeping_unadapted` keeps the arguments of `proto`, records `a`
-    /// typed before its adaptation, also for a by-name parameter, unless that has a method type
-    /// other than one of a single empty parameter list.
+    /// typed before its adaptation, also for a by-name parameter; a method not applied yet stays
+    /// one, as `ident` of `a.f(ident)`, which fits `Int => Int` in a view's `f` after `f(b: Boolean)`.
     pub fn trial_arg_against(
         &mut self,
         (proto, i): (usize, usize),
@@ -117,7 +117,6 @@ impl Typer<'_> {
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
         let captured = self.late_views.captured.take();
-        let captured = captured.filter(|c| !self.is_method_with_params_typed(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));

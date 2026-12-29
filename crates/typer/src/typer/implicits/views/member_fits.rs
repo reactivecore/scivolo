@@ -128,7 +128,8 @@ pub fn member_fits(
         let r = t.ref_type(prefix, m);
         let info = t.method_info(r).unwrap_or(r);
         let Some(pt) = pt else { return Some(true) };
-        match t.u.method(info).map(|m| m.result) {
+        let instance = t.poly_instance(info, m, false);
+        match t.u.method(instance).map(|m| m.result) {
             Some(result) if t.u.method(result).is_none() => {
                 let conforms = |t: &mut Typer<'_>| t.unconstrained(|t| t.conforms(result, pt));
                 if !t.fits_by_unseen_relations(c, conforms) && t.conforms(result, pt) {

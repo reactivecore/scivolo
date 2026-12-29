@@ -172,9 +172,8 @@ impl ViewSearch<'_> {
         let tpe = t.tpd.tpe(fun);
         let info = t.method_info(tpe).unwrap_or(tpe);
         let mut value = t.strip_implicit(info);
-        let mut unclaused = false;
+        let instantiated_later = value == info && t.constraint.count() > from;
         if let Some(r) = t.u.by_name(value) {
-            unclaused = value == info && t.constraint.count() > from;
             value = r;
         }
         let to = match self.goal {
@@ -188,7 +187,7 @@ impl ViewSearch<'_> {
         }
         let at = t.tpd.span(self.tree).start_pos();
         let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1)?;
-        if !unclaused {
+        if !instantiated_later {
             let conversion = t.u.class_ref(CONVERSION);
             let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
             t.interpolate(fun, Pt::Type(adapted_to), from)?;

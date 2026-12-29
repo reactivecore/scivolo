@@ -12,6 +12,7 @@ use super::measures::Measure;
 use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
 use super::search_limit::Tries;
+use super::unsettled::is_underspecified;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -64,6 +65,9 @@ pub type Snapshot = (Vec<Lazy>, FxHashMap<usize, u32>);
 
 /// The refusal of a by-name implicit whose definition has type variables of a candidate not taken.
 pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candidate");
+/// The refusal of a by-name implicit argument that refers to the conversion under construction, as `b`
+/// of `implicit def c[B](x: X)(implicit b: => B): Y`, or is defined within one.
+const THROUGH_VIEW: Refusal = Refusal::gap("by-name implicit in a conversion");
 
 impl History {
     /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
@@ -147,6 +151,9 @@ impl ImplicitSearch {
         let mut below = self.by_name;
         for i in (around..t.history.open.len()).rev() {
             let Open { pt: tp, by_name: tp_by_name, view, .. } = t.history.open[i];
+            if (below || tp_by_name) && view && is_underspecified(&mut t.types(), pt) {
+                return Err(THROUGH_VIEW);
+            }
             if !view && (below || tp_by_name) && t.types().conforms_or_undo(tp, pt) {
                 return linked(t, tp, at).map(Some);
             }
@@ -159,7 +166,7 @@ impl ImplicitSearch {
 /// A reference to the by-name implicit of `tpe`, entered if new (dotty's `linkBynameImplicit`).
 fn linked(t: &mut Typer<'_>, tpe: TypeId, at: Span) -> Result<TNodeId, Refusal> {
     if t.history.open.iter().any(|o| o.view) {
-        return Err(Refusal::gap("by-name implicit in a conversion"));
+        return Err(THROUGH_VIEW);
     }
     let i = match lazy_of(t, tpe) {
         Some(i) => i,

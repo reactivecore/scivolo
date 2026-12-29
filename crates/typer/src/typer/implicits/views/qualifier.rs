@@ -60,7 +60,8 @@ impl Typer<'_> {
                     let tpe = t.zonk(t.tpd.tpe(typed));
                     let tpe = kept_at(i).and_then(|_| t.empty_method_result(tpe)).unwrap_or(tpe);
                     let info = t.method_info(tpe).unwrap_or(tpe);
-                    if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+                    if kept_at(i).is_none() && matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+                    {
                         return (true, types);
                     }
                     types.push(tpe);

@@ -95,7 +95,9 @@ fn source(t: &mut Typer<'_>, from: TypeId) -> TypeId {
 
 impl Conversion {
     /// Reads conversion or extension method `sym` of type `tpe`, its type parameters made type
-    /// variables; `None` if it is neither a method of one parameter nor a function.
+    /// variables, a singleton parameter type widened unless it follows an implicit clause, as in
+    /// `given c: (d: D) => Conversion[3, M]`, which converts no `3` (dotty's `adjustSingletonArg`);
+    /// `None` if it is neither a method of one parameter nor a function.
     fn of(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId) -> Option<Conversion> {
         let tpe = t.poly_instance(tpe, sym, false);
         let (value, clauses) = t.strip_implicit_clauses(tpe, sym);
@@ -114,7 +116,8 @@ impl Conversion {
         let value = t.u.widen(value);
         let base = t.u.base_type(value, function)?;
         let (_, &[param, result]) = t.u.applied(base)? else { return None };
-        Some(Conversion { param: t.u.widen(param), result, bounded: false })
+        let param = if clauses == 0 { t.u.widen(param) } else { param };
+        Some(Conversion { param, result, bounded: false })
     }
 
     /// Tells whether the parameter may take a value of type `from`.

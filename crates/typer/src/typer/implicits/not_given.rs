@@ -85,7 +85,13 @@ pub fn negation_exists(
     ctx: Ctx,
     depth: u32,
 ) -> Result<bool, Refusal> {
-    let mut search = ImplicitSearch::new(negated, at, ctx, depth, Vec::new());
+    finds_negated(t, ImplicitSearch::new(negated, at, ctx, depth, Vec::new()))
+}
+
+/// Tells whether `search`, of the `T` of a `NotGiven[T]`, finds an argument; the constraint
+/// unchanged.
+fn finds_negated(t: &mut Typer<'_>, mut search: ImplicitSearch) -> Result<bool, Refusal> {
+    let negated = search.pt;
     search.synthesizes = synthesizes(t, negated);
     t.trial_succeeds(|t| {
         let from = t.constraint.count();
@@ -106,13 +112,17 @@ impl ImplicitSearch {
     /// searched under the constraint as dotty does: `NotGiven.value` if no argument fits any of
     /// their instances. A refined `Mirror`, as `Mirror.Of[P]`, is not synthesized (`synthesizes`),
     /// so its `NotGiven` is given unless an implicit of it is in scope. Refused: the `NotGiven` of a
-    /// context function type or of a `Mirror` the search synthesizes.
+    /// context function type or of a `Mirror` the search synthesizes. In a by-name `NotGiven[T]` the
+    /// implicits under construction are arguments for `T` too, so `given c: [B] => (=> NotGiven[B]) => C`
+    /// never applies.
     pub fn not_given(&self, t: &mut Typer<'_>, negated: TypeId) -> Result<TNodeId, Refusal> {
         let synthesized = synthesizes(t, negated);
         if is_unsearched(t, negated, synthesized) {
             return Err(Refusal::gap("NotGiven of a context function or Mirror"));
         }
-        match negation_exists(t, negated, self.at, self.ctx, self.depth + 1) {
+        let mut search = ImplicitSearch::new(negated, self.at, self.ctx, self.depth + 1, Vec::new());
+        search.by_name = self.by_name;
+        match finds_negated(t, search) {
             Ok(true) => return Err(NOT_FOUND),
             Ok(false) => {}
             Err(AMBIGUOUS) => {}

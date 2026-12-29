@@ -106,7 +106,8 @@ impl<'a> ViewSearch<'a> {
 
     /// Finds the best conversion or extension container (`ranked`); where the search is ambiguous
     /// searches again, looking at one more part of the goal (`Deepened`), until there is no more
-    /// (dotty's `inferImplicit`).
+    /// (dotty's `inferImplicit`). A conversion to a type whose implicit argument is ambiguous is an
+    /// error; two views none of which ranks above the other are refused.
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let from = t.zonk(t.tpd.tpe(self.tree));
         if let Goal::Conform(pt) = self.goal
@@ -116,11 +117,14 @@ impl<'a> ViewSearch<'a> {
         }
         let mut deepened = Deepened::new();
         loop {
-            match self.ranked(t, from, &deepened) {
-                Err(AMBIGUOUS | TOO_UNSPECIFIC) => {}
+            t.history.ambiguity = None;
+            let failure = match self.ranked(t, from, &deepened) {
+                Err(failure @ (AMBIGUOUS | TOO_UNSPECIFIC)) => failure,
                 found => return found,
-            }
-            deepened = deepened.deeper(t, self.goal).ok_or(AMBIGUOUS_VIEWS)?;
+            };
+            let nested = failure == AMBIGUOUS && t.history.ambiguity.is_none();
+            let failure = if nested && self.goal.member().is_none() { AMBIGUOUS } else { AMBIGUOUS_VIEWS };
+            deepened = deepened.deeper(t, self.goal).ok_or(failure)?;
         }
     }
 }
