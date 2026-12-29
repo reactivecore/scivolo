@@ -61,8 +61,11 @@ pub fn enter(
     entered.into_iter().for_each(|s| visibility::qualify(u, s, access));
     u.loaders.java_stubs.extend(entered);
     u.loaders.classfile_classes.extend(entered);
-    if is_deprecated(&info.annotations) {
+    if annotation::is_deprecated(&info.annotations) {
         u.loaders.classfile_deprecated.insert(class);
+    }
+    if annotation::is_functional(&info.annotations) {
+        u.loaders.classfile_functional.insert(class);
     }
     if !info.permitted.is_empty() {
         u.loaders.classfile_permitted.insert(class, info.permitted.clone());
@@ -177,7 +180,7 @@ pub fn member(
     u.infos.insert(s, info);
     u.loaders.classfile_descriptors.insert(s, m.descriptor.clone());
     nullness::enter(u, s, &m.annotations);
-    if is_deprecated(&m.annotations) {
+    if annotation::is_deprecated(&m.annotations) {
         u.loaders.classfile_deprecated.insert(s);
     }
     if !method && m.access & ACC_ENUM != 0 {
@@ -190,10 +193,4 @@ pub fn member(
         u.set_signature_polymorphic(s);
     }
     Ok(Some(s))
-}
-
-/// Determines whether `annotations` has `@java.lang.Deprecated` (dotty reads its `Deprecated`
-/// attribute).
-pub fn is_deprecated(annotations: &[Annotation]) -> bool {
-    annotations.iter().any(|a| a.descriptor == "Ljava/lang/Deprecated;")
 }

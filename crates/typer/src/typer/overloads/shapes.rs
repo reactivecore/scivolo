@@ -105,14 +105,15 @@ pub fn unblocked_all(ast: &Ast, mut arg: NodeId) -> NodeId {
 }
 
 /// Gives the shape of argument `arg` as a type, a function of several parameters taking one
-/// tuple if `tupled` (dotty's `typeShape`).
+/// tuple if `tupled`, whose result is then not compared, as its body is a block that binds the
+/// parameters (dotty's `typeShape` of `makeTupledFunction`).
 fn type_shape(t: &mut Typer, arg: NodeId, tupled: bool) -> Result<TypeId, Refusal> {
     match *t.ast.tree(arg) {
         Tree::Function { args, body, .. } => {
             let contextual = closure_kind(t, arg)?;
             let n = if tupled { 1 } else { t.ast.items(args).len() };
             let mut parts = vec![ANY; n];
-            parts.push(type_shape(t, body, false)?);
+            parts.push(if tupled { NOTHING } else { type_shape(t, body, false)? });
             Ok(t.function_of_kind(parts, contextual)?)
         }
         Tree::Match { selector: None, .. } => Ok(t.partial_function_of(ANY, NOTHING)?),

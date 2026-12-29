@@ -28,6 +28,7 @@ impl Typer<'_> {
     /// tuple the typer does not see, as `Tuple.InverseMap[T, Option]`.
     fn may_take_tuple(&mut self, pt: Pt) -> bool {
         let Pt::Type(p) = pt else { return false };
+        let p = self.var_upper(p);
         let p = self.function_type_in(p).unwrap_or(p);
         let Some((formals, _)) = self.function_parts(p, 1) else { return false };
         let formal = self.zonk(formals[0]);
@@ -36,9 +37,11 @@ impl Typer<'_> {
         self.types().direct_class(formal).is_none()
     }
 
-    /// Counts the parameters of the function or single abstract method type in `pt`.
+    /// Counts the parameters of the function or single abstract method type in `pt`, or in the upper bound
+    /// of the type variable it is.
     fn expected_arity(&mut self, pt: Pt) -> Option<usize> {
         let Pt::Type(p) = pt else { return None };
+        let p = self.var_upper(p);
         let p = self.function_type_in(p).unwrap_or(p);
         (0..=MAX_IMPLEMENTED_ARITY).find(|&n| {
             self.function_parts(p, n).is_some()

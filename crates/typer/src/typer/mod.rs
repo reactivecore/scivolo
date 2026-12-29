@@ -110,7 +110,6 @@ pub(crate) mod errors;
 mod escaping;
 mod eta;
 mod eta_qualifier;
-mod eta_refusals;
 mod exhausted_budgets;
 mod exhaustivity;
 mod experimental;
