@@ -30,8 +30,9 @@ impl Sig<'_> {
         }
     }
 
-    /// Whether `t` derives from `AnyVal`.
+    /// Whether `t`, an opaque type as its right-hand side, derives from `AnyVal`.
     pub fn is_value(&mut self, t: TypeId) -> bool {
+        let t = self.u.dealias_opaque(t);
         let any_val = self.u.defn().any_val;
         self.u.class_symbol(t).is_some_and(|c| any_val.is_some_and(|v| self.u.derives_from(c, v)))
     }

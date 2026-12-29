@@ -175,20 +175,15 @@ pub fn class_through_opaque(t: &mut Typer<'_>, tpe: TypeId) -> Option<SymbolId> 
     t.types().direct_class(rhs)
 }
 
-/// The right-hand side of opaque type reference `tpe`, applied to its arguments.
+/// The right-hand side of opaque type reference `tpe` seen from its prefix, applied to its
+/// arguments.
 fn opaque_expansion(t: &mut Typer<'_>, tpe: TypeId) -> Option<TypeId> {
     let (tycon, args) = t.u.applied(tpe).map_or((tpe, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));
     let s = t.referenced(tycon)?;
-    if t.u.symbol(s).kind != Kind::Type || !t.u.symbol(s).flags.has(tasty::tags::OPAQUE) {
-        return None;
+    if t.u.symbol(s).is_opaque() {
+        t.complete(s);
     }
-    t.complete(s);
-    let rhs = t.u.opaque_alias(s).unwrap_or_else(|| t.u.info(s));
-    let rhs = match *t.u.ty(rhs) {
-        Type::Alias(a) => a,
-        Type::Bounds(..) => return None,
-        _ => rhs,
-    };
+    let rhs = t.u.seen_opaque_rhs(tycon)?;
     if args.is_empty() {
         return Some(rhs);
     }

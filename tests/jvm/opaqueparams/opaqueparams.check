@@ -1,0 +1,37 @@
+a(java.lang.String, int): int
+arrays([I, [[Ljava.lang.String;): [Ljava.lang.String;
+held(): int
+held: int
+hk([I): [I
+i(): int
+i: int
+i_$eq(int): void
+list(scala.collection.immutable.List): scala.collection.immutable.List
+orNull(java.lang.Object): java.lang.Object
+over(int): java.lang.String
+over(java.lang.String): java.lang.String
+path(java.lang.String): java.lang.String
+s(): java.lang.String
+s: java.lang.String
+two(java.lang.Comparable, java.lang.String): java.lang.String
+id(java.lang.Object): java.lang.Object bridge
+id(java.lang.String): java.lang.String
+loc(java.lang.String): java.lang.String
+mk(java.lang.Object): java.lang.Object
+un(java.lang.Object): java.lang.Object
+v(): java.lang.String
+v: java.lang.String
+writeReplace(): java.lang.Object
+v(int): int
+f(int): int
+f(java.lang.Object): java.lang.Object bridge
+scala.collection.immutable.List<java.lang.Object>
+class java.lang.Object
+List(java.lang.String, Int, Array[java.lang.String])
+5stringint
+List([I, [Ljava.lang.String;)
+List(2)
+5
+v
+List(1)
+List(false, false, true)

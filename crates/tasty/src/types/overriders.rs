@@ -20,12 +20,40 @@ impl Universe {
         }
     }
 
+    /// Determines the opaque type by which the class of `prefix`'s type overrides abstract type
+    /// member `s`, selected on `prefix`, as `o.T` for `T` of `trait A { type T }` and
+    /// `object o extends A { opaque type T = Int }`.
+    pub fn overriding_opaque(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
+        let parts = self.overriders_by_part(prefix, s);
+        self.opaque_of_parts(prefix, &parts)
+    }
+
+    /// Determines the alias, class or else opaque type by which the class of `prefix`'s type
+    /// overrides abstract type member `s` (`overriding_alias`, `overriding_opaque`).
+    pub fn overriding_definition(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
+        let parts = self.overriders_by_part(prefix, s);
+        match self.aliases_of_parts(prefix, &parts)[..] {
+            [alias] => Some(alias),
+            _ => self.opaque_of_parts(prefix, &parts),
+        }
+    }
+
+    fn opaque_of_parts(&mut self, prefix: TypeId, parts: &[Vec<(SymbolId, SymbolId)>]) -> Option<TypeId> {
+        let &(m, _) = parts.iter().flatten().find(|&&(m, _)| self.symbol(m).is_opaque())?;
+        Some(self.intern_type(Type::Sym(Some(prefix), m)))
+    }
+
     /// Finds, for each class `overriding_classes` gives, the first alias or class among its
     /// overriders of `s`, seen from `prefix`, without repeating one.
     pub fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {
+        let parts = self.overriders_by_part(prefix, s);
+        self.aliases_of_parts(prefix, &parts)
+    }
+
+    fn aliases_of_parts(&mut self, prefix: TypeId, parts: &[Vec<(SymbolId, SymbolId)>]) -> Vec<TypeId> {
         let mut found = Vec::new();
-        for part in self.overriders_by_part(prefix, s) {
-            for (m, owner) in part {
+        for part in parts {
+            for &(m, owner) in part {
                 let alias = match self.symbol(m).kind {
                     Kind::Class => Some(self.intern_type(Type::Sym(Some(prefix), m))),
                     _ => self.alias_of(m).map(|alias| self.as_seen_from(alias, prefix, owner)),

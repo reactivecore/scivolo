@@ -76,18 +76,19 @@ struct MemoEffects {
     opaque_lifts: u64,
     base_type_cuts: u64,
     refinement_cuts: u64,
+    resolution_cuts: u64,
     reductions: (u32, bool),
 }
 
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context and modes, kept
 /// in the memo `memo` selects. A result is kept when computing it left the context and modes as
 /// they were, made no binder, skolem or opaque lift, took no match type reduction, cut no base
-/// type short and took no type member without its refinement (`refinement_cuts`), no refused
-/// reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
-/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
-/// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
-/// resolution, a reduction or a `wildcard_param_alias` is in progress. A result whose computation
-/// asked for the comparison owner (`read_comparison_owner`) is used only under the same owner, the
+/// type or resolution short (`resolution_cuts`) and took no type member without its refinement
+/// (`refinement_cuts`), no refused reduction, alias or comparison is recorded
+/// (`reductions_exhausted`, `aliases_exhausted`, `subtypes_exhausted`) and no GADT bound is narrowed
+/// (dotty's `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
+/// reduction or a `wildcard_param_alias` is in progress. A result whose computation asked for the
+/// comparison owner (`read_comparison_owner`) is used only under the same owner, the
 /// others under any. A debug build computes every `CHECKED_HIT_INTERVAL`th result it gets again
 /// and panics if the two differ.
 pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
@@ -174,7 +175,7 @@ fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl 
 }
 
 fn context(u: &Universe) -> Option<MemoContext> {
-    let free = u.resolving == 0 && u.reducing == 0 && u.wildcard_aliasing.is_empty();
+    let free = u.reducing == 0 && u.wildcard_aliasing.is_empty();
     free.then_some(MemoContext { generation: u.generation, opaque_aliases: u.outside.opaque_aliases.len() })
 }
 
@@ -187,6 +188,7 @@ fn effects(u: &Universe) -> MemoEffects {
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,
         refinement_cuts: u.budgets.refinement_cuts,
+        resolution_cuts: u.budgets.resolution_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
     }
 }

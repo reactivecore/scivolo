@@ -85,6 +85,7 @@ mod retype;
 mod retyped;
 mod retyped_if;
 mod skolems;
+mod specialize_eq;
 mod splice;
 mod spliced_types;
 mod static_opaque_this;

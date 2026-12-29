@@ -36,6 +36,9 @@ pub struct Budgets {
     /// comparing, the refinement's lookup or meet needing the same member of the same prefix
     /// again, or the meet nested in `member_info::PENDING_MEET_THRESHOLD` others.
     pub refinement_cuts: u64,
+    /// How many references were left unresolved, inside `resolve::MAX_RESOLVING` other resolutions
+    /// or for a type bounded by itself.
+    pub resolution_cuts: u64,
     /// How many type bounds meets the outermost one in progress started inside it.
     pub nested_meets: u32,
     /// How many comparisons succeeded through a reference lifted to an object's `this`.

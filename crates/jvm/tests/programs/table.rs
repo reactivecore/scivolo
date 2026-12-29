@@ -1866,6 +1866,21 @@ pub const PROGRAMS: &[Program] = &[
         "tuples of generic results and a try with handlers (#1551)",
     ),
     program(
+        "singletonpaths",
+        "singletonpaths",
+        "dependent results that name a type member behind a member typed as an object's singleton (#1568)",
+    ),
+    program(
+        "opaqueparams",
+        "opaqueparams",
+        "an inherited opaque type for a type parameter erases to its argument (#1578)",
+    ),
+    program(
+        "opaquevalueclasses",
+        "Test",
+        "captured, lazy and matched values of opaque types of value classes are boxed as the class (#1578)",
+    ),
+    program(
         "matchvargivens",
         "matchvargivens",
         "givens over match types of type variables bounded in the search (#1482)",
@@ -1894,5 +1909,15 @@ pub const PROGRAMS: &[Program] = &[
         "polyfunctiongivens",
         "polyfunctiongivens",
         "givens of polymorphic function types with open bounds (#1589)",
+    ),
+    program(
+        "jointmembers",
+        "jointmembers",
+        "paths through a value and a method of the two sides of an intersection, long paths (#1568)",
+    ),
+    program(
+        "inlineequality",
+        "inlineequality",
+        "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
     ),
 ];

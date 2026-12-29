@@ -47,6 +47,7 @@ mod loaded;
 mod lookup;
 mod member_info;
 mod members;
+mod merged_members;
 mod method_clauses;
 mod modes;
 mod normal_form;

@@ -31,6 +31,7 @@ impl Universe {
     /// a reference whose prefix leads back to itself deeper than `MAX_RESOLVING`.
     pub fn resolve(&mut self, prefix: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
         if self.resolving >= MAX_RESOLVING {
+            self.budgets.resolution_cuts += 1;
             return None;
         }
         self.resolving += 1;
@@ -43,15 +44,23 @@ impl Universe {
     }
 
     fn resolve_in(&mut self, prefix: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
-        let owner = self.prefix_owner(prefix, Some((name, ty)))?;
-        match self.member_in(owner, name, ty) {
-            None if matches!(self.types.get(prefix), Type::This(_)) => {
-                let self_type = self.given_self_type(owner)?;
-                let found = self.member_of_type(self_type, name);
-                found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
-            }
-            found => found,
+        let Some(owner) = self.prefix_owner(prefix, Some((name, ty))) else {
+            return if ty { None } else { self.joint_value(prefix, name) };
+        };
+        let own = self.member_in(owner, name, ty);
+        if !matches!(self.types.get(prefix), Type::This(_))
+            || own.is_some_and(|m| self.symbol(m).kind != Kind::Val)
+        {
+            return own;
         }
+        if !ty && let Some(value) = self.self_value(owner, name) {
+            return Some(value);
+        }
+        own.or_else(|| {
+            let self_type = self.given_self_type(owner)?;
+            let found = self.member_of_type(self_type, name);
+            found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
+        })
     }
 
     /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol;
@@ -79,19 +88,11 @@ impl Universe {
             | Type::Skolem(_, c)
             | Type::Annotated(c, _)
             | Type::Rec(_, c) => self.prefix_owner(c, wanted),
-            Type::Sym(Some(p), s) => {
-                self.param_arg_owner(p, s, wanted).or_else(|| self.symbol_owner(s, wanted))
-            }
+            Type::Sym(Some(p), s) => self.path_owner(prefix, (p, s), wanted),
             Type::Sym(None, s) => self.symbol_owner(s, wanted),
             Type::TermRef(p, _) => {
                 let term = self.resolve_ref(prefix)?;
-                if let Some(owner) = self.param_arg_owner(p, term, wanted) {
-                    return Some(owner);
-                }
-                match self.overriding_type(p, term) {
-                    Some(t) => self.symbol_owner(t, wanted),
-                    None => self.symbol_owner(term, wanted),
-                }
+                self.path_owner(prefix, (p, term), wanted)
             }
             Type::And(l, r) if let Some(wanted) = wanted => self.and_owner(prefix, (l, r), wanted),
             Type::Or(..) => match self.join(prefix) {
@@ -104,6 +105,27 @@ impl Universe {
             },
             _ => self.class_symbol(prefix),
         }
+    }
+
+    /// The owner whose members path `path`, `s` selected on `p`, selects: for a value, that of its
+    /// type seen from `p`, as object `c` for `l.in.in` with `val in: A { val in: c.type }` in the
+    /// class of `l`, for an alias seen from `p`, that of the type it stands for (dotty's
+    /// `NamedType.underlying`), else that of the declared type of `s`, or of the abstract type by
+    /// which the class of `p` overrides it, as `BT <: Lambda` of `Ref` for `r.BT` with `r: Ref`
+    /// and `type BT` in a parent of `Ref`.
+    fn path_owner(&mut self, path: TypeId, (p, s): (TypeId, SymbolId), wanted: Wanted) -> Option<SymbolId> {
+        let seen = match self.symbol(s).kind {
+            Kind::Val | Kind::Param if !self.symbol(s).flags.has(OBJECT) => self.term_type(Some(p), s),
+            Kind::Type => self.dealias(path),
+            _ => path,
+        };
+        if seen != path
+            && let Some(owner) = self.prefix_owner(seen, wanted)
+        {
+            return Some(owner);
+        }
+        let overriding = self.overriders(p, s).first().map(|&(m, _)| m);
+        self.symbol_owner(overriding.unwrap_or(s), wanted)
     }
 
     /// The owner of member `name` of intersection `and`, `l & r`: of the part that has it, of the
@@ -157,51 +179,12 @@ impl Universe {
         if first.is_some() && first == ob { b } else { a }
     }
 
-    /// The class of the argument `prefix` gives the class type parameter that value `term` has as
-    /// its type, as `IntBuffer` for `p.self` with `class GenBuffer[B](val self: B)` and `p:
-    /// GenBuffer[IntBuffer]`; `None` for an argument without one class, as a union.
-    fn param_arg_owner(&mut self, prefix: TypeId, term: SymbolId, wanted: Wanted) -> Option<SymbolId> {
-        if !matches!(self.symbol(term).kind, Kind::Val | Kind::Param) {
-            return None;
-        }
-        let info = self.info(term);
-        let Type::Sym(_, param) = *self.types.get(info) else { return None };
-        let arg = self.arg_for_param(prefix, param)?;
-        if self.bounds(arg).is_some() {
-            return None;
-        }
-        self.prefix_owner(arg, wanted)
-    }
-
-    /// The type member of the class of `prefix` that overrides the abstract type member of its
-    /// own class that value `term` has as its type, as `Ref.BT` for `p.binder` with `val binder:
-    /// BT` of `Bound` and `p: Ref`; `None` if `term`'s type is no such member, or one of an
-    /// enclosing class that `prefix`'s class does not derive from.
-    fn overriding_type(&mut self, prefix: TypeId, term: SymbolId) -> Option<SymbolId> {
-        if self.symbol(term).kind != Kind::Val || self.symbol(term).flags.has(OBJECT) {
-            return None;
-        }
-        let info = self.info(term);
-        let Type::Sym(Some(this), declared) = *self.types.get(info) else { return None };
-        let Type::This(this_class) = *self.types.get(this) else { return None };
-        if self.symbol(declared).kind != Kind::Type {
-            return None;
-        }
-        let this_class = self.class_symbol(this_class)?;
-        let owner = self.prefix_owner(prefix, None)?;
-        if !self.derives_from(owner, this_class) {
-            return None;
-        }
-        let name = self.symbol(declared).name.clone();
-        let found = self.member_where(owner, name.as_str(), |u, s| u.symbol(s).kind == Kind::Type);
-        found.into_iter().next().filter(|&s| s != declared)
-    }
-
     /// The package or class whose members a path to `s` selects: `s` itself, an object's class,
     /// the class of a value's type, the class a refinement or recursive type that is an abstract
-    /// type's upper bound or a transparent alias refines (`Box` of `T <: Box { def a: A }`), or
-    /// the owner of the `wanted` member in an intersection that is one; `None` for a type bounded
-    /// by itself (`A <: A & { type R }`) inside its own bound.
+    /// type's upper bound or a transparent alias refines (`Box` of `T <: Box { def a: A }`), the
+    /// class of a singleton that is one (`T <: c.type`), or the owner of the `wanted` member in an
+    /// intersection that is one; `None` for a type bounded by itself (`A <: A & { type R }`)
+    /// inside its own bound.
     fn symbol_owner(&mut self, s: SymbolId, wanted: Wanted) -> Option<SymbolId> {
         match self.symbol(s).kind {
             Kind::Class | Kind::Package => Some(s),
@@ -221,9 +204,16 @@ impl Universe {
                     Type::Alias(_) => self.dealias(t),
                     _ => return None,
                 };
-                let structural =
-                    matches!(self.types.get(hi), Type::Rec(..) | Type::Refined(..) | Type::And(..));
-                if !structural || self.resolving_bounds.contains(&s) {
+                let followed = match *self.types.get(hi) {
+                    Type::Rec(..) | Type::Refined(..) | Type::And(..) | Type::TermRef(..) => true,
+                    Type::Sym(_, x) => self.symbol(x).kind.is_term(),
+                    _ => false,
+                };
+                if !followed {
+                    return None;
+                }
+                if self.resolving_bounds.contains(&s) {
+                    self.budgets.resolution_cuts += 1;
                     return None;
                 }
                 self.resolving_bounds.push(s);
