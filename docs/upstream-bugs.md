@@ -93,6 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
+| 214–216 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4096,3 +4097,61 @@ the release binaries, run from the repository root:
        `tryImplicit`). No upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `(false,true,false)` (#1508).
+
+214. **An override of a method with a `throws` result is not called through its base class**: it gets
+     another name in the class file and no bridge.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Throws.scala`.
+
+       ```scala
+       // Throws.scala
+       //> using options -experimental
+       import scala.language.experimental.saferExceptions
+       class E extends Exception
+       class Base { def t(x: Int): Int throws E = x }
+       class Sub extends Base { override def t(x: Int): Int throws E = x * 2 }
+       object Main { def main(args: Array[String]): Unit =
+         try println((new Sub: Base).t(2)) catch case _: E => println("E") }
+       ```
+
+     - **Expected**: `4`: `Sub.t` overrides `Base.t`.
+     - **Observed**: `2`. `Base` has the method `t(int)`, `Sub` only `t$direct(int)`.
+     - **Evidence**: a wrong result: overriding without dynamic dispatch. `Erasure.erasedName` gives the `$direct`
+       name to a method that overrides, not to the one of the class it overrides. No upstream report
+       searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `4` (#1549).
+
+215. **A super call of an outer class to a method with a context function result crashes the compiler**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Super.scala`.
+
+       ```scala
+       // Super.scala
+       class Outer { def m(x: Int): Int ?=> Int = x + summon[Int] }
+       class C extends Outer {
+         override def m(x: Int): Int ?=> Int = -1
+         class In { def q: Int = C.super.m(1)(using 3) }
+       }
+       object Main { def main(args: Array[String]): Unit = { val c = new C; println(new c.In().q) } }
+       ```
+
+     - **Expected**: `4`.
+     - **Observed**: the compiler crashes: `assertion failed: bad adapt for super[Outer].m(x): (x$0: Int): Int`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `4` (#1549).
+
+216. **A method of a value class with a context function result crashes the compiler**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Value.scala`.
+
+       ```scala
+       // Value.scala
+       class V(val x: Int) extends AnyVal { def m(y: Int): Int ?=> Int = x + y + summon[Int] }
+       object Main { def main(args: Array[String]): Unit = println(new V(1).m(2)(using 3)) }
+       ```
+
+     - **Expected**: `6`.
+     - **Observed**: the compiler crashes in `erasure`: `scala.MatchError: Apply(Apply(Ident(m$extension),…` in
+       `Erasure.Typer.skipContextClosures`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: refuses the program: `the JVM backend does not support a call of a function value` (d1ccc6132).
