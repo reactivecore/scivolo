@@ -5,6 +5,7 @@
 
 use super::super::Typer;
 use super::OverrideChecks;
+use super::context_result_clashes::ComparedPairs;
 use super::inherited_pairs::Parents;
 use super::name_clashes::at_run_time;
 use super::pair_candidates::PairCandidates;
@@ -12,11 +13,15 @@ use rustc_hash::FxHashSet;
 use tasty::{Kind, Symbol, SymbolId};
 
 impl OverrideChecks {
-    /// Determines the first two methods of the same name and erased signature that the class
+    /// Determines the first two methods among `pairs` of the same name and erased signature that the class
     /// inherits from base classes no parent derives from both as the class does, and that do not
     /// match, as `get` of `trait B extends A[Base]` and of `A[Sub]` in
     /// `class C extends B with A[Sub]`.
-    pub fn inherited_clash(&self, t: &mut Typer<'_>) -> Option<(SymbolId, SymbolId)> {
+    pub fn inherited_clash(
+        &self,
+        t: &mut Typer<'_>,
+        pairs: &mut ComparedPairs,
+    ) -> Option<(SymbolId, SymbolId)> {
         let mut parents = Parents::of(t, self.cls);
         let method = |t: &Typer<'_>, d| t.u.symbol(d).kind == Kind::Def && at_run_time(t.u, d);
         let candidates = PairCandidates::collect(t, &self.bases, Symbol::run_name, method);
@@ -30,7 +35,11 @@ impl OverrideChecks {
             }
             for m in candidates.later(candidate) {
                 let (Some(od), Some(om)) = (t.u.symbol(d).owner, t.u.symbol(m).owner) else { continue };
-                if od == om || t.u.erased_method(d) != t.u.erased_method(m) {
+                if od == om
+                    || !pairs.contain(t, d, m)
+                    || !pairs.same_name(t, d, m)
+                    || pairs.erasure(t, d) != pairs.erasure(t, m)
+                {
                     continue;
                 }
                 visited.insert(m);

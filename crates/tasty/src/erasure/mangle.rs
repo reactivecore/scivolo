@@ -129,6 +129,11 @@ impl Universe {
         self.erase_method(info, false, false)
     }
 
+    /// `erased_method_type` with value classes semi-erased (`erase_value`).
+    pub fn erased_method_value_type(&mut self, info: TypeId) -> (Vec<Erased>, Erased) {
+        self.erase_method(info, false, true)
+    }
+
     fn erase_method(&mut self, mut t: TypeId, val: bool, semi: bool) -> (Vec<Erased>, Erased) {
         let erase = |u: &mut Self, t| if semi { u.erase_value(t) } else { u.erase(t) };
         let (mut params, mut bounds, mut clauses) = (Vec::new(), Vec::new(), Vec::new());

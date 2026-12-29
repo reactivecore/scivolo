@@ -7,6 +7,7 @@ mod abstract_members;
 mod access;
 mod bridge_clashes;
 pub(super) mod clauses;
+mod context_result_clashes;
 mod double_definition_message;
 mod double_definitions;
 mod expanded;
@@ -31,6 +32,7 @@ mod unroll_clashes;
 mod val_params;
 
 use super::Typer;
+use context_result_clashes::ComparedPairs;
 use syntax::ast::Span;
 use tasty::tags::{ABSTRACT, TRAIT};
 use tasty::{Kind, SymbolId, TypeId, Universe};
@@ -71,6 +73,9 @@ pub struct WaitingChecks {
     /// Those whose check of members overriding `val` parameters waits until the superclass
     /// parameters each class passes on are known.
     pub val_params: Vec<OverrideChecks>,
+    /// Those whose checks of clashes with methods of context function results wait until the
+    /// right-hand sides of these are typed.
+    pub context_results: Vec<OverrideChecks>,
 }
 
 impl Typer<'_> {
@@ -119,7 +124,8 @@ impl OverrideChecks {
     /// dotty's `RefChecks` and `ElimErasedValueType` but for unimplemented members; whether none
     /// failed that stops the later ones.
     fn refchecks(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> bool {
-        self.name_clash(t);
+        let mut pairs = ComparedPairs::default();
+        self.name_clash(t, &mut pairs);
         self.private_overrides(t, &own);
         if self.type_overrides(t, &own) {
             return false;
@@ -135,13 +141,14 @@ impl OverrideChecks {
         let incompatible = !t.diags.has_errors() && self.report_incompatible_types(t, &own);
         if !incompatible {
             t.waiting_overrides.val_params.push(self.clone());
-            self.bridge_clashes(t, &own);
+            self.bridge_clashes(t, &own, &mut pairs);
             self.unroll_clashes(t, &own);
         }
         self.report_overrides_nothing(t);
         if !inherited_errors && !incompatible && self.inherited_conflict(t) {
             t.unsupported_at(self.span, "conflicting inherited members");
         }
+        self.wait_for_context_results(t, &pairs);
         true
     }
 

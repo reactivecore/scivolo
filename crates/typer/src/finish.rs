@@ -68,7 +68,8 @@ impl<S: SyntheticMembers> Units<S> {
         if typer.diags.items[late_checks.end..].iter().any(|d| d.level == syntax::diag::Level::Error) {
             typer.diags.items.drain(late_checks);
         }
-        typer.report_refchecks_errors(self.suspended_files(&typer));
+        let suspended = self.suspended_files(&typer);
+        typer.report_refchecks_errors(typed, suspended);
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);

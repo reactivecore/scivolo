@@ -571,6 +571,11 @@ pub const PROGRAMS: &[Program] = &[
         "case class companions type placeholder functions",
     ),
     program(
+        "contextoverloads",
+        "contextoverloads",
+        "methods whose context function results tell their erased types apart do not clash",
+    ),
+    program(
         "contextfunctiontags",
         "contextfunctiontags",
         "class tags of context function types name their function class",

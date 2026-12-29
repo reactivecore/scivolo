@@ -6570,6 +6570,58 @@ fn companion_mirror_methods_clash_after_erasure() {
     );
 }
 
+/// A method whose right-hand side is a context function has its parameters as its own in the class
+/// file, where it clashes with a method that has them (#1570), as dotty's `ElimErasedValueType`,
+/// `Erasure` and `Bridges` report; one without right-hand side returns the function.
+#[test]
+fn context_results_clash_after_erasure() {
+    let defined = "Name clash between defined and inherited member";
+    let inherited = "Name clash between inherited members";
+    let conflict = "Conflicting definitions";
+    let a = |rest: &str| format!("trait A {{ def a: Int ?=> Int = 7 }}\n{rest}\n");
+    let throws = |rest: &str| {
+        format!(
+            "import language.experimental.saferExceptions\nimport annotation.targetName\nclass E extends Exception\n{rest}\n"
+        )
+    };
+    let value = "class V(val n: Object) extends AnyVal\ntrait P[T] { def a(x: T): Int ?=> Int";
+    let both = "trait A { def a(x: List[Int]): Int throws E = 1 }\ntrait B { def a(x: List[String])";
+    let rejected = [
+        (a("class D extends A { def a(x: Int): Int = 9 }"), "def a(x: Int): Int in class D at line 2\nhave the same type (x: Int): Int after erasure."),
+        (a("class D extends A { def a(using x: Int): Int = 9 }"), defined),
+        (a("trait B { def a(x: Int): Int = 9 }\nclass D extends A, B"), inherited),
+        (a("class D extends A { @annotation.targetName(\"a\") def b(x: Int): Int = 9 }"), "have the same name and type (x: Int): Int"),
+        (a("trait B { def a(x: Int): Int }\nabstract class D extends B { export A2.a }\nobject A2 extends A"), "have the same type (using x$0: Int): Int"),
+        ("class D extends A { def a(x: Int): Int = 9 }\ntrait A { def a: Int ?=> Int = 7 }\n".into(), defined),
+        ("class D { def a: Int ?=> Int = 7; def a(x: Int): Int = 9 }\n".into(), conflict),
+        ("class D { def a(x: Int): String ?=> Int = 7; def a(x: Int, y: String): Int = 9 }\n".into(), conflict),
+        ("trait A[T] { def a: T ?=> Int = 7 }\nclass D extends A[Int] { def a(x: Any): Int = 9 }\n".into(), defined),
+        ("sealed trait K\ncase class L() extends K\ntrait O { def ordinal: Any ?=> Int = 3 }\nobject K extends O\n".into(), inherited),
+        (format!("{value} = 3 }}\nclass D extends P[V] {{ override def a(x: V): Int ?=> Int = 7 }}\n"), "bridge generated for member method a"),
+        (throws("class A { def a: Int throws E = 7 }\nclass D extends A { @targetName(\"a\") def b: Int = 9 }"), "have the same name and type (): Int after erasure."),
+        (throws(&format!("{both}: Int throws E = 2 }}\nclass C extends A, B")), inherited),
+        ("trait A { def o(x: List[Int]): Int = 1 }\ntrait B { def o(x: List[String]): Int = 2 }\nclass C extends A with B\n".into(), "have the same type (x: List): Int after erasure."),
+    ];
+    let accepted = [
+        "trait A { def a: Int ?=> Int }\nabstract class D extends A { def a(x: Int): Int = 9 }\n".into(),
+        a("class D extends A { override def a: Int ?=> Int = 9; def a(x: Long): Int ?=> Int = 1; def b(x: Int): Int = 1 }"),
+        a("class D extends A { @annotation.targetName(\"b\") def a(x: Int): Int = 9 }"),
+        a("val e = compiletime.testing.typeChecks(\"class D extends A { def a(x: Int): Int = 9 }\")"),
+        "trait A { val a: Int ?=> Int = 7 }\nclass D extends A { def a(x: Int): Int = 9 }\n".into(),
+        "trait A { private def a: Int ?=> Int = 7 }\nclass D extends A { def a(x: Int): Int = 9 }\n".into(),
+        "trait A { def a(x: List[Int]): Int ?=> Int = 1 }\ntrait B { def a(x: List[String]): String ?=> Int = 2 }\nclass C extends A, B\n".into(),
+        format!("{value} }}\nclass D extends P[V] {{ def a(x: V): Int ?=> Int = 7 }}\n"),
+        throws("trait A { def a: Int throws E = 7 }\nclass D extends A { @targetName(\"a\") def b: Int = 9 }"),
+        throws(&format!("{both}: String throws E = \"\" }}\nclass C extends A, B")),
+    ];
+    let rejected: Vec<(&str, &str)> = rejected.iter().map(|(code, error)| (code.as_str(), *error)).collect();
+    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
+    let clash = a("class D extends A { def a(x: Int): Int = 9 }");
+    let conflicting = "trait A { def o(x: List[Int]): Int = 1 }\ntrait B { def o(x: List[String]): Int = 2 }\nclass C extends A with B\n";
+    check_first_errors(&[(&clash, Some(120), "D extends"), (conflicting, Some(120), "C extends")]);
+}
+
 /// An enum companion's own `ordinal(x: E)` of another result type is an incompatible override of
 /// its mirror's (#811); a generic sealed class's companion's `ordinal(x: K[Int]): Int` clashes
 /// with its mirror's after erasure (#812).

@@ -85,6 +85,7 @@ jvm/constructortries	same
 jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
+jvm/contextoverloads	differ	Ints.class Strings.class	names of context parameters in the static methods of traits (cosmetic)
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		

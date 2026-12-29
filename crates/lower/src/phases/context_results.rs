@@ -8,7 +8,6 @@ use super::context_expansion::expand_body;
 use super::context_library::{flatten, flatten_inherited};
 use super::walk::subtrees;
 use crate::{Lower, Result, unsupported};
-use names::name_kinds;
 use rustc_hash::FxHashSet;
 use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree, context_result_count};
@@ -197,47 +196,20 @@ fn integrate(l: &mut Lower, def: TNodeId, m: SymbolId) -> usize {
         }
     }
     let last = l.u.info(*anons.last().expect("a context closure"));
-    let mut info = synthetic_names(l, last);
+    let mut info = l.u.with_synthetic_names(last);
     for &a in anons.iter().rev().skip(1) {
         let outer = l.u.info(a);
-        let outer = synthetic_names(l, outer);
-        info = with_result(l, outer, info);
+        let outer = l.u.with_synthetic_names(outer);
+        info = l.u.with_final_result(outer, info);
     }
     let own = l.u.info(m);
-    let info = with_result(l, own, info);
+    let info = l.u.with_final_result(own, info);
     l.u.set_info(m, info);
     let paramss = l.tpd.clauses(&clauses);
     let node = l.tpd.get_mut(def);
     node.tree = Tree::DefDef { name, paramss, tpt, rhs: Some(rhs) };
     node.tpe = Some(info);
     anons.len()
-}
-
-/// Method type `t` with its parameters named `x$0`, `x$1`, … (a context function's method type).
-pub fn synthetic_names(l: &mut Lower, t: TypeId) -> TypeId {
-    let Some(m) = l.u.method(t) else { return t };
-    let (binder, result, implicit, contextual) = (m.binder, m.result, m.implicit, m.contextual);
-    let params = m.params.to_vec();
-    let params: Vec<_> = params
-        .into_iter()
-        .enumerate()
-        .map(|(i, (_, p))| (l.u.intern_name(&name_kinds::synthetic_param(i)), p))
-        .collect();
-    l.u.intern_method(binder, &params, result, implicit, contextual)
-}
-
-/// Method type `t` with its final result `result`.
-pub fn with_result(l: &mut Lower, t: TypeId, result: TypeId) -> TypeId {
-    let t = match *l.u.ty(t) {
-        Type::Poly { binder, params, result: r } => {
-            Type::Poly { binder, params, result: with_result(l, r, result) }
-        }
-        Type::Method { binder, params, result: r, implicit, contextual } => {
-            Type::Method { binder, params, result: with_result(l, r, result), implicit, contextual }
-        }
-        _ => return result,
-    };
-    l.u.intern_type(t)
 }
 
 /// The tree of call `a` of `fun` to `args`, pushed into `fun`'s blocks, as named arguments give

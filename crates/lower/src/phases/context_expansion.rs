@@ -3,8 +3,6 @@
 //! The calls of flattened methods where their context functions are wanted, as closures (dotty's
 //! `etaExpandCFT`).
 
-use super::context_library::function_method;
-use super::context_results::synthetic_names;
 use crate::Lower;
 use crate::definitions::symbol;
 use names::nme;
@@ -49,9 +47,9 @@ fn closures(
     call: TNodeId,
     span: Span,
 ) -> TNodeId {
-    let method = if depth == 0 { None } else { function_method(l, function) };
+    let method = if depth == 0 { None } else { l.u.context_function_method(function) };
     let Some(method) = method else { return call };
-    let method = synthetic_names(l, method);
+    let method = l.u.with_synthetic_names(method);
     let anon = l.u.define(symbol(nme::ANON_FUN, Kind::Def, owner, Flags::default().with(SYNTHETIC)));
     l.u.set_info(anon, method);
     l.u.record_context_result_count(anon, 0);
