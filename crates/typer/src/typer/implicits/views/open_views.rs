@@ -17,6 +17,8 @@ pub struct ViewProto {
     pub parts: Vec<TypeId>,
     /// How many of `parts`, first, are argument types.
     pub args: usize,
+    /// The names of the arguments, `None` for a positional one; empty if none is named.
+    pub names: Vec<Option<String>>,
     /// Whether `parts` holds all of them.
     pub complete: bool,
     /// Whether the arguments are those of a `using` clause.
@@ -35,7 +37,9 @@ impl Typer<'_> {
     /// applicable alternative counts nothing: its expected type is ignored (dotty's `IgnoredProto`).
     pub fn viewing<T>(&mut self, c: Candidate, goal: Goal, f: impl FnOnce(&mut Self) -> T) -> T {
         let wildcard = self.u.intern_type(Type::Wildcard(None));
-        let ignored = || Some(ViewProto { parts: Vec::new(), args: 0, complete: true, using: false });
+        let ignored = || {
+            Some(ViewProto { parts: Vec::new(), args: 0, names: Vec::new(), complete: true, using: false })
+        };
         let (pt, proto) = match goal {
             Goal::Conform(pt) => (pt, None),
             Goal::Member(_) | Goal::Selected(..) | Goal::Typed(..) | Goal::Call(..) => (wildcard, ignored()),
@@ -57,6 +61,9 @@ impl Typer<'_> {
             Pt::Type(r) => parts.push(r),
             _ => complete = false,
         }
-        ViewProto { parts, args, complete, using: self.protos[proto].using }
+        let names: Vec<Option<String>> = self.protos[proto].args.iter().map(|&a| self.arg_name(a)).collect();
+        let named = names.len() == args && names.iter().any(Option::is_some);
+        let names = if named { names } else { Vec::new() };
+        ViewProto { parts, args, names, complete, using: self.protos[proto].using }
     }
 }

@@ -4,11 +4,13 @@
 //! methods (dotty's `Candidate.Extension`): `qual.name` typed as `c.name(qual)`.
 
 use super::super::super::{Pt, Refusal, Typer};
+use super::super::attempts::CANDIDATE_OUTSIDE;
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
 use super::fallback::{receiver_takes, receiver_type};
+use super::ranked::within_selection;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
@@ -24,8 +26,8 @@ const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit 
 const UNDEEPENED: Refusal = Refusal::gap("ambiguous implicit argument of an extension container");
 
 impl Typer<'_> {
-    /// Types selection `id` of `name` from `qual` as `c.name(qual)`, the extension method of
-    /// implicit value `c` a view search found, as `"ab".twice` becomes `ops.twice("ab")`. An
+    /// Types selection `id` of `name` from `qual` as `container.name(qual)`, the extension method of
+    /// the container a view search found, as `"ab".twice` becomes `ops.twice("ab")`. An
     /// expected value type does not take part in typing the call of one method, which is adapted
     /// to it after; it chooses among overloaded ones, as `val s: String = q.g` among `g: Int` and
     /// `g: String`.
@@ -33,16 +35,12 @@ impl Typer<'_> {
         &mut self,
         id: NodeId,
         qual: TNodeId,
-        c: Candidate,
+        container: TNodeId,
         name: TName,
         pt: Pt,
         ctx: Ctx,
     ) -> TNodeId {
         let text = self.text(name.name).to_owned();
-        let container = match ViewSearch::new(qual, Goal::Member(&text), ctx).container(self, c, &text) {
-            Ok(t) => t,
-            Err(r) => return self.unsupported(id, r),
-        };
         let methods = extension_members(self, self.tpd.tpe(container), &text).unwrap_or_default();
         let qual = self.captured_receiver(qual, &methods);
         let qualifier = self.spliced(container);
@@ -58,21 +56,6 @@ impl Typer<'_> {
 }
 
 impl ViewSearch<'_> {
-    /// Gives the container of the extension method `name` of implicit value `c` for the tree as
-    /// receiver: a reference to `c`, an implicit method applied as for `fitting_container`.
-    fn container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
-        let at = t.tpd.span(self.tree).start_pos();
-        let tpe = t.ref_type(c.prefix, c.sym);
-        let info = t.method_info(tpe).unwrap_or(tpe);
-        match *t.u.ty(info) {
-            Type::Method { .. } | Type::Poly { .. } => self.conditional_container(t, c, name),
-            _ => {
-                let container = candidate_ref(t, c, at, self.ctx)?;
-                self.expanded_container(t, container)
-            }
-        }
-    }
-
     /// Gives the reference to candidate `c` if it is a value with one extension method `name`
     /// that takes the tree as its receiver, or with several of which one does; an implicit
     /// method applied to type variables and implicit arguments first (dotty's `hasExtMethod`).
@@ -90,16 +73,19 @@ impl ViewSearch<'_> {
         let value = t.tpd.tpe(container);
         let methods = extension_members(t, value, name)?;
         if let [_, _, ..] = methods[..] {
+            let mut failure = OTHER_TYPE;
             for m in methods {
-                let (fits, clean, _) = t.speculatively(|t| self.receiver_fits(t, container, m));
-                if clean && fits.is_ok() {
-                    return self.expanded_container(t, container);
+                match t.speculatively(|t| self.receiver_fits(t, container, m)) {
+                    (Ok(()), true) => return self.expanded_container(t, container),
+                    (Err(r), true) if r.is_misfit() => {}
+                    (Err(r), true) => failure = r,
+                    (_, false) => failure = CANDIDATE_OUTSIDE,
                 }
             }
-            return Err(OTHER_TYPE);
+            return Err(failure);
         }
         let [method] = methods[..] else { return Err(OTHER_TYPE) };
-        self.receiver_fits(t, container, method)?;
+        t.speculatively(|t| self.receiver_fits(t, container, method)).0?;
         self.expanded_container(t, container)
     }
 
@@ -137,12 +123,15 @@ impl ViewSearch<'_> {
             Ok::<bool, Refusal>(receiver_takes(t, receiver, from))
         };
         for method in extension_members(t, value, name)? {
-            let (fit, clean, _) = t.speculatively(|t| fits(t, method));
-            if clean && fit? {
+            let (fit, clean) = t.speculatively(|t| fits(t, method));
+            if !clean {
+                return Err(CANDIDATE_OUTSIDE);
+            }
+            if fit? {
                 fits(t, method)?;
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
                     Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
-                    found => self.expanded_container(t, found?),
+                    found => self.expanded_container(t, found.map_err(within_selection)?),
                 };
             }
         }

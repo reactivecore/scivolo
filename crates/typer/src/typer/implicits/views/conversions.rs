@@ -3,6 +3,7 @@
 //! Applying one conversion candidate to the tree of a view search (dotty's `typedImplicit` of a
 //! view).
 
+use super::super::super::apply_insertion::NOT_APPLICABLE;
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, macro_candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
@@ -10,16 +11,15 @@ use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
-use super::called_members::offered_members;
+use super::called_members::{offered_members, selectable_after_view, takes_params};
 use super::member_fits::{lacks_member, refines_member};
+use super::ranked::within_selection;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
 use crate::ctx::{Ctx, Mode};
-use crate::protected_access::javalib_only;
 use crate::tpd::TNodeId;
 use names::nme;
-use tasty::tags::{PROTECTED, PROTECTEDqualified};
-use tasty::{Binding, SymbolId, Type, TypeId};
+use tasty::{Binding, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
@@ -108,7 +108,7 @@ impl ViewSearch<'_> {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
                 let value = t.context_result(value);
-                let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
+                let (fits, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
                     return Err(TO_OTHER);
                 }
@@ -127,7 +127,9 @@ impl ViewSearch<'_> {
         let result = t.tpd.tpe(converted);
         if let Some(name) = goal.member()
             && !t.u.is_nothing_ref(result)
-            && !offered_members(t, result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
+            && !offered_members(t, result, name)
+                .into_iter()
+                .any(|m| selectable_after_view(t, m, result, ctx) && !takes_params(t, m, goal))
             && !refines_member(t, result, name)
         {
             return Err(TO_OTHER);
@@ -163,12 +165,16 @@ impl ViewSearch<'_> {
 
     /// Applies conversion value `fun` to its implicit arguments and selects its `apply`, its type
     /// first constrained to take the tree to the goal and the type variables of id `from` or later
-    /// interpolated against `Conversion[A, pt]`, `A` the tree's type (dotty's `typedImplicit`
-    /// adapting it to that type).
+    /// interpolated against `Conversion[A, pt]`, `A` the tree's type; not those of a generic one
+    /// without a clause, `given c: [T] => Conversion[T, V]`, which the application to the tree
+    /// instantiates; a misfit if an implicit argument is ambiguous or a transparent inline value
+    /// expands with an error or to a value without `apply`, as `compiletime.error("no")` (dotty's
+    /// `typedImplicit` with `producesConversion`).
     fn conversion_apply(&self, t: &mut Typer<'_>, fun: TNodeId, from: usize) -> Result<TNodeId, Refusal> {
         let tpe = t.tpd.tpe(fun);
         let info = t.method_info(tpe).unwrap_or(tpe);
         let mut value = t.strip_implicit(info);
+        let instantiated_later = value == info && t.constraint.count() > from;
         if let Some(r) = t.u.by_name(value) {
             value = r;
         }
@@ -182,21 +188,21 @@ impl ViewSearch<'_> {
             return Err(OF_OTHER);
         }
         let at = t.tpd.span(self.tree).start_pos();
-        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1)?;
-        let conversion = t.u.class_ref(CONVERSION);
-        let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
-        t.interpolate(fun, Pt::Type(adapted_to), from)?;
-        t.settle_type(fun, self.ctx);
-        let transparent =
-            if self.ctx.after_typer { None } else { t.inlined_transparent(fun, Pt::Any, self.ctx) };
-        let fun = transparent.unwrap_or(fun);
+        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1).map_err(within_selection)?;
+        if !instantiated_later {
+            let conversion = t.u.class_ref(CONVERSION);
+            let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
+            t.interpolate(fun, Pt::Type(adapted_to), from)?;
+            t.settle_type(fun, self.ctx);
+        }
+        let fun = if self.ctx.after_typer { fun } else { inlined_conversion(t, fun, self.ctx)? };
         t.record_inline_call(fun, self.ctx);
         let fun = expanded_after_typer(t, fun, self.ctx)?;
         let fun = match self.goal {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
         };
-        t.with_apply(fun, Pt::Any, self.ctx)
+        t.with_apply(fun, Pt::Any, self.ctx).map_err(|r| if r == NOT_APPLICABLE { OF_OTHER } else { r })
     }
 
     /// Conversion value `fun` of type `value` cast to `Conversion[from, pt]` if it is one only by
@@ -216,14 +222,7 @@ impl ViewSearch<'_> {
     }
 }
 
-/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
-/// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
-/// protected member that javalib adds to a JDK class only where it is accessible.
-pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
-    let s = t.u.symbol(m);
-    if s.is_private() {
-        return false;
-    }
-    let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
-    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
+/// Expands conversion value `fun` if it is a transparent inline one; a misfit if that reports an error.
+fn inlined_conversion(t: &mut Typer<'_>, fun: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    typed_as_implicit(t, |t| t.inlined_transparent(fun, Pt::Any, ctx).unwrap_or(fun))
 }

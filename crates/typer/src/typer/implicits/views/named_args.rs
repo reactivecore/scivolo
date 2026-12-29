@@ -9,11 +9,12 @@ use syntax::ast::NodeId;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Finds `qual` converted to have a member `name` with parameters for the named arguments of
-    /// call `pt`, as `f.copy(arguments = a)` where `copy` of `f` has no parameter `arguments`:
-    /// `None` if one of `syms`, the members of `prefix`, has parameters for them, if an extension
-    /// `name` is visible, if the call is not tried again (`is_call_retried`), or if no view leads to
-    /// such a member.
+    /// Finds how selection `qual.name` is retried where none of `syms`, the members of `prefix`, has
+    /// parameters for the named arguments of call `pt`, as `f.copy(arguments = a)` where `copy` of
+    /// `f` has no parameter `arguments`: as a call of the extension methods in scope if one takes
+    /// `qual`, else on `qual` converted to have a member `name` that applies to them, or, where the
+    /// types of the arguments are unknown, has parameters of their names; `None` if the call is not
+    /// tried again (`is_call_retried`) or no view leads to such a member.
     pub fn named_args_view(
         &mut self,
         qual: TNodeId,
@@ -29,10 +30,14 @@ impl Typer<'_> {
         {
             return None;
         }
-        if syms.iter().any(|&s| self.has_params_named(prefix, s, &named) != Some(false))
-            || self.extension_visible(name, ctx)
-        {
+        if syms.iter().any(|&s| self.has_params_named(prefix, s, &named) != Some(false)) {
             return None;
+        }
+        if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
+            return Some(QualifierView::Extension);
+        }
+        if let Some(types) = self.explored_arg_types(proto) {
+            return self.converted_for(qual, name, (proto, true), (&types, false), ctx);
         }
         let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(name), ctx) else { return None };
 
@@ -56,7 +61,7 @@ impl Typer<'_> {
         if self.extension_visible(&name, ctx) {
             return true;
         }
-        let (viewed, _, _) = self.speculatively(|t| t.viewed(qualifier, Goal::Member(&name), ctx));
+        let (viewed, _) = self.speculatively(|t| t.viewed(qualifier, Goal::Member(&name), ctx));
         !matches!(viewed, Ok(None))
     }
 

@@ -5,9 +5,9 @@
 //! The typer's state before a trial, to which an abandoned trial takes the typer back.
 
 use super::{Typer, implicits::Snapshot, trial::Trial};
-use crate::constraint::attempt::Attempt;
+use crate::constraint::attempt::{Attempt, SetAside};
 use syntax::diag::{Diagnostic, Level};
-use tasty::Mark;
+use tasty::{GadtChanges, Mark};
 
 /// The typer's state before a trial (dotty's `TyperState`): the reports, the constraint, the GADT
 /// constraint and the dictionary of by-name implicits. A trial ends with `commit` or one of the
@@ -22,13 +22,31 @@ pub struct TyperMark {
     pub dictionary: Snapshot,
 }
 
+/// The changes of a successful trial of an implicit search, undone while others are tried
+/// (dotty's `SearchSuccess.tstate`).
+pub struct Parked {
+    constraint: SetAside,
+    gadt: Option<GadtChanges>,
+    diags: Vec<Diagnostic>,
+}
+
+impl Parked {
+    /// Makes the changes of the trial again, in the state it started from (dotty's
+    /// `tstate.commit`).
+    pub fn resume(self, t: &mut Typer<'_>) {
+        t.constraint.resume(self.constraint);
+        if let Some(gadt) = self.gadt {
+            t.u.gadt_mut().redo(gadt);
+        }
+        t.diags.items.extend(self.diags);
+    }
+}
+
 /// What a trial undone with its diagnostics gave (`Typer::explored`).
 pub struct Explored<T> {
     pub result: T,
     /// Whether it recorded no refusal.
     pub clean: bool,
-    /// Whether it changed the dictionary of by-name implicits.
-    pub linked: bool,
     /// The diagnostics it reported, but the errors of refusals.
     pub diags: Vec<Diagnostic>,
 }
@@ -69,6 +87,16 @@ impl TyperMark {
         self.abandon_but_diags(t);
     }
 
+    /// Ends a trial that recorded no refusal and undoes its changes, for `Parked::resume`; the
+    /// diagnostics completions reported stay.
+    pub fn park(self, t: &mut Typer<'_>) -> Parked {
+        let diags = t.take_diags(self.reports.diags());
+        let gadt = t.u.gadt().changes_since(self.gadt);
+        t.u.gadt_mut().rollback(self.gadt);
+        let constraint = t.constraint.set_aside(self.constraint);
+        Parked { constraint, gadt, diags }
+    }
+
     /// Undoes the trial's changes but the diagnostics, keeping its refusal as the one an undone
     /// trial met, which the refusal of a candidate names.
     fn abandon_but_diags(self, t: &mut Typer<'_>) {
@@ -88,11 +116,6 @@ impl TyperMark {
         t.u.gadt_mut().rollback(self.gadt);
         t.history.restore(self.dictionary);
     }
-
-    /// Tells whether the trial changed the dictionary of by-name implicits.
-    pub fn linked(&self, t: &Typer<'_>) -> bool {
-        t.history.changed(&self.dictionary)
-    }
 }
 
 impl Typer<'_> {
@@ -111,9 +134,9 @@ impl Typer<'_> {
     /// Runs `f` as a trial and abandons it (dotty's `explore`).
     pub fn explored<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> Explored<T> {
         let reported = self.diags.items.len();
-        let (result, clean, linked) = self.speculatively(f);
+        let (result, clean) = self.speculatively(f);
         let diags = self.diags.items.get(reported..).unwrap_or_default().to_vec();
         self.retract_diags(reported);
-        Explored { result, clean, linked, diags }
+        Explored { result, clean, diags }
     }
 }

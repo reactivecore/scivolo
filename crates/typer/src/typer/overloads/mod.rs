@@ -30,7 +30,7 @@ mod told_apart;
 mod tupled_args;
 mod unmatched_select;
 
-pub use applicability::ArgMatch;
+pub use applicability::{ArgMatch, applicable_slots};
 pub use compatible::view_exists;
 pub use errors::method_text;
 pub use mapped::{leading_implicit, undefaulted_alternative};

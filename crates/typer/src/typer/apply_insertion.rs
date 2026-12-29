@@ -3,7 +3,7 @@
 //! `apply` inserted on an applied value (dotty's `tryInsertApplyOrImplicit`), an extension
 //! method `apply` if the member does not apply (`tryWithImplicitOnQualifier`).
 
-use super::implicits::{Candidate, Goal, QualifierView, Viewed};
+use super::implicits::{Goal, QualifierView, Viewed};
 use super::{Pt, Refusal, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -164,10 +164,10 @@ impl Typer<'_> {
         self.tpd.span(t)
     }
 
-    /// Types `f.apply` as a call of the extension method `apply` of implicit value `c`.
-    pub fn implicit_apply(&mut self, f: TNodeId, c: Candidate, pt: Pt, ctx: Ctx) -> TNodeId {
+    /// Types `f.apply` as a call of the extension method `apply` of `container`.
+    pub fn implicit_apply(&mut self, f: TNodeId, container: TNodeId, pt: Pt, ctx: Ctx) -> TNodeId {
         let (id, name) = self.apply_selection(f);
-        self.implicit_extension_select(id, f, c, name, pt, ctx)
+        self.implicit_extension_select(id, f, container, name, pt, ctx)
     }
 
     /// Makes the untyped selection `f.apply` and its name.

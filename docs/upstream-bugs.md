@@ -4233,3 +4233,46 @@ the release binaries, run from the repository root:
        report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: no — `i1` (a65849e8a).
+
+221. **A member selected through a conversion that has an extension method of that name is dropped**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Both.scala`.
+
+       ```scala
+       // Both.scala
+       import scala.language.implicitConversions
+       class A
+       class R { def go: String = "conv"; override def toString = "an R" }
+       class Both extends Conversion[A, R] { def apply(a: A): R = R(); extension (i: Int) def go: String = "ext" }
+       given b: Both = Both()
+       @main def Main(): Unit = println(A().go)
+       ```
+
+     - **Expected**: `conv`; the extension method takes an `Int`.
+     - **Observed**: `an R`, the converted value without `.go`. As `val s: String = A().go` it is refused.
+     - **Evidence**: a wrong value without an error. `Implicits.typedImplicit` marks the result of the
+       conversion with `cand.isExtension`, and `Typer` returns such a result without the selection. No
+       upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `conv` (4c71af522).
+
+222. **Two givens with an extension method of the same name crash the compiler if one takes more arguments**.
+     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 Ext.scala`.
+
+       ```scala
+       // Ext.scala
+       class R
+       trait E1 { extension (i: Int) def foo: R = new R }
+       trait E2 { extension (i: Int) def foo(x: Int): R = new R }
+       object Test {
+         given ext: E1 = new E1 {}
+         given ext2: E2 = new E2 {}
+         val x = 1.foo
+       }
+       ```
+
+     - **Expected**: it compiles, or an error for an ambiguity.
+     - **Observed**: `scala.MatchError: AppliedType(…Function1…)` in `stripExtension` (`Implicits.scala:1419`).
+     - **Evidence**: a crash. `disambiguate` expects a method reference in both results, but `1.foo` of
+       `E2` is already a function value. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no crash; refused as `ambiguous implicit conversions` (2d58c4252).

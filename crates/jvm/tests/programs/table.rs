@@ -1896,6 +1896,26 @@ pub const PROGRAMS: &[Program] = &[
         "type constructor variables a search leaves without a bound (#1482)",
     ),
     program(
+        "candidaterank",
+        "candidaterank",
+        "givens ranked after nested searches fail, find defaults or refer to themselves (#1482)",
+    ),
+    program(
+        "viewrank",
+        "viewrank",
+        "conversions and extension containers ranked together (#1482, #1535, #1536, #1588)",
+    ),
+    program(
+        "candidateorder",
+        "candidateorder",
+        "givens no rule ranks, of blocks, parameters and imports by name, in dotty's order (#1482)",
+    ),
+    program(
+        "misfitviews",
+        "misfitviews",
+        "conversion values and extension containers that fail, beside ones that fit (#1482, #1587)",
+    ),
+    program(
         "numericviews",
         "numericviews",
         "constants that widen to the parameter of a conversion or an extension method (#1587)",
@@ -1934,5 +1954,15 @@ pub const PROGRAMS: &[Program] = &[
         "aftertyperadapts",
         "aftertyperadapts",
         "context functions and companions in the code of `typeChecks` in an inline method (#1610)",
+    ),
+    program(
+        "objectboundviews",
+        "objectboundviews",
+        "numbers not boxed for type variables bounded by `AnyRef` (#1594, #994)",
+    ),
+    program(
+        "pathcandidates",
+        "pathcandidates",
+        "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
 ];

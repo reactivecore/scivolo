@@ -215,12 +215,10 @@ crates/typer/src/typer/find_ref.rs	fn-lines	find_ref_with
 crates/typer/src/typer/function_types.rs	fn-lines	typed_function_type
 crates/typer/src/typer/ident_hint.rs	fn-lines	missing_ident
 crates/typer/src/typer/idents.rs	fn-lines	typed_ident
-crates/typer/src/typer/implicits/attempts.rs	pub-tuple	speculatively
 crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
 crates/typer/src/typer/implicits/synthesis/manifests.rs	fn-lines	manifest_of
 crates/typer/src/typer/implicits/synthesis/mirrors/sources.rs	fn-lines	reduced_source
 crates/typer/src/typer/implicits/views/conversions.rs	fn-lines	applied_conversion
-crates/typer/src/typer/implicits/views/mod.rs	fn-lines	run
 crates/typer/src/typer/implicits/views/qualifier.rs	fn-lines	qualifier_view
 crates/typer/src/typer/inline_accessors/accessor_defs.rs	fn-lines	accessor_def
 crates/typer/src/typer/inline_accessors/passing_defs.rs	fn-lines	passing_def

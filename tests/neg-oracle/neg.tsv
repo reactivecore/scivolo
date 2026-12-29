@@ -70,7 +70,7 @@ abstract-tracked-1.scala	passed
 abstract-tracked.scala	passed			
 adhoc-extension	passed			
 aliasing-subtypes.scala	refused	the typer does not support new of a class not conforming to its self type	typer	gap
-alloc-abstract.scala	missing errors	alloc-abstract.scala:12		
+alloc-abstract.scala	passed			
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside	typer	gap
 amp.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
 and-wildcard.scala	passed			
@@ -610,7 +610,7 @@ i15939.scala	refused	the typer does not support implicit scope with an inner com
 i15987.scala	passed			
 i15991.abstract.scala	refused	the typer does not support wrong number of patterns	typer	gap
 i15991.scala	refused	the typer does not support wrong number of patterns	typer	gap
-i15998.scala	missing errors	i15998.scala:6		
+i15998.scala	passed			
 i16035.scala	passed			
 i16035a.scala	passed			
 i1605.scala	passed			
@@ -1211,7 +1211,7 @@ i6762b.scala	passed
 i6778.scala	passed			
 i6779.scala	passed			
 i6795-b.scala	passed			
-i6796.scala	refused	the typer does not support by-name implicit of a discarded candidate	typer	gap
+i6796.scala	passed			
 i6801.scala	passed			
 i6815.scala	passed			
 i6826.scala	passed			

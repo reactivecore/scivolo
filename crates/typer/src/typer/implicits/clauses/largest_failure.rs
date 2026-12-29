@@ -7,8 +7,8 @@
 use super::super::super::Typer;
 use super::super::super::implicit_suppliers::Suppliers;
 use super::super::candidates::Candidate;
+use super::super::eligible_order::in_eligible_order;
 use super::super::member_names::{ORDERED_NAMES, implicit_names};
-use super::super::rank::in_eligible_order;
 use super::ImplicitClause;
 use super::failed_expansions::unexpanded_candidate;
 use super::found_args::{ArgSite, failed_candidate};

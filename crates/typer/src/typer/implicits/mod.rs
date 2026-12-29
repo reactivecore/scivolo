@@ -10,11 +10,14 @@ mod clauses;
 mod contextual;
 mod covering;
 mod dictionary;
+mod discarded_vars;
 mod divergence;
 mod eligibility;
+mod eligible_order;
 mod explanation;
 mod failed_inlines;
 mod false_deps;
+mod flipped;
 mod function_goals;
 mod history;
 mod import_suggestions;
@@ -42,7 +45,6 @@ mod using_args;
 mod views;
 
 pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
-pub use candidates::Candidate;
 pub use clauses::{
     SelectionProto, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
 };

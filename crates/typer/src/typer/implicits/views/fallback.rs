@@ -50,7 +50,7 @@ impl Typer<'_> {
                 (Some(p), Some(owner)) => self.u.as_seen_from(info, p, owner),
                 _ => info,
             };
-            let (accepted, clean, _) = self.speculatively(|t| {
+            let (accepted, clean) = self.speculatively(|t| {
                 let Some(clause) = receiver_clause(t, s, info) else { return true };
                 if let Some(rest) = clause.rest {
                     let _ = t.constrain_applied_result(Some(s), rest, pt);
@@ -100,7 +100,7 @@ impl Typer<'_> {
     /// Tells whether a view search finds an extension or a conversion for the selection of `name`
     /// from `qual`, tried without changing the constraint.
     pub fn implicit_member_found(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-        let (found, clean, _) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
+        let (found, clean) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
         clean && matches!(found, Ok(Some(Viewed::Extension(_) | Viewed::Converted(_))))
     }
 }

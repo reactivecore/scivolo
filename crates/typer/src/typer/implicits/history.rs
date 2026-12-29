@@ -12,6 +12,7 @@ use super::measures::Measure;
 use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
 use super::search_limit::Tries;
+use super::unsettled::is_underspecified;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -62,8 +63,11 @@ pub struct History {
 /// The dictionary and its name counters, to restore after an attempt.
 pub type Snapshot = (Vec<Lazy>, FxHashMap<usize, u32>);
 
-/// The refusal of a search whose dictionary depends on attempts dotty may not make.
+/// The refusal of a by-name implicit whose definition has type variables of a candidate not taken.
 pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candidate");
+/// The refusal of a by-name implicit argument that refers to the conversion under construction, as `b`
+/// of `implicit def c[B](x: X)(implicit b: => B): Y`, or is defined within one.
+const THROUGH_VIEW: Refusal = Refusal::gap("by-name implicit in a conversion");
 
 impl History {
     /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
@@ -75,9 +79,13 @@ impl History {
         (self.lazies.clone(), self.names.clone())
     }
 
+    /// Restores the dictionary and its name counters, unless a search is open: its candidates
+    /// share them, tried or taken (dotty's `SearchRoot`).
     pub fn restore(&mut self, (lazies, names): Snapshot) {
-        self.lazies = lazies;
-        self.names = names;
+        if self.is_outermost() {
+            self.lazies = lazies;
+            self.names = names;
+        }
     }
 
     /// Whether the dictionary has implicits or definitions that `before` lacks.
@@ -97,10 +105,9 @@ pub fn emitted(
 ) -> Result<TNodeId, Refusal> {
     match found {
         Ok(tree) => Dictionary::take(t, at, ctx.owner).around(t, tree),
-        Err(what) if t.history.lazies.is_empty() => Err(what),
-        Err(_) => {
+        Err(what) => {
             t.history.lazies.clear();
-            Err(STALE)
+            Err(what)
         }
     }
 }
@@ -108,26 +115,21 @@ pub fn emitted(
 impl ImplicitSearch {
     /// Tries candidate `c`, one `Eligibility` accepts, within the history, unless it diverges; a
     /// successful result defines the by-name implicit of `pt` if there is one (dotty's
-    /// `tryImplicit`). If `shallow`, only whether its type fits, without its implicit arguments.
-    pub fn tried(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
+    /// `tryImplicit`).
+    pub fn tried(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let (pt, by_name) = (self.pt, self.by_name);
         let info = t.u.info(c.sym);
         if self.diverges(t, c)? {
             return Err(DIVERGING);
         }
-        if !shallow {
-            t.history.count_try()?;
-        }
+        t.history.count_try()?;
         let nests = !t.u.param_clauses(info).is_empty();
         let open_pt = nests && !t.types().is_fully_defined(pt);
         let measure = if open_pt { Measure::of(&mut t.types(), pt).ok() } else { None };
         t.history.open.push(Open { cand: c, pt, by_name, view: false, proto: None, measure });
-        let tried = self.try_implicit(t, c, shallow);
+        let tried = self.try_implicit(t, c);
         t.history.open.pop();
         let tree = tried?;
-        if shallow {
-            return Ok(tree);
-        }
         let Some(i) = lazy_of(t, pt) else { return Ok(tree) };
         t.history.lazies[i].rhs = Some(tree);
         let span = t.tpd.span(tree);
@@ -149,6 +151,9 @@ impl ImplicitSearch {
         let mut below = self.by_name;
         for i in (around..t.history.open.len()).rev() {
             let Open { pt: tp, by_name: tp_by_name, view, .. } = t.history.open[i];
+            if (below || tp_by_name) && view && is_underspecified(&mut t.types(), pt) {
+                return Err(THROUGH_VIEW);
+            }
             if !view && (below || tp_by_name) && t.types().conforms_or_undo(tp, pt) {
                 return linked(t, tp, at).map(Some);
             }
@@ -161,7 +166,7 @@ impl ImplicitSearch {
 /// A reference to the by-name implicit of `tpe`, entered if new (dotty's `linkBynameImplicit`).
 fn linked(t: &mut Typer<'_>, tpe: TypeId, at: Span) -> Result<TNodeId, Refusal> {
     if t.history.open.iter().any(|o| o.view) {
-        return Err(Refusal::gap("by-name implicit in a conversion"));
+        return Err(THROUGH_VIEW);
     }
     let i = match lazy_of(t, tpe) {
         Some(i) => i,

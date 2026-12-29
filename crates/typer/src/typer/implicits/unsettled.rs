@@ -5,7 +5,7 @@
 //! place, ones too unspecific to search; variables settled by their bounds.
 
 use super::super::type_ops::TypeOps;
-use tasty::{Type, TypeId, TypeVars, Universe};
+use tasty::{Type, TypeId, TypeVars, Universe, VarId};
 
 /// What the search looks for in place of `tpe` (dotty's `wildApprox`): the upper bound of an
 /// uninstantiated type variable bounded from above only; that bound applied to the arguments
@@ -21,7 +21,7 @@ pub fn var_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId) -> Option<TypeId> {
             if x.is_none() && y.is_none() {
                 return None;
             }
-            return Some(ty.u.intern_type(Type::And(x.unwrap_or(a), y.unwrap_or(b))));
+            return Some(ty.u.glb_in(x.unwrap_or(a), y.unwrap_or(b), ty.constraint));
         }
         _ => return None,
     };
@@ -93,28 +93,83 @@ fn deep_dealiased(u: &mut Universe, t: TypeId) -> TypeId {
     })
 }
 
-/// Whether `tpe` is `Any`, `AnyRef`, or an uninstantiated type variable bounded by them, which
-/// no search may answer (dotty's `isUnderspecified`).
+/// Whether `tpe`, without `| Null`, is `Any`, `AnyRef`, or a type with such an upper bound for its
+/// uninstantiated type variables (`open_upper_bound`), which no search may answer (dotty's
+/// `isUnderspecified`).
 pub fn is_underspecified(ty: &mut TypeOps<'_>, tpe: TypeId) -> bool {
     let tpe = ty.zonk(tpe);
+    let upper = open_upper_bound(ty, tpe, &mut Vec::new()).unwrap_or(tpe);
+    let stripped = ty.strip_null(upper);
+    let tpe = ty.u.dealias(stripped);
     let node = *ty.u.ty(tpe);
-    match node {
+
+    let class = match node {
+        Type::Sym(_, s) => Some(s),
+        Type::TypeRef(p, n) => ty.u.resolve(p, n, true),
+        _ => None,
+    };
+    let b = ty.u.defn();
+    class.is_some_and(|c| c == b.any || c == b.object)
+}
+
+/// Determines the upper bound of `tpe` where it is made of uninstantiated type variables, as
+/// `T`, `T & A`, `T | A` or `F[A]`, with that of each variable in its place; `None` if it is not,
+/// and `Any` for a variable met again among `seen` (the bound of dotty's `wildApprox`).
+fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) -> Option<TypeId> {
+    let tpe = ty.zonk(tpe);
+    match *ty.u.ty(tpe) {
+        Type::Var(v) if seen.contains(&v) => Some(tasty::ANY),
         Type::Var(v) => {
-            let (_, hi) = ty.constraint.bounds(v);
-            is_underspecified(ty, hi)
+            seen.push(v);
+            let hi = whole_upper_bound(ty, v);
+            let upper = open_upper_bound(ty, hi, seen).unwrap_or(hi);
+            seen.pop();
+            Some(upper)
         }
-        Type::Or(a, b, _) if ty.u.class_symbol(b) == Some(ty.u.defn().null) => is_underspecified(ty, a),
-        Type::Sym(..) | Type::TypeRef(..) => {
-            let b = ty.u.defn();
-            let tpe = ty.u.dealias(tpe);
-            let inner = *ty.u.ty(tpe);
-            let class = match inner {
-                Type::Sym(_, s) => Some(s),
-                Type::TypeRef(p, n) => ty.u.resolve(p, n, true),
-                _ => None,
+        Type::Applied(tycon, args) => {
+            let upper = open_upper_bound(ty, tycon, seen)?;
+            let arity = match ty.u.lambda(upper).map(|l| l.names().len()) {
+                Some(arity) => arity,
+                None => ty.u.class_symbol(upper).map_or(0, |c| ty.u.type_params(c).len()),
             };
-            class.is_some_and(|c| c == b.any || c == b.object)
+            if arity != ty.u.types_of(args).len() {
+                return Some(tasty::ANY);
+            }
+            let applied = ty.u.intern_type(Type::Applied(upper, args));
+            Some(ty.u.beta_reduced(applied))
         }
-        _ => false,
+        Type::And(a, b) => {
+            let (x, y) = open_upper_bounds(ty, (a, b), seen)?;
+            Some(ty.u.glb_in(x, y, ty.constraint))
+        }
+        Type::Or(a, b, _) => {
+            let (x, y) = open_upper_bounds(ty, (a, b), seen)?;
+            Some(ty.u.lub_in(x, y, ty.constraint))
+        }
+        _ => None,
     }
+}
+
+/// Gives the upper bound of `v`, as the intersection it is declared with where the constraint keeps
+/// only one side for the whole: `AnyRef & Matchable` for `AnyRef`, which a search may answer.
+fn whole_upper_bound(ty: &mut TypeOps<'_>, v: VarId) -> TypeId {
+    let (_, hi) = ty.constraint.bounds(v);
+    let Some(declared) = ty.constraint.declared_upper(v) else { return hi };
+    let dealiased = ty.u.dealias(declared);
+    let same = matches!(ty.u.ty(dealiased), Type::And(..))
+        && ty.u.is_subtype_frozen_in(hi, dealiased, ty.constraint)
+        && ty.u.is_subtype_frozen_in(dealiased, hi, ty.constraint);
+
+    if same { dealiased } else { hi }
+}
+
+/// Determines the upper bounds of both sides of an intersection or union (`open_upper_bound`), a
+/// side without type variables as it is; `None` if neither has any.
+fn open_upper_bounds(
+    ty: &mut TypeOps<'_>,
+    (a, b): (TypeId, TypeId),
+    seen: &mut Vec<VarId>,
+) -> Option<(TypeId, TypeId)> {
+    let (x, y) = (open_upper_bound(ty, a, seen), open_upper_bound(ty, b, seen));
+    (x.is_some() || y.is_some()).then(|| (x.unwrap_or(a), y.unwrap_or(b)))
 }

@@ -36,43 +36,15 @@ pub fn implicit_value_type(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId, pt: Ty
     (!matches!(t.u.ty(tpe), Type::Method { .. } | Type::Poly { .. })).then_some(tpe)
 }
 
-/// Whether implicit `sym` of type `tpe` fits `pt`: `Some(true)` if its value type conforms,
-/// `Some(false)` if it does with context function types replaced by their results (`normalize`),
-/// else `Some(true)` if `sym` takes no implicit arguments and it does by
-/// `either_defined_further`.
-pub fn implicit_fit(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId, pt: TypeId) -> Option<bool> {
-    let value = implicit_value_type(t, tpe, sym, pt)?;
-    if t.types().conforms(value, pt) {
-        return Some(true);
-    }
-    let (result, pt_result) = (t.context_result(value), t.context_result(pt));
-    if (result != value || pt_result != pt) && t.types().conforms(result, pt_result) {
-        return Some(false);
-    }
-    let method = matches!(t.u.ty(tpe), Type::Method { implicit: true, .. });
-    (!method && t.either_defined_further(value, pt)).then_some(true)
-}
-
 impl ImplicitSearch {
     /// Types candidate `c`, an implicit that may fit, as an argument (dotty's `typedImplicit` of a
     /// value): its reference with type variables, adapted to `pt` without conversions while the type
-    /// variables of the goal stay open. If `shallow`, gives the reference once its type fits.
-    pub fn try_implicit(&self, t: &mut Typer<'_>, c: Candidate, shallow: bool) -> Result<TNodeId, Refusal> {
+    /// variables of the goal stay open.
+    pub fn try_implicit(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let (pt, at, ctx) = (self.pt, self.at, self.ctx);
         let from = t.constraint.count();
         let tree = macro_candidate_ref(t, c, at, ctx)?;
         let tree = t.with_type_vars(tree)?;
-        if shallow {
-            let tpe = t.tpd.tpe(tree);
-            let info = match t.u.sym_of(tpe) {
-                Some(s) if t.u.is_type_symbol(s) => tpe,
-                _ => t.method_info(tpe).unwrap_or(tpe),
-            };
-            if !(implicit_fit(t, info, c.sym, pt).is_some() || info != tpe && t.types().conforms(tpe, pt)) {
-                return Err(OTHER_TYPE);
-            }
-            return Ok(tree);
-        }
         if t.context_function_parts(pt).is_some() {
             t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
             return self.contextual_implicit(t, tree);
@@ -130,6 +102,9 @@ pub fn typed_as_implicit<'a>(
     let Some(inner) = inner else { return Ok(adapted) };
     if let Some(misfit) = super::MISFITS.into_iter().chain([AMBIGUOUS]).find(|&r| inner.is(r)) {
         return Err(misfit);
+    }
+    if inner.is_error() {
+        return Err(OTHER_TYPE);
     }
     t.unsupported.get_or_insert(inner);
     Err(Refusal::gap("implicit method as a function value"))

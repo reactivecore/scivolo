@@ -14,22 +14,6 @@ use syntax::ast::Span;
 use syntax::config::SourceVersion;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
-/// The candidate of `found` that ranks above all others in `ctx`.
-pub fn most_specific(t: &mut Typer<'_>, found: &[Candidate], ctx: Ctx) -> Option<Candidate> {
-    let mut alts: Vec<Candidate> = Vec::new();
-    for &c in found {
-        if !alts.contains(&c) {
-            alts.push(c);
-        }
-    }
-    if let [only] = alts[..] {
-        return Some(only);
-    }
-    alts.iter()
-        .copied()
-        .find(|&c| alts.iter().filter(|&&d| d != c).all(|&d| compare(t, c, d, ctx) == Some(1)))
-}
-
 /// How candidates' types are compared (dotty's `CompareScheme` with `preferGeneral`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scheme {
@@ -42,27 +26,49 @@ pub enum Scheme {
     New,
 }
 
-/// 1 if `a` ranks above `b`, -1 if below, 0 if neither; `None` if undecided. In Scala 3.6 and
-/// 3.7-migration, where dotty warns where the two schemes differ, refuses such a difference.
+/// Compares two candidates that both fit: 1 if `a` ranks above `b`, -1 if below, 0 if neither;
+/// `None` if undecided. In Scala 3.6 and 3.7-migration, where dotty warns where the two schemes
+/// differ, refuses such a difference (dotty's `compareAlternatives` to `disambiguate`).
 pub fn compare(t: &mut Typer<'_>, a: Candidate, b: Candidate, ctx: Ctx) -> Option<i32> {
-    let v = t.source_version;
-    if !v.is_at_least(SourceVersion::V3_6) {
-        return compare_in(t, (a, b), (Scheme::Intermediate, ctx));
-    }
-    let new = compare_in(t, (a, b), (Scheme::New, ctx));
-    let warns = !v.is_at_least(SourceVersion::V3_7) || v == SourceVersion::V3_7.migrating_variant();
-    if warns && new != compare_in(t, (a, b), (Scheme::Intermediate, ctx)) {
+    let (current, other) = compare_schemes(t, (a, b), ctx);
+    if other.is_some_and(|other| other != current) {
         t.unsupported_at(Span::NONE, "implicit priority change between Scala 3.6 and 3.7");
         return None;
     }
-    new
+    current
+}
+
+/// Compares candidate `a`, not tried yet, with `b`: as `compare`, but in Scala 3.6 and
+/// 3.7-migration the better of the ranks in the two schemes (dotty's `compareAlternatives`).
+pub fn compare_pending(t: &mut Typer<'_>, a: Candidate, b: Candidate, ctx: Ctx) -> Option<i32> {
+    match compare_schemes(t, (a, b), ctx) {
+        (Some(current), Some(other)) => other.map(|other| current.max(other)),
+        (current, _) => current,
+    }
+}
+
+/// Compares two candidates in the scheme of the source version and, in Scala 3.6 and
+/// 3.7-migration, in the other one.
+fn compare_schemes(
+    t: &mut Typer<'_>,
+    alts: (Candidate, Candidate),
+    ctx: Ctx,
+) -> (Option<i32>, Option<Option<i32>>) {
+    let v = t.source_version;
+    if !v.is_at_least(SourceVersion::V3_6) {
+        return (compare_in(t, alts, (Scheme::Intermediate, ctx)), None);
+    }
+    let new = compare_in(t, alts, (Scheme::New, ctx));
+    let warns = !v.is_at_least(SourceVersion::V3_7) || v == SourceVersion::V3_7.migrating_variant();
+    (new, warns.then(|| compare_in(t, alts, (Scheme::Intermediate, ctx))))
 }
 
 fn compare_in(t: &mut Typer<'_>, (a, b): (Candidate, Candidate), scheme: (Scheme, Ctx)) -> Option<i32> {
     let (full_a, full_b) = (alt_type(t, a), alt_type(t, b));
-    let (sa, sb) = (without_implicits(t.u, full_a)?, without_implicits(t.u, full_b)?);
+    let (sa, clauses_a) = t.strip_implicit_clauses(full_a, a.sym);
+    let (sb, clauses_b) = t.strip_implicit_clauses(full_b, b.sym);
     let result = compare_with_types(t, (a, sa), (b, sb), scheme)?;
-    Some(match (result, sa == full_a, sb == full_b) {
+    Some(match (result, clauses_a == 0, clauses_b == 0) {
         (0, true, true) => 0,
         (0, true, false) => 1,
         (0, false, true) => -1,
@@ -80,16 +86,13 @@ fn compare_with_types(
     let owner = compare_owner(t, t.u.symbol(a.sym).owner, t.u.symbol(b.sym).owner);
     let wins_a = is_as_good(t, (a, ta), (b, tb), (scheme, ctx))?;
     let wins_b = is_as_good(t, (b, tb), (a, ta), (scheme, ctx))?;
-    let mut ty = t.types();
-    let same = |ty: &mut TypeOps<'_>| {
-        let (ra, rb) = (ty.ref_type(a.prefix, a.sym), ty.ref_type(b.prefix, b.sym));
-        a.sym == b.sym && ty.u.is_subtype(ra, rb) && ty.u.is_subtype(rb, ra)
-    };
-    let stable = ty.u.symbol(a.sym).is_stable_val();
-    if wins_a && wins_b && stable && (ty.u.is_singleton(ta) || ty.u.is_singleton(tb) || same(&mut ty)) {
-        return None;
+    if wins_a
+        && wins_b
+        && let Some(rank) = compare_aliases(t, a, b)
+    {
+        return Some(rank);
     }
-    let implicit = |c: Candidate| ty.u.symbol(c.sym).is_old_implicit();
+    let implicit = |c: Candidate| t.u.symbol(c.sym).is_old_implicit();
     let new_scheme = scheme == Scheme::New && !(implicit(a) && implicit(b));
     Some(match owner {
         1 if wins_a || !wins_b || new_scheme => 1,
@@ -101,23 +104,32 @@ fn compare_with_types(
     })
 }
 
-/// `t` without the implicit clauses that lead it or its polymorphic result (dotty's
-/// `stripImplicit`); `None` for a result depending on a stripped parameter.
-fn without_implicits(u: &mut Universe, t: TypeId) -> Option<TypeId> {
-    match *u.ty(t) {
-        Type::Method { binder, result, implicit: true, .. } => {
-            let dependent = u.any_part(result, &mut |u, p| u.param_ref(p).is_some_and(|(b, _)| b == binder));
-            if dependent { None } else { without_implicits(u, result) }
-        }
-        Type::Poly { binder, params, result } => {
-            let stripped = without_implicits(u, result)?;
-            match *u.ty(stripped) {
-                _ if stripped == result => Some(t),
-                Type::Poly { .. } => None,
-                _ => Some(u.intern_type(Type::Poly { binder, params, result: stripped })),
-            }
-        }
-        _ => Some(t),
+/// Compares two candidates that refer to the same stable value, one by a method perhaps, as
+/// `given a: x.type = x` and `x`: -1 if `b` is no method, else 1; `None` if they do not.
+fn compare_aliases(t: &mut Typer<'_>, a: Candidate, b: Candidate) -> Option<i32> {
+    let (ra, rb) = (widened_ref(t, a), widened_ref(t, b));
+    let same = |t: &mut Typer<'_>, x, y| t.u.is_subtype(x, y) && t.u.is_subtype(y, x);
+    if !is_stable_ref(t, ra) || !same(t, ra, rb) {
+        return None;
+    }
+    let ref_b = t.ref_type(b.prefix, b.sym);
+    Some(if same(t, ra, ref_b) { -1 } else { 1 })
+}
+
+/// The reference to `c`, or the result type of a method without parameters (dotty's `widenExpr`).
+fn widened_ref(t: &mut Typer<'_>, c: Candidate) -> TypeId {
+    let tpe = t.ref_type(c.prefix, c.sym);
+    match t.method_info(tpe) {
+        Some(info) => t.u.by_name(info).unwrap_or(tpe),
+        None => tpe,
+    }
+}
+
+/// Tells whether `tpe` is a stable reference or another singleton type.
+fn is_stable_ref(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    match t.u.referenced(tpe) {
+        Some(s) => t.u.symbol(s).is_stable_val(),
+        None => t.u.is_singleton(tpe),
     }
 }
 

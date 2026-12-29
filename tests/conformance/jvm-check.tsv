@@ -62,6 +62,8 @@ jvm/bridgesignatures	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
+jvm/candidateorder	same		
+jvm/candidaterank	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
 jvm/capturedmatches	differ	capturedmatches$.class	#729
@@ -317,6 +319,7 @@ jvm/memberscope	same
 jvm/methodbodybounds	same		
 jvm/mirrormisfits	same		
 jvm/misfitderivation	differ	misfitderivation$package$.class	the number of a lifted parameter (cosmetic)
+jvm/misfitviews	same		
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedimportproxies	same		
@@ -358,6 +361,7 @@ jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in 
 jvm/nullsingletoncasts	same		
 jvm/numericoverany	same		
 jvm/numericviews	same		
+jvm/objectboundviews	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
@@ -404,6 +408,7 @@ jvm/partialapply	same
 jvm/partialhandlers	same		
 jvm/partialmembers	same		
 jvm/partialouters	same		
+jvm/pathcandidates	differ	pathcandidates$.class	given of an object selected by the path l.in.in, not by the object (cosmetic)
 jvm/pathmembers	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
@@ -635,6 +640,7 @@ jvm/viewdivergence	same
 jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic, #1285)
 jvm/viewoverloadaccess	same		
 jvm/viewparamclasses	same		
+jvm/viewrank	same		
 jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		

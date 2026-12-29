@@ -81,7 +81,11 @@ impl Typer<'_> {
             t.explored(|t| {
                 let mut types = Vec::new();
                 for &a in &args {
-                    let typed = t.typed(a, Pt::Any, arg_ctx);
+                    let value = match *t.ast.tree(a) {
+                        Tree::NamedArg { arg, .. } => arg,
+                        _ => a,
+                    };
+                    let typed = t.typed(value, Pt::Any, arg_ctx);
                     let tpe = t.zonk(t.tpd.tpe(typed));
                     let info = t.method_info(tpe).unwrap_or(tpe);
                     if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
@@ -147,7 +151,7 @@ fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usiz
     }
     let Some(class) = t.resolve_full_name(&format!("scala.Tuple{n}"), true) else { return true };
     let tuple = crate::defn::applied(t.u, class, vec![tasty::NOTHING; n]);
-    let (fits, _, _) = t.speculatively(|t| {
+    let (fits, _) = t.speculatively(|t| {
         t.param_types(s, Some(prefix), true).is_none_or(|(params, _)| t.conforms(tuple, params[0]))
     });
     fits

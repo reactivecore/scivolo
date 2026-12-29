@@ -8,8 +8,7 @@ use super::super::super::Typer;
 use super::super::as_good::may_conform;
 use super::super::candidates::Candidate;
 use super::super::views::Goal;
-use super::super::views::called_members::offered_members;
-use super::super::views::conversions::selectable_after_view;
+use super::super::views::called_members::{offered_members, selectable_after_view};
 use super::super::views::member_fits::lacks_member;
 use super::super::views::view_kinds::{ViewKind, candidate_value, extension_members, view_kind};
 use super::param_classes::takes_other_class;
@@ -95,7 +94,9 @@ fn source(t: &mut Typer<'_>, from: TypeId) -> TypeId {
 
 impl Conversion {
     /// Reads conversion or extension method `sym` of type `tpe`, its type parameters made type
-    /// variables; `None` if it is neither a method of one parameter nor a function.
+    /// variables, a singleton parameter type widened unless it follows an implicit clause, as in
+    /// `given c: (d: D) => Conversion[3, M]`, which converts no `3` (dotty's `adjustSingletonArg`);
+    /// `None` if it is neither a method of one parameter nor a function.
     fn of(t: &mut Typer<'_>, tpe: TypeId, sym: SymbolId) -> Option<Conversion> {
         let tpe = t.poly_instance(tpe, sym, false);
         let (value, clauses) = t.strip_implicit_clauses(tpe, sym);
@@ -105,14 +106,17 @@ impl Conversion {
             let given = Type::Method { binder, params, result, implicit: true, contextual: true };
             let given = t.u.intern_type(given);
             let result = t.wildcard_result(given, Some(sym));
-            return Some(Conversion { param: widened_param(t, param), result, bounded: clauses == 0 });
+            let direct = clauses == 0;
+            let param = if direct { widened_param(t, param) } else { param };
+            return Some(Conversion { param, result, bounded: direct });
         }
 
         let function = t.function_class(1).and_then(|f| t.u.class_symbol(f))?;
         let value = t.u.widen(value);
         let base = t.u.base_type(value, function)?;
         let (_, &[param, result]) = t.u.applied(base)? else { return None };
-        Some(Conversion { param: t.u.widen(param), result, bounded: false })
+        let param = if clauses == 0 { t.u.widen(param) } else { param };
+        Some(Conversion { param, result, bounded: false })
     }
 
     /// Tells whether the parameter may take a value of type `from`.

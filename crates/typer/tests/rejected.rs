@@ -94,6 +94,71 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
     }
 }
 
+/// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
+/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+#[test]
+fn failing_extension_methods_do_not_give_way_to_conversions() {
+    let program = |extensions: &str, a: &str| {
+        format!(
+            "import scala.language.implicitConversions\nclass A; class U\n\
+             object U {{ given u1: U(); given u2: U() }}\n\
+             class R {{ def go(i: Int): String = \"conv\" }}\n\
+             trait Lo {{ implicit def c(a: A): R = R() }}\nclass X {{ {extensions} }}\n\
+             object A extends Lo {{ {a} }}\nval r = A().go(3)\n"
+        )
+    };
+    let (go, given) = ("extension (a: A) def go(using U)(i: Int): String = \"ext\"", "given x: X = X()");
+    let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
+                      extension (b: String) def go(s: String): String = s";
+    let misfit = "extension (b: String) def go(i: Int): String = b";
+    let leading = "extension method with a using clause before its receiver";
+    check(
+        &[
+            (&program(go, given), "ambiguous"),
+            (&program("", go), "ambiguous"),
+            (&program(overloaded, given), leading),
+        ],
+        &[&program(misfit, given)],
+    );
+}
+
+/// Under `-source 3.6` a candidate that ranks above one with an ambiguous argument only by the other
+/// scheme does not replace it, also if it is the last; dotty reports the ambiguity.
+#[test]
+fn a_last_candidate_heals_an_ambiguity_by_the_current_scheme() {
+    let program = "//> using options -source:3.6
+trait N[+T]
+class Amb; object Amb { given a: Amb = Amb(); given b: Amb = Amb() }
+trait P; class Q extends P
+object G { given q: (a: Amb) => N[Q] = ???; given p: (d: DummyImplicit) => N[P] = ??? }
+object Main { import G.given; val r = summon[N[P]] }\n";
+    check(&[(program, "implicit priority change between Scala 3.6 and 3.7")], &[]);
+}
+
+/// No conversion gives a type without a constructor that of another class, as `Predef`'s of arrays
+/// would `IArray`.
+#[test]
+fn views_do_not_supply_constructors() {
+    check(
+        &[
+            ("class T { def f = new IArray[String] }\n", "IArray[String] does not have a constructor"),
+            ("class T { def f = new IArray[String]() }\n", "IArray[String] does not have a constructor"),
+            ("class T { def f = new IArray[String](10) }\n", "IArray[String] does not have a constructor"),
+        ],
+        &["class T { type Foo[A] = Array[A]; def f = new Foo[String](10) }\n"],
+    );
+}
+
+/// A given of a constant type is as specific as one of the type of its values: neither ranks above the
+/// other, though `5 <: Int` (#1590).
+#[test]
+fn givens_of_a_constant_type_rank_as_their_widened_ones() {
+    check_codes(&[(
+        "given i: Int = 3\ngiven c: 5 = 5\nval x = summon[Int]; def y = 1\n",
+        &[(172, "; def y")],
+    )]);
+}
+
 /// A function parameter without a type that neither the expected type nor the body gives is E081,
 /// a function of another number of parameters than expected E086, and one untupled from a by-name
 /// tuple an error at each parameter.
@@ -363,7 +428,7 @@ fn applications_of_values() {
 
 /// A named argument no parameter left takes is an error without a code at the argument (#1252),
 /// as is a summoned mirror whose expected type asks for other element types (#1246); one an
-/// extension of the qualifier's companion may take, which dotty accepts, is refused.
+/// extension of the qualifier's companion takes is typed.
 #[test]
 fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
     let lone = "class Lone { def m(x: Int): String = \"m\" }\nval a = new Lone().m(q = 3)\n";
@@ -378,9 +443,8 @@ fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
             (lone, "method m in class Lone: (x: Int): String does not have a parameter q"),
             (twice, "parameter x of method n: (x: Int, y: Int): Int is already instantiated"),
             (mirror, "MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int)."),
-            (viewed, "named argument without a parameter, beside a view of the qualifier"),
         ],
-        &[],
+        &[viewed],
     );
 }
 
@@ -2456,9 +2520,9 @@ fn givens_of_a_stuck_match_alias_and_of_its_argument_bound_are_ambiguous() {
 }
 
 #[test]
-fn givens_of_one_singleton_type_are_not_reported_ambiguous() {
+fn givens_of_one_singleton_type_are_not_ambiguous() {
     let same = "class C\nobject O:\n  val x = C()\n  given a: x.type = x\n  given b: x.type = x\n  val c = summon[C]\n";
-    check(&[(same, "unsupported implicit candidates whose ranking is undecided")], &[]);
+    check(&[], &[same]);
 }
 
 #[test]
@@ -4152,8 +4216,7 @@ fn bounds_propagated_too_deeply_are_refused() {
 }
 
 #[test]
-fn overloads_refused_while_tried_are_not_viewed() {
-    let error = "unsupported overload resolution with implicit conversions";
+fn overloads_taking_an_argument_by_one_of_two_same_conversions() {
     let d = "import scala.language.implicitConversions\nclass D\nobject D:\n  \
              val x: Conversion[Int, D] = _ => D()\n  given a: x.type = x\n  given b: x.type = x\n";
     let rich = |m: &str, call: &str| {
@@ -4163,7 +4226,7 @@ fn overloads_refused_while_tried_are_not_viewed() {
              object T:\n  val q = new A\n  val r = {call}\n"
         )
     };
-    check(&[(&rich("apply", "q(1)"), error), (&rich("m", "q.m(1)"), error)], &[]);
+    check(&[], &[&rich("apply", "q(1)"), &rich("m", "q.m(1)")]);
 }
 
 #[test]
@@ -4331,7 +4394,7 @@ object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    
 }
 
 #[test]
-fn candidates_whose_nested_search_is_underspecified_are_no_misfits() {
+fn an_underspecified_nested_search_is_not_healed_by_a_lower_candidate() {
     let defs = "trait T1[A] { def name: String }
 object T1 extends LowT1 {
   implicit def hi[A, B](implicit b: B): T1[A] = new T1[A] { def name = \"hi\" }
@@ -4340,8 +4403,7 @@ trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
 def g1[A](implicit s: T1[A]): String = s.name\n";
     let open = format!("{defs}def f = g1\n");
     let closed = format!("{defs}def f = g1[Int]\n");
-    let refused = "nested implicit search of an underspecified type";
-    check(&[(&open, refused), (&closed, refused)], &[]);
+    check(&[(&open, "No given instance of type T1[A]"), (&closed, "No given instance of type T1[Int]")], &[]);
 }
 
 #[test]
@@ -7972,5 +8034,37 @@ object O { implicit def x(a: Int): X ?=> M = M(\"context\"); implicit def w(a: X
             (&unfitting, "Required: Int"),
         ],
         &[&fits],
+    );
+}
+
+/// No conversion boxes a number for a type variable whose upper bound is `AnyRef`, alone, with
+/// `| Null`, in an intersection, through another variable or as the result of a type constructor
+/// (#994, #1594).
+#[test]
+fn numbers_are_not_boxed_for_variables_bounded_by_object() {
+    let box_view = "class Box[T](val t: T)\ngiven Conversion[Int, Box[Int]] = Box(_)\n";
+    let constructor = format!("{box_view}def f[F[_], X](o: F[X]) = 1\nval a = f(2)\n");
+    let object_constructor = format!("{box_view}def f[F[_] <: Object, X](o: F[X]) = 1\nval a = f(2)\n");
+    let bounded_constructor = format!("{box_view}def f[F[X] <: Box[X], X](o: F[X]) = 1\nval a = f(2)\n");
+    check_codes(&[
+        ("def f[T <: Object](o: Option[T]): T = o.get\nval a = f(Option(1))\n", &[(7, "1)")]),
+        ("def f[T <: Object](o: T): T = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef | Null](o: T): T = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef](o: T & Any) = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef, U <: T](o: U) = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef](o: T, p: T) = o\nval a = f(\"a\", 1)\n", &[(7, "1)")]),
+        (
+            "class V(val i: Int) extends AnyVal\ndef f[T <: AnyRef](o: T) = o\nval a = f(V(1))\n",
+            &[(7, "(1)")],
+        ),
+        (&constructor, &[(7, "2)")]),
+        (&object_constructor, &[(7, "2)")]),
+    ]);
+    check(
+        &[(
+            "given x: String = \"given\"\ndef g[T <: AnyRef, U <: AnyRef](using t: T & U): T = t\nval a = g\n",
+            "No given instance of type T & U",
+        )],
+        &[&bounded_constructor],
     );
 }
