@@ -45,7 +45,7 @@ object Equalities {
   def parameters(using CanEqual[A, String], CanEqual[A, Int]): String = right
 }
 
-object Test {
+object candidateorder {
   def main(args: Array[String]): Unit = {
     println(Blocks.lastY + " " + Blocks.lastZ)
     println(Imports.yFirst + " " + Imports.zFirst)

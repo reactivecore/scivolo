@@ -37,7 +37,7 @@ class Second { extension (e: E) def go: String = "second" }
 trait LowE { given first: First = First() }
 object E extends LowE { given second: (d: DummyImplicit) => Second = Second() }
 
-object Test {
+object misfitviews {
   def main(args: Array[String]): Unit = {
     val a: R = A()
     println(a.foo + " " + A().foo)
