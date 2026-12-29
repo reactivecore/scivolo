@@ -24,7 +24,7 @@ trait Sh[T] { def n: String }
 trait Lo { given lo: [T] => Sh[T] = new Sh[T] { def n = "low" } }
 object Sh extends Lo { given Sh[St] = new Sh[St] { def n = "St" }; given Sh[Int] = new Sh[Int] { def n = "Int" }; given l: [A] => (s: Sh[A]) => Sh[List[A]] = new Sh[List[A]] { def n = "L" + s.n } }
 def sh[T](t: T)(using s: Sh[T]) = s.n
-@main def Test(): Unit =
+@main def openselectedmembers(): Unit =
   println(Inv(run(const(new St), 2)).head + 1)
   println(Inv(run(const(new St), 2)).get + 1)
   println(Cov(run(const(new St), 2)).head(3))
