@@ -6,9 +6,9 @@
 
 use super::super::{Symbol, SymbolId, Universe};
 use crate::defn::NATIVE_ANNOT;
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::TypeId;
 use classfile::{ACC_NATIVE, ACC_VARARGS, MemberInfo};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The classes whose native varargs methods are signature polymorphic (dotty's
 /// `containsSignaturePolymorphic`).
@@ -23,10 +23,10 @@ pub fn is_signature_polymorphic(u: &Universe, class: SymbolId, m: &MemberInfo) -
 }
 
 /// The signature polymorphic methods of a universe and their instances.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct SignaturePolymorphic {
-    methods: SharedSet<SymbolId>,
-    instances: SharedMap<SymbolId, SymbolId>,
+    methods: FxHashSet<SymbolId>,
+    instances: FxHashMap<SymbolId, SymbolId>,
 }
 
 impl Universe {
@@ -80,7 +80,8 @@ impl Universe {
             decls: Vec::new(),
             tree: None,
         };
-        let id = self.symbols.push(instance);
+        let id = self.next_symbol();
+        self.symbols.push(instance);
         self.infos.insert(id, info);
         self.loaders.signature_polymorphic.instances.insert(id, m);
         id

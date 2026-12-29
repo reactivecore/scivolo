@@ -5,19 +5,19 @@
 
 use super::entries::annotations;
 use super::{SymbolId, Universe};
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::tags::{APPLY, TYPEAPPLY};
 use crate::types::{Decoder, TypeId};
 use crate::{Ast, NodeId, View, view};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// What the typer recorded of the children of the sealed classes defined in source.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct SourceChildren {
     /// The children of each sealed class.
-    of: SharedMap<SymbolId, Vec<SymbolId>>,
+    of: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The sealed classes whose children a disjointness proof or a sum mirror used (dotty's
     /// `ChildrenQueried`).
-    queried: SharedSet<SymbolId>,
+    queried: FxHashSet<SymbolId>,
 }
 
 impl Universe {
@@ -27,7 +27,7 @@ impl Universe {
         let (file, id) = self.symbol(c).tree?;
         let jdk = self.is_jdk_file(file);
         let Universe { files, by_tree, packages, types, .. } = self;
-        let loaded = super::loaded::get(files, file).decoded();
+        let loaded = files[file.0 as usize].decoded();
         let ast = &loaded.ast;
         let View::TypeDef { mods, .. } = view(ast, id) else { return None };
         let mut d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types).with_package_this(jdk);

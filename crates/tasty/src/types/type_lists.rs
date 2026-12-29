@@ -2,7 +2,6 @@
 //! buffer.
 
 use super::{Binder, NameId, Type, TypeId, Types};
-use crate::shared::{Layer, Shared};
 use hashbrown::HashTable;
 use rustc_hash::FxBuildHasher;
 use std::hash::{BuildHasher, Hash};
@@ -15,60 +14,17 @@ pub struct TypeList(u32);
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct ParamList(u32);
 
-/// Hash-conses lists of `T`: equal lists get the same id. Shared with forks (ADR 0147).
+/// Hash-conses lists of `T`: equal lists get the same id.
 pub struct ListTable<T> {
-    table: Shared<ListLayer<T>>,
-}
-
-impl<T> Default for ListTable<T> {
-    fn default() -> Self {
-        ListTable { table: Shared::default() }
-    }
-}
-
-/// The lists of the base or those added on top of it, by their index there.
-#[derive(Clone)]
-struct ListLayer<T> {
     elems: Vec<T>,
     /// Where each list starts in `elems`, then where the last one ends.
     bounds: Vec<u32>,
     ids: HashTable<u32>,
 }
 
-impl<T> Default for ListLayer<T> {
+impl<T> Default for ListTable<T> {
     fn default() -> Self {
-        ListLayer { elems: Vec::new(), bounds: vec![0], ids: HashTable::new() }
-    }
-}
-
-impl<T: Copy + Eq + Hash> Layer for ListLayer<T> {
-    #[inline]
-    fn count(&self) -> u32 {
-        self.bounds.len() as u32 - 1
-    }
-
-    fn absorb(&mut self, above: Self) {
-        for i in 0..above.count() {
-            let list = list_of(&above.elems, &above.bounds, i);
-            self.enter(hash(list), list);
-        }
-    }
-}
-
-impl<T: Copy + Eq + Hash> ListLayer<T> {
-    /// The index of `list`, of hash `h`, if this layer has it.
-    #[inline]
-    fn find(&self, h: u64, list: &[T]) -> Option<u32> {
-        self.ids.find(h, |&i| list_of(&self.elems, &self.bounds, i) == list).copied()
-    }
-
-    /// Enters `list`, of hash `h`, as a new list.
-    fn enter(&mut self, h: u64, list: &[T]) {
-        let ListLayer { elems, bounds, ids } = self;
-        elems.extend_from_slice(list);
-        let index = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 lists");
-        bounds.push(u32::try_from(elems.len()).expect("fewer than 2^32 list elements"));
-        ids.insert_unique(h, index, |&i| hash(list_of(elems, bounds, i)));
+        ListTable { elems: Vec::new(), bounds: vec![0], ids: HashTable::new() }
     }
 }
 
@@ -76,29 +32,27 @@ fn hash<T: Hash>(list: &[T]) -> u64 {
     FxBuildHasher.hash_one(list)
 }
 
-fn list_of<'a, T>(elems: &'a [T], bounds: &[u32], index: u32) -> &'a [T] {
-    &elems[bounds[index as usize] as usize..bounds[index as usize + 1] as usize]
+fn list_of<'a, T>(elems: &'a [T], bounds: &[u32], id: u32) -> &'a [T] {
+    &elems[bounds[id as usize] as usize..bounds[id as usize + 1] as usize]
 }
 
 impl<T: Copy + Eq + Hash> ListTable<T> {
     fn intern(&mut self, list: &[T]) -> u32 {
         let h = hash(list);
-        if let Some(id) = self.table.find(|layer, first| Some(first + layer.find(h, list)?)) {
+        let ListTable { elems, bounds, ids } = self;
+        if let Some(&id) = ids.find(h, |&id| list_of(elems, bounds, id) == list) {
             return id;
         }
-        let id = self.table.next_id();
-        self.table.top().enter(h, list);
+        elems.extend_from_slice(list);
+        let id = u32::try_from(bounds.len() - 1).expect("fewer than 2^32 lists");
+        bounds.push(u32::try_from(elems.len()).expect("fewer than 2^32 list elements"));
+        ids.insert_unique(h, id, |&id| hash(list_of(elems, bounds, id)));
         id
     }
 
     #[inline]
     fn get(&self, id: u32) -> &[T] {
-        self.table.get(id, |layer, index| list_of(&layer.elems, &layer.bounds, index))
-    }
-
-    /// Returns a fork that sees the lists so far and keeps its own.
-    pub fn fork(&self) -> ListTable<T> {
-        ListTable { table: self.table.fork() }
+        list_of(&self.elems, &self.bounds, id)
     }
 }
 

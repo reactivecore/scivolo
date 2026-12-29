@@ -24,4 +24,3 @@ nothing was left to complete.
 ## Consequences
 - Whatever changes base classes goes through `set_parents`, `set_info`, `define` or
   `decls_changed`; a new way must empty the set too.
-- A fork of the universe (ADR 0147) clones the set with the linearizations.

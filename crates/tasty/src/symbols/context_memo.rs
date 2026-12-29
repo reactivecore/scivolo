@@ -5,9 +5,9 @@
 
 use super::placeholder_reads::PlaceholderReads;
 use super::{Modes, SymbolId, Universe};
-use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
 use crate::types::{NameId, TypeId};
+use rustc_hash::FxHashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -15,16 +15,15 @@ use std::hash::Hash;
 const CHECKED_HIT_INTERVAL: u64 = 4;
 
 /// The results found in one context, by the modes they were computed in and their arguments.
-#[derive(Clone)]
 pub struct ContextMemo<K, V> {
     context: Option<MemoContext>,
-    found: SharedMap<(Modes, K), Found<V>>,
+    found: FxHashMap<(Modes, K), Found<V>>,
     hits: u64,
 }
 
 impl<K, V> Default for ContextMemo<K, V> {
     fn default() -> Self {
-        ContextMemo { context: None, found: SharedMap::default(), hits: 0 }
+        ContextMemo { context: None, found: FxHashMap::default(), hits: 0 }
     }
 }
 
@@ -41,16 +40,7 @@ pub struct Dependencies {
     pub checking_memo: bool,
 }
 
-impl Dependencies {
-    /// Returns a copy for a fork of the universe: the same owner, reads and check, no placeholder
-    /// reads watched.
-    pub fn fork(&self) -> Self {
-        Dependencies { placeholder_reads: PlaceholderReads::default(), ..*self }
-    }
-}
-
 /// A result and the comparison owner it holds for, `None` if it holds for every owner.
-#[derive(Clone)]
 struct Found<V> {
     value: V,
     owner: Option<Option<SymbolId>>,
