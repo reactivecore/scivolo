@@ -6,11 +6,9 @@ type Selected[X] = X match
   case Int => (Int, String)
   case String => Row
 
-@FunctionalInterface
 trait Sam[A]:
   def run(a: A): Int
 
-@FunctionalInterface
 trait Consumer:
   def accept(row: Row): Unit
 
