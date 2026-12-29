@@ -793,6 +793,34 @@ fn context_results_read_from_tasty_are_parameters() {
     }
 }
 
+/// The methods with context function and `throws` results that classes of
+/// tests/jvm/tastylib/contextinherit/use.scala inherit from lib.scala, override and call by
+/// `super` have the names and types of dotty's class files (#1547, #1549): ours of use.scala
+/// against our library and dotty's, dotty's against our library, and both files in one run of two
+/// processes print what dotty's print (`dotty-lib.jar` and `dotty-use.jar`: the classes of
+/// `scalac -experimental` 3.9.0 of lib.scala, then of use.scala against them).
+#[test]
+fn inherited_context_results_fit_dotty_s() {
+    let dir = "contextinherit";
+    let fixture = root().join("tests/jvm/tastylib").join(dir);
+    let expected = std::fs::read_to_string(fixture.join("use.check")).expect("the expected output");
+    let assert_prints = |output: Option<String>| assert!(output.is_none_or(|o| o == expected));
+
+    assert_prints(lib_and_use_output(dir));
+    let ours = root().join("tmp/jvm-test/contextinherit/lib");
+    assert_prints(run_use(&fixture.join("dotty-use.jar"), &ours));
+
+    let out = root().join("tmp/jvm-test/contextinherit-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    assert_prints(use_output(dir, &out, &fixture.join("dotty-lib.jar")));
+
+    let one = root().join("tmp/jvm-test/contextinherit-one");
+    let _ = std::fs::remove_dir_all(&one);
+    let flags = ["--processes", "2", "tests/jvm/tastylib/contextinherit/lib.scala"];
+    compile_fixture(dir, &one, &flags, "use");
+    assert_prints(run_use(&one, &one));
+}
+
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]

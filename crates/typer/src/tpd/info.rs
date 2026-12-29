@@ -3,7 +3,9 @@
 //! Extractors over typed trees (dotty's `TreeInfo`).
 
 use super::{List, TNodeId, Tpd, Tree};
-use tasty::{TypeId, Universe};
+use names::nme;
+use tasty::defn::POLY_FUNCTION;
+use tasty::{SymbolId, TypeId, Universe};
 
 /// The parts of a class definition's `Template`.
 pub struct Template {
@@ -26,18 +28,28 @@ pub fn lub_of(tpd: &Tpd, u: &mut Universe, trees: &[TNodeId]) -> TypeId {
     tpes[1..].iter().fold(first, |acc, &t| u.lub(acc, t))
 }
 
-/// Determines how many context closures the right-hand side `rhs` of a method with result type
-/// tree `tpt` nests (dotty's `contextResultCount`): `def f: A ?=> B ?=> C = x` has two, as the
-/// typer wraps `x` in a closure for each; `def f: A ?=> B = g` none if `g` is a context function
-/// value.
-pub fn context_result_count(tpd: &Tpd, u: &mut Universe, mut tpt: TNodeId, mut rhs: TNodeId) -> usize {
+/// Determines how many context closures the right-hand side of method definition `def` nests that
+/// its class file has as parameters (dotty's `annotateContextResults`): `def f: A ?=> B ?=> C = x`
+/// has two, as the typer wraps `x` in a closure for each; a method of a type parameter as result
+/// none, nor an anonymous function or the `apply` of a polymorphic function value.
+pub fn context_result_count(tpd: &Tpd, u: &mut Universe, def: TNodeId) -> usize {
+    let Tree::DefDef { mut tpt, rhs: Some(mut rhs), .. } = *tpd.tree(def) else { return 0 };
     let mut n = 0;
     while u.is_context_function_type(tpd.tpe(tpt)) {
         let Some(closure) = tpd.closure_def(rhs) else { break };
         let Tree::DefDef { tpt: at, rhs: Some(ar), .. } = *tpd.tree(closure) else { break };
         (n, tpt, rhs) = (n + 1, at, ar);
     }
-    n
+    let disabled = n > 0 && tpd.sym(def).is_some_and(|m| implements_function(u, m));
+    if disabled { 0 } else { n }
+}
+
+/// Whether `m` is an anonymous function or the `apply` of a polymorphic function value.
+fn implements_function(u: &mut Universe, m: SymbolId) -> bool {
+    let name = &u.symbol(m).name;
+    let Some(owner) = u.symbol(m).owner.filter(|_| name == nme::APPLY) else { return name == nme::ANON_FUN };
+    let anonymous = u.is_class(owner) && u.symbol(owner).name.starts_with(nme::ANON_CLASS);
+    anonymous && u.parents(owner).into_iter().any(|p| u.is_class_named(p, POLY_FUNCTION))
 }
 
 impl Tpd {

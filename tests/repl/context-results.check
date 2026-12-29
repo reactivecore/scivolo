@@ -1,0 +1,29 @@
+scala> trait T { def a: Int ?=> Int = 7; def b(x: Int): Int ?=> Int = x + summon[Int] }
+// defined trait T
+
+scala> trait U extends T { override def b(x: Int): Int ?=> Int = super.b(x) * 10 }
+// defined trait U
+
+scala> class D extends U { override def a: Int ?=> Int = super.a + 1 }
+// defined class D
+
+scala> (new D).a(using 2)
+val res0: Int = 8
+
+scala> (new D: T).b(1)(using 2)
+val res1: Int = 30
+
+scala> class E extends D { override def b(x: Int): Int ?=> Int = super.b(x) + 1 }
+// defined class E
+
+scala> (new E: T).b(1)(using 2)
+val res2: Int = 31
+
+scala> class O { def m(x: Int): Int ?=> String ?=> Int = x + summon[Int] + summon[String].length }
+// defined class O
+
+scala> class P extends O { class In { def q: Int = P.super.m(1)(using 3)(using "ab") } }
+// defined class P
+
+scala> { val p = new P; new p.In().q }
+val res3: Int = 6

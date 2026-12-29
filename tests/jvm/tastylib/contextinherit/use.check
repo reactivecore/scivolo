@@ -1,0 +1,14 @@
+9
+(4,4,6,2,6,9)
+9
+(4,40,106,2,6,9)
+9
+(1004,41,106,2,6,9)
+9
+(4,45,106,3,6,9)
+(10,-2,13,8,45,3)
+(4,5,10,11)
+failed
+late
+Stacked$$super$b(int): scala.Function1
+Stacked$$super$nested(int): scala.Function1

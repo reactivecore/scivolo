@@ -107,10 +107,8 @@ pub fn closure(l: &mut Lower, anon: &Anon, args: &[TNodeId], span: Span) -> TNod
     let function = function_type(l, anon.arity);
     let env = l.tpd.list(args);
     let meth = l.ident(anon.adapted.as_ref().map_or(anon.sym, |a| a.0), span);
-    let tpt = anon.interface.map(|i| {
-        let interface = type_ref(l.u, i);
-        l.type_tree(interface, span)
-    });
+    let interface = anon.interface.map(|i| type_ref(l.u, i));
+    let tpt = interface.or(anon.bunched.is_some().then_some(function)).map(|i| l.type_tree(i, span));
     let mut expr = l.tpd.node(Tree::Closure { env, meth, tpt }, span, Some(function), None);
     for _ in 0..1 + usize::from(anon.adapted.is_some()) {
         let stats = l.tpd.list(&[]);

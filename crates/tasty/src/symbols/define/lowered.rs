@@ -78,12 +78,20 @@ impl Universe {
         self.lowered_changed(sym);
     }
 
-    /// Gives `sym`, which has a run-time name (`@targetName`), the run-time name `target` while
-    /// lowering; typing keeps its own.
+    /// Gives `sym` the run-time name `target` while lowering; typing keeps its own.
     pub fn set_lowered_target(&mut self, sym: SymbolId, target: &str) {
         self.keep_typed(sym);
         self.symbols.get_mut(sym).target = Some(target.to_owned());
+        self.targeted.extend(self.symbols.get(sym).owner);
         self.lowered_changed(sym);
+    }
+
+    /// Determines the run-time name `sym` has while typing: its `@targetName`, else its name.
+    pub fn typed_run_name(&self, sym: SymbolId) -> &str {
+        match self.phases.other_phase.get(&sym).filter(|_| self.phases.view != SymbolView::Typer) {
+            Some(typed) => typed.target.as_deref().unwrap_or(&typed.name),
+            None => self.symbol(sym).run_name(),
+        }
     }
 
     /// Records the kind, flags and names `sym` has while typing, unless lowering changed it before.
