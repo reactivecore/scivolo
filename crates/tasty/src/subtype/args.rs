@@ -92,7 +92,7 @@ impl Cmp<'_> {
     }
 
     /// Replaces in `t` each instantiated type variable by its instance.
-    fn instantiated(&mut self, t: TypeId) -> TypeId {
+    pub fn instantiated(&mut self, t: TypeId) -> TypeId {
         let vars = &*self.vars;
         self.u.map_type(t, &mut |u, part| {
             let mut inst = vars.instance(u.var(part)?)?;
