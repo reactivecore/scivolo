@@ -30,13 +30,13 @@ values of each row of `tests/instructions.tsv` ([performance.md](performance.md#
 | [Ox](https://github.com/softwaremill/ox) | [v1.1.1](../tests/projects/ox) | 8 of 8 | 1029 of 1029 | 8 of 8 | 1029 of 1029 |
 | [Pekko](https://github.com/apache/pekko) | [v2.0.0-RC1](../tests/projects/pekko) | 9 of 9 | 1794 of 1795, not in CI | 9 of 9 | 1794 of 1795 |
 | [Play JSON](https://github.com/playframework/play-json) | [3.0.6](../tests/projects/play-json) | 2 of 2 | 593 of 596 | 2 of 2 | 593 of 596 |
-| [ScalaCheck](https://github.com/typelevel/scalacheck) | [v1.20.0](../tests/projects/scalacheck) | 0 of 2 | 0 of 0 | 2 of 2 | 544 of 544 |
+| [ScalaCheck](https://github.com/typelevel/scalacheck) | [v1.20.0](../tests/projects/scalacheck) | 2 of 2 | 544 of 544 | 2 of 2 | 544 of 544 |
 | [scodec](https://github.com/scodec/scodec) | [v2.3.3](../tests/projects/scodec) | 3 of 3 | 362 of 362 | 3 of 3 | 362 of 362 |
-| [scopt](https://github.com/scopt/scopt) | [v4.2.0](../tests/projects/scopt) | 2 of 3 | 234 of 234 | 3 of 3 | 347 of 347 |
+| [scopt](https://github.com/scopt/scopt) | [v4.2.0](../tests/projects/scopt) | 3 of 3 | 347 of 347 | 3 of 3 | 347 of 347 |
 | [sttp client4](https://github.com/softwaremill/sttp) | [v4.1.4](../tests/projects/sttp) | 1 of 1 | 706 of 706 | 1 of 1 | 706 of 706 |
 | [Tapir](https://github.com/softwaremill/tapir) | [v1.14.2](../tests/projects/tapir) | 85 of 85 | 7513 of 7513, not in CI | 85 of 85 | 7513 of 7513 |
 | [usql](https://github.com/reactivecore/usql) | [v0.6.0](../tests/projects/usql) | 1 of 1 | 149 of 149 | 1 of 1 | 149 of 149 |
-| [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 18 of 19 | 5258 of 5260 | 19 of 19 | 5306 of 5306 |
+| [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 19 of 19 | 5318 of 5318 | 19 of 19 | 5306 of 5306 |
 <!-- /projects -->
 
 Cats Effect: under load the tests of `lawsJVM` take most of the 20 minutes one sbt command may run (1116 s,
