@@ -22,7 +22,7 @@ impl Cmp<'_> {
             return true;
         }
         let Some(class) = self.u.class_symbol(widened) else { return false };
-        let class_bounds = self.class_symbols(self.vars.bounds(v).1);
+        let class_bounds = self.class_symbols(self.vars.declared_hi(v));
         for base in self.u.linearization(class) {
             if (class_bounds.is_empty() || class_bounds.iter().any(|&c| self.u.derives_from(base, c)))
                 && let Some(base_type) = self.u.base_type(widened, base)
@@ -85,7 +85,7 @@ impl Cmp<'_> {
     /// `v` declares, as those of `Map` do not for an `F[+_, +_]` (dotty's `variancesConform` in
     /// `compareAppliedTypeParamRef`).
     fn has_variances_of(&mut self, v: VarId, tycon: TypeId) -> bool {
-        let (_, hi) = self.vars.bounds(v);
+        let hi = self.vars.declared_hi(v);
         let Some(binder) = self.u.lambda(hi).map(|l| l.binder) else { return true };
         let tycon = self.eta_expand(tycon).unwrap_or(tycon);
         self.variances_conform(tycon, hi, binder)
