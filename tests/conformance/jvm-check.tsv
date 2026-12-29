@@ -359,6 +359,7 @@ jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in 
 jvm/nullsingletoncasts	same		
 jvm/numericoverany	same		
 jvm/numericviews	same		
+jvm/objectboundviews	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
@@ -405,6 +406,7 @@ jvm/partialapply	same
 jvm/partialhandlers	same		
 jvm/partialmembers	same		
 jvm/partialouters	same		
+jvm/pathcandidates	differ	pathcandidates$.class	given of an object selected by the path l.in.in, not by the object (cosmetic)
 jvm/pathmembers	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib

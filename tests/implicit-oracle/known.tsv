@@ -7,7 +7,6 @@
 1/c278	refused	#1472
 1/c285	refused	#1472
 1/c310	accepted	#1457
-1/c349	accepted	#994 extension of T <: AnyRef takes an Int
 1/c371	accepted	#1457
 1/c394	accepted	#1457
 1/c427	accepted	#1457

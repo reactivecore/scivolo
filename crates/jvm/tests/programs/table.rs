@@ -1945,4 +1945,14 @@ pub const PROGRAMS: &[Program] = &[
         "laterclassaliases",
         "an overload and a member found by type members of classes defined later (#1621)",
     ),
+    program(
+        "objectboundviews",
+        "objectboundviews",
+        "numbers not boxed for type variables bounded by `AnyRef` (#1594, #994)",
+    ),
+    program(
+        "pathcandidates",
+        "pathcandidates",
+        "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
+    ),
 ];

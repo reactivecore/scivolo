@@ -39,6 +39,7 @@ use super::super::{Refusal, Typer};
 use super::eligibility::{Eligibility, Proto};
 use super::misfits::TOO_UNSPECIFIC;
 use super::search::AMBIGUOUS;
+use super::unsettled::is_underspecified;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use deepened::Deepened;
@@ -113,7 +114,9 @@ impl<'a> ViewSearch<'a> {
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let from = t.zonk(t.tpd.tpe(self.tree));
         if let Goal::Conform(pt) = self.goal
-            && (t.types().is_top_like(pt) || t.types().is_underspecified_arg(from))
+            && (t.types().is_top_like(pt)
+                || is_underspecified(&mut t.types(), pt)
+                || t.types().is_underspecified_arg(from))
         {
             return Ok(None);
         }
