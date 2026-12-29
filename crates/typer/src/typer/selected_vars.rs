@@ -57,10 +57,12 @@ impl Typer<'_> {
         self.u.intern_type(Type::And(t, upper))
     }
 
-    /// Instantiates the type variable that is the type of qualifier `qual`, as
-    /// `instantiated_selected` does; whether there was one (dotty's `tryInstantiateTypeVar`).
+    /// Instantiates the type variable that is the type of qualifier `qual`, widened, as
+    /// `instantiated_selected` does; whether there was one (dotty's `tryInstantiateTypeVar`). Another
+    /// one can follow, as `?B` once `?A` is `x.R` of `x: Aux[Int, ?B]`.
     pub fn instantiates_selected(&mut self, qual: TNodeId) -> bool {
         let t = self.tpd.tpe(qual);
+        let t = self.u.widen(t);
         let open = self.zonk(t);
         self.instantiated_selected(open) != open
     }

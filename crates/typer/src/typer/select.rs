@@ -83,7 +83,7 @@ impl Typer<'_> {
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }
-            if syms.is_empty() && !instantiated {
+            if syms.is_empty() {
                 instantiated = true;
                 if self.instantiates_selected(qual) {
                     continue;

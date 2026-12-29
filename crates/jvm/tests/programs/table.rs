@@ -1956,6 +1956,11 @@ pub const PROGRAMS: &[Program] = &[
         "transparent inline calls whose result is a type member of a call typed by an applied alias (#1579)",
     ),
     program(
+        "openselectedmembers",
+        "openselectedmembers",
+        "members of a value typed by a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
         "callmembergivens",
         "callmembergivens",
         "the implicit scope of a type member of a call whose type argument is open (#1579)",
