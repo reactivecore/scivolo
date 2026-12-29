@@ -16,9 +16,11 @@ three kinds, and typed the winner again.
   one candidate is tried (`Ranking`).
 - **Tried once:** the state after a success is set aside while the next one is tried, and
   resumed if it wins, so the winner is not typed again.
-- **Equal in dotty's order:** candidates `compareEligibles` leaves equal are tried in the order the
-  group has them, by declaration as in ADR 0151. Where the comparison is not transitive the winner
-  may depend on that order, which dotty takes from its name table (case 1).
+- **Equal in dotty's order:** candidates `compareEligibles` leaves equal are tried in dotty's
+  order, as the winner may depend on it where the comparison is not transitive: those of a block
+  or a parameter list the last defined first, imported names as the import lists them, the members
+  of a class by declaration. Only for a class of more than four implicit names does dotty take the
+  order from its name table (ADR 0151, case 1).
 - **Undecided comparisons:** a pair whose comparison we do not model (a type constructor whose
   parameter variances are unknown) refuses the search if the outcome depends on it.
 

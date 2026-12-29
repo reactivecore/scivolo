@@ -3,6 +3,7 @@
 //! Applying one conversion candidate to the tree of a view search (dotty's `typedImplicit` of a
 //! view).
 
+use super::super::super::apply_insertion::NOT_APPLICABLE;
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, macro_candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
@@ -12,9 +13,10 @@ use super::super::misfits::{
 };
 use super::called_members::{offered_members, selectable_after_view, takes_params};
 use super::member_fits::{lacks_member, refines_member};
+use super::ranked::within_selection;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
-use crate::ctx::Mode;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use names::nme;
 use tasty::{Binding, Type, TypeId};
@@ -165,7 +167,9 @@ impl ViewSearch<'_> {
     /// first constrained to take the tree to the goal and the type variables of id `from` or later
     /// interpolated against `Conversion[A, pt]`, `A` the tree's type; not those of a generic one
     /// without a clause, `given c: [T] => Conversion[T, V]`, which the application to the tree
-    /// instantiates (dotty's `typedImplicit` with `producesConversion`).
+    /// instantiates; a misfit if an implicit argument is ambiguous or a transparent inline value
+    /// expands with an error or to a value without `apply`, as `compiletime.error("no")` (dotty's
+    /// `typedImplicit` with `producesConversion`).
     fn conversion_apply(&self, t: &mut Typer<'_>, fun: TNodeId, from: usize) -> Result<TNodeId, Refusal> {
         let tpe = t.tpd.tpe(fun);
         let info = t.method_info(tpe).unwrap_or(tpe);
@@ -184,23 +188,21 @@ impl ViewSearch<'_> {
             return Err(OF_OTHER);
         }
         let at = t.tpd.span(self.tree).start_pos();
-        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1)?;
+        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1).map_err(within_selection)?;
         if !instantiated_later {
             let conversion = t.u.class_ref(CONVERSION);
             let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
             t.interpolate(fun, Pt::Type(adapted_to), from)?;
             t.settle_type(fun, self.ctx);
         }
-        let transparent =
-            if self.ctx.after_typer { None } else { t.inlined_transparent(fun, Pt::Any, self.ctx) };
-        let fun = transparent.unwrap_or(fun);
+        let fun = if self.ctx.after_typer { fun } else { inlined_conversion(t, fun, self.ctx)? };
         t.record_inline_call(fun, self.ctx);
         let fun = expanded_after_typer(t, fun, self.ctx)?;
         let fun = match self.goal {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
         };
-        t.with_apply(fun, Pt::Any, self.ctx)
+        t.with_apply(fun, Pt::Any, self.ctx).map_err(|r| if r == NOT_APPLICABLE { OF_OTHER } else { r })
     }
 
     /// Conversion value `fun` of type `value` cast to `Conversion[from, pt]` if it is one only by
@@ -218,4 +220,9 @@ impl ViewSearch<'_> {
         let target = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), pt]);
         t.gadt_adapted(fun, target)
     }
+}
+
+/// Expands conversion value `fun` if it is a transparent inline one; a misfit if that reports an error.
+fn inlined_conversion(t: &mut Typer<'_>, fun: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    typed_as_implicit(t, |t| t.inlined_transparent(fun, Pt::Any, ctx).unwrap_or(fun))
 }

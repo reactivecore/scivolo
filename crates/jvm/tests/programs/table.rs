@@ -1886,6 +1886,16 @@ pub const PROGRAMS: &[Program] = &[
         "conversions and extension containers ranked together (#1482, #1535, #1536, #1588)",
     ),
     program(
+        "candidateorder",
+        "candidateorder",
+        "givens no rule ranks, of blocks, parameters and imports by name, in dotty's order (#1482)",
+    ),
+    program(
+        "misfitviews",
+        "misfitviews",
+        "conversion values and extension containers that fail, beside ones that fit (#1482, #1587)",
+    ),
+    program(
         "numericviews",
         "numericviews",
         "constants that widen to the parameter of a conversion or an extension method (#1587)",

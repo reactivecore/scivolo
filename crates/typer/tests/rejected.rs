@@ -94,6 +94,47 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
     }
 }
 
+/// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
+/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+#[test]
+fn failing_extension_methods_do_not_give_way_to_conversions() {
+    let program = |extensions: &str, a: &str| {
+        format!(
+            "import scala.language.implicitConversions\nclass A; class U\n\
+             object U {{ given u1: U(); given u2: U() }}\n\
+             class R {{ def go(i: Int): String = \"conv\" }}\n\
+             trait Lo {{ implicit def c(a: A): R = R() }}\nclass X {{ {extensions} }}\n\
+             object A extends Lo {{ {a} }}\nval r = A().go(3)\n"
+        )
+    };
+    let (go, given) = ("extension (a: A) def go(using U)(i: Int): String = \"ext\"", "given x: X = X()");
+    let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
+                      extension (b: String) def go(s: String): String = s";
+    let misfit = "extension (b: String) def go(i: Int): String = b";
+    let leading = "extension method with a using clause before its receiver";
+    check(
+        &[
+            (&program(go, given), "ambiguous"),
+            (&program("", go), "ambiguous"),
+            (&program(overloaded, given), leading),
+        ],
+        &[&program(misfit, given)],
+    );
+}
+
+/// Under `-source 3.6` a candidate that ranks above one with an ambiguous argument only by the other
+/// scheme does not replace it, also if it is the last; dotty reports the ambiguity.
+#[test]
+fn a_last_candidate_heals_an_ambiguity_by_the_current_scheme() {
+    let program = "//> using options -source:3.6
+trait N[+T]
+class Amb; object Amb { given a: Amb = Amb(); given b: Amb = Amb() }
+trait P; class Q extends P
+object G { given q: (a: Amb) => N[Q] = ???; given p: (d: DummyImplicit) => N[P] = ??? }
+object Main { import G.given; val r = summon[N[P]] }\n";
+    check(&[(program, "implicit priority change between Scala 3.6 and 3.7")], &[]);
+}
+
 /// A given of a constant type is as specific as one of the type of its values: neither ranks above the
 /// other, though `5 <: Int` (#1590).
 #[test]

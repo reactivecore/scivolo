@@ -4,11 +4,13 @@
 //! methods (dotty's `Candidate.Extension`): `qual.name` typed as `c.name(qual)`.
 
 use super::super::super::{Pt, Refusal, Typer};
+use super::super::attempts::CANDIDATE_OUTSIDE;
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
 use super::fallback::{receiver_takes, receiver_type};
+use super::ranked::within_selection;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
@@ -71,13 +73,16 @@ impl ViewSearch<'_> {
         let value = t.tpd.tpe(container);
         let methods = extension_members(t, value, name)?;
         if let [_, _, ..] = methods[..] {
+            let mut failure = OTHER_TYPE;
             for m in methods {
-                let (fits, clean) = t.speculatively(|t| self.receiver_fits(t, container, m));
-                if clean && fits.is_ok() {
-                    return self.expanded_container(t, container);
+                match t.speculatively(|t| self.receiver_fits(t, container, m)) {
+                    (Ok(()), true) => return self.expanded_container(t, container),
+                    (Err(r), true) if r.is_misfit() => {}
+                    (Err(r), true) => failure = r,
+                    (_, false) => failure = CANDIDATE_OUTSIDE,
                 }
             }
-            return Err(OTHER_TYPE);
+            return Err(failure);
         }
         let [method] = methods[..] else { return Err(OTHER_TYPE) };
         t.speculatively(|t| self.receiver_fits(t, container, method)).0?;
@@ -119,11 +124,14 @@ impl ViewSearch<'_> {
         };
         for method in extension_members(t, value, name)? {
             let (fit, clean) = t.speculatively(|t| fits(t, method));
-            if clean && fit? {
+            if !clean {
+                return Err(CANDIDATE_OUTSIDE);
+            }
+            if fit? {
                 fits(t, method)?;
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
                     Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
-                    found => self.expanded_container(t, found?),
+                    found => self.expanded_container(t, found.map_err(within_selection)?),
                 };
             }
         }

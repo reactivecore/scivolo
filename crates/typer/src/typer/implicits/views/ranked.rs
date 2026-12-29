@@ -146,15 +146,10 @@ impl RankedViews<'_> {
         }
     }
 
-    /// Applies `c`, a container of the extension method the goal names, to its implicit arguments; one
-    /// of them ambiguous makes `c` a misfit, unlike for a conversion (dotty's `typedImplicit`, where
-    /// the type of the selected method hides the failure).
+    /// Applies `c`, a container of the extension method the goal names, to its implicit arguments.
     fn extension(&self, t: &mut Typer<'_>, c: Candidate) -> Result<Found, Refusal> {
         let name = self.search.goal.member().ok_or(NOT_CONVERSION)?;
-        let tree = self.search.fitting_container(t, c, name).map_err(|r| match r {
-            AMBIGUOUS | TOO_UNSPECIFIC => OTHER_TYPE,
-            r => r,
-        })?;
+        let tree = self.search.fitting_container(t, c, name)?;
         if self.deepened.is_deep()
             && let Goal::Typed(_, pt) = self.search.goal
             && !self.search.extension_result_fits(t, tree, name, pt)?
@@ -162,5 +157,16 @@ impl RankedViews<'_> {
             return Err(OTHER_TYPE);
         }
         Ok(Found { cand: c, tree, extension: true })
+    }
+}
+
+/// Turns failure `r` of an implicit argument of a value a member is selected from, the extension method
+/// of a container or the `apply` of a `Conversion`, into a misfit if it is ambiguous; one of an
+/// `implicit def` or of the extension method itself stays ambiguous (dotty's `typedImplicit`, where
+/// the type of the selection hides the failure).
+pub fn within_selection(r: Refusal) -> Refusal {
+    match r {
+        AMBIGUOUS | TOO_UNSPECIFIC => OTHER_TYPE,
+        r => r,
     }
 }
