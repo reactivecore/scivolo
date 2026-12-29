@@ -1940,4 +1940,9 @@ pub const PROGRAMS: &[Program] = &[
         "inlineequality",
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
     ),
+    program(
+        "laterclassaliases",
+        "laterclassaliases",
+        "an overload and a member found by type members of classes defined later (#1621)",
+    ),
 ];

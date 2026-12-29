@@ -8,6 +8,9 @@ use crate::shared_map::{SharedMap, SharedSet};
 pub struct Linearizations {
     /// Each class and its base classes, by the class.
     pub of: SharedMap<SymbolId, Vec<SymbolId>>,
+    /// The classes among them that a source defines and that have no parents yet, by the class,
+    /// where there are any.
+    pub without_parents: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The classes the typer has nothing left to complete for the base classes of.
     completed: SharedSet<SymbolId>,
 }
@@ -31,6 +34,7 @@ impl Universe {
     /// Drops the linearizations and what was recorded of the classes in them.
     pub fn drop_linearizations(&mut self) {
         self.linearizations.of.clear();
+        self.linearizations.without_parents.clear();
         self.linearizations.completed.clear();
     }
 

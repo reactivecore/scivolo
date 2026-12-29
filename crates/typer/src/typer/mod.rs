@@ -61,6 +61,7 @@ mod closure_params;
 mod closure_trees;
 mod closures;
 mod completed_bases;
+mod completing_reads;
 mod completion_diags;
 mod conflicting_bounds;
 mod const_fold;

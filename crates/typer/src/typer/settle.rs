@@ -66,7 +66,7 @@ impl Typer<'_> {
         }
 
         let t = self.with_match_alias_vars_defined(t);
-        let reduced = self.simplified_inferred(t);
+        let reduced = self.completing(|typer| typer.simplified_inferred(t));
         let kept = if self.reduces_using_gadt(t) {
             t
         } else if has_match_type(self.u, reduced) {

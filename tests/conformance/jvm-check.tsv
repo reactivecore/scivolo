@@ -254,6 +254,7 @@ jvm/lambdaparamgivens	same
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
+jvm/laterclassaliases	same		
 jvm/laterclauseapply	same		
 jvm/laterextractoroverloads	same		
 jvm/latergivens	same		

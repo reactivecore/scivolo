@@ -28,7 +28,7 @@ impl Typer<'_> {
     /// The members named `name` of type `t`.
     pub fn type_members(&mut self, t: TypeId, name: &str) -> Vec<SymbolId> {
         let within = Within { depth: MAX_MEMBER_DEPTH, ctx: None, site: None, self_of: None };
-        let found = self.members_within(t, name, within);
+        let found = self.completing_prefix(|typer| typer.members_within(t, name, within));
         self.without_clashing(found)
     }
 
@@ -36,7 +36,7 @@ impl Typer<'_> {
     /// members, those inaccessible in `ctx` hidden.
     pub fn type_members_in(&mut self, t: TypeId, name: &str, ctx: Ctx) -> Vec<SymbolId> {
         let within = Within { depth: MAX_MEMBER_DEPTH, ctx: Some(ctx), site: None, self_of: None };
-        let found = self.members_within(t, name, within);
+        let found = self.completing_prefix(|typer| typer.members_within(t, name, within));
         self.without_clashing(found)
     }
 

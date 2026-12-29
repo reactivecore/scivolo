@@ -58,6 +58,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0181](0181-exhaustivity-checks-only-what-it-models.md) | Exhaustivity checks what it models | A match with a part the space engine lacks is not checked | |
 | [0188](0188-reachability-by-spaces-and-types.md) | Reachability by spaces and types | Each case gets a verdict from the spaces and from the types; the stronger wins | |
 | [0214](0214-completed-bases-are-remembered-in-the-universe.md) | Completed bases are remembered | The universe holds the classes with completed bases, dropped with its linearizations | |
+| [0215](0215-type-computations-are-repeated-after-completing-what-they-read.md) | Reads of definitions not completed yet | The typer completes them and repeats the computation | |
 
 ## Lowering and Scala Native
 

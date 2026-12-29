@@ -12,6 +12,7 @@ use tasty::{SymbolId, TypeId};
 /// `def Literal(c: Int)(using Context)`, may have a member `unapply` or `unapplySeq` through an
 /// extension method or an implicit view; also if its function type is not known.
 pub fn eta_may_extract(t: &mut Typer<'_>, s: SymbolId, span: Span, ctx: Ctx) -> bool {
+    t.complete(s);
     let info = t.u.info(s);
     let info = t.u.poly(info).map_or(info, |p| p.result);
     let Some(m) = t.u.method(info).filter(|m| !m.implicit) else { return true };

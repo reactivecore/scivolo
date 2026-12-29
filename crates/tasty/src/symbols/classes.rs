@@ -112,8 +112,13 @@ impl Universe {
                 lin.splice(0..0, plin);
             }
             lin.insert(0, c);
+            let open: Vec<SymbolId> = lin.iter().copied().filter(|&b| self.lacks_parents(b)).collect();
+            if !open.is_empty() {
+                self.linearizations.without_parents.insert(c, open);
+            }
             self.linearizations.of.insert(c, lin);
         }
+        self.record_bases_read(c);
         &self.linearizations.of[&c]
     }
 

@@ -56,7 +56,7 @@ impl Typer<'_> {
         if !self.types().refers_to_unannotated(lo, params) {
             return false;
         }
-        let Some(avoided) = Avoid::new(params, &[]).at(self, lo, 1) else { return true };
+        let Some(avoided) = Avoid::new(params, &[]).run(self, lo, 1) else { return true };
         let avoided = avoided.hi();
         !self.u.is_subtype_untrusted_in(lo, avoided, &mut self.constraint)
     }

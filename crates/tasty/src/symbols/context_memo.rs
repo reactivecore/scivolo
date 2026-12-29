@@ -3,6 +3,7 @@
 //! `PreDenotation.asSeenFrom` cache), what named types stand for (dotty's
 //! `NamedType.lastDenotation`) and the infos refinements give members.
 
+use super::placeholder_reads::PlaceholderReads;
 use super::{Modes, SymbolId, Universe};
 use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
@@ -34,9 +35,8 @@ pub struct Dependencies {
     pub comparison_owner: Option<SymbolId>,
     /// How often a result asked for the comparison owner (`read_comparison_owner`).
     pub owner_reads: u64,
-    /// The symbols other than classes and packages whose info was read before it was set, while
-    /// `with_placeholder_reads` watches.
-    pub placeholder_reads: Option<Vec<SymbolId>>,
+    /// The reads of definitions not completed yet.
+    pub placeholder_reads: PlaceholderReads,
     /// Whether a remembered result is being computed again to check it (debug builds).
     pub checking_memo: bool,
 }
@@ -45,7 +45,7 @@ impl Dependencies {
     /// Returns a copy for a fork of the universe: the same owner, reads and check, no placeholder
     /// reads watched.
     pub fn fork(&self) -> Self {
-        Dependencies { placeholder_reads: None, ..*self }
+        Dependencies { placeholder_reads: PlaceholderReads::default(), ..*self }
     }
 }
 
@@ -78,16 +78,18 @@ struct MemoEffects {
     refinement_cuts: u64,
     resolution_cuts: u64,
     reductions: (u32, bool),
+    placeholder_reads: u64,
 }
 
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context and modes, kept
 /// in the memo `memo` selects. A result is kept when computing it left the context and modes as
 /// they were, made no binder, skolem or opaque lift, took no match type reduction, cut no base
-/// type or resolution short (`resolution_cuts`) and took no type member without its refinement
-/// (`refinement_cuts`), no refused reduction, alias or comparison is recorded
-/// (`reductions_exhausted`, `aliases_exhausted`, `subtypes_exhausted`) and no GADT bound is narrowed
-/// (dotty's `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
-/// reduction or a `wildcard_param_alias` is in progress. A result whose computation asked for the
+/// type or resolution short (`resolution_cuts`), took no type member without its refinement
+/// (`refinement_cuts`) and read no definition not completed yet (`placeholder_reads`), no refused
+/// reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
+/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's `baseTypeOf` skipping `record`
+/// while `gadt.isNarrowing`); none is kept or used while a reduction or a
+/// `wildcard_param_alias` is in progress. A result whose computation asked for the
 /// comparison owner (`read_comparison_owner`) is used only under the same owner, the
 /// others under any. A debug build computes every `CHECKED_HIT_INTERVAL`th result it gets again
 /// and panics if the two differ.
@@ -161,9 +163,10 @@ fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl 
     if u.dependencies.checking_memo {
         return;
     }
-    let (before, reads, budgets) = (effects(u), u.dependencies.owner_reads, u.budgets);
+    let (reads, budgets) = (u.dependencies.owner_reads, u.budgets);
     let (gadt, cyclic, placeholders) =
-        (u.gadt.clone(), u.cyclic_base_class, u.dependencies.placeholder_reads.clone());
+        (u.gadt.clone(), u.cyclic_base_class, std::mem::take(&mut u.dependencies.placeholder_reads));
+    let before = effects(u);
     u.dependencies.checking_memo = true;
     let again = compute(u);
     u.dependencies.checking_memo = false;
@@ -190,6 +193,7 @@ fn effects(u: &Universe) -> MemoEffects {
         refinement_cuts: u.budgets.refinement_cuts,
         resolution_cuts: u.budgets.resolution_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
+        placeholder_reads: u.dependencies.placeholder_reads.count,
     }
 }
 

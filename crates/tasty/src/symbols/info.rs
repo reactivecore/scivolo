@@ -31,7 +31,7 @@ impl Universe {
 
     fn declared_info(&mut self, sym: SymbolId) -> TypeId {
         if let Some(&t) = self.infos.get(&sym) {
-            self.record_placeholder_read(sym, t);
+            self.record_info_read(sym, t);
             return t;
         }
         let (kind, tree) = (self.symbol(sym).kind, self.symbol(sym).tree);
@@ -39,7 +39,7 @@ impl Universe {
             (Kind::Package | Kind::Class, _) => self.types.intern(Type::Other(TEMPLATE)),
             (_, None) => {
                 let t = self.types.intern(Type::Other(TEMPLATE));
-                self.record_placeholder_read(sym, t);
+                self.record_info_read(sym, t);
                 t
             }
             (_, Some((file, id))) => {
@@ -55,34 +55,6 @@ impl Universe {
         };
         self.infos.insert(sym, t);
         t
-    }
-
-    /// Runs `f` and returns its result with the symbols, other than classes and packages, whose
-    /// info it read before the info was set, as a script's member defined later in the source.
-    pub fn with_placeholder_reads<R>(&mut self, f: impl FnOnce(&mut Universe) -> R) -> (R, Vec<SymbolId>) {
-        let outer = self.dependencies.placeholder_reads.replace(Vec::new());
-        let result = f(self);
-        let reads = std::mem::replace(&mut self.dependencies.placeholder_reads, outer).unwrap_or_default();
-        if let Some(outer) = &mut self.dependencies.placeholder_reads {
-            outer.extend_from_slice(&reads);
-        }
-        (result, reads)
-    }
-
-    /// Records a read of `sym`'s info `t` if `t` is the placeholder of a symbol other than a
-    /// class or package and reads are watched.
-    fn record_placeholder_read(&mut self, sym: SymbolId, t: TypeId) {
-        if self.dependencies.placeholder_reads.is_none()
-            || matches!(self.symbol(sym).kind, Kind::Package | Kind::Class)
-            || !matches!(*self.ty(t), Type::Other(TEMPLATE))
-        {
-            return;
-        }
-        if let Some(reads) = self.dependencies.placeholder_reads.as_mut()
-            && !reads.contains(&sym)
-        {
-            reads.push(sym);
-        }
     }
 
     /// The declared type of `sym` if it is set or decoded already.

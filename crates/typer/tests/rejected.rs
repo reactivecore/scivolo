@@ -2556,7 +2556,7 @@ fn applied_aliases_of_nothing_are_arguments_of_any_kind() {
 }
 
 #[test]
-fn members_of_annotated_type_constructors_applied_are_refused() {
+fn members_of_annotated_type_constructors_of_later_classes_are_typed() {
     let flow = "import scala.annotation.unchecked.uncheckedVariance as uV
 trait Test:
   def split[I, M](in: Flow[I, Byte, M]): SubFlow[Byte, M, in.Repr]
@@ -2571,7 +2571,7 @@ class SubFlow[+Out, +Mat, +F[+_]] extends FlowOps[Out, Mat]:
   type Repr[+O] = SubFlow[O, Mat @uV, F @uV]
   def merge: F[Out] = ???
 ";
-    check(&[(flow, "unsupported member of an annotated type constructor applied")], &[]);
+    check(&[], &[flow]);
 }
 
 /// A projection `Single[Long]#Append` of an alias whose right-hand side selects a term of `this`

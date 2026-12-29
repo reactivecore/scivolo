@@ -119,7 +119,7 @@ impl Typer<'_> {
                 self.proto_normalized((value, meth), p, follow, 8)
             }
         };
-        Ok(value.is_none_or(|value| self.u.is_necessary_subtype_in(value, p, &mut self.constraint)))
+        Ok(value.is_none_or(|value| self.necessarily_conforms(value, p)))
     }
 
     /// Refuses implicit method type `result` of `meth` under a `pt` with type variables whose
