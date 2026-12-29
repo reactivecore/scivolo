@@ -14,9 +14,50 @@ impl Constraint {
         }
         let below: Vec<VarId> = self.pending.iter().map(|&w| VarId(w)).filter(|&w| w != v).collect();
         below.into_iter().all(|w| {
-            let parts = u.operands(self.vars[w.0 as usize].hi, false);
-            !parts.into_iter().any(|p| self.unified(u, p) == Some(v)) || self.propagated(u, w, hi, false)
+            let above = self.open_parts(u, self.vars[w.0 as usize].hi, false);
+            !above.contains(&v) || self.propagated(u, w, hi, false)
         })
+    }
+
+    /// Checks whether uninstantiated variable `a` is bounded by `b`, also through other variables, as
+    /// `?T <: ?A` and `?A <: ?B` for `m(get(of(1)), "a")` with `def m[A, B >: A](a: A, b: B)`: `b` an
+    /// intersection operand of the upper bound of `a` or of a variable above it, or one of these a
+    /// union operand of `b`'s lower bound (dotty's `isLess`).
+    pub fn is_less(&self, u: &Universe, a: VarId, b: VarId) -> bool {
+        let mut above = vec![a];
+        let mut next = 0;
+        while next < above.len() {
+            let hi = self.bounds(above[next]).1;
+            for w in self.open_parts(u, hi, false) {
+                if !above.contains(&w) && !self.is_declared_upper_var(above[next], w) {
+                    above.push(w);
+                }
+            }
+            next += 1;
+        }
+
+        let below = self.open_parts(u, self.bounds(b).0, true);
+        above[1..].contains(&b)
+            || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(b, w))
+    }
+
+    /// Joins `lo`, the lower bound of `v`, with the variables below `v`, as `String | ?A` of `?C` for
+    /// `m(Cat(), co("a"))` with `def m[A <: An, C >: A](a: A, c: Co[C])`, but for those that stand for
+    /// the value of a parameter, whose bounds `v` has too (dotty's `fullLowerBound`).
+    pub fn full_lower_bound(&mut self, u: &mut Universe, v: VarId, lo: TypeId) -> TypeId {
+        let others =
+            self.pending_from(0).filter(|&w| w != v && !self.is_dependent(w) && self.is_less(u, w, v));
+        let below: Vec<VarId> = others.collect();
+        below.into_iter().fold(lo, |lo, w| {
+            let var = u.intern_type(Type::Var(w));
+            u.lub_in(lo, var, self)
+        })
+    }
+
+    /// Finds the variables without instance among the operands of `t`, a union if `union` else an
+    /// intersection, those that are the instance of another included.
+    pub fn open_parts(&self, u: &Universe, t: TypeId, union: bool) -> Vec<VarId> {
+        u.operands(t, union).into_iter().filter_map(|p| self.unified(u, p)).collect()
     }
 
     /// Finds the variable without instance that `t` is, also as the instance of others.

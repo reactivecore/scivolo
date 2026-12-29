@@ -7,10 +7,12 @@
 
 pub(crate) mod attempt;
 mod avoid;
+mod declared_bounds;
 mod direction;
 mod lambda_params;
 mod levels;
 mod ordering;
+mod selected;
 mod unify;
 mod valid_bounds;
 mod wildcards;
@@ -66,6 +68,8 @@ pub struct Constraint {
     declared_vars: rustc_hash::FxHashSet<u32>,
     /// The pairs `(v, w)` of a variable `v` and an older one `w` that is its declared lower bound.
     declared_lower_vars: rustc_hash::FxHashSet<(u32, u32)>,
+    /// The pairs of a variable and an earlier one that is its declared upper bound.
+    declared_upper_vars: rustc_hash::FxHashSet<(u32, u32)>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,

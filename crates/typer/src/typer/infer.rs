@@ -1,10 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
-//   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
-//! Instantiating type variables (dotty's `instanceType`, `isFullyDefined`).
+//! Instantiating type variables (dotty's `instanceType`).
 
 use super::{Refusal, Typer, Widen};
-use std::ops::Range;
 use tasty::{Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
@@ -16,7 +14,9 @@ impl Typer<'_> {
     pub fn instance_type(&mut self, v: VarId, (from_below, forced): (bool, bool)) -> Result<TypeId, Refusal> {
         let (lo, hi) = self.constraint.bounds(v);
         let use_lower = from_below || self.open_vars(hi).contains(&v);
-        let bound = self.with_refined_var_members(if use_lower { lo } else { hi }, forced);
+        let lo = if use_lower { self.without_own_members(v, lo).1 } else { lo };
+        let bound = if use_lower { self.constraint.full_lower_bound(self.u, v, lo) } else { hi };
+        let bound = self.with_refined_var_members(bound, forced);
         let inst = self.zonk(bound);
         let inst = if use_lower { inst } else { self.constraint.met_upper(self.u, hi, inst) };
         let inst = self.with_match_alias_vars_defined(inst);
@@ -43,7 +43,7 @@ impl Typer<'_> {
     /// `instantiate_var`, `forced` as `instance_type` takes it; a forced instance is dealiased,
     /// keeping its annotations, as the constraint entry `isFullyDefined` leaves
     /// (`OrderingConstraint.replace`).
-    fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), Refusal> {
+    pub fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), Refusal> {
         let inst = self.instance_type(v, (from_below, forced))?;
         let (lo, hi) = self.constraint.bounds(v);
         let inst = if lo == hi { inst } else { self.without_lifted(v, inst, from_below)? };
@@ -68,100 +68,18 @@ impl Typer<'_> {
         }
 
         let inst = if forced { self.u.replacement(inst) } else { inst };
+        let selected = self.constraint.bounds_selected_on(self.u, v);
+        let (values, _) = self.without_own_members(v, self.constraint.bounds(v).0);
         self.constraint.replace(self.u, v, inst);
-        Ok(())
-    }
+        if !self.constraint.satisfies_selected(self.u, &selected) {
+            return Err(Refusal::gap("type member of inferred values with different aliases"));
+        }
 
-    /// `t` with every type variable in it instantiated (dotty's `isFullyDefined` with
-    /// `ForceDegree.flipBottom`): in the direction its declared bounds give (`instDecision`), else
-    /// from below unless its lower bound is `Nothing` or it occurs only contravariantly, as `T` of
-    /// `T => Int`.
-    pub fn fully_defined(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
-        self.fully_defined_as(t, false)
-    }
-
-    /// `fully_defined`, with dotty's `ForceDegree.all` if `bottom_ok` (`fullyDefinedType`): the
-    /// variables of each pass without a direction by their variances at its start, one with a
-    /// lower bound maximized where it occurs contravariantly, one without minimized where it
-    /// occurs covariantly, or invariantly without upper bound.
-    pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, Refusal> {
-        let bottom = if bottom_ok { IfBottom::Ok } else { IfBottom::Flip };
-        self.fully_defined_within(t, bottom, 0..usize::MAX)
-    }
-
-    /// `fully_defined` with dotty's `ForceDegree.failBottom`: `None` once a variable without a
-    /// direction nor a lower bound occurs covariantly or invariantly, also one of an instance; the
-    /// constraint may then keep instances made before.
-    pub fn fully_defined_fail_bottom(&mut self, t: TypeId) -> Option<TypeId> {
-        self.fully_defined_within(t, IfBottom::Fail, 0..usize::MAX).ok()
-    }
-
-    /// `fully_defined`, the variables made from the `fresh`th on left open.
-    pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
-        self.fully_defined_within(t, IfBottom::Flip, 0..fresh)
-    }
-
-    /// `fully_defined`, the variables made before the `fresh`th left open.
-    pub fn fully_defined_since(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
-        self.fully_defined_within(t, IfBottom::Flip, fresh..usize::MAX)
-    }
-
-    fn fully_defined_within(
-        &mut self,
-        t: TypeId,
-        bottom: IfBottom,
-        vars: Range<usize>,
-    ) -> Result<TypeId, Refusal> {
-        for _ in 0..64 {
-            let t = self.zonk(t);
-            let mut open = Vec::new();
-            self.u.for_each_part(t, &mut |u, part| {
-                if let Some(v) = u.var(part)
-                    && vars.contains(&(v.0 as usize))
-                    && !open.contains(&v)
-                {
-                    open.push(v);
-                }
-            });
-            if open.is_empty() {
-                return Ok(t);
-            }
-            let variances = self.types().occurrence_variances(t);
-            for v in open {
-                if self.constraint.instance(v).is_some() {
-                    continue;
-                }
-                let (lo, hi) = self.constraint.bounds(v);
-                let variance = variances.get(&v.0).copied().unwrap_or(0);
-                let no_upper =
-                    self.types().is_top_of_some_kind(hi) && !self.constraint.is_java_object_bounded(v);
-                let from_below =
-                    match (self.constraint.direction(self.u, v), self.constraint.has_lower_bound(v, lo)) {
-                        (0, true) => variance >= 0,
-                        (0, false) => match bottom {
-                            IfBottom::Ok => variance > 0 || variance == 0 && no_upper,
-                            IfBottom::Fail if variance >= 0 => return Err(BOTTOM),
-                            IfBottom::Fail | IfBottom::Flip => false,
-                        },
-                        (direction, _) => direction < 0,
-                    };
-                self.instantiate_var_as(v, from_below, true)?;
+        for value in values {
+            if self.constraint.instance(value).is_none() {
+                self.instantiate_var(value, true)?;
             }
         }
-        Err(Refusal::gap("type variables"))
+        Ok(())
     }
-}
-
-/// The failure of `fully_defined_fail_bottom` on a variable it would instantiate to `Nothing`.
-const BOTTOM: Refusal = Refusal::gap("type variable instantiated to Nothing");
-
-/// What `fully_defined` does with a variable without a direction nor a lower bound (dotty's
-/// `IfBottom`): minimizes it where it occurs covariantly or invariantly without upper bound and
-/// maximizes it otherwise (`Ok`), fails where it occurs covariantly or invariantly and maximizes
-/// it otherwise (`Fail`), or maximizes it (`Flip`).
-#[derive(Clone, Copy)]
-enum IfBottom {
-    Ok,
-    Fail,
-    Flip,
 }

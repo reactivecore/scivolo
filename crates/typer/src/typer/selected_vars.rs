@@ -4,7 +4,7 @@
 
 use super::Typer;
 use crate::tpd::TNodeId;
-use tasty::{Type, TypeId, TypeVars};
+use tasty::{Type, TypeId, TypeVars, VarId};
 
 /// How many type variables, each the upper bound of the one before, `with_open_upper` follows.
 const MAX_VAR_CHAIN: u32 = 8;
@@ -63,5 +63,38 @@ impl Typer<'_> {
         let t = self.tpd.tpe(qual);
         let open = self.zonk(t);
         self.instantiated_selected(open) != open
+    }
+
+    /// Finds the variables that have a type member in lower bound `lo` of `v` which stands for `v`, as
+    /// `(s) >: W[?T]` for `?T >: s.St`, and joins the other parts of `lo`.
+    pub fn without_own_members(&mut self, v: VarId, lo: TypeId) -> (Vec<VarId>, TypeId) {
+        let (mut values, mut rest) = (Vec::new(), Vec::new());
+        for part in self.u.operands(lo, true) {
+            match self.value_of_member(part, v) {
+                Some(value) => values.push(value),
+                None => rest.push(part),
+            }
+        }
+        if values.is_empty() {
+            return (values, lo);
+        }
+        (values, rest.into_iter().reduce(|a, b| self.u.lub(a, b)).unwrap_or(tasty::NOTHING))
+    }
+
+    /// Finds the variable without instance that `member` is a type member of, if the member is `v`
+    /// for the variable's lower bound.
+    fn value_of_member(&mut self, member: TypeId, v: VarId) -> Option<VarId> {
+        let (Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _)) = *self.u.ty(member) else { return None };
+        let value = self.u.var(prefix).filter(|&w| self.constraint.instance(w).is_none())?;
+        let below = self.constraint.bounds(value).0;
+        let selected = match *self.u.ty(member) {
+            Type::Sym(_, s) => Type::Sym(Some(below), s),
+            Type::TypeRef(_, name) => Type::TypeRef(below, name),
+            _ => return None,
+        };
+        let selected = self.u.intern_type(selected);
+        let stands_for = self.zonk(selected);
+        let stands_for = self.u.dealias(stands_for);
+        (self.u.var(stands_for) == Some(v)).then_some(value)
     }
 }

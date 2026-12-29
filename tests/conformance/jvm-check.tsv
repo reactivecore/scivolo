@@ -50,6 +50,7 @@ jvm/blocksams	same
 jvm/boundbounds	same		
 jvm/boundclasstags	same		
 jvm/boundedcallees	same		
+jvm/boundedcallmembers	same		
 jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
@@ -62,6 +63,8 @@ jvm/bridgesignatures	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
+jvm/callmembergivens	same		
+jvm/callmemberinlines	same		
 jvm/candidateorder	same		
 jvm/candidaterank	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
@@ -109,6 +112,7 @@ jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
 jvm/deadbranchclasses	same		
 jvm/deadoperands	same		
+jvm/declaredunionbounds	same		
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
@@ -246,6 +250,7 @@ jvm/jdkproxies	same
 jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
+jvm/joinedcallmembers	scalac failed		upstream bug 204 (case 3)
 jvm/jointmembers	same		
 jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
@@ -258,6 +263,7 @@ jvm/lambdaresultoverrides	same
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
 jvm/laterclauseapply	same		
+jvm/laterclausebounds	same		
 jvm/laterextractoroverloads	same		
 jvm/latergivens	same		
 jvm/laterselfaliases	same		

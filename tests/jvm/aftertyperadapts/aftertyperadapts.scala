@@ -34,9 +34,22 @@ transparent inline def early: List[Boolean] = List(
   typeChecks("val k: DummyImplicit ?=> Int = 1"), typeChecks("val k: Int => C = C"), typeChecks("val i: Int = u")
 )
 
+def two(using DummyImplicit)(using Int): Int = 2
+def poly[T](using DummyImplicit): List[T] = Nil
+def text(using DummyImplicit): String = ""
+class Token
+def token(using Token): Int = 3
+def withToken(b: Token ?=> Int): Int = b(using new Token)
+inline def methods: List[Boolean] = List(
+  typeChecks("h(u)"), typeChecks("h({ u })"), typeChecks("h(if true then u else u)"), typeChecks("h(two)"), typeChecks("h(text)"),
+  typeChecks("val k: DummyImplicit ?=> List[Int] = poly"), typeChecks("withToken(token)"), typeChecks("withToken(u)"),
+  typeChecks("val k: (Token, Int) ?=> Int = token"), typeChecks("val k: Token => Int = token"), typeChecks("val k: Token ?=> Int = 1")
+)
+
 @main def aftertyperadapts(): Unit =
   println(Outer.Inner.run)
   println(Outer.Inner.direct)
   println(Plain.check)
   println(late)
   println(early)
+  println(methods)

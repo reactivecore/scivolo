@@ -5,6 +5,7 @@
 //! place, ones too unspecific to search; variables settled by their bounds.
 
 use super::super::type_ops::TypeOps;
+use super::super::wild_approx::selected_prefix;
 use tasty::{Type, TypeId, TypeVars, Universe, VarId};
 
 /// What the search looks for in place of `tpe` (dotty's `wildApprox`): the upper bound of an
@@ -54,6 +55,8 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
                 || dealiased_parts(ty, lo) == dealiased_parts(ty, hi)
                 || is_singleton(ty, lo, hi)
             {
+                let lo = ty.zonk(lo);
+                let lo = ty.simplified(lo);
                 let inst = ty.u.replacement(lo);
                 ty.constraint.instantiate(v, inst);
                 changed = true;
@@ -114,9 +117,13 @@ pub fn is_underspecified(ty: &mut TypeOps<'_>, tpe: TypeId) -> bool {
 
 /// Determines the upper bound of `tpe` where it is made of uninstantiated type variables, as
 /// `T`, `T & A`, `T | A` or `F[A]`, with that of each variable in its place; `None` if it is not,
-/// and `Any` for a variable met again among `seen` (the bound of dotty's `wildApprox`).
-fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) -> Option<TypeId> {
+/// and `Any` for a variable met again among `seen` and for a member selected on a variable, as `x.St`
+/// for argument `x: S { type St = A }` of `def q(s: S): In[s.St]` (the bound of dotty's `wildApprox`).
+pub fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) -> Option<TypeId> {
     let tpe = ty.zonk(tpe);
+    if selected_prefix(ty.u, tpe).is_some() {
+        return Some(tasty::ANY);
+    }
     match *ty.u.ty(tpe) {
         Type::Var(v) if seen.contains(&v) => Some(tasty::ANY),
         Type::Var(v) => {

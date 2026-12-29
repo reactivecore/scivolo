@@ -39,42 +39,26 @@ impl Inlining<'_> {
     /// a class, or if the call is expanded while typing (a transparent one) and not inside another
     /// expansion, `arg` has inferred type arguments and the clause is not `retyped`, as in
     /// `summon[Option[Int]](using Option(1))`, where dotty's `inlineCall` rebuilds the argument and
-    /// keeps the skolems keyed by the old one. Otherwise refused in such a call if `arg` has
-    /// inferred types elsewhere than in type arguments, a synthetic ascription or an inline
-    /// expansion.
-    pub fn arg_skolem(
-        &self,
-        arg: TNodeId,
-        skolem: Option<TypeId>,
-        retyped: bool,
-    ) -> Result<Option<TypeId>, Unsupported> {
-        let Some(skolem) = skolem.filter(|_| !self.defines_class(arg)) else { return Ok(None) };
-        let (mut rebuilt, mut other) = (false, false);
+    /// keeps the skolems keyed by the old one.
+    pub fn arg_skolem(&self, arg: TNodeId, skolem: Option<TypeId>, retyped: bool) -> Option<TypeId> {
+        let skolem = skolem.filter(|_| !self.defines_class(arg))?;
+        let kept = !self.transparent_only || self.depth > 1 || retyped || !self.has_inferred_args(arg);
+        kept.then_some(skolem)
+    }
+
+    /// Whether a type application in `arg`, outside inline expansions, has inferred type arguments.
+    fn has_inferred_args(&self, arg: TNodeId) -> bool {
         let mut stack = vec![arg];
         while let Some(t) = stack.pop() {
-            let children = self.tpd.children(t);
-            if let T::Inlined { .. } = self.tpd.tree(t) {
-                continue;
-            }
-            if let T::TypeApply { args, .. } = *self.tpd.tree(t) {
-                let targs = self.tpd.items(args);
-                stack.extend(children.into_iter().filter(|c| !targs.contains(c)));
-                rebuilt |= targs.iter().any(|&a| self.is_inferred(a));
-            } else {
-                let avoided = matches!(self.tpd.tree(t), T::Typed { .. }) && self.tpd.span(t).is_synthetic();
-                other |= !avoided && children.iter().any(|&c| self.is_inferred(c));
-                stack.extend(children);
+            match *self.tpd.tree(t) {
+                T::Inlined { .. } => {}
+                T::TypeApply { args, .. } if self.tpd.items(args).iter().any(|&a| self.is_inferred(a)) => {
+                    return true;
+                }
+                _ => stack.extend(self.tpd.children(t)),
             }
         }
-        if !self.transparent_only || self.depth > 1 {
-            Ok(Some(skolem))
-        } else if rebuilt && !retyped {
-            Ok(None)
-        } else if other {
-            Err((self.tpd.span(arg), "skolemized inline argument with an inferred type").into())
-        } else {
-            Ok(Some(skolem))
-        }
+        false
     }
 
     /// Whether the type of clause `fun(args)` changes when the type variables of its inferred

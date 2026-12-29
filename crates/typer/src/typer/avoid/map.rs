@@ -5,7 +5,7 @@
 use super::{Avoid, is_path};
 use crate::typer::Typer;
 use crate::typer::approx::{self, Approx};
-use tasty::{Kind, NOTHING, SymbolId, Type, TypeId, TypeVars};
+use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Avoid<'_> {
     /// Approximates `tpe` by types that no longer mention the definitions going out of scope:
@@ -154,25 +154,6 @@ impl Avoid<'_> {
             return Some(Approx::Exact(tpe));
         }
         Some(approx::derived(t.u, &[mapped], &[], v, &mut |u, p| u.intern_type(make(p[0]))))
-    }
-
-    /// Uninstantiated type variable `tpe` replaced by its instance type if avoiding changes that
-    /// type (dotty's `avoid` of a `TypeVar`).
-    fn var(self, t: &mut Typer, tpe: TypeId, var: tasty::VarId, v: i8) -> Option<Approx> {
-        if let Some(inst) = t.constraint.instance(var) {
-            return self.at(t, inst, v);
-        }
-        if self.in_var_bound {
-            return Some(Approx::Exact(tpe));
-        }
-        let (lo, hi) = t.constraint.bounds(var);
-        let from_below = v > 0 || v == 0 && t.constraint.has_lower_bound(var, lo);
-        let bound = match t.instance_type(var, (from_below, false)) {
-            Ok(inst) => inst,
-            Err(_) => t.zonk(if from_below { lo } else { hi }),
-        };
-        let mapped = Avoid { in_var_bound: true, ..self }.at(t, bound, v)?;
-        Some(if mapped == Approx::Exact(bound) { Approx::Exact(tpe) } else { mapped })
     }
 
     /// A method, polymorphic or lambda type with its parameters approximated contravariantly

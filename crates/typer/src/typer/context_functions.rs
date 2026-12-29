@@ -38,7 +38,12 @@ impl Typer<'_> {
         {
             return None;
         }
-        let (ifpt, formals) = match self.as_context_function(p) {
+        self.wrapped_contextual(id, p, ctx)
+    }
+
+    /// Types `(contextual$1: A, …) ?=> id` against `pt`; `None` if that is no context function type.
+    pub fn wrapped_contextual(&mut self, id: NodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
+        let (ifpt, formals) = match self.as_context_function(pt) {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
@@ -133,7 +138,7 @@ impl Typer<'_> {
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its
     /// parameter types (dotty's `asContextFunctionType`); `Err` for one the subset leaves out.
-    fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
+    pub fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
         let t = self.var_upper(t);
         let d = self.u.dealias(t);
         if let Some((params, _)) = self.context_function_parts(d) {

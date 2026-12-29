@@ -5,6 +5,7 @@
 
 use super::Constraint;
 use super::unify::meet;
+use crate::typer::wild_approx::selected_prefix;
 use crate::typer::zonk::zonked;
 use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, Universe, VarId};
 
@@ -17,15 +18,16 @@ impl Constraint {
     ///   `type W[T] = S { type St = T }`.
     ///
     /// If `t` has variables without instance, the upper bound of `v` bounds the variables below `v`
-    /// in its place, which may be among them.
+    /// in its place, which may be among them. If `t` is a variable, it takes the bounds of `v` too.
     pub fn replace(&mut self, u: &mut Universe, v: VarId, t: TypeId) {
-        let above = self.bounds(v).1;
+        let (below, above) = self.bounds(v);
         self.instantiate(v, t);
         if !self.open_vars_in(u, t).is_empty() {
             self.drop_from_upper_bounds(u, v, above);
         }
         if let Some(w) = u.var(t).filter(|&w| w != v && self.instance(w).is_none()) {
             self.drop_from_own_bounds(u, w);
+            self.join_bounds(u, w, (below, above));
             return;
         }
 
@@ -50,6 +52,27 @@ impl Constraint {
                 };
                 self.set(w, lo, hi);
             }
+        }
+    }
+
+    /// Adds bounds `lo` and `hi`, those of a variable instantiated to `w`, to `w` where its own do not
+    /// lie within them: `Dog` for `?T := ?A`, `?T >: Dog` and `?A >: x.St`, a member that stands for
+    /// `?T`. Left out are a bound that still has `w` as a part, as `?A | Null` for `?A`, and the
+    /// type members of open variables in `hi`, which `w` is not known to conform to.
+    fn join_bounds(&mut self, u: &mut Universe, w: VarId, (lo, hi): (TypeId, TypeId)) {
+        let lo = self.without_self(u, lo, w, true);
+        let lo = if self.open_vars_in(u, lo).contains(&w) { NOTHING } else { lo };
+        let own = self.bounds(w);
+        let mut joined = (u.lub_in(own.0, lo, self), own.1);
+
+        for part in u.operands(hi, false) {
+            let part = self.without_self(u, part, w, false);
+            if selected_prefix(u, part).is_none() && !self.open_vars_in(u, part).contains(&w) {
+                joined.1 = u.glb_in(joined.1, part, self);
+            }
+        }
+        if joined != own {
+            self.set(w, joined.0, joined.1);
         }
     }
 
@@ -121,7 +144,7 @@ impl Constraint {
 /// `t` dealiased; a member selected on a union of values as what it stands for on each of them if
 /// that is the same, else as the union of the two if `t` is a lower bound or their intersection if
 /// an upper one, the bounds of the member (dotty's `goOr` of `findMember`).
-fn dealiased(u: &mut Universe, t: TypeId, lower: bool) -> TypeId {
+pub fn dealiased(u: &mut Universe, t: TypeId, lower: bool) -> TypeId {
     if let Type::Sym(Some(pre), _) | Type::TypeRef(pre, _) = *u.ty(t)
         && let Type::Or(p, q, _) = *u.ty(pre)
     {

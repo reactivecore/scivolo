@@ -1951,6 +1951,36 @@ pub const PROGRAMS: &[Program] = &[
         "givens for a type member of a call typed by an applied alias of a refinement (#1579, #1609)",
     ),
     program(
+        "callmemberinlines",
+        "callmemberinlines",
+        "transparent inline calls whose result is a type member of a call typed by an applied alias (#1579)",
+    ),
+    program(
+        "callmembergivens",
+        "callmembergivens",
+        "the implicit scope of a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
+        "laterclausebounds",
+        "laterclausebounds",
+        "type parameters bounded by one of an earlier clause of a union type (#1579)",
+    ),
+    program(
+        "declaredunionbounds",
+        "declaredunionbounds",
+        "type parameters with a union as declared lower bound (#1579)",
+    ),
+    program(
+        "boundedcallmembers",
+        "boundedcallmembers",
+        "type arguments of methods whose type parameters bound each other (#1579)",
+    ),
+    program(
+        "joinedcallmembers",
+        "joinedcallmembers",
+        "type members of different types as invariant arguments, which dotty refuses (#1579, upstream bug 204)",
+    ),
+    program(
         "aftertyperadapts",
         "aftertyperadapts",
         "context functions and companions in the code of `typeChecks` in an inline method (#1610)",

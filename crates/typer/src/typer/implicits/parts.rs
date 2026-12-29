@@ -3,6 +3,7 @@
 //! The parts of a type whose companions make up its implicit scope (dotty's `collectParts`).
 
 use super::super::type_ops::TypeOps;
+use super::super::wild_approx::selected_prefix;
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe};
 
 /// The classes and the abstract and opaque types of a type's parts, each with the prefix it is
@@ -27,9 +28,11 @@ impl Parts {
     /// Adds the classes of the parts of `tpe` and its abstract, opaque and match alias types: of
     /// its references dealiased up to a match alias and normalized, of the types of its term
     /// references, of the bounds of its type parameters, of the right-hand sides of its match
-    /// aliases, and of its prefixes; never of packages or package objects.
+    /// aliases, and of its prefixes; never of packages or package objects, nor of a member selected on
+    /// a type variable, as `x.St` for argument `x: S { type St = A }` of `def q(s: S): In[s.St]`
+    /// (dotty's `wildProto`, where that is an unbounded wildcard).
     fn collect(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId) {
-        if self.seen.contains(&tpe) {
+        if self.seen.contains(&tpe) || selected_prefix(ty.u, tpe).is_some() {
             return;
         }
         self.seen.push(tpe);

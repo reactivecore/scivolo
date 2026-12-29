@@ -7,6 +7,29 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 
 impl Typer<'_> {
+    /// Expands `tree`, a method with a `using` clause, to a closure of context function type `pt`, as
+    /// `need` with `def need(using Ctx): Int` to `(x: Ctx) ?=> need` for `Ctx ?=> Int`, in the inlining
+    /// phase, where `contextual_function` makes none; `None` elsewhere or for a `pt` with other
+    /// parameters (dotty's `adaptNoArgsUnappliedMethod`).
+    pub fn expanded_contextual(&mut self, tree: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
+        let Pt::Type(p) = pt else { return None };
+        if !ctx.after_typer || ctx.mode.is(Mode::PATTERN) || !self.is_context_function_type(p) {
+            return None;
+        }
+        let (_, formals) = self.as_context_function(p).ok()??;
+        let tpe = self.tpd.tpe(tree);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let params = self.u.method(info)?.param_types();
+        let fits = params.len() == formals.len()
+            && formals.into_iter().zip(params).all(|(formal, param)| self.conforms(formal, param));
+        if !fits {
+            return None;
+        }
+
+        let id = self.spliced(tree);
+        self.wrapped_contextual(id, p, ctx)
+    }
+
     /// `tree`, a value of a context function type, applied to the implicit arguments of its
     /// `apply` for `pt`; `None` if it is no such value or in the inlining phase, where dotty inserts
     /// no `apply`, as for the code of `typeChecks` in a non-transparent inline method.

@@ -66,10 +66,10 @@ impl Typer<'_> {
                 if !self.constraint.is_pending(v) {
                     continue;
                 }
-                let ty = self.types();
+                let (c, u) = (&self.constraint, &*self.u);
                 let waits = vars[i + 1..]
                     .iter()
-                    .any(|&(w, _)| if from_below { ty.is_less(w, v) } else { ty.is_less(v, w) });
+                    .any(|&(w, _)| if from_below { c.is_less(u, w, v) } else { c.is_less(u, v, w) });
                 if waits {
                     suspended.push((v, from_below));
                 } else {
@@ -159,15 +159,5 @@ impl TypeOps<'_> {
                         && (co || !self.constraint.is_declared_lower_var(v, w))
                 })
             })
-    }
-
-    /// Checks whether uninstantiated variable `a` is bounded by `b` directly: `b` an intersection
-    /// operand of `a`'s upper bound, or `a` a union operand of `b`'s lower bound (dotty's
-    /// `isLess`).
-    pub fn is_less(&self, a: VarId, b: VarId) -> bool {
-        let (hi, lo) = (self.constraint.bounds(a).1, self.constraint.bounds(b).0);
-        self.u.operands(hi, false).into_iter().any(|f| self.u.var(f) == Some(b))
-            || !self.constraint.is_declared_lower_var(b, a)
-                && self.u.operands(lo, true).into_iter().any(|f| self.u.var(f) == Some(a))
     }
 }
