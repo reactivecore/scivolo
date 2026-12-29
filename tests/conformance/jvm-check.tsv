@@ -79,6 +79,7 @@ jvm/caselambdashapes	same
 jvm/catchbinds	same		
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
+jvm/checkedcodes	same		
 jvm/checkedscopes	differ	checkedscopes$package$.class	the hint of a message and an unused lazy given of an inline body (cosmetic)
 jvm/classbeforetrait	same		
 jvm/classbodylambdas	same		
@@ -314,6 +315,7 @@ jvm/loops	same
 jvm/macrobasetypes	same		
 jvm/macroclasssymbols	same		
 jvm/macrooverloads	same		
+jvm/macrovaluetypes	same		
 jvm/manylambdas	differ	Manylambdas$.class	#1032
 jvm/mappedviews	same		
 jvm/matchavoid	same		
@@ -556,6 +558,7 @@ jvm/structuralclassmember	same
 jvm/structuralnew	same		
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
+jvm/suitesofgivens	same		
 jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class summonowners/Macros$.class summonowners/Method$.class	numbers of closure and local methods, names of unused parameters (cosmetic)
 jvm/structuralrecbound	same		
 jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)

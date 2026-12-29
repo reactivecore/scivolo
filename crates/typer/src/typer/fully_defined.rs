@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! Types with all their type variables instantiated (dotty's `isFullyDefined`).
 
+use super::implicits::dealiased_parts;
 use super::{Refusal, Typer};
 use std::ops::Range;
 use tasty::{Type, TypeId, TypeVars, VarId};
@@ -79,22 +80,33 @@ impl Typer<'_> {
     }
 
     /// Finds the variables of `vars` without instance in `t`, at variance `variance`, in written
-    /// order, each with the variance it occurs at.
+    /// order, each with the variance it occurs at: those of `t` dealiased, also a type member of a
+    /// value, as `?R` contravariant in `Spec[s.Out]` for `s: Suite { type Out = ?R }`, then those only
+    /// its aliases have (dotty's `IsFullyDefinedAccumulator`).
     fn open_occurrences(&mut self, t: TypeId, variance: i8, vars: &Range<usize>) -> Vec<(VarId, i8)> {
-        let mut open = Vec::new();
-        self.u.for_each_part(t, &mut |u, part| {
-            if let Some(v) = u.var(part)
-                && vars.contains(&(v.0 as usize))
-                && !open.contains(&v)
-            {
-                open.push(v);
-            }
-        });
-        if open.is_empty() {
+        if !self.u.has_var(t) {
             return Vec::new();
         }
-        let variances = self.types().occurrence_variances(t);
-        open.into_iter().map(|v| (v, variance * variances.get(&v.0).copied().unwrap_or(0))).collect()
+        let dealiased = dealiased_parts(&mut self.types(), t);
+        let mut found: Vec<(VarId, i8)> = Vec::new();
+        for t in [dealiased, t] {
+            let mut open = Vec::new();
+            self.u.for_each_part(t, &mut |u, part| {
+                if let Some(v) = u.var(part)
+                    && vars.contains(&(v.0 as usize))
+                    && !open.contains(&v)
+                    && found.iter().all(|&(w, _)| w != v)
+                {
+                    open.push(v);
+                }
+            });
+            if !open.is_empty() {
+                let variances = self.types().occurrence_variances(t);
+                let at = |v: VarId| variance * variances.get(&v.0).copied().unwrap_or(0);
+                found.extend(open.into_iter().map(|v| (v, at(v))));
+            }
+        }
+        found
     }
 
     /// Determines whether variable `v`, which occurs at `variance`, is instantiated from below;

@@ -35,7 +35,8 @@ impl Typer<'_> {
     /// Instantiates type variable `v` to its instance type, from its lower bound if `from_below`
     /// else its upper bound (dotty's `TypeVar.instantiate`). Refuses an instance that contains `v`,
     /// a union or intersection of type constructors (`List | Option`) and a singleton below another
-    /// type variable.
+    /// type variable. Finding the instance may unify `v` with a variable in it, as `?A >: ?B | Env
+    /// <: ?B`; it is then found again from the bounds of both.
     pub fn instantiate_var(&mut self, v: VarId, from_below: bool) -> Result<(), Refusal> {
         self.instantiate_var_as(v, from_below, false)
     }
@@ -44,7 +45,11 @@ impl Typer<'_> {
     /// keeping its annotations, as the constraint entry `isFullyDefined` leaves
     /// (`OrderingConstraint.replace`).
     pub fn instantiate_var_as(&mut self, v: VarId, from_below: bool, forced: bool) -> Result<(), Refusal> {
-        let inst = self.instance_type(v, (from_below, forced))?;
+        let before = self.constraint.bounds(v);
+        let mut inst = self.instance_type(v, (from_below, forced))?;
+        if self.constraint.bounds(v) != before && self.open_vars(inst).contains(&v) {
+            inst = self.instance_type(v, (from_below, forced))?;
+        }
         let (lo, hi) = self.constraint.bounds(v);
         let inst = if lo == hi { inst } else { self.without_lifted(v, inst, from_below)? };
         let hi = self.zonk(hi);

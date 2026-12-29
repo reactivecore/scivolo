@@ -1966,6 +1966,21 @@ pub const PROGRAMS: &[Program] = &[
         "type parameters bounded by one of an earlier clause that is settled first (#1579)",
     ),
     program(
+        "suitesofgivens",
+        "suitesofgivens",
+        "repeated arguments typed by members of givens that take another given's environment (#1579)",
+    ),
+    program(
+        "checkedcodes",
+        "checkedcodes",
+        "errors of one checked code after another in an inline method (#1579)",
+    ),
+    program(
+        "macrovaluetypes",
+        "macrovaluetypes",
+        "a value a macro defines with the type of an expression, a type member of a given (#1579)",
+    ),
+    program(
         "openselectedmembers",
         "openselectedmembers",
         "members of a value typed by a type member of a call whose type argument is open (#1579)",

@@ -80,9 +80,9 @@ fn is_singleton(ty: &mut TypeOps<'_>, lo: TypeId, hi: TypeId) -> bool {
         && ty.u.is_subtype_frozen_in(lo, hi, ty.constraint)
 }
 
-/// `tpe` zonked with the aliases among its parts dealiased, also those of an alias's right-hand
+/// Dealiases `tpe` zonked and the aliases among its parts, also those of an alias's right-hand
 /// side.
-fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
+pub fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let tpe = ty.zonk(tpe);
     deep_dealiased(ty.u, tpe)
 }

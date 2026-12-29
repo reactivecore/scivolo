@@ -72,6 +72,7 @@ impl Typer<'_> {
         let (mark, erasure_mark) = (self.diags.items.len(), self.late.erasure.items.len());
         let (expansion_mark, deferred_mark) = (self.late.expansions.len(), self.deferred_marks());
         let completion_mark = self.late.completion_refusals.len();
+        let completion_diags_mark = self.late.completion_diags.len();
         let around = self.history.enter_checked_code();
         let rejected_mark = self.history.failed_inlines.rejected_len();
         let outer = (self.unsupported.take(), self.checked_code.replace((block, None)));
@@ -110,6 +111,7 @@ impl Typer<'_> {
             *first = Some(first.unwrap_or(mark).min(f).min(mark));
         }
         self.retract_checked_code_diags(mark);
+        self.forget_checked_completion_diags(completion_diags_mark);
         self.late.erasure.items.truncate(erasure_mark);
         if errors > 0 || rejected {
             return Err(listed);

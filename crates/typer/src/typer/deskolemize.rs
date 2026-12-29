@@ -29,14 +29,29 @@ fn deskolemized_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
 
 /// Determines the right-hand side of the type alias member `t` selects on a skolem, if it does.
 fn alias_on_skolem(u: &mut Universe, t: TypeId) -> Option<TypeId> {
-    let Type::Sym(Some(p), s) = *u.ty(t) else { return None };
+    let (Type::Sym(Some(p), _) | Type::TypeRef(p, _)) = *u.ty(t) else { return None };
     let Type::Skolem(_, info) = *u.ty(p) else { return None };
+    let s = match *u.ty(t) {
+        Type::Sym(_, s) => s,
+        Type::TypeRef(_, name) => u.resolve(p, name, true)?,
+        _ => return None,
+    };
     if u.symbol(s).kind != Kind::Type {
         return None;
     }
     let info = deskolemized(u, info);
     let member = u.refinement_info(info, s).unwrap_or_else(|| u.member_info(info, s));
     u.type_alias(member)
+}
+
+/// Replaces the alias members `t` selects on skolems by their right-hand sides, as `Spec[Int]` for
+/// `Out` of a value of type `Test { type Out = Spec[Int] }`; `None` if a skolem remains.
+pub fn aliases_on_skolems_replaced(u: &mut Universe, t: TypeId) -> Option<TypeId> {
+    let replaced = u.map_type(t, &mut |u, x| {
+        let alias = alias_on_skolem(u, x)?;
+        Some(aliases_on_skolems_replaced(u, alias).unwrap_or(alias))
+    });
+    (!has_skolem(u, replaced)).then_some(replaced)
 }
 
 /// `t` with each skolem replaced by its type (as dotty's `TreePickler` writes it); `None` unless
