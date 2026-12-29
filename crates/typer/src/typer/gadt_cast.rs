@@ -25,7 +25,7 @@ fn is_stable(u: &mut Universe, t: TypeId, annot: TypeId) -> bool {
 }
 
 /// Drops the annotations around `t`.
-fn unannotated(u: &Universe, mut t: TypeId) -> TypeId {
+pub fn unannotated(u: &Universe, mut t: TypeId) -> TypeId {
     while let Some((a, _)) = u.annotated(t) {
         t = a;
     }
