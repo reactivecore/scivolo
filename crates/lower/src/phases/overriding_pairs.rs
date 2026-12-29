@@ -72,12 +72,7 @@ pub fn overriding_pairs(
 /// Whether `a` overrides `b` as members of `site`: neither takes parameters, or both are methods
 /// whose parameters match, of their types before `ContextFunctionResults`.
 pub fn matching(l: &mut Lower, site: TypeId, a: SymbolId, b: SymbolId) -> bool {
-    let before: Vec<(SymbolId, TypeId, TypeId)> =
-        [a, b].iter().filter_map(|&s| l.context_results.get(&s).map(|&(t, _)| (s, l.u.info(s), t))).collect();
-    before.iter().for_each(|&(s, _, t)| l.u.set_info(s, t));
-    let matched = matching_now(l, site, a, b);
-    before.into_iter().for_each(|(s, now, _)| l.u.set_info(s, now));
-    matched
+    super::context_results::unflattened(l, &[a, b], |l| matching_now(l, site, a, b))
 }
 
 fn matching_now(l: &mut Lower, site: TypeId, a: SymbolId, b: SymbolId) -> bool {

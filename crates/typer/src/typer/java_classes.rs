@@ -58,6 +58,18 @@ impl Typer<'_> {
         is_java_class_name(self.u, c)
     }
 
+    /// Whether class `c` is `@FunctionalInterface`: a JDK class as its class file says, without a
+    /// JDK as `is_functional_jdk_class` does.
+    pub fn is_functional_interface(&mut self, c: SymbolId) -> bool {
+        if self.u.has_recorded_annotation(c, crate::defn::FUNCTIONAL_INTERFACE) {
+            return true;
+        }
+        match self.u.is_functional_class_file(c) {
+            Some(functional) => functional,
+            None => self.is_java_class_name(c) && is_functional_jdk_class(&self.u.full_name(c)),
+        }
+    }
+
     /// The type parameters of the class of constructor `ctor`, whose bounds may be the JDK's
     /// where the constructor's are javalib's; none if `ctor` is no constructor.
     pub fn java_class_params(&mut self, ctor: Option<SymbolId>) -> Vec<SymbolId> {
@@ -104,16 +116,23 @@ impl Typer<'_> {
     }
 }
 
-/// Whether the JDK class named `full` is one the JDK annotates `@FunctionalInterface`.
-pub fn is_functional_interface(full: &str) -> bool {
+/// Whether the JDK class named `full`, which javalib has too, is one the JDK annotates
+/// `@FunctionalInterface`.
+fn is_functional_jdk_class(full: &str) -> bool {
     full.starts_with("java.util.function.")
         || matches!(
             full,
             "java.lang.Runnable"
+                | "java.lang.Thread$.UncaughtExceptionHandler"
                 | "java.util.Comparator"
                 | "java.util.concurrent.Callable"
+                | "java.util.concurrent.Flow$.Publisher"
+                | "java.util.stream.DoubleStream$.DoubleMapMultiConsumer"
+                | "java.util.stream.IntStream$.IntMapMultiConsumer"
+                | "java.util.stream.LongStream$.LongMapMultiConsumer"
                 | "java.io.FileFilter"
                 | "java.io.FilenameFilter"
+                | "java.nio.file.DirectoryStream$.Filter"
                 | "java.nio.file.PathMatcher"
         )
 }

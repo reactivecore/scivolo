@@ -85,8 +85,12 @@ impl ViewSearch<'_> {
                 }
             }
         }
+        let eligibility = self.eligibility(t);
         let mut fitting = Vec::new();
         for c in candidates {
+            if !eligibility.candidate_kind(t, c).fits {
+                continue;
+            }
             let tried = t.explored(|t| match self.try_conversion(t, c, false) {
                 Ok(q) => Ok(member_applies(t, q, name, proto, self.ctx)),
                 Err(THROUGH_CONVERSION) => Err(THROUGH_CONVERSION),

@@ -4,6 +4,7 @@
 //! Context function results with erased parameters: `PolyFunction { def apply(using …): R }`,
 //! and the `$direct` name of a flattened method whose context parameters are all erased.
 
+use super::context_library::function_method;
 use crate::Lower;
 use crate::symbols::has;
 use names::name_kinds;
@@ -27,7 +28,8 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
     while let Type::Poly { result, .. } | Type::Method { result, .. } = *l.u.ty(t) {
         t = result;
     }
-    if !all_erased(l, t) {
+    let renamed = l.u.typed_run_name(m) != l.u.symbol(m).run_name();
+    if renamed || !all_erased(l, t) {
         return;
     }
     let Some(owner) = l.u.symbol(m).owner else { return };
@@ -42,19 +44,15 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
         })
     });
     if l.u.is_trait(owner) || overrides {
-        let target = l.u.symbol(m).target.clone().unwrap_or(name);
-        l.u.set_target(m, &name_kinds::direct(&target));
+        let direct = name_kinds::direct(l.u.symbol(m).run_name());
+        l.u.set_lowered_target(m, &direct);
     }
 }
 
 /// Whether the context functions `t` nests take erased parameters only.
 fn all_erased(l: &mut Lower, t: TypeId) -> bool {
-    let t = l.u.dealias(t);
-    if l.u.applied(t).is_some() && l.u.is_context_function_type(t) {
-        return false;
-    }
-    let Some(info) = l.u.poly_function_apply(t) else { return true };
-    let Some(m) = l.u.method(info).filter(|m| m.contextual) else { return true };
+    let method = function_method(l, t);
+    let Some(m) = method.and_then(|m| l.u.method(m)) else { return true };
     let (params, result) = (m.param_types(), m.result);
     params.into_iter().all(|p| l.u.is_erased_param(p)) && all_erased(l, result)
 }

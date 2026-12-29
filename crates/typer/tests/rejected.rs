@@ -127,16 +127,16 @@ fn function_parameters_without_a_type() {
     );
 }
 
-/// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: in a block passed to an overloaded method.
+/// The parameters of a function value that ends a block passed to an overloaded method take the
+/// types all alternatives agree on, those they do not agree on are E081.
 #[test]
-fn function_parameters_dotty_infers_are_refused() {
-    if universe().is_none() {
-        return;
-    }
-    let text = "val s = collection.immutable.SortedSet.empty[String]\n\
-                val a = s.collect { val n = 0; { case m => m } }\n";
-    assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()));
+fn function_parameters_in_blocks_passed_to_overloaded_methods() {
+    let accepted = "val s = collection.immutable.SortedSet.empty[String]\n\
+                    val a = s.collect { val n = 0; { case m => m } }\n";
+    check(&[], &[accepted]);
+    let ov = "def ov(f: Int => Int): Int = 1\ndef ov(f: String => Int, n: Int = 0): Int = 2\n";
+    let refused = format!("{ov}val a = ov {{ val n = 0; x => 1 }}\n");
+    assert_eq!(universe().map(|_| outcome(&refused).is_err()), universe().map(|_| true));
 }
 
 /// A type argument of another kind than its parameter is an error: E056 for a type constructor
@@ -4068,6 +4068,55 @@ fn inaccessible_members_are_e173_errors() {
     );
 }
 
+/// An argument that fits its parameter for no instance of the type variables in the parameter's type
+/// is a type mismatch, also in code only checked (dotty's tests/neg/i21535).
+#[test]
+fn arguments_that_fit_no_instance_of_their_parameter_type_are_mismatches() {
+    let defs = "class A[D](var f: D) { def m2(p1: D = f, p2: D = f): Unit = {} }\n\
+                def m1(): A[Short] = new A(10)\nval p = 10.toShort\n";
+    let call = |of: &str| format!("(if (true) then new A({of}) else m1()).m2(p1 = p)");
+    let refused = format!("{defs}def test() = {}\n", call("66"));
+    let accepted = format!(
+        "{defs}def test() = {}\nval checked = scala.compiletime.testing.typeChecks(\"{}\")\n",
+        call("p"),
+        call("66")
+    );
+    check(&[(&refused, "Required: (Int | Short) & Short")], &[&accepted]);
+}
+
+/// A given `[F[_]] => N[F[Q]]` of a contravariant `N` fits no goal whose argument is a class above
+/// `F[Q]` or not applied, and a tie of two of them is not solved.
+#[test]
+fn givens_of_a_type_constructor_variable_do_not_fit_other_arguments() {
+    let defs = "trait N[-T]\nclass P; class Q extends P\nclass In[T]; class Co[+T]\n\
+                class K[F[_]] extends N[F[Q]]\n";
+    let refused = [
+        "object O { given g: [F[_]] => N[F[Q]] = K[F](); val x: N[Co[Any]] = summon }",
+        "object O { implicit def g[F[_]]: N[F[Q]] = K[F](); val x = summon[N[P]] }",
+        "object O { implicit def g[F[_]]: N[F[Q]] = K[F]()\n\
+         def fres[A, B](f: A => B)(using n: N[B]) = n\nval x = fres((q: Q) => 1) }",
+        "object O { given g: [F[_]] => N[F[Q]] = K[F](); val x = summon[N[List[P]]] }",
+        "object O { given g1: [A] => N[In[A]] = new N[In[A]] {}; given g2: [F[_]] => N[F[Q]] = K[F]()\n\
+         def id[T](x: T)(using n: N[T]) = n\nval w: In[?] = In[Int](); val x = id(w) }",
+    ]
+    .map(|o| format!("{defs}{o}\n"));
+    let refused: Vec<_> = refused.iter().map(|t| (t.as_str(), "No given instance of type")).collect();
+    let accepted =
+        format!("{defs}object O {{ given g: [F[_]] => N[F[Q]] = K[F](); val x = summon[N[Co[Q]]] }}\n");
+    check(&refused, &[&accepted]);
+}
+
+/// An inner given of a numeric class that widens to the one searched hides an outer given of its
+/// name, though it gives no value itself.
+#[test]
+fn givens_that_only_widen_hide_outer_ones() {
+    let program = |inner: &str| {
+        format!("given x: Long = 5L\nobject O {{ def f: Long = {{ given {inner} = 1; summon[Long] }} }}\n")
+    };
+    let missing = "No given instance of type Long";
+    check(&[(&program("x: Int"), missing), (&program("x: Short"), missing)], &[&program("y: Int")]);
+}
+
 #[test]
 fn bounds_propagated_too_deeply_are_refused() {
     let error = "unsupported type variable bounds propagated too deeply";
@@ -4291,7 +4340,7 @@ trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
 def g1[A](implicit s: T1[A]): String = s.name\n";
     let open = format!("{defs}def f = g1\n");
     let closed = format!("{defs}def f = g1[Int]\n");
-    let refused = "unsupported nested implicit search of an underspecified type";
+    let refused = "nested implicit search of an underspecified type";
     check(&[(&open, refused), (&closed, refused)], &[]);
 }
 
@@ -6017,22 +6066,83 @@ val barF: (x: Int, erased y: Int) => Int = bar\n";
     assert_eq!(starts, [method("Int = foo"), method("Int = bar")], "{text}");
 }
 
-/// A method of two parameters eta-expanded to a function of one pair is refused, not reported as
-/// a mismatch (`i19415.scala` of dotty's `tests/pos`).
+/// A method of two parameters, also a polymorphic one, is eta-expanded to a function of one pair
+/// (`i19415.scala` of dotty's `tests/pos`).
 #[test]
-fn eta_expansions_with_parameter_untupling_are_refused() {
+fn eta_expansions_with_parameter_untupling_are_accepted() {
     check(
-        &[(
+        &[],
+        &[
             "case class Both[A, B](a: A, b: B)
 def map[T](f: ((String, Int)) => T): T = ???
-val x = map(Both.apply)\n",
-            "unsupported eta-expansion with parameter untupling",
-        )],
-        &["class Foo:
+val x: Both[String, Int] = map(Both.apply)\n",
+            "class Foo:
   def foo(f: ((Int, Int)) => Int) = f
   def bar(x: Int, y: Int) = x + y
-  foo(bar)\n"],
+  foo(bar)\n",
+        ],
     );
+}
+
+/// A method of two parameters is not converted as a function of two where a single abstract method
+/// type of one parameter that is no pair is expected: its parameters take their types from there (#1544).
+#[test]
+fn method_references_of_another_arity_are_not_converted() {
+    let defs = "trait Sam:
+  def run(x: Int): Int
+trait Pairs:
+  def run(x: (Int, String)): Int
+given Conversion[(Int, String) => Int, Sam] = f => x => f(x, \"abc\")
+def plus(a: Int, b: String): Int = a + b.length
+def m(f: Sam): Int = f.run(5)
+def p(f: Pairs): Int = f.run((5, \"a\"))\n";
+    let refused = format!("{defs}val x = m(plus)\n");
+    let accepted = format!("{defs}val x = p(plus)\n");
+    check(&[(&refused, "Wrong number of parameters, expected: 1")], &[&accepted]);
+}
+
+/// A method reference where a single abstract method type of another number of parameters is
+/// expected, also below a type variable or in a union, is not converted either (#1544).
+#[test]
+fn method_references_are_not_converted_to_methods_of_other_parameters() {
+    let sam = "trait Three:\n  def run(a: Int, b: Int, c: Int): Int\n\
+               given Conversion[(Int, Int) => Int, Three] = f => (a, b, c) => f(a, b) + c\n\
+               given Conversion[Int => Int, Runnable] = f => () => println(f(3))\n\
+               def one(a: Int): Int = a\ndef two(a: Int, b: Int): Int = a + b\n";
+    let three = "Wrong number of parameters, expected: 3";
+    check(
+        &[
+            (&format!("{sam}val x: Three = two\n"), three),
+            (&format!("{sam}val x: Three | Null = two\n"), three),
+            (&format!("{sam}def m[A <: Three](a: A): Int = a.run(1, 2, 3)\nval x = m(two)\n"), three),
+            (&format!("{sam}val x: Runnable = one\n"), "Wrong number of parameters, expected: 0"),
+        ],
+        &[&format!("{sam}val f: (Int, Int) => Int = two\nval x: Three = f\n")],
+    );
+}
+
+/// A method reference for a single abstract method type with type refinements or of the library
+/// is warned about unless its class is `@FunctionalInterface` (#1544).
+#[test]
+fn method_references_for_refined_and_library_interfaces_are_warned_about() {
+    let text = "trait Sam:
+  type A
+  def run(a: A): Int
+def f(x: Int): Int = x
+def g(x: String): Int = 1
+def h(t: Thread, e: Throwable): Unit = ()
+val refined: Sam { type A = Int } = f
+val comparable: Comparable[String] = g
+val handler: Thread.UncaughtExceptionHandler = h
+";
+    let Some(warned) = warnings(text) else { return };
+    let text = |m: &str, class: &str| {
+        format!(
+            "method {m} is eta-expanded even though {class} does not have the @FunctionalInterface annotation."
+        )
+    };
+    let expected = [(7, 0, text("f", "Sam{type A = Int}")), (8, 0, text("g", "Comparable[String]"))];
+    assert_eq!(warned, expected);
 }
 
 /// The implicit of a partial application is searched with the type argument the expected function
@@ -6340,12 +6450,7 @@ fn tracked_members_keep_their_singleton_types() {
 }
 
 #[test]
-fn implicit_searches_dotty_decides_otherwise_are_refused() {
-    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
-                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
-    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
-                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
-                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
+fn candidates_whose_result_depends_on_their_implicit_parameters_fit() {
     let dependent = "import scala.deriving.Mirror\ncase class Person(id: Int)\n\
                      type Zip[T1 <: Tuple, T2 <: Tuple] <: Tuple = (T1, T2) match {\n  \
                      case (h1 *: t1, h2 *: t2) => (h1, h2) *: Zip[t1, t2]\n  case _ => Tuple\n}\n\
@@ -6354,10 +6459,19 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
                      Aux[A, Zip[m.MirroredElemLabels, m.MirroredElemTypes]] =\n    \
                      new LG[A] { type Repr = Tuple & Zip[m.MirroredElemLabels, m.MirroredElemTypes] }\n}\n\
                      object Test {\n  def f[A, R](a: A)(using LG.Aux[A, R]): R = ???\n  val x = f(Person(1))\n}\n";
+    check(&[], &[dependent]);
+}
+
+#[test]
+fn implicit_searches_dotty_decides_otherwise_are_refused() {
+    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
+                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
+    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
+                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
+                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
     let cases = [
         (precise, "Singleton or Precise witness"),
         (deepened, "ambiguous implicit argument of an extension container"),
-        (dependent, "implicit candidate whose result depends on its implicit parameters"),
     ];
     for (text, refusal) in cases {
         let Some(typed) = typed_by(text, Units::default()) else { return };

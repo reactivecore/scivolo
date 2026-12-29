@@ -107,7 +107,8 @@ impl Typer<'_> {
                 tree
             });
         }
-        if let Some(inlined) = self.inlined_transparent(tree, pt, ctx) {
+        let expands_in_search = ctx.after_typer && ctx.mode.is(Mode::CANDIDATE);
+        if !expands_in_search && let Some(inlined) = self.inlined_transparent(tree, pt, ctx) {
             self.settle_adapted(inlined, pt, ctx);
             return self.adapt(inlined, pt, ctx);
         }
@@ -154,10 +155,7 @@ impl Typer<'_> {
             self.check_value_discard(tree);
             return self.discarded(tree, span);
         }
-        if let T::Block { expr, .. } = *self.tpd.tree(tree)
-            && matches!(*self.tpd.tree(expr), T::Closure { env, .. } if self.tpd.items(env).is_empty())
-            && let Some(sam) = self.to_sam(tree, pt)
-        {
+        if let Some(sam) = self.to_sam(tree, pt) {
             return sam;
         }
         if let Some(applied) = self.case_companion_applied(tree, pt, ctx) {

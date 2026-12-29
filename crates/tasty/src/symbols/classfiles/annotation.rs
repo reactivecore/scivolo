@@ -1,13 +1,13 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/classfile/ClassfileParser.scala
 //   compiler/src/dotty/tools/backend/jvm/BCodeHelpers.scala
-//! An annotation class of a class file: its constructor and its retention.
+//! An annotation class of a class file: its constructor and its retention; the annotations read.
 
 use super::super::builtin::synthetic;
 use super::super::{Kind, SymbolId, Universe};
 use crate::tags::SYNTHETIC;
 use crate::types::Type;
-use classfile::{ACC_ANNOTATION, ClassInfo};
+use classfile::{ACC_ANNOTATION, Annotation, ClassInfo};
 use names::nme;
 
 /// The descriptor of `java.lang.annotation.Retention`.
@@ -99,4 +99,15 @@ fn enter_constructor(u: &mut Universe, class: SymbolId, members: &[SymbolId]) {
     let info = u.types.intern_method(binder, &params, result, false, false);
     let constructor = synthetic(u, class, nme::CONSTRUCTOR, Kind::Def, &[SYNTHETIC]);
     u.infos.insert(constructor, info);
+}
+
+/// Determines whether `annotations` has `@java.lang.Deprecated` (dotty reads its `Deprecated`
+/// attribute).
+pub fn is_deprecated(annotations: &[Annotation]) -> bool {
+    annotations.iter().any(|a| a.descriptor == "Ljava/lang/Deprecated;")
+}
+
+/// Determines whether `annotations` has `@java.lang.FunctionalInterface`.
+pub fn is_functional(annotations: &[Annotation]) -> bool {
+    annotations.iter().any(|a| a.descriptor == "Ljava/lang/FunctionalInterface;")
 }

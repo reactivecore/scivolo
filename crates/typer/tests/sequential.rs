@@ -1077,10 +1077,6 @@ fn constructs_diverging_from_dotty_are_refused() {
     let Some(mut u) = universe() else { return };
     let cases = [
         (
-            "object U { val f: (? >: (Int, Int)) => Int = (a, b) => a }",
-            "untupled parameters of a wildcard formal",
-        ),
-        (
             "class A(x: Int) { def this(s: String) = this(); def this() = this(0) }",
             "secondary constructor calling a later constructor",
         ),

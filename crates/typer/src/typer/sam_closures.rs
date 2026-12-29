@@ -56,17 +56,35 @@ impl Typer<'_> {
         Ok(fits.is_some())
     }
 
-    /// Function value `tree` typed as single abstract method type `pt` if it does not conform but
-    /// fits the method (dotty's `toSAM`).
+    /// Function value `tree`, also one after statements, typed as single abstract method type `pt`
+    /// if it does not conform but fits the method (dotty's `blockEndingInClosure`, `toSAM`).
     pub fn to_sam(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
-        let T::Block { stats, expr } = *self.tpd.tree(tree) else { return None };
-        let T::Closure { env, meth, tpt: None } = *self.tpd.tree(expr) else { return None };
+        let T::Block { expr: mut end, .. } = *self.tpd.tree(tree) else { return None };
+        while let T::Block { expr, .. } = *self.tpd.tree(end) {
+            end = expr;
+        }
+        let T::Closure { env, tpt: None, .. } = *self.tpd.tree(end) else { return None };
+        if !self.tpd.items(env).is_empty() {
+            return None;
+        }
         let parent = self.sam_parent(self.tpd.tpe(tree), pt)?;
-        let span = self.tpd.span(expr);
-        let tpt = Some(self.type_tree(parent, span.start_pos(), false));
-        let closure = self.tpd.node(T::Closure { env, meth, tpt }, span, Some(parent), None);
+        Some(self.closure_of(tree, parent))
+    }
+
+    /// Function value `tree` with its closure given type `parent`.
+    fn closure_of(&mut self, tree: TNodeId, parent: TypeId) -> TNodeId {
         let span = self.tpd.span(tree);
-        Some(self.build().block(stats, closure, span))
+        match *self.tpd.tree(tree) {
+            T::Block { stats, expr } => {
+                let expr = self.closure_of(expr, parent);
+                self.build().block(stats, expr, span)
+            }
+            T::Closure { env, meth, .. } => {
+                let tpt = Some(self.type_tree(parent, span.start_pos(), false));
+                self.tpd.node(T::Closure { env, meth, tpt }, span, Some(parent), None)
+            }
+            _ => tree,
+        }
     }
 
     /// Determines the type a function value of type `tpe` gets where a `pt` is expected: that of

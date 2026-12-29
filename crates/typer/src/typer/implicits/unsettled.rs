@@ -5,27 +5,7 @@
 //! place, ones too unspecific to search; variables settled by their bounds.
 
 use super::super::type_ops::TypeOps;
-use crate::constraint::Constraint;
 use tasty::{Type, TypeId, TypeVars, Universe};
-
-/// The uninstantiated type variables of `t` applied as type constructors.
-pub fn constructor_vars(u: &mut Universe, t: TypeId) -> Vec<tasty::VarId> {
-    let mut constructors = Vec::new();
-    u.map_type(t, &mut |u, part| {
-        if let Some((c, _)) = u.applied(part)
-            && let Some(v) = u.var(c)
-        {
-            constructors.push(v);
-        }
-        None
-    });
-    constructors
-}
-
-/// Whether one of `vars` is still uninstantiated without lower bound.
-pub fn any_open_constructor(c: &Constraint, vars: &[tasty::VarId]) -> bool {
-    vars.iter().any(|&v| c.instance(v).is_none() && c.bounds(v).0 == tasty::NOTHING)
-}
 
 /// What the search looks for in place of `tpe` (dotty's `wildApprox`): the upper bound of an
 /// uninstantiated type variable bounded from above only; that bound applied to the arguments

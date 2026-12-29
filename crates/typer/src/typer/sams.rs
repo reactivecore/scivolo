@@ -51,6 +51,11 @@ impl Typer<'_> {
     /// `sam_parts` of `t` with type variables in it, for applicability only (dotty's `SAMType`
     /// in `SAMargOK`).
     pub fn sam_shape(&mut self, t: TypeId, n: usize) -> Result<Option<Sam>, Refusal> {
+        Ok(self.sam_type(t)?.filter(|sam| sam.params.len() == n))
+    }
+
+    /// `sam_shape` of a method of any number of parameters.
+    pub fn sam_type(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
         let Some(SamBase { dealiased, unrefined, term_refined, parent, method }) = self.sam_base(t)? else {
             return Ok(None);
         };
@@ -64,7 +69,7 @@ impl Typer<'_> {
         let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
             return Ok(None);
         };
-        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
+        if matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
             return Ok(None);
         }
         let (names, params) = params.iter().cloned().unzip();

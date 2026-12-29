@@ -44,6 +44,7 @@ jvm/bareuniversals	same
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
+jvm/blocksams	same		
 jvm/boundbounds	same		
 jvm/boundclasstags	same		
 jvm/boundedcallees	same		
@@ -82,6 +83,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/constructorvariances	same		
 jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
@@ -94,6 +96,7 @@ jvm/convertedusings	same
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
+jvm/curriedtuplelambdas	same		
 jvm/cyclicbounds	same		
 jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
@@ -107,6 +110,7 @@ jvm/deprecatednames	same
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib
 jvm/divergentviews	same		
+jvm/eligiblecandidates	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
@@ -231,6 +235,7 @@ jvm/jdkonlymembers	same
 jvm/jdkoverloads	same		
 jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
+jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
 jvm/jointpaths	scalac failed		compiles against its lib
@@ -298,6 +303,7 @@ jvm/matches	same
 jvm/matchrefusals	same		
 jvm/matchresultclass	same		
 jvm/matchresults	same		
+jvm/matchvargivens	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
@@ -362,6 +368,7 @@ jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosm
 jvm/opaqueunions	same		
 jvm/opaquevalueclasses	differ	Test$.class	redundant casts in a local lazy value of a generic value class (cosmetic)
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/opentyconvars	same		
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
@@ -401,6 +408,7 @@ jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/prefixvalueclass	same		
+jvm/pretypedarguments	same		
 jvm/privatecaseapply	same		
 jvm/privateobjects	same		
 jvm/privateopaques	same		
@@ -431,6 +439,7 @@ jvm/quotedopaquereflect	differ	Use$.class	no load of a module without effects at
 jvm/quotedopaquethisrefs	same		
 jvm/quotedopaquetoplevel	differ	Use$.class	no load of a module without effects at an inline call, so its string is part of a constant concatenation (case 2)
 jvm/quotedoverloads	scalac failed		dotty rejects it, upstream bug 181 (case 3)
+jvm/quotedpatterntags	differ	patterntags/Macros$.class	two more line numbers, lines 23 and 32 (cosmetic)
 jvm/quotedsingletons	differ	Use$Item$1.class Use$Item$2.class Use$Item$3.class	line number of the constructor of a quoted class (cosmetic)
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
@@ -566,6 +575,7 @@ jvm/transparentmacrogivens	differ	transparentmacrogivens$package$.class transpar
 jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		
+jvm/tupledreferences	same		
 jvm/twoouters	same		
 jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
@@ -598,6 +608,7 @@ jvm/usingsetters	same
 jvm/valextractor	same		
 jvm/valthistype	same		
 jvm/valtrystash	same		
+jvm/valuecandidates	same		
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasshashes	differ	Event$Never.class OnlyUnit.class UnionOnly$.class UnionOnly.class	a unit value popped and read again; the generic signature of `Lng | Dbl`, `Object` for `Serializable`
@@ -623,6 +634,7 @@ jvm/wildcardmembers	same
 jvm/wildcardoverloads	same		
 jvm/wildcardproxies	same		
 jvm/wildcardtrees	same		
+jvm/wildcardtuplelambdas	same		
 jvm/wildcardtycons	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		

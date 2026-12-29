@@ -39,9 +39,10 @@ impl Cmp<'_> {
     }
 
     /// Whether argument `x` conforms to `y` at a place of `variance`, each compared as a fresh
-    /// comparison; a wildcard `x` against a type `y` by its bounds, at an invariant place only if
-    /// `captures` and its capture lies within its bounds and `y`'s, else as `captured`, its
-    /// parameter selected on the left-hand type (dotty's `compareCaptured`).
+    /// comparison; a wildcard `x` against a wildcard `y` within the bounds of the parameter, which
+    /// replace a bound taken to fit any type; a wildcard `x` against a type `y` by its bounds, at an
+    /// invariant place only if `captures` and its capture lies within its bounds and `y`'s, else as
+    /// `captured`, its parameter selected on the left-hand type (dotty's `compareCaptured`).
     fn sub_arg(
         &mut self,
         x: TypeId,
@@ -52,6 +53,7 @@ impl Cmp<'_> {
     ) -> bool {
         match (self.written_bounds(x), self.written_bounds(y)) {
             (Some(b1), Some((lo2, hi2))) => {
+                let bounds = bounds.or(self.assumes_params.then_some((NOTHING, ANY)));
                 let (lo1, hi1) = bounds.map_or(b1, |b| self.and_bounds(b1, b));
                 self.recur(lo2, lo1) && self.recur(hi1, hi2)
             }
@@ -90,7 +92,7 @@ impl Cmp<'_> {
     }
 
     /// Replaces in `t` each instantiated type variable by its instance.
-    fn instantiated(&mut self, t: TypeId) -> TypeId {
+    pub fn instantiated(&mut self, t: TypeId) -> TypeId {
         let vars = &*self.vars;
         self.u.map_type(t, &mut |u, part| {
             let mut inst = vars.instance(u.var(part)?)?;

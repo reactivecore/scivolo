@@ -7,12 +7,10 @@ use super::adapt::adapt;
 use super::adapted::erased_adapted_def;
 use super::context_closures::{closure, function_type, plan, unbunched};
 use super::lift_names::fresh_name;
-use super::overriding_pairs::matching;
 use crate::{Lower, Result, unsupported};
-use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{CASEaccessor, FIELDaccessor, LAZY, OBJECT, PARAMsetter};
-use tasty::{Kind, NameId, SymbolId, Type, TypeId};
+use tasty::{NameId, SymbolId, Type, TypeId};
 use typer::tpd::TNodeId;
 
 /// `def m(params): F = closure(m$$anonfun$N)` of the type of `other`, flattened by fewer context
@@ -26,8 +24,8 @@ pub fn bridge(
     other: SymbolId,
     span: Span,
 ) -> Result<(TNodeId, Vec<TNodeId>)> {
-    let (_, depth) = l.context_results[&m];
-    let flattened = l.context_results.get(&other).map_or(0, |&(_, d)| d);
+    let depth = |s| l.context_results.get(&s).map_or(0, |&(_, d)| d);
+    let (depth, flattened) = (depth(m), depth(other));
     let (m_info, other_info) = (l.u.info(m), l.u.info(other));
     let own_clauses = clauses(l, m_info);
     let own = own_clauses.len() - depth + flattened;
@@ -96,70 +94,6 @@ pub fn bridge(
     }
     defs.extend(adapteds);
     Ok((def, defs))
-}
-
-/// Whether every member of another class with the name and signature of method `m` that `m` may
-/// override, or that may override `m`, is a method of the unit flattened by as many closures, one of the unit flattened by fewer
-/// that the more flattened one overrides, or an abstract one a base class declares, bridged:
-/// those of the base classes of its class and of the unit's classes deriving from it, and of
-/// `Object` and `Any`; `counts` holds the flattened methods of the unit, `defs` all.
-pub fn overrides_alike(
-    l: &mut Lower,
-    m: SymbolId,
-    defs: &[SymbolId],
-    counts: &FxHashMap<SymbolId, (TNodeId, usize)>,
-) -> bool {
-    let Some(owner) = l.u.symbol(m).owner.filter(|&o| l.u.symbol(o).kind == Kind::Class) else {
-        return true;
-    };
-    let count = counts.get(&m).map_or(0, |&(_, c)| c);
-    let name = l.u.symbol(m).name.clone();
-    let mut classes = vec![owner];
-    for &d in defs {
-        let o = l.u.symbol(d).owner.filter(|&o| l.u.symbol(o).kind == Kind::Class);
-        if let Some(o) = o.filter(|&o| !classes.contains(&o) && l.u.derives_from(o, owner)) {
-            classes.push(o);
-        }
-    }
-    let mut related: Vec<SymbolId> = Vec::new();
-    for class in classes {
-        let site = l.u.this_type(class);
-        for base in l.u.linearization(class) {
-            for d in l.u.decls_named(base, &name) {
-                if base != owner && !related.contains(&d) && matching(l, site, m, d) {
-                    related.push(d);
-                }
-            }
-        }
-    }
-    let roots = [("java.lang", "Object"), ("scala", "Any")];
-    let alike = |l: &mut Lower, d: SymbolId| {
-        let c = counts.get(&d).map(|&(_, c)| c);
-        if c == Some(count) || c.is_none() && bridged(l, owner, d) {
-            return true;
-        }
-        let (c, o) = (c.unwrap_or(0), l.u.symbol(d).owner.expect("a member's class"));
-        let below = c < count && l.u.derives_from(owner, o);
-        defs.contains(&d) && o != owner && (below || c > count && l.u.derives_from(o, owner))
-    };
-    related.into_iter().all(|d| d == m || alike(l, d))
-        && roots.into_iter().all(|(p, c)| !root_declares(l, p, c, &name))
-}
-
-/// Whether class `class` of package `package` declares a member `name`, or cannot be found.
-fn root_declares(l: &mut Lower, package: &str, class: &str, name: &str) -> bool {
-    let Some(pkg) = l.u.package(package) else { return true };
-    let found = l.u.decls_named(pkg, class);
-    let classes: Vec<SymbolId> = found.into_iter().filter(|&c| l.u.symbol(c).kind == Kind::Class).collect();
-    classes.is_empty() || classes.into_iter().any(|c| l.u.decl(c, name).map_or(true, |d| !d.is_empty()))
-}
-
-/// Whether a method of class `owner` flattened by `ContextFunctionResults` gets a bridge
-/// overriding `d` (were it not flattened): an abstract method `owner` inherits, of the unit or
-/// of another one read from TASTy.
-fn bridged(l: &mut Lower, owner: SymbolId, d: SymbolId) -> bool {
-    let deferred = super::overriding_pairs::is_deferred(l, &FxHashSet::default(), d);
-    deferred && l.u.symbol(d).owner.is_some_and(|o| o != owner && l.u.derives_from(owner, o))
 }
 
 /// The parameter clauses of method type `t`, each parameter with its name.

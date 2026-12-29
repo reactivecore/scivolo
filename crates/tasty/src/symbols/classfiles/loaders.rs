@@ -1,3 +1,4 @@
+use super::annotation::is_functional;
 use super::{JavaClasses, NestedClass, Nullness, Retention, SignaturePolymorphic};
 use crate::NameId;
 use crate::shared_map::{SharedMap, SharedSet};
@@ -39,6 +40,8 @@ pub struct Loaders {
     pub classfile_enum_fields: SharedSet<SymbolId>,
     /// The classes and members entered from them that are `@Deprecated`.
     pub classfile_deprecated: SharedSet<SymbolId>,
+    /// The classes entered from them that are `@FunctionalInterface`.
+    pub classfile_functional: SharedSet<SymbolId>,
     /// The internal names of the permitted subclasses of each sealed class entered from them,
     /// as its `PermittedSubclasses` lists them.
     pub classfile_permitted: SharedMap<SymbolId, Vec<String>>,
@@ -69,6 +72,15 @@ impl Universe {
     /// Whether `s`, a class or member of a class file, is `@Deprecated`.
     pub fn is_classfile_deprecated(&self, s: SymbolId) -> bool {
         self.loaders.classfile_deprecated.contains(&s)
+    }
+
+    /// Whether class `c` of a class file, or a library class as its JDK class file, is
+    /// `@FunctionalInterface`; none for a class without a class file.
+    pub fn is_functional_class_file(&mut self, c: SymbolId) -> Option<bool> {
+        if self.loaders.classfile_classes.contains(&c) {
+            return Some(self.loaders.classfile_functional.contains(&c));
+        }
+        self.jdk_class_of(c).map(|info| is_functional(&info.annotations))
     }
 
     /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files, and

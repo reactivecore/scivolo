@@ -25,7 +25,7 @@ impl ViewSearch<'_> {
         group: &[Candidate],
     ) -> Result<Option<Candidate>, Refusal> {
         let Some(name) = self.goal.member() else { return Ok(None) };
-        let found = fitting(t, group, |t, c| self.try_extension(t, c, name))?;
+        let found = fitting(t, group, |t, c| self.fitting_container(t, c, name))?;
         match found[..] {
             [] => Ok(None),
             [c] => Ok(Some(c)),

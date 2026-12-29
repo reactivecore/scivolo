@@ -51,7 +51,6 @@ crates/lower/src/phases/class_calls.rs	fn-lines	calls_from_class
 crates/lower/src/phases/class_calls.rs	pub-tuple	calls_from_class
 crates/lower/src/phases/constructors.rs	fn-lines	transform
 crates/lower/src/phases/context_bridges.rs	fn-lines	bridge
-crates/lower/src/phases/context_results.rs	fn-lines	transform
 crates/lower/src/phases/erased_branches.rs	fn-lines	typed_branches
 crates/lower/src/phases/erased_branches.rs	pub-tuple	typed_try
 crates/lower/src/phases/erasure/calls.rs	fn-lines	typed_apply
