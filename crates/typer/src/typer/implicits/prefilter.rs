@@ -10,7 +10,6 @@
 
 use super::super::Typer;
 use super::super::type_ops::CONTEXT_FUNCTION;
-use super::alt_types::alt_type;
 use super::as_good::may_conform;
 use super::candidates::Candidate;
 use super::function_goals::implicit_value_type;
@@ -27,18 +26,29 @@ const SPECIAL: [&str; 8] =
 
 impl ImplicitSearch {
     /// Whether candidate `c` gives a value that may conform to `pt` (dotty's `filterMatching`
-    /// for a value), its type parameters taken to fit any type (dotty's `Mode.TypevarsMissContext`)
-    /// and the open type variables of `pt` as wildcards (dotty's `wildProto`), the constraint
-    /// unchanged.
+    /// for a value), its type parameters taken to fit any type (dotty's `Mode.TypevarsMissContext`),
+    /// the open type variables of `pt` as wildcards (dotty's `wildProto`) and context function
+    /// types as their results, the constraint unchanged. A stable value has its singleton type,
+    /// as `a` of a given alias `a: T` for the goal `a.type` (`normalize`).
     pub fn is_eligible(&self, t: &mut Typer<'_>, c: Candidate) -> bool {
         t.unconstrained(|t| {
-            let tpe = alt_type(t, c);
-            let tpe = t.poly_instance(tpe, c.sym, false);
-            let Some(value) = implicit_value_type(t, tpe, c.sym, self.pt) else { return false };
-            let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(self.pt));
+            let reference = declared_ref(t, c);
+            let info = t.method_info(reference).unwrap_or(reference);
+            let info = t.u.by_name(info).unwrap_or(info);
+            let info = t.poly_instance(info, c.sym, false);
+            let Some(widened) = implicit_value_type(t, info, c.sym, self.pt) else { return false };
+            let (result, pt) = (t.context_result(widened), t.context_result(self.pt));
+            let value = if result == widened && t.is_stable_member(c.sym) { reference } else { result };
+            let (value, pt) = (t.types().vars_assumed(value), t.types().wild_approx(pt));
             may_conform(&mut t.types(), value, pt)
         })
     }
+}
+
+/// Completes candidate `c` and gives the type of a reference to it.
+fn declared_ref(t: &mut Typer<'_>, c: Candidate) -> TypeId {
+    t.complete(c.sym);
+    t.types().ref_type(c.prefix, c.sym)
 }
 
 /// Whether the value of implicit `sym` cannot conform to `pt`: it takes explicit parameters

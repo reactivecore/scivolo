@@ -427,6 +427,7 @@ jvm/quotedopaquereflect	differ	Use$.class	no load of a module without effects at
 jvm/quotedopaquethisrefs	same		
 jvm/quotedopaquetoplevel	differ	Use$.class	no load of a module without effects at an inline call, so its string is part of a constant concatenation (case 2)
 jvm/quotedoverloads	scalac failed		dotty rejects it, upstream bug 181 (case 3)
+jvm/quotedpatterntags	differ	patterntags/Macros$.class	two more line numbers, lines 23 and 32 (cosmetic)
 jvm/quotedsingletons	differ	Use$Item$1.class Use$Item$2.class Use$Item$3.class	line number of the constructor of a quoted class (cosmetic)
 jvm/quotegivenbounds	differ	quotegivenbounds$package$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/quotelocalclasses	scalac failed		upstream bug 120 (case 3)
@@ -592,6 +593,7 @@ jvm/usingsetters	same
 jvm/valextractor	same		
 jvm/valthistype	same		
 jvm/valtrystash	same		
+jvm/valuecandidates	same		
 jvm/valueclassbranches	same		
 jvm/valueclassctors	same		
 jvm/valueclasshashes	differ	Event$Never.class OnlyUnit.class UnionOnly$.class UnionOnly.class	a unit value popped and read again; the generic signature of `Lng | Dbl`, `Object` for `Serializable`

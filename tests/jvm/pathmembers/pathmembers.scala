@@ -40,4 +40,5 @@ class L extends A {
   println(pair(deep(l, true)))
   println(arg(fun(c)))
   println(List(1, 2).map(fun(c)))
+  println(arg(fun(k)))
 }

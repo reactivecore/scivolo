@@ -4068,6 +4068,44 @@ fn inaccessible_members_are_e173_errors() {
     );
 }
 
+/// An argument that fits its parameter for no instance of the type variables in the parameter's type
+/// is a type mismatch, also in code only checked (dotty's tests/neg/i21535).
+#[test]
+fn arguments_that_fit_no_instance_of_their_parameter_type_are_mismatches() {
+    let defs = "class A[D](var f: D) { def m2(p1: D = f, p2: D = f): Unit = {} }\n\
+                def m1(): A[Short] = new A(10)\nval p = 10.toShort\n";
+    let call = |of: &str| format!("(if (true) then new A({of}) else m1()).m2(p1 = p)");
+    let refused = format!("{defs}def test() = {}\n", call("66"));
+    let accepted = format!(
+        "{defs}def test() = {}\nval checked = scala.compiletime.testing.typeChecks(\"{}\")\n",
+        call("p"),
+        call("66")
+    );
+    check(&[(&refused, "Required: (Int | Short) & Short")], &[&accepted]);
+}
+
+/// A given `[F[_]] => N[F[Q]]` of a contravariant `N` fits no goal whose argument is a class above
+/// `F[Q]` or not applied, and a tie of two of them is not solved.
+#[test]
+fn givens_of_a_type_constructor_variable_do_not_fit_other_arguments() {
+    let defs = "trait N[-T]\nclass P; class Q extends P\nclass In[T]; class Co[+T]\n\
+                class K[F[_]] extends N[F[Q]]\n";
+    let refused = [
+        "object O { given g: [F[_]] => N[F[Q]] = K[F](); val x: N[Co[Any]] = summon }",
+        "object O { implicit def g[F[_]]: N[F[Q]] = K[F](); val x = summon[N[P]] }",
+        "object O { implicit def g[F[_]]: N[F[Q]] = K[F]()\n\
+         def fres[A, B](f: A => B)(using n: N[B]) = n\nval x = fres((q: Q) => 1) }",
+        "object O { given g: [F[_]] => N[F[Q]] = K[F](); val x = summon[N[List[P]]] }",
+        "object O { given g1: [A] => N[In[A]] = new N[In[A]] {}; given g2: [F[_]] => N[F[Q]] = K[F]()\n\
+         def id[T](x: T)(using n: N[T]) = n\nval w: In[?] = In[Int](); val x = id(w) }",
+    ]
+    .map(|o| format!("{defs}{o}\n"));
+    let refused: Vec<_> = refused.iter().map(|t| (t.as_str(), "No given instance of type")).collect();
+    let accepted =
+        format!("{defs}object O {{ given g: [F[_]] => N[F[Q]] = K[F](); val x = summon[N[Co[Q]]] }}\n");
+    check(&refused, &[&accepted]);
+}
+
 #[test]
 fn bounds_propagated_too_deeply_are_refused() {
     let error = "unsupported type variable bounds propagated too deeply";
@@ -4291,7 +4329,7 @@ trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
 def g1[A](implicit s: T1[A]): String = s.name\n";
     let open = format!("{defs}def f = g1\n");
     let closed = format!("{defs}def f = g1[Int]\n");
-    let refused = "unsupported nested implicit search of an underspecified type";
+    let refused = "nested implicit search of an underspecified type";
     check(&[(&open, refused), (&closed, refused)], &[]);
 }
 
@@ -6340,12 +6378,7 @@ fn tracked_members_keep_their_singleton_types() {
 }
 
 #[test]
-fn implicit_searches_dotty_decides_otherwise_are_refused() {
-    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
-                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
-    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
-                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
-                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
+fn candidates_whose_result_depends_on_their_implicit_parameters_fit() {
     let dependent = "import scala.deriving.Mirror\ncase class Person(id: Int)\n\
                      type Zip[T1 <: Tuple, T2 <: Tuple] <: Tuple = (T1, T2) match {\n  \
                      case (h1 *: t1, h2 *: t2) => (h1, h2) *: Zip[t1, t2]\n  case _ => Tuple\n}\n\
@@ -6354,10 +6387,19 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
                      Aux[A, Zip[m.MirroredElemLabels, m.MirroredElemTypes]] =\n    \
                      new LG[A] { type Repr = Tuple & Zip[m.MirroredElemLabels, m.MirroredElemTypes] }\n}\n\
                      object Test {\n  def f[A, R](a: A)(using LG.Aux[A, R]): R = ???\n  val x = f(Person(1))\n}\n";
+    check(&[], &[dependent]);
+}
+
+#[test]
+fn implicit_searches_dotty_decides_otherwise_are_refused() {
+    let precise = "import scala.language.experimental.modularity\nobject Test:\n  \
+                   def f[T](x: T)(using Precise { type Self = T }): T = x\n  val x = f(1)\n";
+    let deepened = "trait Semigroup[T] {\n  extension (lhs: Int) def appendS(rhs: T): T = ???\n}\n\
+                    object Semigroup {\n  implicit def sumSemigroup[N](implicit N: Numeric[N]): Semigroup[N] = ???\n}\n\
+                    object Main {\n  import Semigroup.sumSemigroup\n  def f1 = 1 appendS 2\n}\n";
     let cases = [
         (precise, "Singleton or Precise witness"),
         (deepened, "ambiguous implicit argument of an extension container"),
-        (dependent, "implicit candidate whose result depends on its implicit parameters"),
     ];
     for (text, refusal) in cases {
         let Some(typed) = typed_by(text, Units::default()) else { return };
