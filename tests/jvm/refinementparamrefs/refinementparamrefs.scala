@@ -38,3 +38,15 @@ def param(x: N[{ def f(x: Int): x.type }]) = x.n
     given N[{ val a: Q; def f(b: a.type): a.T }] = mk("a.type")
     summon[N[{ val a: Q; def f(b: a.type): a.T }]].n
   println(sibling)
+  val elements =
+    given N[{ def f(q: Q)(x: Array[q.type]): Int }] = mk("Array[q.type]")
+    summon[N[{ def f(r: Q)(y: Array[r.type]): Int }]].n
+  println(elements)
+  val contextual =
+    given N[{ def f(x: Int)(using y: x.type): Int }] = mk("using x.type")
+    summon[N[{ def f(a: Int)(using b: a.type): Int }]].n
+  println(contextual)
+  val other =
+    given N[{ def f(x: Int, z: Int)(y: x.type): Int }] = mk("x")
+    summon[N[{ def f(a: Int, c: String)(b: a.type): Int }]].n
+  println(other)

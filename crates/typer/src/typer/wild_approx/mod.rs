@@ -143,10 +143,15 @@ fn prefix_of(u: &Universe, t: TypeId) -> Option<TypeId> {
     }
 }
 
-/// Finds the prefix that `t` selects a member on, if a type variable or a wildcard.
+/// Finds the prefix that `t` selects a member on, if a path that starts with a type variable or a
+/// wildcard, as `?A.in` of `?A.in.T`.
 fn selected_prefix(u: &Universe, t: TypeId) -> Option<TypeId> {
     let prefix = prefix_of(u, t)?;
-    (u.var(prefix).is_some() || matches!(u.ty(prefix), Type::Wildcard(_))).then_some(prefix)
+    let mut start = prefix;
+    while let Some(p) = prefix_of(u, start) {
+        start = p;
+    }
+    (u.var(start).is_some() || matches!(u.ty(start), Type::Wildcard(_))).then_some(prefix)
 }
 
 /// Approximates the application of type variable `tycon` to `args` (dotty's `wildApprox` of an
