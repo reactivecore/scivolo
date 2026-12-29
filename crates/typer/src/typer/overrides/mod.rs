@@ -16,6 +16,7 @@ mod inherited_conflicts;
 mod inherited_overrides;
 mod inherited_pairs;
 mod inherited_types;
+mod macro_annotated;
 mod member_overrides;
 mod mirror_overrides;
 mod name_clashes;
@@ -35,7 +36,6 @@ mod val_params;
 use super::Typer;
 use context_result_clashes::ComparedPairs;
 use syntax::ast::Span;
-use tasty::tags::{ABSTRACT, TRAIT};
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
 /// The annotation that marks a member as overriding as `override` does.
@@ -91,16 +91,6 @@ impl Typer<'_> {
         let bases = self.u.linearization(cls).into_iter().skip(1).collect();
         self.without_body_relations(|t| OverrideChecks { cls, span, site, bases }.run(t));
     }
-
-    /// Checks the classes with macro annotations on them or their declarations for unimplemented
-    /// members, as dotty's `RefChecks` does after `MacroAnnotations`.
-    pub fn check_macro_annotated(&mut self) {
-        for checks in std::mem::take(&mut self.waiting_overrides.macro_annotated) {
-            if !self.diags.has_errors() {
-                checks.report_unimplemented(self, true, true);
-            }
-        }
-    }
 }
 
 impl OverrideChecks {
@@ -154,22 +144,6 @@ impl OverrideChecks {
         true
     }
 
-    /// Reports the abstract members a concrete class leaves unimplemented, once its macro
-    /// annotations expanded if it has one.
-    fn unimplemented_members(self, t: &mut Typer<'_>) {
-        let class = t.u.symbol(self.cls);
-        if class.flags.has(ABSTRACT) || class.flags.has(TRAIT) {
-            return;
-        }
-        if has_macro_annotation(t.u, self.cls) {
-            return match t.macros {
-                Some(_) => t.waiting_overrides.macro_annotated.push(self),
-                None => t.unsupported_at(self.span, "macro call"),
-            };
-        }
-        self.report_unimplemented(t, false, false);
-    }
-
     /// The prefix to match the class's members from: its `this` if it has a self type, whose
     /// members its members' types may name, else the class.
     fn matching_site(&self, t: &mut Typer<'_>) -> TypeId {
@@ -202,16 +176,4 @@ fn overridable(u: &mut Universe, c: SymbolId, name: &str) -> Vec<SymbolId> {
 pub fn is_library_class_param(u: &Universe, m: SymbolId) -> bool {
     let s = u.symbol(m);
     s.tree.is_some() && s.kind == Kind::Param && s.owner.is_some_and(|o| u.is_class(o))
-}
-
-/// Whether `cls` or one of its declarations has a macro annotation.
-fn has_macro_annotation(u: &mut Universe, cls: SymbolId) -> bool {
-    let base = u.class_ref("scala.annotation.MacroAnnotation");
-    let Some(base) = u.class_symbol(base) else {
-        return false;
-    };
-    let mut annotated = u.symbol(cls).decls.clone();
-    annotated.push(cls);
-    let annotations: Vec<_> = annotated.into_iter().flat_map(|s| u.annotations(s).to_vec()).collect();
-    annotations.into_iter().any(|a| u.derives_from(a, base))
 }
