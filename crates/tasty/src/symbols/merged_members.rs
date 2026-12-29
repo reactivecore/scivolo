@@ -4,7 +4,7 @@
 
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified};
-use crate::types::{NameId, Type, TypeId};
+use crate::types::{MAX_STEPS, NameId, Type, TypeId};
 
 impl Universe {
     /// Determines the member a selection on `prefix` denotes of `found`, members of the same name
@@ -32,24 +32,66 @@ impl Universe {
     }
 
     /// Determines the value `name` of the intersection `t` widens to, both sides of which may have
-    /// one, as `in` of `A & B` with `val in: A` in `A` and `val in: c.type` in `B`; `None` of
-    /// another type.
+    /// one, as `in` of `A & B` with `val in: A` in `A` and `val in: c.type` in `B`; of a value and a
+    /// `def in: c.type`, the value, recorded as the joint member of both. `None` of another type.
     pub fn joint_value(&mut self, t: TypeId, name: NameId) -> Option<SymbolId> {
-        let widened = self.widen(t);
-        let and = self.dealias(widened);
+        let and = self.widened_intersection(t)?;
         let Type::And(a, b) = *self.ty(and) else { return None };
-        match (self.side_value(a, name), self.side_value(b, name)) {
-            (Some(x), Some(y)) if x != y => self.merged_member(and, &[x, y]),
-            (x, y) => x.or(y),
+        let (x, y) = match (self.side_term(a, name), self.side_term(b, name)) {
+            (Some(x), Some(y)) if x != y => (x, y),
+            (x, y) => return x.or(y),
+        };
+        let value = match (self.symbol(x).kind, self.symbol(y).kind) {
+            (Kind::Val, Kind::Val) => return self.merged_member(and, &[x, y]),
+            (Kind::Val, _) => x,
+            (_, Kind::Val) => y,
+            _ => return None,
+        };
+        let (ix, iy) = (self.side_member_info(and, x), self.side_member_info(and, y));
+        if self.info_meet(ix, iy).is_some() {
+            self.set_joint_member(and, value, (x, y));
         }
+        Some(value)
     }
 
-    /// Determines the value `name` of side `t` of an intersection.
-    fn side_value(&mut self, t: TypeId, name: NameId) -> Option<SymbolId> {
+    /// Determines the value `name` of `this` in class `c` with a given self type `S`, that of
+    /// `S & C`, as `in` of `trait C extends A { self: B => }`; a private one only of `C` itself
+    /// (dotty's `goThis` of `findMember`).
+    pub fn self_value(&mut self, c: SymbolId, name: NameId) -> Option<SymbolId> {
+        self.given_self_type(c)?;
+        let this = self.self_type(c);
+        self.joint_value(this, name)
+            .filter(|&m| !self.symbol(m).flags.has(PRIVATE) || self.symbol(m).owner == Some(c))
+    }
+
+    /// Determines value or parameterless method `name` of side `t` of an intersection.
+    fn side_term(&mut self, t: TypeId, name: NameId) -> Option<SymbolId> {
         self.joint_value(t, name).or_else(|| {
             let members = self.member_of_type(t, name);
-            members.into_iter().find(|&m| self.symbol(m).kind == Kind::Val)
+            members.into_iter().find(|&m| match self.symbol(m).kind {
+                Kind::Val => true,
+                Kind::Def => {
+                    let info = self.info(m);
+                    !matches!(self.ty(info), Type::Method { .. } | Type::Poly { .. })
+                }
+                _ => false,
+            })
         })
+    }
+
+    /// Finds the intersection `t` stands for through singleton types, aliases, refinements and
+    /// upper bounds, as `A & B` of `x` with `x: X` and `X <: A & B`.
+    fn widened_intersection(&mut self, mut t: TypeId) -> Option<TypeId> {
+        for _ in 0..MAX_STEPS {
+            let widened = self.widen(t);
+            t = self.dealias(widened);
+            t = match *self.ty(t) {
+                Type::And(..) => return Some(t),
+                Type::Refined(parent, ..) | Type::Rec(_, parent) => parent,
+                _ => self.abstract_upper(t)?,
+            };
+        }
+        None
     }
 
     /// Whether library member `s` has a body.

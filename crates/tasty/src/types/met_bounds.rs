@@ -69,9 +69,15 @@ impl Universe {
 
     /// The bounds of abstract type member `m` of class `owner`, seen from `prefix`; of a
     /// higher-kinded one bounded as `[X] =>> >: L <: H`, the type lambdas `[X] =>> L` and
-    /// `[X] =>> H`.
+    /// `[X] =>> H`; of an opaque type read from TASTy its bounds, `Nothing .. Int` for
+    /// `opaque type T <: Int = Int`.
     fn bounds_seen_from(&mut self, m: SymbolId, owner: SymbolId, prefix: TypeId) -> Option<(TypeId, TypeId)> {
-        let info = self.info(m);
+        let info = if self.is_hidden_opaque(m) {
+            let (lo, hi) = self.opaque_bounds(m).unwrap_or((NOTHING, ANY));
+            self.intern_type(Type::Bounds(lo, hi))
+        } else {
+            self.info(m)
+        };
         let higher_kinded =
             |u: &Self, t| matches!(*u.ty(t), Type::Lambda { result, .. } if u.bounds(result).is_some());
         if !matches!(self.ty(info), Type::Bounds(..)) && !higher_kinded(self, info) {

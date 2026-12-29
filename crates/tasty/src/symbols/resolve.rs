@@ -31,6 +31,7 @@ impl Universe {
     /// a reference whose prefix leads back to itself deeper than `MAX_RESOLVING`.
     pub fn resolve(&mut self, prefix: TypeId, name: NameId, ty: bool) -> Option<SymbolId> {
         if self.resolving >= MAX_RESOLVING {
+            self.budgets.resolution_cuts += 1;
             return None;
         }
         self.resolving += 1;
@@ -46,14 +47,20 @@ impl Universe {
         let Some(owner) = self.prefix_owner(prefix, Some((name, ty))) else {
             return if ty { None } else { self.joint_value(prefix, name) };
         };
-        match self.member_in(owner, name, ty) {
-            None if matches!(self.types.get(prefix), Type::This(_)) => {
-                let self_type = self.given_self_type(owner)?;
-                let found = self.member_of_type(self_type, name);
-                found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
-            }
-            found => found,
+        let own = self.member_in(owner, name, ty);
+        if !matches!(self.types.get(prefix), Type::This(_))
+            || own.is_some_and(|m| self.symbol(m).kind != Kind::Val)
+        {
+            return own;
         }
+        if !ty && let Some(value) = self.self_value(owner, name) {
+            return Some(value);
+        }
+        own.or_else(|| {
+            let self_type = self.given_self_type(owner)?;
+            let found = self.member_of_type(self_type, name);
+            found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
+        })
     }
 
     /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol;
@@ -202,7 +209,11 @@ impl Universe {
                     Type::Sym(_, x) => self.symbol(x).kind.is_term(),
                     _ => false,
                 };
-                if !followed || self.resolving_bounds.contains(&s) {
+                if !followed {
+                    return None;
+                }
+                if self.resolving_bounds.contains(&s) {
+                    self.budgets.resolution_cuts += 1;
                     return None;
                 }
                 self.resolving_bounds.push(s);
