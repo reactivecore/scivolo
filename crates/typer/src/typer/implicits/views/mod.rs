@@ -5,11 +5,10 @@
 
 mod call_arg_views;
 mod call_views;
-mod called_members;
+pub(super) mod called_members;
 mod closed_targets;
-mod conversions;
+pub(super) mod conversions;
 mod deepened;
-mod eligible;
 mod extension_containers;
 mod extension_or_view;
 mod extension_views;
@@ -17,10 +16,9 @@ mod fallback;
 mod goal;
 mod inner_errors;
 mod may_view;
-mod member_fits;
+pub(super) mod member_fits;
 mod named_args;
 mod open_views;
-mod param_classes;
 mod plain_args;
 mod qualifier;
 mod retried;
@@ -28,8 +26,7 @@ mod retyped_args;
 pub(super) mod root_classes;
 mod root_members;
 mod shaped_args;
-mod unseen;
-mod view_kinds;
+pub(super) mod view_kinds;
 mod view_scope;
 mod widened;
 
@@ -41,6 +38,7 @@ pub use qualifier::QualifierView;
 
 use super::super::{Refusal, Typer};
 use super::candidates::Candidate;
+use super::eligibility::{Eligibility, Kind, Proto};
 use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::{Ctx, Mode};
@@ -102,6 +100,11 @@ impl<'a> ViewSearch<'a> {
         ViewSearch { tree, goal, ctx }
     }
 
+    /// Gives the test of the candidates for the tree and the goal.
+    pub fn eligibility(&self, t: &Typer<'_>) -> Eligibility<'a> {
+        Eligibility::new(Proto::View { from: t.tpd.tpe(self.tree), goal: self.goal, ctx: self.ctx })
+    }
+
     /// Finds the conversion or extension container of the first group of candidates that gives
     /// one, of those eligible by their types (dotty tries no other: a conversion of `"a" | "b"` takes no
     /// `"a"`); within a group the only one, else the most specific, a conversion of the constant
@@ -114,33 +117,36 @@ impl<'a> ViewSearch<'a> {
         {
             return Ok(None);
         }
-        let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
+        let eligibility = self.eligibility(t);
+        let contextual =
+            t.contextual_implicits(ctx, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())?;
         let levels = contextual.len();
         let mut contextual = contextual.into_iter();
         let constant = t.constant_of_type(from).is_some();
         for _ in 0..=levels {
-            let (mut group, containers) = match contextual.next() {
+            let (group, containers) = match contextual.next() {
                 Some(group) => (group, Vec::new()),
                 None => {
                     let scope = self.scope(t, from)?;
                     (scope.implicits, scope.containers)
                 }
             };
+            let kinds: Vec<(Candidate, Kind)> =
+                group.iter().map(|&c| (c, eligibility.candidate_kind(t, c))).collect();
+            let conversions: Vec<Candidate> = kinds.iter().filter(|(_, k)| k.fits).map(|&(c, _)| c).collect();
             let mut names = Vec::new();
-            let mut found = fitting(t, &group, |t, c| {
+            let mut found = fitting(t, &conversions, |t, c| {
                 names.push((c, false, t.fresh.counters()));
                 self.try_conversion(t, c, false)
             })?;
             let mut widened = Vec::new();
             if constant {
-                widened = fitting(t, &group, |t, c| {
+                widened = fitting(t, &conversions, |t, c| {
                     names.push((c, true, t.fresh.counters()));
                     self.try_conversion(t, c, true)
                 })?;
                 widened.retain(|c| !found.contains(c));
             }
-            found.retain(|&c| self.is_eligible(t, c));
-            widened.retain(|&c| self.is_eligible(t, c));
 
             found = match goal {
                 Goal::Applied(name, proto) if !found.is_empty() => self.applying_to(t, found, name, proto),
@@ -148,9 +154,14 @@ impl<'a> ViewSearch<'a> {
                 _ => found,
             };
             if goal.member().is_some() {
-                let extra: Vec<Candidate> = containers.into_iter().filter(|c| !group.contains(c)).collect();
-                group.extend(extra);
-                if let Some(c) = self.extension_container(t, &group)? {
+                let mut extending: Vec<Candidate> =
+                    kinds.iter().filter(|(_, k)| k.extends).map(|&(c, _)| c).collect();
+                for c in containers.into_iter().filter(|c| !group.contains(c)) {
+                    if eligibility.candidate_kind(t, c).extends {
+                        extending.push(c);
+                    }
+                }
+                if let Some(c) = self.extension_container(t, &extending)? {
                     found.retain(|&v| compare(t, v, c, ctx) != Some(-1));
                     widened.retain(|&v| compare(t, v, c, ctx) != Some(-1));
                     if found.is_empty() && widened.is_empty() {

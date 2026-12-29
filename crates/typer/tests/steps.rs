@@ -1,12 +1,12 @@
-//! Inputs whose typing must stay within a budget of subtype comparison steps.
+//! Inputs whose typing must stay within a budget of subtype comparisons or their steps.
 
 use std::path::Path;
 use syntax::source::SourceFile;
 use tasty::Universe;
 use typer::dump::{dump, library_jars};
 
-/// The subtype steps of typing `text`.
-fn steps(text: &str) -> Option<u64> {
+/// The universe after typing `text`; `None` without the library.
+fn typed(text: &str) -> Option<Universe> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let jars = library_jars(&root.join("../../ref/libs"));
     if let Some(missing) = jars.iter().find(|j| !j.exists()) {
@@ -15,7 +15,17 @@ fn steps(text: &str) -> Option<u64> {
     }
     let mut u = Universe::open(&jars).expect("the library");
     dump(&mut u, &SourceFile::new("steps.scala", text), &[], false, false);
-    Some(u.budgets.subtype_steps)
+    Some(u)
+}
+
+/// The subtype steps of typing `text`.
+fn steps(text: &str) -> Option<u64> {
+    typed(text).map(|u| u.budgets.subtype_steps)
+}
+
+/// The subtype comparisons started by typing `text`.
+fn checks(text: &str) -> Option<u64> {
+    typed(text).map(|u| u.profile.counters.subtype_checks)
 }
 
 /// dotty's tests/pos/i20521: a map literal of 200 entries of sequences of sets of constants.
@@ -32,31 +42,31 @@ fn large_map_of_sets_of_constants() {
     assert!(steps < 20_000_000, "took {steps} steps");
 }
 
-/// The subtype steps of typing `depth` nested operators on `Int`s whose innermost argument is a
+/// The subtype comparisons of typing `depth` nested operators on `Int`s whose innermost argument is a
 /// `BigInt`, as `2 * (1 + (3 * big))`: each call fails before its qualifier is converted.
-fn nested_view_steps(depth: usize) -> Option<u64> {
+fn nested_view_checks(depth: usize) -> Option<u64> {
     let mut e = "big".to_owned();
     for i in 0..depth {
         e = format!("{} {} ({e})", i % 5 + 1, if i % 2 == 0 { "*" } else { "+" });
     }
-    steps(&format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n"))
+    checks(&format!("object Nested {{\n  val big = BigInt(5)\n  val n = {e}\n}}\n"))
 }
 
-/// Nested calls failing before a qualifier view, typed in steps linear in their depth.
+/// Nested calls failing before a qualifier view, typed in comparisons linear in their depth.
 #[test]
 fn nested_calls_failing_before_a_qualifier_view() {
-    let (Some(eight), Some(sixteen)) = (nested_view_steps(8), nested_view_steps(16)) else { return };
-    assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
+    let (Some(eight), Some(sixteen)) = (nested_view_checks(8), nested_view_checks(16)) else { return };
+    assert!(sixteen < 3 * eight, "{eight} comparisons at depth 8, {sixteen} at depth 16");
 }
 
-/// The subtype steps of typing `depth` nested calls of one method `add` whose innermost argument
+/// The subtype comparisons of typing `depth` nested calls of one method `add` whose innermost argument
 /// needs a view on the qualifier, as `M(1).add(M(2).add(w))` with `w: W` and a view `M => W`.
-fn nested_single_view_steps(depth: usize) -> Option<u64> {
+fn nested_single_view_checks(depth: usize) -> Option<u64> {
     let mut e = "w".to_owned();
     for i in 0..depth {
         e = format!("M({i}).add({e})");
     }
-    steps(&format!(
+    checks(&format!(
         "import scala.language.implicitConversions\n\
          class M(val n: Int):\n  def add(o: M): M = M(n + o.n)\n\
          class W(val n: Int):\n  def add(o: W): W = W(n + o.n)\n\
@@ -65,14 +75,14 @@ fn nested_single_view_steps(depth: usize) -> Option<u64> {
     ))
 }
 
-/// Nested calls of one method failing before a qualifier view, typed in steps linear in their
-/// depth.
+/// Nested calls of one method failing before a qualifier view, typed in comparisons linear in
+/// their depth.
 #[test]
 fn nested_single_method_calls_failing_before_a_qualifier_view() {
-    let (Some(eight), Some(sixteen)) = (nested_single_view_steps(8), nested_single_view_steps(16)) else {
+    let (Some(eight), Some(sixteen)) = (nested_single_view_checks(8), nested_single_view_checks(16)) else {
         return;
     };
-    assert!(sixteen < 3 * eight, "took {eight} steps at depth 8, {sixteen} at depth 16");
+    assert!(sixteen < 3 * eight, "{eight} comparisons at depth 8, {sixteen} at depth 16");
 }
 
 /// Aliases of a covariant class nested 200 levels deep, compared by their arguments within a time

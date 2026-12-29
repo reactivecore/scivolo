@@ -3,6 +3,7 @@
 use super::super::refusal::Refusal;
 use super::super::{Typer, state::TyperMark};
 use super::candidates::Candidate;
+use super::eligibility::{Eligibility, Proto};
 use super::history::STALE;
 use super::misfits::OTHER_TYPE;
 use super::ranking::most_specific;
@@ -54,8 +55,8 @@ impl Typer<'_> {
     }
 
     /// Tells whether candidate `c` gives an argument of type `pt` at `at` in `ctx`, only its
-    /// type compared if `shallow` (dotty's `shallowTest`, else its `deepTest`); `None` where the
-    /// attempt is refused or fails otherwise than by not fitting.
+    /// type compared if `shallow` (dotty's `shallowTest`, else its `deepTest`, for a `c` that passed
+    /// the shallow one); `None` where the attempt is refused or fails otherwise than by not fitting.
     pub fn candidate_passes(
         &mut self,
         (pt, c): (TypeId, Candidate),
@@ -63,7 +64,12 @@ impl Typer<'_> {
         shallow: bool,
     ) -> Option<bool> {
         let search = ImplicitSearch::new(pt, at, ctx, 0, Vec::new());
-        let (result, clean, linked) = self.speculatively(|t| search.tried(t, c, shallow));
+        let (result, clean, linked) = self.speculatively(|t| {
+            if shallow && !Eligibility::new(Proto::Value(pt)).candidate_kind(t, c).is_eligible() {
+                return Err(OTHER_TYPE);
+            }
+            search.tried(t, c, shallow)
+        });
         match result {
             _ if !clean || linked => None,
             Ok(_) => Some(true),

@@ -5,7 +5,7 @@
 
 use super::super::Refusal;
 use super::super::type_ops::TypeOps;
-use super::measures::{OUTSIDE, Walk, alias_of, parts, reduced_bounds};
+use super::measures::{OUTSIDE, Walk, alias_of, parts, zonked_bounds};
 use crate::defn::MATCH_CASE;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
@@ -29,7 +29,7 @@ pub fn cover(
         return cover(ty, cs, d, walk);
     }
     let (fold, own) = match *ty.u.ty(tpe) {
-        Type::Var(v) => (reduced_bounds(ty, v).to_vec(), None),
+        Type::Var(v) => (zonked_bounds(ty, v).to_vec(), None),
         Type::Param(b, i) if let Some(bounds) = walk.param_bounds(ty.u, b, i) => (vec![bounds], None),
         _ => match folded(ty.u, tpe)? {
             Some(folded) => folded,

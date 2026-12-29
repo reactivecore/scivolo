@@ -140,31 +140,11 @@ pub fn receiver_type(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Optio
 /// with the type after it.
 pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Option<ReceiverClause> {
     let mut tpe = info;
-    let tparams = t.u.type_params(method);
     let mut binders = Vec::new();
     let mut leading = Vec::new();
     let clause = loop {
         match *t.u.ty(tpe) {
-            Type::Poly { binder, params, result } => {
-                let names: Vec<tasty::NameId> = t.u.params_of(params).iter().map(|&(n, _)| n).collect();
-                let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
-                let inst = |t: &mut Typer<'_>, x: TypeId| {
-                    let x = t.u.subst(x, binder, &names, &vars);
-                    t.u.map_type(x, &mut |u, part| {
-                        let s = u.sym_of(part)?;
-                        tparams.iter().position(|&p| p == s).and_then(|i| vars.get(i).copied())
-                    })
-                };
-                for (i, &v) in vars.iter().enumerate() {
-                    let bounds = t.u.params_of(params)[i].1;
-                    let bounds = inst(t, bounds);
-                    if let (Some(lo), hi, 0) = t.bounds_of(bounds) {
-                        t.constraint.declare(t.u, v, lo, hi);
-                        let _ = t.conforms(lo, v) && t.conforms(v, hi);
-                    }
-                }
-                tpe = inst(t, result);
-            }
+            Type::Poly { .. } => tpe = t.poly_instance(tpe, method, false),
             Type::Method { binder, result, implicit: true, .. } => {
                 binders.push(binder);
                 leading.push(tpe);

@@ -277,6 +277,7 @@ impl TypeVars for Constraint {
         if u.var(lo) == Some(v) {
             return true;
         }
+        let lo = self.unapplied_nothing(u, lo);
         let lo = self.without_self(u, lo, v, true);
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
@@ -362,6 +363,10 @@ impl TypeVars for Constraint {
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {
         let e = self.vars[v.0 as usize];
         (e.lo, e.hi)
+    }
+
+    fn declared_hi(&self, v: VarId) -> TypeId {
+        self.declared_upper(v).unwrap_or(ANY)
     }
 
     fn frozen(&self) -> bool {

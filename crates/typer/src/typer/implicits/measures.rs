@@ -90,13 +90,10 @@ pub fn alias_of(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     (d != t && !matches!(u.ty(body), Type::Match { .. })).then_some(d)
 }
 
-/// The bounds of type variable `v`, match types in them reduced.
-pub fn reduced_bounds(ty: &mut TypeOps<'_>, v: VarId) -> [TypeId; 2] {
+/// The bounds the constraint has for type variable `v`, the instantiated variables in them replaced.
+pub fn zonked_bounds(ty: &mut TypeOps<'_>, v: VarId) -> [TypeId; 2] {
     let (lo, hi) = ty.constraint.bounds(v);
-    [lo, hi].map(|b| {
-        let b = ty.zonk(b);
-        ty.u.try_normalize(b).unwrap_or(b)
-    })
+    [ty.zonk(lo), ty.zonk(hi)]
 }
 
 fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Result<u32, Refusal> {
@@ -108,7 +105,7 @@ fn type_size(ty: &mut TypeOps<'_>, n: u32, tpe: TypeId, walk: &mut Walk) -> Resu
         Type::Var(v) if walk.vars.contains(&v) => Ok(n),
         Type::Var(v) => {
             walk.vars.push(v);
-            let [lo, hi] = reduced_bounds(ty, v);
+            let [lo, hi] = zonked_bounds(ty, v);
             Ok(type_size(ty, n, lo, walk)?.max(type_size(ty, n, hi, walk)?))
         }
         Type::Param(b, i)

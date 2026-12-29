@@ -32,7 +32,7 @@ impl Cmp<'_> {
                 Some(n2) => self.third_try_named(a, b, n2),
                 None => self.fourth_try(a, b),
             },
-            Type::Var(v) => self.var_above(a, b, v),
+            Type::Var(v) => self.assumes_params || self.var_above(a, b, v),
             Type::Flexible(hi) => {
                 let lo = self.u.or_null(hi);
                 self.recur(a, lo)

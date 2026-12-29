@@ -83,6 +83,7 @@ jvm/completingimport	same
 jvm/completingparent	same		
 jvm/concat	same		
 jvm/constructortries	same		
+jvm/constructorvariances	same		
 jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
@@ -110,6 +111,7 @@ jvm/deprecatednames	same
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib
 jvm/divergentviews	same		
+jvm/eligiblecandidates	same		
 jvm/enumcaseoverload	same		
 jvm/enumcaseproxies	same		
 jvm/enumcompanionanon	same		
@@ -301,6 +303,7 @@ jvm/matches	same
 jvm/matchrefusals	same		
 jvm/matchresultclass	same		
 jvm/matchresults	same		
+jvm/matchvargivens	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
@@ -363,6 +366,7 @@ jvm/opaqueproxyclasses	differ	Use$package$.class	lines of code inlined from anot
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/opentyconvars	same		
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		

@@ -4,9 +4,8 @@
 //! `viewCandidateKind` for a method, `relaxed_<:<` of the argument and the parameter).
 
 use super::super::super::Typer;
-use super::super::super::widening::widens;
 use super::super::candidates::Candidate;
-use super::super::prefilter::{nominal, related};
+use super::classes::{class_widens, nominal, related};
 use tasty::{Binding, MAX_STEPS, SymbolId, Type, TypeId};
 
 /// Tells whether conversion method `c` cannot take a tree of type `arg`: its one explicit
@@ -20,7 +19,7 @@ pub fn takes_other_class(t: &mut Typer<'_>, c: Candidate, arg: TypeId) -> bool {
         return other;
     }
     let other = match (arg_class(t, arg), param_class(t, c.sym)) {
-        (Some(a), Some(p)) => !related(t.u, a, p) && !widens(&t.u.full_name(a), &t.u.full_name(p)),
+        (Some(a), Some(p)) => !related(t.u, a, p) && !class_widens(t.u, a, p),
         _ => false,
     };
     t.implicit_memos.view_params.insert((c.sym, arg), other);

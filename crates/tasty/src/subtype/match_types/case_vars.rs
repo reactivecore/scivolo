@@ -23,6 +23,8 @@ pub struct CaseVars<'v> {
     outer: &'v mut dyn TypeVars,
     base: u32,
     entries: Vec<Entry>,
+    /// The upper bounds the captures were made with.
+    declared: Vec<TypeId>,
     /// Each change: the capture and its bounds before.
     undo: Vec<(usize, Entry)>,
 }
@@ -79,7 +81,8 @@ impl<'v> CaseVars<'v> {
     /// Creates the captures `base..` with the bounds `bounds`, over `outer`.
     pub fn new(outer: &'v mut dyn TypeVars, base: u32, bounds: &[(TypeId, TypeId)]) -> Self {
         let entries = bounds.iter().map(|&(lo, hi)| Entry { lo, hi }).collect();
-        CaseVars { outer, base, entries, undo: Vec::new() }
+        let declared = bounds.iter().map(|&(_, hi)| hi).collect();
+        CaseVars { outer, base, entries, declared, undo: Vec::new() }
     }
 
     fn own(&self, v: VarId) -> Option<usize> {
@@ -143,6 +146,13 @@ impl TypeVars for CaseVars<'_> {
         match self.own(v) {
             Some(i) => (self.entries[i].lo, self.entries[i].hi),
             None => self.outer.bounds(v),
+        }
+    }
+
+    fn declared_hi(&self, v: VarId) -> TypeId {
+        match self.own(v) {
+            Some(i) => self.declared[i],
+            None => self.outer.declared_hi(v),
         }
     }
 
