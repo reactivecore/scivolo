@@ -8057,16 +8057,14 @@ fn numbers_are_not_boxed_for_variables_bounded_by_object() {
             "class V(val i: Int) extends AnyVal\ndef f[T <: AnyRef](o: T) = o\nval a = f(V(1))\n",
             &[(7, "(1)")],
         ),
+        (&constructor, &[(7, "2)")]),
+        (&object_constructor, &[(7, "2)")]),
     ]);
     check(
-        &[
-            (&constructor, "adaptation"),
-            (&object_constructor, "adaptation"),
-            (
-                "given x: String = \"given\"\ndef g[T <: AnyRef, U <: AnyRef](using t: T & U): T = t\nval a = g\n",
-                "No given instance of type T & U",
-            ),
-        ],
+        &[(
+            "given x: String = \"given\"\ndef g[T <: AnyRef, U <: AnyRef](using t: T & U): T = t\nval a = g\n",
+            "No given instance of type T & U",
+        )],
         &[&bounded_constructor],
     );
 }
