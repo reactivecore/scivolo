@@ -1766,6 +1766,11 @@ pub const PROGRAMS: &[Program] = &[
         "inline methods calling others of their object inside an object with opaque types (#1463)",
     ),
     program(
+        "valuecandidates",
+        "valuecandidates",
+        "givens that fit by their declared type or not, and of a body that checks a conversion (#1482, #1484, #1498)",
+    ),
+    program(
         "convertedusings",
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",

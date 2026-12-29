@@ -107,7 +107,8 @@ impl Typer<'_> {
                 tree
             });
         }
-        if let Some(inlined) = self.inlined_transparent(tree, pt, ctx) {
+        let expands_in_search = ctx.after_typer && ctx.mode.is(Mode::CANDIDATE);
+        if !expands_in_search && let Some(inlined) = self.inlined_transparent(tree, pt, ctx) {
             self.settle_adapted(inlined, pt, ctx);
             return self.adapt(inlined, pt, ctx);
         }
