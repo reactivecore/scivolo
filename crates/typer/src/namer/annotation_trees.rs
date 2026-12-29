@@ -8,7 +8,6 @@ use crate::ctx::{Ctx, Level, Mode};
 use crate::defn::{STATIC_ANNOT, type_ref};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Typer};
-use rustc_hash::FxHashMap;
 use syntax::ast::{NodeId, Tree as S};
 use syntax::desugar::witness_names;
 use tasty::{Kind, SymbolId, Type};
@@ -48,11 +47,10 @@ impl Typer<'_> {
     /// annotation two definitions share once, in the context of the first one queued, but again
     /// for an object's class, and keeps them on their symbols.
     pub fn typed_annotations(&mut self) {
-        let mut typed_trees: FxHashMap<NodeId, Option<TNodeId>> = FxHashMap::default();
         let mut i = 0;
         while let Some(&(sym, annot, ctx)) = self.syms.annotation_trees.get(i) {
             i += 1;
-            let typed = match typed_trees.get(&annot) {
+            let typed = match self.syms.typed_annotation_trees.get(&annot) {
                 Some(&Some(first)) if self.u.is_module_class(sym) || self.u.is_module(sym) => {
                     Some(self.typed_annotation_again(annot, ctx, first))
                 }
@@ -64,7 +62,7 @@ impl Typer<'_> {
                         self.check_annot_args(typed);
                         self.witness_names_literal(annot, typed);
                     }
-                    *typed_trees.entry(annot).or_insert(t)
+                    *self.syms.typed_annotation_trees.entry(annot).or_insert(t)
                 }
             };
             let Some(typed) = typed else { continue };

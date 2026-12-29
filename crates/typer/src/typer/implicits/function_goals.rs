@@ -84,6 +84,7 @@ impl ImplicitSearch {
         let adapted = adapted?;
         t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
         let adapted = expanded_after_typer(t, adapted, ctx)?;
+        t.link_copied_refs(adapted);
         t.record_implicit_type_quote(adapted, ctx);
         let tpe = t.tpd.tpe(adapted);
         if !t.types().conforms(tpe, pt) {

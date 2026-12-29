@@ -20,7 +20,7 @@ import sys
 import dotty_jvm
 import scala_cli
 from dotty_jvm import LIBRARY, STACK, ran, scivolo, write
-from harness import PROGRAMS, ROOT, each, program_names
+from harness import PROGRAMS, ROOT, each_row, program_names
 
 WORK = ROOT / "tmp/jvm"
 FRAME = re.compile(r"\t(at |\.\.\. \d+ more)")
@@ -72,7 +72,7 @@ def main(args):
     filter_ = args[0] if args else ""
     (WORK / "programs-logs").mkdir(parents=True, exist_ok=True)
     names = program_names(filter_)
-    write(WORK / "programs-results.tsv", WORK / "programs-report.md", filter_, dict(zip(names, each(one, names))))
+    write(WORK / "programs-results.tsv", WORK / "programs-report.md", filter_, each_row(one, names))
 
 
 if __name__ == "__main__":

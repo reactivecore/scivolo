@@ -90,7 +90,9 @@ number it on.
 | 184 | dotty | not reported | no |
 | 187, 188, 193, 194 | dotty | not reported | no |
 | 200, 201 | dotty | not reported | no |
-| 204–207 | dotty | not reported | no |
+| 204–208 | dotty | not reported | no |
+| 210 | dotty | not reported | no |
+| 212, 213 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1917,7 +1919,9 @@ the release binaries, run from the repository root:
     - **Checked**: 2026-12-18, reproduces, both programs; still not shown to be a bug (above).
     - **scivolo**: no — ours searches from the call site (case 3, #862;
       `tests/jvm/inlinearggivens`): the JVM and the VM print `global`, `global`, `global`, `site`,
-      `site`, and `global` for the second program.
+      `site`, and `global` for the second program. Where a given the call saw is gone, as the
+      parameter of a context function argument (`inline s: TC[Long] ?=> String`), ours takes
+      `body` as dotty does (#1478).
 
 <!-- -->
 68. **A macro's selection of a top-level definition from its package fails at runtime** (dotty
@@ -3978,3 +3982,117 @@ the release binaries, run from the repository root:
        `3`; no upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `3` (#1441).
+
+208. **A pattern value of a trait in a suspended file gets another name in the trait than in a class
+     of another file**: the file is typed again in the next run, where its `$N$` names get other
+     numbers, while the class was compiled against those of the first run.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 .` with
+
+       ```scala
+       // M.scala
+       import scala.quoted.*
+       object M {
+         def i(x: Expr[Int])(using Quotes): Expr[Int] = x
+         inline def m(inline x: Int): Int = ${ i('x) }
+       }
+       ```
+
+       ```scala
+       // T.scala
+       class Caller { def k = M.m(7) }
+       object P { def pair: (Int, Int) = (1, 2) }
+       trait T1 { val (x, y) = P.pair }
+       ```
+
+       ```scala
+       // A.scala
+       class E1 extends T1
+       object Main { def main(args: Array[String]): Unit = println(E1().y) }
+       ```
+
+     - **Expected**: `2`.
+     - **Observed**: `AbstractMethodError: Receiver class E1 does not define or inherit an
+       implementation of the resolved method 'abstract void T1$_setter_$T1$$$4_$eq(scala.Tuple2)'
+       of interface T1`.
+     - **Evidence**: an accepted program fails at run time; with `Caller` in a file of its own it
+       prints `2`; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `2` (#1500).
+
+<!-- -->
+210. **An element of type `Nothing` stored in a primitive array makes a class file the JVM refuses,
+     or crashes the backend**: `genArrayOp` loads the value at its own type and stores it with the
+     element's instruction.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Update.scala`.
+
+       ```scala
+       // Update.scala
+       @main def Test(): Unit =
+         val ints = Array(1)
+         println(try { ints(0) = (??? : Nothing); "x" } catch case _: NotImplementedError => "nie")
+       ```
+
+     - **Expected**: prints `nie`, as with `Array("a")`.
+     - **Observed**: `java.lang.VerifyError: Bad type on operand stack`, `Type
+       'scala/runtime/Nothing$' (current frame, stack[2]) is not assignable to integer`. With
+       `Array(1L)` the compiler fails: `Error while emitting Update$package$`, `Index -1 out of
+       bounds for length 0`.
+     - **Evidence**: a program dotty accepts that fails at run time; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.1.
+     - **scivolo**: no: prints `nie` on the VM and the JVM (#1459, `tests/jvm/nothingarrayupdates`).
+
+<!-- -->
+
+212. **`Term.underlyingArgument` uses the definitions of an argument twice without copying them**:
+     the macro's result defines the same lazy value as the value of the argument beside it.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Mac.scala Use.scala`.
+
+       ```scala
+       // Mac.scala
+       import scala.quoted.*
+       object Mac:
+         inline def m(v: Int): Int = ${ impl('v) }
+         def impl(v: Expr[Int])(using Quotes): Expr[Int] =
+           import quotes.reflect.*
+           '{ lazy val f = $v; f + f }.asTerm.underlyingArgument.asExprOf[Int]
+       ```
+
+       ```scala
+       // Use.scala
+       def t(i: Int): Int = { print(s"$i "); i }
+       @main def run(): Unit = println(Mac.m { lazy val a = t(6); a + a })
+       ```
+
+     - **Expected**: `6 6 24`, as with `val a`: the argument is evaluated for its value and in `f`.
+     - **Observed**: the compiler crashes in `genBCode`: `java.util.NoSuchElementException: key not
+       found: val a$lzy2`. With `inline def m(v: => Int)` and `val a` it crashes in `lambdaLift`:
+       `Could not find proxy for val a: Int`.
+     - **Evidence**: a crash; `val a` gives the expected output; no upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `6 6 24`, and `6 24` for `v: => Int` with `val a` (#1464).
+
+213. **`NotGiven[T]` and `NotGiven[NotGiven[T]]` are both given where `T` is itself a `NotGiven`**: the
+     search for a `NotGiven` inside another one is not negated, so its ambiguity counts as a failure.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Nested.scala`.
+
+       ```scala
+       // Nested.scala
+       import scala.util.NotGiven
+       trait P[R]
+       object P { given P[String] = new P[String] {} }
+       def ng[R](using n: NotGiven[R] = null): Boolean = n != null
+       @main def run(): Unit =
+         println((ng[P[String]], ng[NotGiven[P[String]]], ng[NotGiven[NotGiven[P[String]]]]))
+       ```
+
+     - **Expected**: `(false,true,false)`: `NotGiven[C]` is given exactly where the search for `C` fails.
+     - **Observed**: `(false,true,true)`: `NotGiven[NotGiven[P[String]]]` is given, and so is its negation.
+     - **Evidence**: a contradiction with the documentation of `scala.util.NotGiven`. The argument of
+       `NotGiven.amb1[T](using T)` is searched with the type variable `T <: NotGiven[...]` as expected
+       type, whose `wildProto` is a `WildcardType` without a class, so `ImplicitSearch.isNotGiven` is
+       false. The search then takes `default`, `amb1` and `amb2` for ordinary givens: `amb1` and `amb2` of
+       the innermost `NotGiven` are ambiguous, and `healAmbiguous` in `searchImplicit` passes that on
+       instead of trying `default`, so the middle `NotGiven` fails (traced with a `println` in
+       `tryImplicit`). No upstream report searched.
+     - **Checked**: 2026-12-28, reproduces on the JVM.
+     - **scivolo**: no — `(false,true,false)` (#1508).

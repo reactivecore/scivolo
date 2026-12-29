@@ -393,6 +393,6 @@ mod tests {
         let options = Options::checked(&["-Wunused:nowarn"]).unwrap();
         let shown = options.shown_warnings(warnings, &[]);
         let messages: Vec<&str> = shown.items.iter().map(|d| d.message.as_str()).collect();
-        assert_eq!(messages, ["outside", "Invalid message filter\nunknown category: nonsense"]);
+        assert_eq!(messages, ["Invalid message filter\nunknown category: nonsense", "outside"]);
     }
 }

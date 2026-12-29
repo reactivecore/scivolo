@@ -263,3 +263,19 @@ fn arrays_of_opaque_types_spread_into_inline_methods() {
 fn methods_of_quoted_classes_take_singleton_types_of_their_parameters() {
     prints_the_check("quotedsingletons");
 }
+
+/// A type member of a value has the `Type` a given member of the value gives it, imported from it:
+/// quoted directly, in an inline method expanded there, and as a parameter of the value's class,
+/// also of a value whose class is applied to a wildcard or to a pattern's type variable (#1342).
+#[test]
+fn quotes_find_the_type_a_given_member_of_a_value_gives_its_type_member() {
+    prints_the_check("pathtypetags");
+}
+
+/// The type of a transparent inline call that creates an instance of a class of an object with
+/// opaque types names the class through the object, not through the proxy of the expansion: also
+/// in functions, type arguments and objects nested in it, whose initialisers run (#1463).
+#[test]
+fn transparent_inline_methods_create_classes_of_objects_with_opaque_types() {
+    prints_the_check("opaqueproxyclasses");
+}

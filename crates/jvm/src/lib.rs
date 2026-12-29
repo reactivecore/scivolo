@@ -11,5 +11,5 @@ pub mod suspended;
 
 pub use codegen::{
     ApiKind, ClassApi, ClassBytes, DefApi, MAIN_DESCRIPTOR, NonLocal, forwarded_methods, non_local,
-    scala_name, tasty_only, unit, unit_for_zinc,
+    scala_name, sealed_java_enums, tasty_only, unit, unit_for_zinc,
 };

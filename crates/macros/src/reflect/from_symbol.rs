@@ -25,6 +25,11 @@ impl Args {
     pub fn defines(&self, s: SymbolId) -> bool {
         self.defined.as_ref().is_some_and(|d| d.contains(&s))
     }
+
+    /// Whether `t` is an expression passed to the macro.
+    pub fn is_root(&self, t: TNodeId) -> bool {
+        self.roots.contains(&t)
+    }
 }
 
 impl Host {

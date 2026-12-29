@@ -4,12 +4,14 @@
 //! `checkStatementPurity`).
 
 use super::Typer;
+use super::shown_types::is_concrete_part;
+use super::type_ops::TypeOps;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::config::Lint;
 use syntax::diag::{ErrorMessageId, Message};
-use tasty::Type;
+use tasty::{NOTHING, Type, TypeId, TypeVars};
 
 /// Dotty's `MessageKind.PotentialIssue`, as shown.
 const POTENTIAL_ISSUE: &str = "Potential Issue";
@@ -63,12 +65,41 @@ impl Typer<'_> {
         if self.discard_exempt(warnable) {
             return;
         }
-        let widened = self.u.widen(self.tpd.tpe(warnable));
-        let shown = self.plain_text(widened).unwrap_or_else(|| self.types().show_type(widened));
+        let shown = self.discarded_type(warnable);
         let text = format!("discarded non-Unit value of type {shown}. Add `: Unit` to discard silently.");
         let msg = Message::of_kind(ErrorMessageId::ValueDiscarding, POTENTIAL_ISSUE, text);
         let span = self.tpd.span(tree);
         self.diags.warning_at(span.start(), span.end(), span.point(), msg);
+    }
+
+    /// Shows the type of `tree`, whose value is discarded, an open type variable by its lower bound
+    /// if it has one, else its upper bound, to which it is instantiated then: `List[Any]` for `mk`
+    /// of `def mk[A]: List[A]`.
+    fn discarded_type(&mut self, tree: TNodeId) -> String {
+        let widened = self.u.widen(self.tpd.tpe(tree));
+        if let Some(text) = self.plain_text(widened) {
+            return text;
+        }
+        let mut types = self.types();
+        let open = types.zonk(widened);
+        let TypeOps { u, constraint, .. } = &mut types;
+        let shown = u.map_type(open, &mut |u, part| {
+            let (lo, hi) = constraint.bounds(u.var(part)?);
+            Some(if lo == NOTHING { hi } else { lo })
+        });
+        let plain = self.plain_text(shown).or_else(|| self.text_with_lambdas(shown));
+        plain.unwrap_or_else(|| self.types().show_type(shown))
+    }
+
+    /// Shows `t`, which may hold type lambdas, as dotty's messages do: `Box[[_] =>> Any, Any]`.
+    /// `None` if it has a part besides them that dotty may show in another way.
+    fn text_with_lambdas(&mut self, t: TypeId) -> Option<String> {
+        let shown = self.type_parts(t).into_iter().all(|part| match self.u.ty(part) {
+            Type::Lambda { .. } | Type::Bounds(..) | Type::Param(..) => true,
+            Type::Constant(..) | Type::Str(_) | Type::TermRef(..) => false,
+            _ => is_concrete_part(self.u, part) && self.shown_as_dotty(part),
+        });
+        shown.then(|| self.u.show_user(t))
     }
 
     /// Whether the value of `tree` may be discarded silently: it is ascribed `Unit`, of a `this`

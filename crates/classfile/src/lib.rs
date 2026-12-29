@@ -11,6 +11,7 @@ mod opcodes;
 mod pool;
 mod read;
 mod references;
+mod sealed_enums;
 mod writer;
 
 pub use annotations::{AnnotationValue, ElementValue};
@@ -29,6 +30,7 @@ pub use read::{
     Annotation, Bytes, ClassInfo, ConstantValue, Jdk, MemberInfo, RawAttribute, RawClass, RawMember, Scala,
     SharedJdk, read, read_attributes, read_raw,
 };
+pub use sealed_enums::seal_enums;
 pub use writer::set_release;
 
 /// Java 17's class file version, dotty's default target.

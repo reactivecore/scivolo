@@ -123,7 +123,7 @@ impl Cmp<'_> {
                 None => self.union_below(x, y, soft, b),
             },
             Type::Annotated(p, _) => self.recur(p, b),
-            Type::Param(..) if self.is_assumed_param(a) => true,
+            Type::Param(..) => self.is_assumed_param(a) || self.third_try(a, b),
             Type::Match { .. } => match self.reduced(a) {
                 Some(r) => self.recur(r, b),
                 None => self.third_try(a, b),

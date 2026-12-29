@@ -92,11 +92,16 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("annotatedprefix", "annotatedprefix"),
     ("typemembergivens", "typemembergivens"),
     ("cyclicmembergivens", "cyclicmembergivens"),
+    ("pathmembers", "pathmembers"),
     ("pathresultargs", "pathresultargs"),
     ("adaptedviews", "adaptedviews"),
     ("givenextensionargs", "givenextensionargs"),
     ("functionparamgivens", "functionparamgivens"),
     ("cyclicfunctiongivens", "cyclicfunctiongivens"),
+    ("iarrayspreads", "iarrayspreads"),
+    ("nestedopaqueinlines", "nestedopaqueinlines"),
+    ("nothingoperands", "nothingoperands"),
+    ("intersectionimports", "intersectionimports"),
     ("convertedusings", "convertedusings"),
 ];
 

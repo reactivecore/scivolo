@@ -125,6 +125,18 @@ fn reports_the_warnings_of_files_with_errors() {
     }
 }
 
+/// Lambdas of several parameters over named tuples call the collection's methods, not the
+/// deprecated `IterableOnceExtensionMethods` (#1499).
+#[test]
+fn reports_no_deprecation_for_lambdas_over_named_tuples() {
+    let source = root().join("tests/jvm/namedtuplelambdas/namedtuplelambdas.scala");
+    let text = std::fs::read_to_string(source).expect("the program");
+    let (run, records, _, _) =
+        report("named-tuple-lambdas", &["--scalac-option=-deprecation"], &[("N.scala", &text)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+}
+
 #[test]
 fn reports_the_warnings_of_the_parser() {
     let warned = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
@@ -360,6 +372,34 @@ fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
     let message = "conversion from Boolean to Int will always fail at runtime.";
     assert_eq!(stderr, format!("warning: {message}\n"));
     assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
+}
+
+/// A file refused for type errors prints the warnings of the phases that ran before, as dotty
+/// prints them beside its errors (#1340).
+#[test]
+fn prints_the_warnings_of_a_file_refused_as_a_whole() {
+    let test = "class A\nclass B\nobject Main {\n  \
+                def f(x: Int) = { 1; x }\n  \
+                def g(x: Any) = x match { case _: List[String] => 1; case _ => 2 }\n  \
+                def h(x: A) = x match { case _: B => 1; case _ => 2 }\n}\n";
+    let (run, _, out, _) = report("refused-warnings", &[], &[("Main.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let unchecked = "the type test for List[String] cannot be checked at runtime \
+                     because its type arguments can't be determined from Any";
+    let printed = [
+        "warning:4:20: A pure expression does nothing in statement position".to_owned(),
+        "warning:6:31: Unreachable case".to_owned(),
+        format!("warning:5:33: {unchecked}"),
+        "type errors:6:31: Unreachable case".to_owned(),
+    ];
+    // A line is `LEVEL: FILE:LINE:COLUMN: message`, the path of FILE that of the run.
+    let without_file = |l: &str| match l.split_once(": ").zip(l.split_once("Main.scala")) {
+        Some(((level, _), (_, at))) => format!("{level}{at}"),
+        None => l.to_owned(),
+    };
+    assert_eq!(stderr.lines().map(without_file).collect::<Vec<String>>(), printed, "{stderr}");
+    assert!(!out.exists());
 }
 
 #[test]

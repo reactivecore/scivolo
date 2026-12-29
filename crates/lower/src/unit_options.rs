@@ -12,6 +12,8 @@ pub struct UnitOptions {
     pub compact_annotations: Vec<bool>,
     /// Whether each file of the unit is capture-checked, by index.
     pub capture_checked: Vec<bool>,
+    /// The files another process compiles, by index, their bodies left out (ADR 0158).
+    pub left_out: Vec<usize>,
 }
 
 impl Default for UnitOptions {
@@ -22,6 +24,7 @@ impl Default for UnitOptions {
             check_trees: false,
             compact_annotations: Vec::new(),
             capture_checked: Vec::new(),
+            left_out: Vec::new(),
         }
     }
 }
@@ -37,6 +40,7 @@ impl UnitOptions {
             check_trees: cfgs.iter().any(|c| c.check_trees),
             compact_annotations: cfgs.iter().map(|c| c.source_version.enables_compact_annotation()).collect(),
             capture_checked: capture_checked(cfgs),
+            left_out: Vec::new(),
         }
     }
 }

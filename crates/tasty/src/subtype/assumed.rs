@@ -43,4 +43,15 @@ impl Cmp<'_> {
         let tycon = self.eta_expand(tycon).unwrap_or(tycon);
         self.variances_conform(tycon, hi, binder)
     }
+
+    /// Tells whether the comparison takes the wildcards of a value of type `root` as captured: those
+    /// of a stable path, or of any type where it takes type parameters to fit any type.
+    pub fn has_captures(&mut self, root: TypeId) -> bool {
+        let member = match *self.u.ty(root) {
+            Type::Sym(_, s) => Some(s),
+            Type::TermRef(..) => self.u.resolve_ref(root),
+            _ => None,
+        };
+        self.assumes_params || self.is_stable(root) && member.is_none_or(|s| self.u.is_stable_member(s))
+    }
 }

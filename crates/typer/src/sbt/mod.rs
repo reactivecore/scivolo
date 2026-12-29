@@ -140,6 +140,9 @@ impl ExtractDependencies {
         for &f in files {
             let file = typer.file_of(typer.tpd.span(f));
             self.enter_classes(typer, f, file);
+            if typer.files.is_left_out(file) {
+                continue;
+            }
             self.collect(typer, f, file, collect::Pass::Typed);
             if needs_inlining::needs_inlining(typer, f) {
                 self.inlining.insert(file);

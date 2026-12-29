@@ -30,7 +30,13 @@ fn lowered_with(sources: &[SourceFile], jdk_stubs: bool, javalib: bool) -> Optio
         u
     };
     let backend = (Backend::NativeWithTasty, nir_with_tasty);
-    let isolated = lower::compile_isolated(&mut open, sources, Config::from_options(&[]), None, backend);
+    let isolated = lower::compile_isolated(
+        &mut open,
+        sources,
+        (Config::from_options(&[]), &lower::MetUniques::default()),
+        None,
+        backend,
+    );
     let isolated = isolated.unwrap_or_else(|r| panic!("{}", r.what));
     assert!(isolated.refused.is_empty(), "{}", isolated.refused[0].refusal.what);
     Some(isolated.out)

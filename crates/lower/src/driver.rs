@@ -5,7 +5,7 @@ use crate::directives::Directives;
 use crate::{FileRefusal, Isolated, Options, Refusal};
 use classfile::Jdk;
 use std::path::Path;
-use syntax::diag::{Diagnostics, Level, Pass};
+use syntax::diag::{Diagnostics, Level, Pass, Phase};
 use syntax::source::{SourceFile, Sources};
 use tasty::Universe;
 
@@ -103,7 +103,7 @@ pub fn report(
     Ok(fatal.is_some() || !run.refused.is_empty())
 }
 
-/// The `Place::pass` of a positioned warning that no `Pass` reported, as the lowering's.
+/// The `Place::pass` of a warning after typing that no `Pass` reported, as the lowering's.
 const LATER_PASS: usize = 2 + Pass::Inlining as usize;
 
 /// A message of a run's outcome, and its place among those of the processes of a run (ADR 0158).
@@ -175,7 +175,8 @@ fn warnings_shown(sources: &[SourceFile], diags: &Diagnostics) -> Result<Vec<Sho
         let (pass, file) = match (w.reported, w.offset) {
             (Some(r), _) => (1 + r.pass as usize, r.file),
             (None, Some(o)) => (LATER_PASS, located.index(o)),
-            (None, None) => (0, 0),
+            (None, None) if w.phase == Phase::Typer => (0, 0),
+            (None, None) => (LATER_PASS, usize::MAX),
         };
         let place = Place { section: 1, phase: w.phase as usize, pass, file };
         let level = match w.level {

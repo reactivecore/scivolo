@@ -2,10 +2,13 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::{AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
+use super::{
+    AnnotationCall, AroundSearch, CheckedCall, Expanded, Inlining, MacroCall, MacroError, OverloadedCall,
+    Reports, Unsupported,
+};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{FailedInlines, NOT_FOUND, Refusal, RefusalMark};
+use crate::typer::{NOT_FOUND, Refusal, RefusalMark};
 use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
@@ -51,6 +54,11 @@ pub trait Host {
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
     fn within(&mut self, ctx: Ctx, level: ctx::Level) -> Ctx;
+    /// Makes the context of dotty's inlining phase where the typer's is `ctx`, without the names of
+    /// parameters and local definitions that are no givens or implicits.
+    fn inlining_phase_ctx(&mut self, _lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        ctx
+    }
     /// `ctx` inside an import of typed path `expr` of type `qual`, of selectors `(name, rename,
     /// bound)`.
     fn within_import(
@@ -125,6 +133,10 @@ pub trait Host {
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
     fn file_of(&self, at: Span) -> usize;
+    /// Whether the bodies of the file of the unit that `at` is in are left out (`stubbed_bodies`).
+    fn lacks_bodies(&self, _at: Span) -> bool {
+        false
+    }
     /// Determines the line of the source file of the unit that the point of `at` is in, without
     /// its line end, and the column of the point; `None` without that source.
     fn source_line(&self, at: Span) -> Option<(String, usize)>;
@@ -157,6 +169,22 @@ pub trait Host {
     /// Completes `s`, a definition of the run a macro reads before it is typed (dotty's
     /// `SymDenotation.info`).
     fn complete_for_macro(&mut self, _lent: Lent<'_>, _s: SymbolId) {}
+    /// Chooses the method overloaded call `call`, which a macro builds, is of, without implicit
+    /// conversions, for the expansion at `in_call.0` in the context `in_call.1` of its inline call,
+    /// if it is in one; `None` if none or several apply (dotty's `applyOverloaded`).
+    fn overloaded(
+        &mut self,
+        _lent: Lent<'_>,
+        _call: &OverloadedCall,
+        _in_call: (Span, Option<Ctx>),
+    ) -> Result<Option<SymbolId>, Refusal> {
+        Err(Refusal::gap("Select.overloaded outside the typer"))
+    }
+    /// Determines the single abstract method type a function value of type `_function` gets as an
+    /// argument of a parameter of type `_formal`; `None` where it keeps its type (dotty's `toSAM`).
+    fn sam_for_macro(&mut self, _lent: Lent<'_>, _function: TypeId, _formal: TypeId) -> Option<TypeId> {
+        None
+    }
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
@@ -168,10 +196,10 @@ pub trait Host {
     fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _in: (Span, bool)) {}
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;
-    /// The inline calls whose expansion failed while an implicit argument found after the typer
-    /// was expanded, which the searches take for failing candidates; `None` where none search.
-    fn failed_inlines(&mut self) -> Option<&mut FailedInlines> {
-        None
+    /// Exchanges the expansion around the implicit search that runs, whose inline candidates
+    /// continue it; `None` for a search of the typer or in the code of `typeChecks`.
+    fn swap_around_search(&mut self, around: Option<Box<AroundSearch>>) -> Option<Box<AroundSearch>> {
+        around
     }
     /// The refusal the typer recorded so far, to restore after a speculative expansion.
     fn refusal_mark(&self) -> Option<RefusalMark> {
@@ -229,7 +257,7 @@ impl Inlining<'_> {
         force: bool,
     ) -> Result<Option<TNodeId>, Unsupported> {
         let ctx = self.search_ctx(pt, at, defined)?;
-        let found = self.found_expanding((pt, ignored), at, (ctx, force))?;
+        let found = self.searched((pt, ignored), at, (ctx, force))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),

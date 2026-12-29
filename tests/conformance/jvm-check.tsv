@@ -69,6 +69,7 @@ jvm/caselambdashapes	same
 jvm/catchbinds	same		
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
+jvm/checkedscopes	differ	checkedscopes$package$.class	the hint of a message and an unused lazy given of an inline body (cosmetic)
 jvm/classbeforetrait	same		
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
@@ -88,6 +89,7 @@ jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
 jvm/convertedqualifiers	same		
+jvm/convertedtupledargs	same
 jvm/convertedusings	same		
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
@@ -96,7 +98,7 @@ jvm/cyclicbounds	same
 jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
 jvm/deadbranchclasses	same		
-jvm/deadoperands	differ	deadoperands$.class	#1034
+jvm/deadoperands	same		
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
@@ -122,6 +124,7 @@ jvm/extensionalternatives	same
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
 jvm/extoverloads	same		
+jvm/failingcandidates	differ	failingcandidates$package$.class	the numbers of unused pattern names (cosmetic)
 jvm/fboundedfromproduct	differ	FbNode$.class FbPair$.class	upstream bug 16 (case 3)
 jvm/fieldoverload	same		
 jvm/filledholetypes	same		
@@ -156,6 +159,7 @@ jvm/hkrefinedpatterns	same
 jvm/hkrefinedtasty	scalac failed		compiles against its lib
 jvm/hkwildcardpatterns	same		
 jvm/iarraymaps	same		
+jvm/iarrayspreads	same		
 jvm/implicitclassapply	same		
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
@@ -192,7 +196,9 @@ jvm/innerdependentresults	differ	Test$.class	#1032
 jvm/innerextensions	same		
 jvm/inscopeextensionfallback	same		
 jvm/intersectiongivens	same		
+jvm/intersectionimports	same		
 jvm/invariantintersection	same		
+jvm/inversemaplambdas	same		
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
 jvm/javaenums	same		
@@ -295,6 +301,7 @@ jvm/memberarrays	same
 jvm/memberscope	same		
 jvm/methodbodybounds	same		
 jvm/mirrormisfits	same		
+jvm/misfitderivation	differ	misfitderivation$package$.class	the number of a lifted parameter (cosmetic)
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedimportproxies	same		
@@ -303,6 +310,7 @@ jvm/namedsplices	scalac failed		compiles against its lib
 jvm/namedthendefault	same		
 jvm/namedthroughviews	same		
 jvm/namedtupleinit	same		
+jvm/namedtuplelambdas	same		
 jvm/namedvarargs	same		
 jvm/nativemethods	same		
 jvm/nestedanonouter	same		
@@ -317,6 +325,7 @@ jvm/nestedmismatchviews	scalac failed		dotty rejects it, upstream bug (case 3)
 jvm/nestednumbereq	same		
 jvm/nestedobjecttests	same		
 jvm/nestedobjlocals	same		
+jvm/nestedopaqueinlines	differ	nestedopaqueinlines$package$.class	order of the locals of inline proxies (cosmetic)
 jvm/nestedopaques	scalac failed		compiles against its lib
 jvm/nestedpartialfunctions	same		
 jvm/nestedscopes	scalac failed		compiles against its lib
@@ -327,8 +336,10 @@ jvm/nextclauseoverloads	same
 jvm/notgivenfunctions	same		
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
+jvm/nothingarrayupdates	scalac failed		upstream bug 210 (case 3)
 jvm/nothingcaptures	same		
 jvm/nothingconstructors	same		
+jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in dead code (cosmetic)
 jvm/nullsingletoncasts	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
@@ -343,6 +354,7 @@ jvm/opaquepathinlines	same
 jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
 jvm/opaquepathviews	same		
+jvm/opaqueproxyclasses	differ	Use$package$.class	lines of code inlined from another file (cosmetic)
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
@@ -371,8 +383,10 @@ jvm/partialapply	same
 jvm/partialhandlers	same		
 jvm/partialmembers	same		
 jvm/partialouters	same		
+jvm/pathmembers	same		
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
+jvm/pathtypetags	same		
 jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
@@ -425,6 +439,7 @@ jvm/rebuiltinlined	same
 jvm/receivermembers	differ	receivermembers$package$Made$1.class receivermembers$package$Made$2.class receivermembers$package$Made$3.class receivermembers$package$Made$4.class receivermembers$package$Own$1.class	the line of the constructor of a class a macro makes (cosmetic)
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
+jvm/recursiveinlinegivens	differ	recursiveinlinegivens$package$$_lazy_implicit_$12$1.class recursiveinlinegivens$package$$_lazy_implicit_$15$1.class recursiveinlinegivens$package$$_lazy_implicit_$18$1.class recursiveinlinegivens$package$$_lazy_implicit_$2$1.class recursiveinlinegivens$package$$_lazy_implicit_$5$1.class recursiveinlinegivens$package$$_lazy_implicit_$8$1.class recursiveinlinegivens$package$$anon$12.class recursiveinlinegivens$package$$anon$14.class recursiveinlinegivens$package$$anon$7.class recursiveinlinegivens$package$$anon$8.class recursiveinlinegivens$package$$anon$9.class recursiveinlinegivens$package$.class	the proxies of by-name arguments that refer to the given itself, line numbers (cosmetic)
 jvm/refinedargs	same		
 jvm/refinedimplicitimports	same		
 jvm/refinedmembervariance	same		
@@ -435,6 +450,7 @@ jvm/refinedunrelated	differ	Test$.class	#954
 jvm/refinedvalueclass	same		
 jvm/refinedviews	same		
 jvm/refinementaliases	scalac failed		compiles against its lib
+jvm/refinementparamrefs	same		
 jvm/refinementprojections	same		
 jvm/refinementvariances	same		
 jvm/reflectivemacro	same		
@@ -445,7 +461,7 @@ jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `T
 jvm/reorderedtraitargs	same		
 jvm/repeatedfunctions	same		
 jvm/repeatedmacro	differ	rm/Use$.class	number in the name of an inline proxy, debug information only (case 1)
-jvm/repeatedtrees	differ	Main$.class Main$Inner$2.class Steps.class	names of closure methods, outer accessors and parameters
+jvm/repeatedtrees	differ	Steps.class	names of the parameters of closure methods
 jvm/requireconsterrors	same		
 jvm/resultapplies	same		
 jvm/resultapplyoverloads	same		
@@ -506,7 +522,7 @@ jvm/structuralvarargs	same
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/substitutedlambdas	scalac failed		compiles against its lib
 jvm/summonallmap	same		
-jvm/summonedallinlines	differ	summonedallinlines$package$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/summonedallinlines	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same		
 jvm/superaccessors	same		
@@ -541,6 +557,7 @@ jvm/traits	same
 jvm/traitsupercaptures	differ	traitsupercaptures$.class traitsupercaptures$K$1.class traitsupercaptures$P$1.class traitsupercaptures$Q$1.class	upstream bugs 100, 121 (case 3)
 jvm/traitvalues	same		
 jvm/transparentfunctions	differ	TransparentFunctions$.class	#1015
+jvm/transparentmacrogivens	differ	transparentmacrogivens$package$.class transparentmacrogivens/Rec$.class	line numbers of a macro (cosmetic)
 jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		
@@ -553,6 +570,7 @@ jvm/typechecksboundedparams	same
 jvm/typechecksmirrorelems	same		
 jvm/typechecksnamedargs	same		
 jvm/typechecksnotgiven	differ	opaques$NoScope$.class	upstream bug 21 (case 3)
+jvm/typedtupledargs	differ	typedtupledargs$package$.class	case 2: dotty copies the tuple of an overloaded method's lambda for each element
 jvm/typemembergivens	same
 jvm/typeonlymethods	differ	typeonlymethods$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/typescopegivens	same		
@@ -569,6 +587,7 @@ jvm/units	differ	units/Words$.class	#1032
 jvm/unitvalueclassfields	same		
 jvm/universalcycleparents	same		
 jvm/unrelatedbounds	same		
+jvm/unseencontainers	same		
 jvm/unstableinlineprefix	same		
 jvm/usingsetters	same		
 jvm/valextractor	same		
@@ -719,7 +738,7 @@ programs/erasedjoins	same
 programs/erasedshapes	same		
 programs/evidence	same		
 programs/exports	differ	Facade$.class	export forwarder order (case 1)
-programs/exprforms	differ	Nothings.class	#1031
+programs/exprforms	same		
 programs/exprforms2	same		
 programs/extensionfallback	same		
 programs/extensionviews	same		

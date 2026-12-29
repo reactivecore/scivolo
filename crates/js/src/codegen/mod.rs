@@ -164,8 +164,13 @@ pub fn unit(l: &mut Lower, root: TNodeId, settings: &Settings) -> Result<Vec<Out
     }
     g.anon_class_targets = delambdafy::called_from_anonymous_classes(&g, &class_defs);
     let (mut classes, mut forwarder_classes) = (Vec::new(), Vec::new());
+    let mut taken: Vec<String> = Vec::new();
     for td in class_defs {
         let c = g.l.tpd.sym(td).expect("a class definition's symbol");
+        if g.l.is_left_out(c) {
+            taken.push(g.class_name(c)?.as_str().to_lowercase());
+            continue;
+        }
         if g.is_nested_js_class(c) && g.l.is_anonymous_class(c) {
             continue;
         }
@@ -175,7 +180,7 @@ pub fn unit(l: &mut Lower, root: TNodeId, settings: &Settings) -> Result<Vec<Out
     }
     classes.append(&mut g.generated);
     let lower_name = |c: &ClassDef| c.name.name.as_str().to_lowercase();
-    let taken: Vec<String> = classes.iter().map(lower_name).collect();
+    taken.extend(classes.iter().map(lower_name));
     forwarder_classes.retain(|c| !taken.contains(&lower_name(c)));
     classes.into_iter().chain(forwarder_classes).map(output).collect()
 }

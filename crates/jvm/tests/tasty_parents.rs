@@ -117,7 +117,9 @@ fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
 
 /// #695: the pair of `val (a, b) = …` is `$N$` as dotty names it, as an abstract member of the trait
 /// and as the local variable of an inlined body; the field and trait setter made of the member
-/// are `lib$Dispatching$$$N`.
+/// are `lib$Dispatching$$$N`. #1497: the class calls the trait's `lib$Lazy$$$N$` for a lazy one, and
+/// `lib$Qualified$$renamed` for a private one with a `@targetName`; the pair of a `private[p]` or
+/// `protected[p]` pattern is private.
 #[test]
 fn pattern_definitions_read_from_tasty_keep_the_names_of_their_pairs() {
     runs_against_tasty("patterntraits", "patterntraits");

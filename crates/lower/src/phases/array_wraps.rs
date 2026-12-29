@@ -20,13 +20,21 @@ const NOT_RUNTIME: [&str; 6] =
 pub fn repeated_array(l: &mut Lower, t: TNodeId) -> Result<Option<TNodeId>> {
     let Tree::Typed { expr, tpt } = *l.tpd.tree(t) else { return Ok(None) };
     let ascribed = l.tpd.tpe(tpt);
-    let tpe = l.u.widen(l.tpd.tpe(expr));
-    if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) || !l.u.is_class_named(tpe, tasty::defn::ARRAY) {
+    if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) || !is_array(l, expr) {
         return Ok(None);
     }
+    let tpe = l.u.widen(l.tpd.tpe(expr));
     let elem = sequence_elem(l, tpe, ascribed);
     let span = l.tpd.span(t);
     wrap_array(l, expr, elem, ascribed, span).map(Some)
+}
+
+/// Determines whether sequence `t` is an array, also of an opaque type that stands for one
+/// (dotty's `derivesFrom(defn.ArrayClass)` after `ElimOpaque`).
+pub fn is_array(l: &mut Lower, t: TNodeId) -> bool {
+    let widened = l.u.widen(l.tpd.tpe(t));
+    let dealiased = l.u.dealias_opaque(widened);
+    l.u.is_class_named(dealiased, tasty::defn::ARRAY)
 }
 
 /// Determines the element type of a sequence or array of type `tpe` ascribed `<repeated>[T]`:

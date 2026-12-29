@@ -1,7 +1,6 @@
 //! Files of a unit suspended for the macros of the run they call, left out while the others
 //! compile, as dotty's run goes on without its suspended units.
 
-use crate::inlining::SUSPENDED;
 use crate::kept_files::root_package;
 use crate::pickle::Pickled;
 use crate::sbt::{ClassHashes, ExtractDependencies};
@@ -29,12 +28,48 @@ impl<S> Units<S> {
         self.refused[..typed].iter().all(is_suspension) && typed == self.own_file_suspensions
     }
 
+    /// Lists the files suspended, none if nothing is refused; `None` if a refusal suspends no file or
+    /// the files left are not compiled on.
+    pub fn suspended_files(&self, typer: &Typer) -> Option<Vec<usize>> {
+        let compiled_on = self.refused.is_empty() || self.keeps_suspended;
+        (compiled_on && self.refused.iter().all(is_suspension))
+            .then(|| self.refused.iter().map(|r| typer.file_of(r.at)).collect())
+    }
+
+    /// Determines whether `keeps_suspended` is set, each refusal so far suspends the file that was
+    /// being typed and there are no type errors.
+    pub fn only_suspends(&self, typer: &Typer) -> bool {
+        self.keeps_suspended && self.suspend_own_files(self.refused.len()) && !typer.diags.has_errors()
+    }
+
+    /// Lists the files of `files` whose declarations are final: those left (`files_left`), and the
+    /// suspended ones that are not `undeclared`, each of whose suspended calls expands to the
+    /// declared type of the inline calls around it. What a class makes of a class it extends or
+    /// uses in such a suspended file is read from that file's trees, as the phases of dotty derive
+    /// it from the symbols of any unit of the run.
+    pub fn declared_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
+        let kept = self.files_left(typer, files)?;
+        let Some(undeclared) = &self.undeclared else { return Some(kept) };
+        let suspensions = self.refused.iter().filter(|r| is_suspension(r));
+        let suspended: FxHashSet<usize> =
+            suspensions.map(|r| typer.file_of(r.at)).filter(|file| !undeclared.contains(file)).collect();
+        let is_suspended = |f: TNodeId| suspended.contains(&typer.file_of(typer.tpd.span(f)));
+        Some(files.iter().copied().filter(|f| kept.contains(f) || is_suspended(*f)).collect())
+    }
+
+    /// `typed` if its files `files` are all `declared_files`, else a package clause of those.
+    pub fn declared_root(&self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) -> Option<TNodeId> {
+        let declared = self.declared_files(typer, files).filter(|d| !d.is_empty())?;
+        Some(match declared.len() == files.len() {
+            true => typed,
+            false => root_package(typer, &declared),
+        })
+    }
+
     /// Takes the refusals out of `refused` if `keeps_suspended` is set and each of them suspends
     /// a file, there are no type errors and some file of `files` is left or has an outline; with
-    /// the package clause of the files left of unit `typed`. Else `typed` and none. A file left out
-    /// while it was typed is pickled into the outlines if each of its suspended calls expands to
-    /// the declared type of the inline calls around it, so that its declarations are those of its
-    /// later run.
+    /// the package clause of the `declared_files` of unit `typed`, empty if no file is left. Else
+    /// `typed` and none.
     pub fn without_suspended(
         &mut self,
         typer: &mut Typer,
@@ -46,26 +81,14 @@ impl<S> Units<S> {
             return (typed, Vec::new());
         }
         let Some(kept) = self.files_left(typer, files) else { return (typed, Vec::new()) };
-        let outlined: Vec<TNodeId> =
-            files.iter().copied().filter(|f| self.outlines_typed(typer, f, &kept)).collect();
-        self.pickle_outlines(typer, &outlined);
         if kept.is_empty() && self.outlines.is_empty() {
             return (typed, Vec::new());
         }
-        (root_package(typer, &kept), std::mem::take(&mut self.refused))
-    }
-
-    /// Determines whether file `f`, left out of `kept` while it was typed, gets an outline: it has
-    /// none yet, each refusal in it is the plain suspension of a macro call, and none of its
-    /// suspended calls is in `Typer::retyping_suspensions`.
-    fn outlines_typed(&self, typer: &Typer, f: &TNodeId, kept: &[TNodeId]) -> bool {
-        let file = typer.file_of(typer.tpd.span(*f));
-        let outlined: FxHashSet<SymbolId> = self.outlines.iter().map(|p| p.class).collect();
-        let mut refusals = self.refused.iter().filter(|r| typer.file_of(r.at) == file);
-        !kept.contains(f)
-            && !typer.retyping_suspensions.contains(&file)
-            && refusals.all(|r| r.text == SUSPENDED.text)
-            && classes_in(typer, &[*f]).is_disjoint(&outlined)
+        let lowered = match kept.is_empty() {
+            true => kept,
+            false => self.declared_files(typer, files).unwrap_or(kept),
+        };
+        (root_package(typer, &lowered), std::mem::take(&mut self.refused))
     }
 
     /// Forgets what pickling and the extraction of the dependencies and SemanticDB occurrences

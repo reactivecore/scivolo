@@ -1,5 +1,6 @@
 //! What expanding a macro asks of the one who runs macro implementations (ADR 0029).
 
+use super::questions::{Asked, ParkedRun, Question};
 use super::{Copies, EscapedExpansion, Lent};
 use crate::tpd::TNodeId;
 use crate::typer::{Recorded, Refusal, RefusalKind};
@@ -57,51 +58,15 @@ pub struct MacroCall {
     /// The quoted arguments of `args` that are arguments of an inline call in code of
     /// `typeChecks`, not code of an inline method around the splice.
     pub checked_args: Vec<TNodeId>,
-    /// The questions of earlier runs of the expansion, with their answers.
-    pub searched: Vec<(Question, Answer)>,
+    /// What earlier runs of the expansion asked.
+    pub asked: Asked,
     /// Whether it expands while the typer runs (dotty's `CompilationInfo.isWhileTyping`).
     pub while_typing: bool,
     /// Whether the expansion has the declared type of each inline call around it: no transparent
     /// call, no code of `typeChecks` and no inline call the typer expanded holds it.
     pub fixed_type: bool,
-    /// The run parked in the last question, which `searched` answers.
-    pub parked: Option<ParkedRun>,
-    /// Whether the parked run is given up rather than resumed.
-    pub abandon: bool,
     /// The values and methods whose inferred type is being typed, which the macro may not complete.
     pub completing: Vec<SymbolId>,
-}
-
-/// An implicit search of a macro: of an argument of type `pt`, the candidates `ignored` left out
-/// (`Implicits.searchIgnoring`), the givens and implicits `locals` of its quotes and owners in
-/// scope, by nested scope, outermost first.
-#[derive(Clone, PartialEq, Debug)]
-pub struct Search {
-    pub pt: TypeId,
-    pub ignored: Vec<SymbolId>,
-    pub locals: Vec<Vec<SymbolId>>,
-}
-
-/// What a macro asks the typer between runs: an implicit search, the children of a sealed
-/// class without TASTy, which dotty's `children` finds after completing the classes beside it, or
-/// to complete a definition of the run whose type is still to be typed.
-#[derive(Clone, PartialEq, Debug)]
-pub enum Question {
-    Implicit(Search),
-    Children(SymbolId),
-    Complete(SymbolId),
-}
-
-/// The typer's answer to a macro's question: of a search, the argument found, none fitting, or
-/// several fitting with none ranking above the others (dotty's `AmbiguousImplicits`), a failure
-/// with its explanation; the children asked for; that the definition is completed.
-#[derive(Clone, PartialEq, Debug)]
-pub enum Answer {
-    Found(TNodeId),
-    Missing(String),
-    Ambiguous(String),
-    Children(Vec<SymbolId>),
-    Completed,
 }
 
 /// The call of `transform` of macro annotation `annotation`, a typed `new`, on `definition` and
@@ -112,6 +77,8 @@ pub struct AnnotationCall {
     pub companion: Option<TNodeId>,
     pub owner: SymbolId,
     pub span: Span,
+    /// What earlier runs of the expansion asked.
+    pub asked: Asked,
 }
 
 /// An expression a macro made or was given, by number.
@@ -175,14 +142,10 @@ pub enum MacroError {
     Reported(Reports, bool),
     /// The macro threw `StopMacroExpansion` without reporting an error, with its warnings.
     Aborted(Reports),
-    /// The macro asked a question `searched` lacks: its run parked in it, resumed with the answer,
-    /// or, if none parked, run again once the typer has answered it (ADR 0156).
+    /// The macro asked a question `Asked::answered` lacks: its run parked in it, resumed with the
+    /// answer, or, if none parked, run again once the typer has answered it (ADR 0156).
     Search(Question, Option<ParkedRun>),
 }
-
-/// A run of a macro parked in a question to the typer, by the number of its expansion.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct ParkedRun(pub u32);
 
 /// The typed annotations of the unit's definitions, by symbol.
 pub type Annotations = rustc_hash::FxHashMap<SymbolId, Vec<TNodeId>>;

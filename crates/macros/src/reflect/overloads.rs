@@ -1,17 +1,17 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/scala/quoted/runtime/impl/QuotesImpl.scala
 //   compiler/src/dotty/tools/dotc/ast/tpd.scala
-//   compiler/src/dotty/tools/dotc/typer/Applications.scala
+//   compiler/src/dotty/tools/dotc/ast/Trees.scala
 //! `Select.overloaded` (dotty's `applyOverloaded`): the only member of the name, else the
-//! alternative applicable to the arguments and more specific than the other applicable ones,
-//! without implicit conversions; `Select.unique`.
+//! one the typer chooses for the arguments; `Select.unique`.
 
 use super::{Fallible, unsupported};
 use crate::host::Host;
 use syntax::ast::Span;
 use tasty::tags::PRIVATE;
 use tasty::{SymbolId, TypeId};
-use typer::tpd::TNodeId;
+use typer::inlining::{CallArg, OverloadedCall};
+use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
     /// `Select.unique(qual, name)`; none if `qual` has several members named `name`, for which
@@ -109,9 +109,25 @@ impl Host {
         let members = self.denoted_terms(tpe, &name, true)?;
         let chosen = match members[..] {
             [m] => m,
-            _ => self.most_specific(qual, &members, (&targs, &terms), to)?,
+            _ => {
+                for &m in &members {
+                    self.known(m)?;
+                }
+                let args = terms.iter().map(|&t| self.call_arg(t)).collect();
+                self.answered_choice(OverloadedCall { qual: tpe, members, targs: targs.len(), args, to })?
+            }
         };
         self.applied_with_defaults(qual, chosen, &targs, &terms)
+    }
+
+    /// Reads the name and the type of argument `t` of an overloaded call.
+    fn call_arg(&self, t: TNodeId) -> CallArg {
+        match *self.tpd.tree(t) {
+            T::NamedArg { name, arg } => {
+                CallArg { name: Some(self.names.text(name.name).to_owned()), tpe: self.tpd.tpe(arg) }
+            }
+            _ => CallArg { name: None, tpe: self.tpd.tpe(t) },
+        }
     }
 
     /// `qual.m[targs]`, at the start of the expansion.

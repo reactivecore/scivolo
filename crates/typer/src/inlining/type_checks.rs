@@ -28,8 +28,7 @@ impl Inlining<'_> {
             return Ok((String::new(), Some(Vec::new())));
         };
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
-        let ctx = self.phase_ctx(ctx);
-        let ctx = self.within_imports(ctx);
+        let ctx = self.code_ctx(ctx);
         let mark = self.host.error_count();
         let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
         let enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));

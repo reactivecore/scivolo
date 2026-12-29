@@ -44,11 +44,18 @@ impl Inlining<'_> {
         Ok(imp)
     }
 
-    /// `ctx` inside the imports among `scopes`.
-    pub fn within_imports(&mut self, ctx: Ctx) -> Ctx {
-        let imports: Vec<Scope> =
-            self.scopes.iter().filter(|s| matches!(s, Scope::Import(_))).cloned().collect();
-        imports.into_iter().fold(ctx, |ctx, scope| self.within_scope(ctx, scope))
+    /// Makes the context the code of a `typeChecks` is typed in, `ctx` that of the outermost call:
+    /// inside the givens, implicits, imports and classes of the expansion, and as the inlining
+    /// phase has it where the code expands after the typer (dotty's `InlineTyper`).
+    pub fn code_ctx(&mut self, ctx: Ctx) -> Ctx {
+        let ctx = self.phase_ctx(ctx);
+        let scopes: Vec<_> = self.outer_scopes.iter().chain(&self.scopes).cloned().collect();
+        let ctx = scopes.into_iter().fold(ctx, |ctx, scope| self.within_scope(ctx, scope));
+        if !ctx.after_typer {
+            return ctx;
+        }
+        let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+        self.host.inlining_phase_ctx(lent, ctx)
     }
 
     /// `ctx` inside `scope`.

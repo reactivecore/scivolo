@@ -347,6 +347,89 @@ b in a a 2 2 1
     prints_in_one_run_and_two("overloaded", OVERLOADED, OVERLOADED_USE, expected);
 }
 
+/// `Select.overloaded` takes the alternative dotty's typer chooses for varargs, wider numbers,
+/// defaults, by-name, polymorphic and curried methods, function values and an expected type.
+#[test]
+fn overloaded_calls_choose_as_the_typer() {
+    let lib = include_str!("overloaded_calls/Lib.scala");
+    let code = include_str!("overloaded_calls/Use.scala");
+    prints_in_one_run_and_two("overloaded-calls", lib, code, include_str!("overloaded_calls/Use.check"));
+}
+
+/// An inline call in a block that a transparent macro takes apart searches in the scopes of the
+/// block it builds: the givens copied, added and dropped, imported and of a class (#1478).
+#[test]
+fn calls_in_a_rebuilt_block_find_its_givens() {
+    let lib = include_str!("rebuilt_blocks/GivensLib.scala");
+    let code = include_str!("rebuilt_blocks/Givens.scala");
+    prints_in_one_run_and_two("rebuilt-givens", lib, code, include_str!("rebuilt_blocks/Givens.check"));
+
+    let lib = include_str!("rebuilt_blocks/ValuesLib.scala");
+    let code = include_str!("rebuilt_blocks/Values.scala");
+    prints_in_one_run_and_two("rebuilt-values", lib, code, include_str!("rebuilt_blocks/Values.check"));
+
+    // The macros called by inline methods and with arguments that call them.
+    let lib = include_str!("rebuilt_blocks/InlineLib.scala");
+    let code = include_str!("rebuilt_blocks/Inline.scala");
+    prints_in_one_run_and_two("rebuilt-inline", lib, code, include_str!("rebuilt_blocks/Inline.check"));
+
+    // Context function arguments, whose parameter the expansion replaces, and arguments by value.
+    let lib = include_str!("rebuilt_blocks/ContextsLib.scala");
+    let code = include_str!("rebuilt_blocks/Contexts.scala");
+    prints_in_one_run_and_two("rebuilt-contexts", lib, code, include_str!("rebuilt_blocks/Contexts.check"));
+}
+
+/// The definitions of an argument a macro puts into a statement or a parent of a class get the
+/// owner the typer gives them there (#1464).
+#[test]
+fn definitions_moved_into_class_statements_belong_to_the_class() {
+    let lib = include_str!("rebuilt_blocks/StatementsLib.scala");
+    let code = include_str!("rebuilt_blocks/Statements.scala");
+    prints_in_one_run_and_two("class-statements", lib, code, include_str!("rebuilt_blocks/Statements.check"));
+}
+
+/// The definitions of an argument a macro puts into another definition by `underlyingArgument` get
+/// symbols of that place (#1464), also those dotty crashes on (upstream bug 212).
+#[test]
+fn definitions_of_an_underlying_argument_are_copied() {
+    let lib = include_str!("rebuilt_blocks/TakenLib.scala");
+    let code = include_str!("rebuilt_blocks/Taken.scala");
+    prints_in_one_run_and_two("taken-definitions", lib, code, include_str!("rebuilt_blocks/Taken.check"));
+
+    let code = "def t(i: Int): Int = { print(s\"$i \"); i }
+@main def run(): Unit =
+  println(M.opVal { lazy val a = t(6); a + a })
+  println(M.gVal { given Int = t(6); summon[Int] })
+  println(M.opName { val a = t(6); a + a })
+  println(M.opVal(M.opVal { val a = t(1); a + a }))
+  println(List(1, 2).map(i => M.opVal { val a = t(i); a + a }))
+";
+    let expected = "6 6 24\n6 6 12\n6 24\n1 1 1 1 8\n1 1 2 2 List(4, 8)\n";
+    prints_in_one_run_and_two("taken-lazy-definitions", lib, code, expected);
+}
+
+/// The functions in a value a macro makes, its own and those of its argument, keep the owner of the
+/// call, which names their methods; a repeated argument too (#1464).
+#[test]
+fn functions_in_made_values_belong_to_the_method_around_the_call() {
+    let lib = include_str!("rebuilt_blocks/OwnersLib.scala");
+    let code = include_str!("rebuilt_blocks/Owners.scala");
+    prints_in_one_run_and_two("owners", lib, code, include_str!("rebuilt_blocks/Owners.check"));
+}
+
+/// An argument written in a quote or in an inline method has the offsets there and the file of the
+/// outermost call, the tree in it the file of the quote, as in dotty (#1477).
+#[test]
+fn arguments_written_in_quotes_have_positions() {
+    let lib = include_str!("quoted_arguments/Lib.scala");
+    let code = include_str!("quoted_arguments/Use.scala");
+    prints_in_one_run_and_two("quoted-arguments", lib, code, include_str!("quoted_arguments/Use.check"));
+
+    // dotty gives an argument that fills a hole the offsets of the hole in the quote.
+    let code = "@main def run(): Unit = println(Mac.splice(\"ab\".length))\n";
+    prints_in_one_run_and_two("filled-arguments", lib, code, "Use.scala:43-54\n");
+}
+
 /// Defines inline givens whose expansions report errors and inline methods that check code.
 const CHECKED: &str = r#"import scala.quoted.*
 import scala.compiletime.error

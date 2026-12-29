@@ -48,8 +48,10 @@ impl Flow<'_> {
 }
 
 /// The body of the `StackMapTable` of `code`, none if it needs no frames; sets its exception
-/// table. Unreachable code becomes `nop`s ending in `athrow` per block, outside the protected
-/// ranges; with a protected range, each store of a local ends a block (ASM's `visitVarInsn`).
+/// table and the stack size its reachable code needs (ASM's `computeAllFrames`). Unreachable code
+/// becomes `nop`s ending in `athrow` per block, outside the protected ranges, whose jumps up to the
+/// next label need no frame at their targets; with a protected range, each store of a local ends a
+/// block (ASM's `visitVarInsn`).
 pub fn stack_map(
     code: &mut Code,
     pool: &mut Pool,
@@ -69,12 +71,9 @@ pub fn stack_map(
     starts.extend(code.label_offsets());
     let mut at = 0;
     while at < bytes.len() {
-        let to = targets(bytes, at);
-        jumped.extend(&to);
-        starts.extend(to);
+        starts.extend(targets(bytes, at));
         at += length(bytes, at);
     }
-    sorted_set(&mut jumped);
     sorted_set(&mut starts);
     let labels = starts.clone();
     let (mut at, mut in_block) = (0, true);
@@ -83,12 +82,17 @@ pub fn stack_map(
         let next = at + length(bytes, at);
         let ends = matches!(bytes[at], 0xa7 | 0xaa | 0xab | 0xac..=0xb1 | 0xbf | 0xc8);
         let store = !handlers.is_empty() && is_store(bytes, at);
-        if in_block && (ends || !targets(bytes, at).is_empty()) || store {
+        let to = targets(bytes, at);
+        if in_block && (ends || !to.is_empty()) || store {
             starts.push(next);
+        }
+        if in_block {
+            jumped.extend(to);
         }
         in_block = in_block && !ends || store;
         at = next;
     }
+    sorted_set(&mut jumped);
     sorted_set(&mut starts);
     starts.retain(|&s| s < bytes.len());
     let catches: Vec<VType> = handlers
@@ -100,10 +104,12 @@ pub fn stack_map(
     let initial = Frame::initial(m.class, m.is_static, m.name, m.descriptor, code.max_locals.into());
     let mut flow = Flow { starts: &starts, ins: vec![None; starts.len()], work: vec![0] };
     flow.ins[0] = Some(initial.clone());
+    let mut max_stack = 0;
     while let Some(b) = flow.work.pop() {
         let mut f = flow.ins[b].clone().expect("a frame at a block on the work list");
         let end = starts.get(b + 1).copied().unwrap_or(bytes.len());
         let (mut at, mut last) = (starts[b], starts[b]);
+        max_stack = max_stack.max(f.stack.len());
         while at < end {
             last = at;
             for (h, catch) in handlers.iter().zip(&catches).filter(|(h, _)| (h[0]..h[1]).contains(&at)) {
@@ -111,6 +117,7 @@ pub fn stack_map(
                 flow.reach(h[2], &thrown, lub)?;
             }
             execute(&mut f, bytes, at, pool, m.class)?;
+            max_stack = max_stack.max(f.stack.len());
             at += length(bytes, at);
         }
         let falls = !matches!(bytes[last], 0xa7 | 0xaa..=0xb1 | 0xbf | 0xc8) && end < bytes.len();
@@ -127,13 +134,14 @@ pub fn stack_map(
                 let end = starts.get(i + 1).copied().unwrap_or(code.bytes.len());
                 code.bytes[start..end].fill(0x00);
                 code.bytes[end - 1] = 0xbf;
-                code.max_stack = code.max_stack.max(1);
+                max_stack = max_stack.max(1);
                 dead.push((start, end));
                 let throwable = VType::Object("java/lang/Throwable".into());
                 frames.push((start, Frame { locals: Vec::new(), stack: vec![throwable] }));
             }
         }
     }
+    code.max_stack = u16::try_from(max_stack).map_err(|_| "a stack of more than 65535 slots")?;
     code.exceptions = live_ranges(&handlers, &dead);
     Ok((!frames.is_empty()).then(|| encode::stack_map_table(&frames, &initial, pool)))
 }
@@ -171,6 +179,27 @@ mod tests {
         assert_eq!(code.bytes, [0xb1, 0, 0, 0, 0, 0xbf, 0xbf]);
         assert_eq!(table, Ok(Some(vec![0, 2, 65, 7, t0, t1, 68, 7, t0, t1])));
         assert_eq!(code.max_stack, 1);
+    }
+
+    #[test]
+    fn dead_code_needs_no_stack_and_its_jumps_no_frames() {
+        let (mut code, mut pool) = (Code::new(0), Pool::default());
+        let l = code.new_label();
+        code.insn(ICONST_0);
+        code.insn(ICONST_0);
+        code.insn(POP);
+        code.insn(POP);
+        code.ret("V");
+        for _ in 0..3 {
+            code.insn(ICONST_0);
+        }
+        code.jump(IFEQ, l);
+        code.place(l);
+        code.ret("V");
+        let (table, [t0, t1]) = table(&mut code, &mut pool);
+        assert_eq!(code.bytes, [3, 3, 0x57, 0x57, 0xb1, 0, 0, 0, 0, 0, 0xbf, 0xbf]);
+        assert_eq!(table, Ok(Some(vec![0, 2, 69, 7, t0, t1, 69, 7, t0, t1])));
+        assert_eq!(code.max_stack, 2);
     }
 
     #[test]

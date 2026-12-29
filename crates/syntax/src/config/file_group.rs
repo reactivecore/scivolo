@@ -10,6 +10,25 @@ pub struct FileGroup {
     pub count: u16,
 }
 
+/// Tells the other processes of a run the names this one's files met and returns those of all;
+/// `None` where some process refuses its files.
+#[derive(Clone, Copy)]
+pub struct NamesExchange(pub &'static (dyn Fn(&str) -> Option<String> + Sync));
+
+impl std::fmt::Debug for NamesExchange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("NamesExchange")
+    }
+}
+
+impl PartialEq for NamesExchange {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for NamesExchange {}
+
 impl FileGroup {
     /// Reads `K/N`, a group index below a count of at least 2.
     pub fn parse(text: &str) -> Result<FileGroup, String> {
@@ -20,6 +39,14 @@ impl FileGroup {
             true => Ok(FileGroup { index, count }),
             false => Err(invalid()),
         }
+    }
+
+    /// Determines the indices of the files whose bodies this group's process leaves out, in
+    /// increasing order, of a unit whose files have texts `texts`.
+    pub fn left_out<'a>(self, texts: impl ExactSizeIterator<Item = &'a str>) -> Vec<usize> {
+        let count = texts.len();
+        let members = self.members(texts);
+        (0..count).filter(|i| members.binary_search(i).is_err()).collect()
     }
 
     /// Determines the indices of the files in this group, in increasing order, of a unit whose

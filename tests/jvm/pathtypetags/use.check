@@ -1,0 +1,3 @@
+scala.collection.immutable.List[scala.Char]
+scala.collection.immutable.List[scala.Char]
+List(Some(1), scala.Option[scala.Char], List(1), List(a))

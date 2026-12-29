@@ -138,7 +138,8 @@ impl ViewSearch<'_> {
         };
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
-            if clean && fit? && fits(t, method)? {
+            if clean && fit? {
+                fits(t, method)?;
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {
                     Err(AMBIGUOUS) if matches!(self.goal, Goal::Call(..)) => Err(UNDEEPENED),
                     found => self.expanded_container(t, found?),

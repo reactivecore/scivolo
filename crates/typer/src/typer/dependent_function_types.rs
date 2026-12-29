@@ -60,15 +60,23 @@ impl Typer<'_> {
         let approx = non_dependent_approx(self.u, zonked, &|u, t| index(u, t).map(|i| types[i]));
         let approx = self.normalized(approx);
         let names: Vec<_> = params.iter().zip(&types).map(|(&p, &t)| (self.u.interned_name(p), t)).collect();
-        let result = self.u.map_with_capture_sets(result, &mut |u, part| {
-            let i = index(u, part)?;
-            Some(u.intern_type(Type::Param(binder, i as u32)))
-        });
+        let result = self.value_param_refs(result, params, binder);
         let method = self.u.intern_method(binder, &names, result, contextual, contextual);
         let mut args = types;
         args.push(approx);
         let core = self.u.intern_applied(class, &args);
         let apply = self.u.intern_name(nme::APPLY);
         self.u.intern_type(Type::Refined(core, apply, method))
+    }
+
+    /// Replaces the references to value parameters `params` in `t`, also in its capture sets, by
+    /// references to the parameters of method type `binder` (`integrate` of dotty's
+    /// `MethodType.fromSymbols`).
+    pub fn value_param_refs(&mut self, t: TypeId, params: &[SymbolId], binder: Binder) -> TypeId {
+        self.u.map_with_capture_sets(t, &mut |u, part| {
+            let Type::Sym(None, s) = *u.ty(part) else { return None };
+            let i = params.iter().position(|&p| p == s)?;
+            Some(u.intern_type(Type::Param(binder, i as u32)))
+        })
     }
 }

@@ -6,6 +6,7 @@ use crate::tpd::print::{class_name, types};
 use crate::tpd::{TNodeId, Tpd, Tree};
 use std::fmt::Write;
 use syntax::ast::constant::Constant;
+use syntax::ast::print::quote;
 use syntax::names::Names;
 use tasty::tags::{HASDEFAULT, PARAMsetter, PROTECTED, PROTECTEDqualified};
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -118,7 +119,7 @@ pub fn body(tpd: &Tpd, names: &Names, u: &mut Universe, t: TNodeId) -> String {
     out
 }
 
-/// Constant `c` as text, with its tag.
+/// Constant `c` as text, with its tag, its value quoted.
 fn constant(c: &Constant) -> String {
-    format!("#{}:{}", c.tag(), String::from_utf16_lossy(&c.string_value()))
+    format!("#{}:{}", c.tag(), quote(&c.string_value()))
 }

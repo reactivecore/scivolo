@@ -83,12 +83,17 @@ impl Typer<'_> {
     }
 
     /// Reports the errors of dotty's `RefChecks` noted while typing, and then those of its
-    /// `ElimErasedValueType`, each if no error was reported before them and the unit has no
-    /// refusal (`refused`), which becomes an earlier error or refuses the unit.
-    pub fn report_refchecks_errors(&mut self, refused: bool) {
-        let noted = std::mem::take(&mut self.late.refchecks);
-        let clashes = std::mem::take(&mut self.late.name_clashes);
-        if !refused && self.unsupported.is_none() {
+    /// `ElimErasedValueType`, each if no error was reported before them, except in the files
+    /// `suspended`, checked by their later run; none if the unit has another refusal (no
+    /// `suspended`), which becomes an earlier error or refuses the unit.
+    pub fn report_refchecks_errors(&mut self, suspended: Option<Vec<usize>>) {
+        let mut noted = std::mem::take(&mut self.late.refchecks);
+        let mut clashes = std::mem::take(&mut self.late.name_clashes);
+        if let Some(suspended) = suspended
+            && self.unsupported.is_none()
+        {
+            noted.retain(|e| !suspended.contains(&self.file_of(e.at)));
+            clashes.retain(|e| !suspended.contains(&self.file_of(e.at)));
             self.report_if_no_errors(noted, 0);
             self.report_if_no_errors(clashes, 0);
         }

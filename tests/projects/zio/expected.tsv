@@ -12,9 +12,9 @@ testMagnoliaJVM	ok	0	0	0
 testRefinedJVM	ok	0	0	0	
 testScalaCheckJVM	ok	0	0	0	
 testJunitRunner	ok	0	0	0	
-coreTestsJVM	tests refused	0	0	0	
+coreTestsJVM	ok	2907	2	17	zio.ZIOAppSpec: - execution of finalizers on interruption; zio.ZIOSpec: - RTS synchronous correctness - fast-path resumption
 streamsTestsJVM	ok	1138	0	2	
 managedTestsJVM	ok	209	0	15	
 macrosTestsJVM	ok	2	0	0	
-testTestsJVM	tests refused	0	0	0	
+testTestsJVM	ok	907	0	64	
 testMagnoliaTestsJVM	tests refused	0	0	0	

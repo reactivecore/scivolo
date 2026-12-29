@@ -53,8 +53,7 @@ fn main() {
     let single = file_group.is_some() || to_jar || javac_runs || scala2_report || leave_out_refused;
     let scala_files = files.iter().filter(|f| !javac::is_java(f)).count();
     if let Some(count) = processes::count(processes, scala_files).filter(|_| !single) {
-        let failed = processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
-        std::process::exit(i32::from(failed));
+        processes::fan_out(count, report.as_deref(), &fetched).unwrap_or_else(|e| fail(&e));
     }
     let cp: Vec<PathBuf> = cp.into_iter().filter(|p| p.exists()).chain(fetched).collect();
     let quirks = quirks.quirks().unwrap_or_else(|e| fail(&e));
@@ -100,6 +99,8 @@ fn main() {
     }
     let threads = checked.threads(threads);
     let nowarn = config.warnings.nowarn;
+    let join = |g| Group::join(g, &sources, (&mut config, &settings)).unwrap_or_else(|e| fail(&e));
+    let group = file_group.map(join);
     let copies = sources.iter().map(|s| SourceFile::new(s.name.clone(), s.text.clone())).collect();
     let mut runner = LazyVm::new((macro_cp, library.clone(), cp.clone()), copies, settings);
     let generate: Generate = match (tasty_only, zinc_api) {
@@ -112,17 +113,19 @@ fn main() {
     };
     config.zinc = zinc_api;
     config.semanticdb = checked.semanticdb.is_some();
-    config.file_group = file_group;
-    let group = file_group.map(|g| Group::new(g, &sources));
     let backend = (lower::Backend::Jvm, &mut generate as &mut suspended::Generate<'_, Vec<ClassBytes>>);
     let compiled = suspended::compile(&mut open, &sources, (config, backend), &mut runner, (&out, threads));
     let jars = [&library[..], &cp].concat();
+    group.iter().for_each(|g| g.leave_suspended(&compiled));
     let whole = compiled.is_err();
-    let (Isolated { out: mut classes, refused, typings, diags, mut timings }, learned) =
+    let (Isolated { out: mut classes, refused, typings, mut diags, mut timings, .. }, learned) =
         compiled.unwrap_or_else(|r| (driver::refused_whole(r), Default::default()));
-    let suspended::Learned { mut dependencies, semanticdb } = learned;
+    let suspended::Learned { mut dependencies, semanticdb, sealed_enums } = learned;
     if let Some(release) = java_output_version {
         classes.iter_mut().for_each(|c| classfile::set_release(&mut c.bytes, release));
+    }
+    if let Some(group) = &group {
+        group.keep_warnings(&mut diags, &sources).unwrap_or_else(|e| fail(&e));
     }
     let mut warnings = checked.shown_warnings(diags, &sources);
     if !nowarn && !tasty_only {
@@ -135,7 +138,9 @@ fn main() {
     let fatal = checked.fatal_refusal(&warnings);
     let accepted = refused.is_empty() && fatal.is_none();
     let clash = javac::check_clashes(&java_sources, classes.iter().map(|c| c.name.as_str()));
-    let accepted = group.as_ref().map_or(accepted, |g| g.agree(accepted && clash.is_ok()));
+    let agreed =
+        |g: &Group| g.agree_on_classes(accepted && clash.is_ok(), &sealed_enums, &mut classes, &mut warnings);
+    let accepted = group.as_ref().map_or(Ok(accepted), agreed).unwrap_or_else(|e| fail(&e));
     let written = if accepted || leave_out_refused { &classes[..] } else { &[] };
     if let Some(path) = &report {
         let warnings = &warnings.items;
@@ -155,6 +160,9 @@ fn main() {
         };
         report::write(path, &run, fatal).unwrap_or_else(|e| fail(&e));
     }
+    let run = Refused { refused: if whole { &[] } else { &refused }, typings, leave_out_refused };
+    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
+    processes::print(&shown, group.as_ref());
     if whole {
         fail(&refused[0].refusal.one_line());
     }
@@ -186,10 +194,7 @@ fn main() {
         }
     }
     output::timings(&timing_outputs, &timings, begun.elapsed(), &sources).unwrap_or_else(|e| fail(&e));
-    let run = Refused { refused: &refused, typings, leave_out_refused };
-    let shown = driver::shown(&run, fatal, (&warnings, &sources)).unwrap_or_else(|e| fail(&e));
-    processes::print(&shown, group.as_ref());
-    if fatal.is_some() || !refused.is_empty() {
+    if !accepted {
         std::process::exit(1);
     }
 }

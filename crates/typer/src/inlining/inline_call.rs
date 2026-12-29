@@ -38,7 +38,7 @@ impl Inlining<'_> {
         let mut lifted = Vec::new();
         self.lift_bindings(call, &mut lifted, None);
         let made_from = self.tpd.len();
-        let expanded = self.recorded_expansion(call, def, |i| i.expand_call(call, def, owner));
+        let expanded = self.expand_call(call, def, owner);
         let expanded = expanded.map_err(|e| self.at_call(e, span))?;
         if self.depth == 0 {
             self.check_expanded_classes(expanded, made_from);

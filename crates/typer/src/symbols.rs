@@ -79,6 +79,8 @@ pub struct Syms {
     pub awaiting_annotations: FxHashMap<NodeId, AwaitingAnnotations>,
     /// The annotations of the unit's symbols still to be typed, each with its context.
     pub annotation_trees: Vec<(SymbolId, NodeId, Ctx)>,
+    /// The typed tree of each annotation of the unit typed so far, `None` for a wrong one.
+    pub typed_annotation_trees: FxHashMap<NodeId, Option<TNodeId>>,
     /// The unit's `@static` members to check, each with its annotation.
     pub static_members: Vec<(SymbolId, NodeId)>,
     /// The typed annotations of the unit's symbols, in order (dotty's `Symbol.annotations`).
@@ -214,6 +216,7 @@ impl Syms {
         self.class_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
+        self.typed_annotation_trees.clear();
         self.static_members.clear();
         self.annotations.clear();
     }

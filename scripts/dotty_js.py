@@ -18,7 +18,7 @@ from pathlib import Path
 
 import js_programs
 from dotty_sources import OTHER_COMPILER, earlier, unique_tests
-from harness import ROOT, each, first_line, outcome_table, shared, table, time_limit, update
+from harness import ROOT, each, first_line, outcome_table, refusal_line, shared, table, time_limit, update
 from js_programs import COMPILED, LINKED, crash, link, node, scivolo_js, unsupported
 
 WORK = ROOT / "tmp/js/dotty"
@@ -53,7 +53,7 @@ def skip_reason(groups, options):
 
 def refusal(err):
     """The outcome and detail of a compile that printed `err`."""
-    message = first_line(err, 200)
+    message = refusal_line(err, 200)
     if failed := crash(err) or unsupported(message):
         return failed
     return "parser refused" if "syntax error" in message else "frontend crashed", message

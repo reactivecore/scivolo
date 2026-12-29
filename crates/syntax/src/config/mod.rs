@@ -12,7 +12,7 @@ mod warnings;
 
 use names::nme;
 
-pub use file_group::FileGroup;
+pub use file_group::{FileGroup, NamesExchange};
 pub use migration::{Migration, Severity};
 pub use version::SourceVersion;
 pub use warnings::{Lint, Lints, Warnings};
@@ -140,6 +140,8 @@ pub struct Config {
     /// The group of the unit's files this process compiles; the bodies of the other files'
     /// members are left out where they cannot change this group's output (ADR 0158).
     pub file_group: Option<FileGroup>,
+    /// How the processes of a run agree on the numbers of `$N$` names.
+    pub names_exchange: Option<NamesExchange>,
     /// A refused file refuses the whole unit at once, unless a file waits for a macro of the run:
     /// the output is an executable, which needs every file.
     pub needs_every_file: bool,
@@ -177,6 +179,7 @@ impl Default for Config {
             zinc: false,
             semanticdb: false,
             file_group: None,
+            names_exchange: None,
             needs_every_file: false,
             max_inlines: MAX_INLINES,
             check_macros: false,

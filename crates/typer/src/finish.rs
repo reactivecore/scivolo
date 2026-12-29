@@ -1,29 +1,12 @@
 //! What follows typing a unit: annotations, type variables, synthetic members, inline calls and
 //! the checks after them.
 
-use crate::inlining::Lent;
 use crate::pickle::Pickled;
 use crate::sbt::{Dependencies, ExtractApi, ExtractDependencies};
 use crate::tpd::TNodeId;
-use crate::{Fallback, Typed, Units};
-use crate::{SourceFiles, Typer};
+use crate::{Fallback, SyntheticMembers, Typed, Typer, Units};
 use syntax::ast::Span;
 use syntax::diag::Phase;
-
-/// What adds the synthetic members of a unit's classes before its inline calls expand, keeping what
-/// it finds for the lowering of the unit; `()` adds none.
-pub trait SyntheticMembers {
-    /// Adds the synthetic members of the classes of typed unit `root` of files `files` (dotty's
-    /// `SyntheticMembers` as PostTyper runs it), on Scala.js also the exporters of `PrepJSInterop`;
-    /// or why it cannot.
-    fn add(&mut self, lent: Lent<'_>, root: TNodeId, files: &SourceFiles) -> Result<(), (Span, String)>;
-}
-
-impl SyntheticMembers for () {
-    fn add(&mut self, _: Lent<'_>, _: TNodeId, _: &SourceFiles) -> Result<(), (Span, String)> {
-        Ok(())
-    }
-}
 
 impl<S: SyntheticMembers> Units<S> {
     /// Completes typed unit `typed` of source files `files`: its annotations, type variables,
@@ -49,14 +32,16 @@ impl<S: SyntheticMembers> Units<S> {
             typer.unsupported_at(at, what);
         }
         typer.warn_matches_no_case(files);
-        typer.renumber_uniques();
+        typer.agree_on_names(self.file_group, self.names_exchange);
+        self.met_uniques = typer.renumber_uniques();
         self.note(&mut typer);
         self.suspend_readers(&mut typer, files);
+        self.undeclared = self.only_suspends(&typer).then(|| typer.retyping_suspensions.clone());
         let typed_diags = typer.diags.items.len();
         let mut unused = crate::check_unused::UnusedChecks::default();
         let mut late_checks = typed_diags..typed_diags;
         if !typer.diags.has_errors()
-            && let Some(root) = self.kept_root(&mut typer, typed, files)
+            && let Some(root) = self.own_root(&mut typer, typed, files)
         {
             typer.check_variances(root);
             typer.check_applied_types(root);
@@ -71,8 +56,8 @@ impl<S: SyntheticMembers> Units<S> {
                 late_checks.end = typer.diags.items.len();
             }
             typer.check_stage_levels(root);
-            if let Some(kept) = self.kept_files(&typer, files) {
-                unused = typer.check_unused(&kept);
+            if let Some(own) = self.own_files(&typer, files) {
+                unused = typer.check_unused(&own);
             }
             self.note(&mut typer);
         }
@@ -83,7 +68,7 @@ impl<S: SyntheticMembers> Units<S> {
         if typer.diags.items[late_checks.end..].iter().any(|d| d.level == syntax::diag::Level::Error) {
             typer.diags.items.drain(late_checks);
         }
-        typer.report_refchecks_errors(!self.refused.is_empty());
+        typer.report_refchecks_errors(self.suspended_files(&typer));
         if let Some(root) = self.kept_root(&mut typer, typed, files) {
             typer.check_macro_annotated();
             typer.check_forward_refs(root);
@@ -92,6 +77,7 @@ impl<S: SyntheticMembers> Units<S> {
         for refusal in typer.take_exhausted_budgets(true) {
             typer.unsupported_at(Span::NONE, refusal);
         }
+        typer.suspend_left_out_references();
         self.note(&mut typer);
         self.syms = std::mem::take(&mut typer.syms);
         self.syms.end_unit(typer.u);
@@ -129,7 +115,8 @@ impl<S: SyntheticMembers> Units<S> {
 
     /// Flattens the spreads of the files `at.1` of unit `at.0` not refused, adds their synthetic
     /// members, pickles them into `out`, selects package objects on packages and expands their
-    /// inline calls; their dependencies and SemanticDB occurrences if asked.
+    /// inline calls; their dependencies and SemanticDB occurrences if asked. The suspended files
+    /// of `declared_files` get all but the expansion, their TASTy as outlines.
     fn expand(
         &mut self,
         typer: &mut Typer,
@@ -137,8 +124,8 @@ impl<S: SyntheticMembers> Units<S> {
         out: &mut Vec<Pickled>,
     ) -> Dependencies {
         let (typed, files) = at;
-        if let Some(root) = self.kept_root(typer, typed, files)
-            && !typer.spread_ctxs.is_empty()
+        if !typer.spread_ctxs.is_empty()
+            && let Some(root) = self.declared_root(typer, typed, files)
         {
             typer.flatten_spreads(root);
         }
@@ -146,8 +133,8 @@ impl<S: SyntheticMembers> Units<S> {
         if let (Some(deps), Some(kept)) = (&mut deps, self.kept_files(typer, files)) {
             deps.typed(typer, &kept);
         }
-        if let Some(kept) = self.semanticdb.then(|| self.kept_files(typer, files)).flatten() {
-            self.occurrences = crate::semanticdb::extract(typer, &kept);
+        if let Some(own) = self.semanticdb.then(|| self.own_files(typer, files)).flatten() {
+            self.occurrences = crate::semanticdb::extract(typer, &own);
         }
         typer.quote_bodies.iter().for_each(|&body| typer.tpd.keep_typer_templates(body));
         self.add_synthetic_members(typer, typed, files);
@@ -165,18 +152,11 @@ impl<S: SyntheticMembers> Units<S> {
                 apis = ExtractApi::default().run(typer, kept);
             }
         }
-        if let Some(root) = self.kept_root(typer, typed, files) {
+        self.pickle_outlines(typer, files);
+        if let Some(root) = self.declared_root(typer, typed, files) {
             typer.select_package_objects(root);
-            let refusals = typer.with_inlining(false, |i| i.run_all(root));
-            if let Err(at) = typer.check_copied_sums(root) {
-                typer.unsupported_at(
-                    at,
-                    "sum Mirror of an inlined sealed class whose children inlining dropped or reordered",
-                );
-            }
-            self.note(typer);
-            self.refused.extend(refusals);
         }
+        self.expand_inline_calls(typer, typed, files);
         let expanded = self.kept_root(typer, typed, files);
         expanded.into_iter().for_each(|root| typer.check_type_tests(root, !self.stops_after_inlining));
         let kept = self.files_left(typer, files);
@@ -190,18 +170,20 @@ impl<S: SyntheticMembers> Units<S> {
         deps.map(|d| Dependencies { apis, ..d.finish(typer) }).unwrap_or_default()
     }
 
-    /// Adds the synthetic members of the files of unit `typed` among `files` no refusal lies in.
-    fn add_synthetic_members(&mut self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) {
+    /// Expands the inline calls of the files `files` of unit `typed` not refused.
+    fn expand_inline_calls(&mut self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) {
         let Some(root) = self.kept_root(typer, typed, files) else { return };
-        let lent = (&mut *typer.u, &mut typer.tpd, &mut *typer.names, &mut *typer.fresh);
-        if let Err((at, what)) = self.synthetic_members.add(lent, root, &typer.files) {
-            typer.unsupported_text_at(at, what);
-            self.note(typer);
+        let refusals = typer.with_inlining(false, |i| i.run_all(root));
+        if let Err(at) = typer.check_copied_sums(root) {
+            let what = "sum Mirror of an inlined sealed class whose children inlining dropped or reordered";
+            typer.unsupported_at(at, what);
         }
+        self.note(typer);
+        self.refused.extend(refusals);
     }
 
     /// Moves the typer's refusals into `refused`.
-    fn note(&mut self, typer: &mut Typer) {
+    pub fn note(&mut self, typer: &mut Typer) {
         self.refused.extend(typer.take_refusals());
     }
 }

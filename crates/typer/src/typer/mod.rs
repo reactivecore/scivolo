@@ -21,11 +21,14 @@ mod applied_upper;
 mod apply;
 mod apply_insertion;
 mod param_origins;
+mod renumber_uniques;
 mod repeated_arg_errors;
+mod rescoped_calls;
 mod result_spans;
 mod retyped_arg_errors;
 mod retyped_mismatches;
 pub use tasty::approx;
+mod agreed_names;
 mod array_selects;
 mod ascriptions;
 mod assign;
@@ -72,6 +75,7 @@ mod context_bounds;
 mod context_functions;
 mod control;
 mod copied_sums;
+mod correct_product;
 mod cyclic_bounds;
 mod default_args;
 mod default_getter_companions;
@@ -156,6 +160,7 @@ mod inline_anon_classes;
 mod inline_host;
 mod inline_refs;
 mod inlined_access;
+mod inlining_ctxs;
 mod interpolate;
 mod irrefutable;
 mod java_children;
@@ -400,8 +405,9 @@ use syntax::names::{FreshNames, Names};
 use tasty::{Kind, OpaqueView, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
+pub use constants::convert_to;
 pub use features::source_versions;
-pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
+pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::{Recorded, Refusal, RefusalKind};
@@ -519,6 +525,9 @@ pub struct Typer<'a> {
     pub checked_summons: bool,
     /// The call of `typeChecks` whose code is being typed or expanded, empty for none.
     pub checked_call: crate::inlining::CheckedCall,
+    /// The expansion around the implicit search that runs, if it is one after the typer outside the
+    /// code of `typeChecks`.
+    pub around_search: Option<Box<crate::inlining::AroundSearch>>,
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
@@ -670,6 +679,7 @@ impl<'a> Typer<'a> {
             checked_code: None,
             checked_summons: false,
             checked_call: Default::default(),
+            around_search: None,
             retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),
@@ -702,8 +712,12 @@ impl<'a> Typer<'a> {
         Ok(typer)
     }
 
-    /// The index of the source file of the unit that `span` is in.
+    /// The index of the source file of the unit that `span` is in, the file entered for code of
+    /// `typeChecks` or a library.
     pub fn file_of(&self, span: Span) -> usize {
+        if span.is_in_other_source() {
+            return self.files.current;
+        }
         self.files.file_at(span.in_own_source().without_inlined_call().start())
     }
 

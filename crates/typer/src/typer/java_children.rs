@@ -6,6 +6,7 @@
 //! its `Child` annotations as it completes the enum's constants.
 
 use super::{Refusal, Typer};
+use crate::inlining::SUSPENDED;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
@@ -38,6 +39,7 @@ impl Typer<'_> {
         if !constants.is_empty() && self.u.typed_units() > 0 {
             return Some(Err(EARLIER_UNITS));
         }
+        self.note_left_out_references(&constants);
         let mut rest = constants.clone();
         for c in self.referenced_among(&constants) {
             rest.retain(|&r| r != c);
@@ -65,7 +67,29 @@ impl Typer<'_> {
         if !constants.is_empty() && self.u.typed_units() > 0 {
             return Err(EARLIER_UNITS);
         }
+        self.note_left_out_references(&constants);
         Ok(!constants.is_empty() && self.referenced_among(&constants).is_empty())
+    }
+
+    /// Notes that this process asks what the bodies of all files refer to first among `constants`
+    /// if a file whose bodies are left out names one of them.
+    fn note_left_out_references(&mut self, constants: &[SymbolId]) {
+        let names: Vec<&str> = constants.iter().map(|&c| self.u.symbol(c).name.as_str()).collect();
+        let files = &self.files;
+        let text = |&file: &usize| files.sources.get(file).map_or("", |(source, _)| source.text.as_str());
+        let named = files.stubbed.iter().any(|file| names.iter().any(|name| text(file).contains(name)));
+        self.files.needs_all_bodies |= named;
+    }
+
+    /// Suspends the process's files if it noted a question about left-out references: the run
+    /// starts over in one process.
+    pub fn suspend_left_out_references(&mut self) {
+        let own = (0..=self.files.starts.len()).find(|file| self.files.stubbed.binary_search(file).is_err());
+        if std::mem::take(&mut self.files.needs_all_bodies)
+            && let Some(file) = own
+        {
+            self.unsupported_at(Span::at(self.files.start(file)), SUSPENDED);
+        }
     }
 
     /// Notes dotty's erasure error E119 for the sum mirror at `at` of class `s` of a Java source

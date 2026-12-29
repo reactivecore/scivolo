@@ -190,6 +190,26 @@ fn macros_called_in_their_own_file_are_refused() {
     assert!(stderr.contains("a macro implementation defined in the same run"), "{stderr}");
 }
 
+/// The members of a file with macros are checked against those they override, and its classes for
+/// members left out, also where the macros suspend another file of the run (#1342).
+#[test]
+fn overrides_of_the_files_left_are_checked_where_a_file_is_suspended() {
+    let dir = root().join("tmp/jvm-test/samerunmacro-overrides");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let mac = "import scala.quoted.*\nclass F { final def f = 1 }\ntrait A { def a: Int }\n\
+               object M { class G extends F { override def f = 2 }; class B extends A;\n\
+               inline def two: Int = ${ impl }; def impl(using Quotes): Expr[Int] = Expr(2) }\n";
+    let (m, u) = (dir.join("M.scala"), dir.join("U.scala"));
+    std::fs::write(&m, mac).expect("M.scala");
+    std::fs::write(&u, "object U { val two = M.two }\n").expect("U.scala");
+    let run = compile(&dir.join("out"), &[m.to_str().expect("a path"), u.to_str().expect("a path")]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("cannot override final member method f"), "{stderr}");
+    assert!(stderr.contains("class B needs to be abstract"), "{stderr}");
+}
+
 /// A macro annotation of the run on a definition suspends its file, as with dotty (#1140).
 #[test]
 fn macro_annotations_of_the_run_suspend_the_files_that_have_them() {
@@ -221,6 +241,64 @@ import scala.quoted.*
     if let Some(out) = run_use(&dir) {
         assert_eq!(out, "42\n");
     }
+}
+
+/// `Select.overloaded` in a macro annotation chooses as in another macro (#1476).
+#[test]
+fn macro_annotations_call_overloaded_methods() {
+    let annotation = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+object O:
+  def f(a: Long): String = s\"L$a\"
+  def f(a: String): String = a
+  def f(a: Int, xs: Int*): String = s\"$a $xs\"
+@experimental class calls extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    def call(args: Int*) =
+      val terms = args.toList.map(i => Literal(IntConstant(i)))
+      Select.overloaded('{ O }.asTerm, \"f\", Nil, terms).asExprOf[String]
+    d match
+      case DefDef(name, params, tpt, Some(_)) =>
+        List(DefDef.copy(d)(name, params, tpt, Some('{ ${ call(1, 2, 3) } + ${ call(4, 5) } }.asTerm)))
+      case _ => List(d)
+";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @calls def f: String = \"\"
+  def main(args: Array[String]): Unit = println(f)
+";
+    let sources = [("Ann.scala", annotation), ("Use.scala", code)];
+    compiles_and_prints("samerunmacro-annotation-overload", &sources, "1 ArraySeq(2, 3)4 ArraySeq(5)\n");
+}
+
+/// An argument of `Select.overloaded` in a macro annotation that does not conform to its parameter is
+/// refused, as dotty refuses it: a quoted function for a `Runnable`.
+#[test]
+fn macro_annotations_check_the_arguments_of_overloaded_methods() {
+    let annotation = "import scala.annotation.{experimental, MacroAnnotation}
+import scala.quoted.*
+object O:
+  def f(r: Runnable): String = { r.run(); \"ran\" }
+  def f(a: String): String = a
+@experimental class calls extends MacroAnnotation:
+  def transform(using Quotes)(d: quotes.reflect.Definition, c: Option[quotes.reflect.Definition]) =
+    import quotes.reflect.*
+    def call = Select.overloaded('{ O }.asTerm, \"f\", Nil, List('{ () => print(1) }.asTerm))
+    d match
+      case DefDef(name, params, tpt, Some(_)) => List(DefDef.copy(d)(name, params, tpt, Some(call)))
+      case _ => List(d)
+";
+    let code = "import scala.annotation.experimental
+@experimental object Use:
+  @calls def f: String = \"\"
+";
+    let sources = [("Ann.scala", annotation), ("Use.scala", code)];
+
+    let (_, run) = compile_sources("samerunmacro-annotation-mismatch", &sources);
+
+    let errors = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success() && errors.contains("does not conform to its parameter"), "{errors}");
 }
 
 /// Big.scala of the `Big` literals with member `member` in object `Big`.
@@ -1617,6 +1695,33 @@ object Use:
     let run = Command::new("java").args(["-cp", &classpath, "ps.Use"]).output().expect("java");
     assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
     assert_eq!(String::from_utf8_lossy(&run.stdout), "made\n");
+}
+
+/// The macro of a given that only an ineligible extension container needs, one that takes the receiver
+/// by what the case knows, does not run (#1363).
+#[test]
+fn macros_of_givens_of_ineligible_containers_do_not_run() {
+    let mac = "import scala.quoted.*
+object Mac:
+  var runs = 0
+  def evImpl(using Quotes): Expr[Ev] = { runs += 1; '{ Ev() } }
+  def runsImpl(using Quotes): Expr[Int] = { runs += 1; Expr(runs) }
+  transparent inline def count: Int = ${ runsImpl }
+";
+    let ev = "class Ev
+object Ev { transparent inline given Ev = ${ Mac.evImpl } }
+";
+    let code = "enum Is[T] { case AnInt extends Is[Int] }
+class Sh[A]
+object Sh { given ints: (e: Ev) => Ints = Ints(); given all: All = All() }
+class Ints { extension (s: Sh[Int]) def foo: String = \"ints\" }
+class All { extension [A](s: Sh[A]) def foo: String = \"all\" }
+object Use:
+  def h[X](w: Is[X], s: Sh[X]): String = w match { case Is.AnInt => s.foo + Mac.count }
+  def main(args: Array[String]): Unit = println(h(Is.AnInt, Sh[Int]()))
+";
+    let sources = [("Mac.scala", mac), ("Ev.scala", ev), ("Use.scala", code)];
+    compiles_and_prints("samerunmacro-ineligible", &sources, "all1\n");
 }
 
 const PROJECTION_MAC: &str = "package lib

@@ -23,8 +23,14 @@ fn compile_jar(source: &Path, jar: &Path) {
     let file = SourceFile::new("Macros.scala", std::fs::read_to_string(source).expect("a source"));
     let mut open = || Universe::open(&library).expect("the library");
     let generate = (Backend::NativeWithTasty, nir_with_tasty);
-    let compiled =
-        lower::compile_isolated(&mut open, &[file], Config::from_options(&[]), None, generate).map(|i| i.out);
+    let compiled = lower::compile_isolated(
+        &mut open,
+        &[file],
+        (Config::from_options(&[]), &lower::MetUniques::default()),
+        None,
+        generate,
+    )
+    .map(|i| i.out);
     let lowered = compiled.unwrap_or_else(|e| panic!("{source:?}: {}", e.one_line()));
 
     let mut zip = zip::ZipWriter::new(std::fs::File::create(jar).expect("a jar"));

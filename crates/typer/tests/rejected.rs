@@ -128,20 +128,15 @@ fn function_parameters_without_a_type() {
 }
 
 /// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: in a block passed to an overloaded method, and of a tuple that a match type gives.
+/// error: in a block passed to an overloaded method.
 #[test]
 fn function_parameters_dotty_infers_are_refused() {
     if universe().is_none() {
         return;
     }
-    for text in [
-        "val s = collection.immutable.SortedSet.empty[String]\n\
-         val a = s.collect { val n = 0; { case m => m } }\n",
-        "def foo[T <: Tuple : Tuple.IsMappedBy[Option]](t: T)(f: Tuple.InverseMap[T, Option] => Int) = null\n\
-         val y = foo(Option(1), Option(2), Option(3))(_ + _ + _)\n",
-    ] {
-        assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()), "{text}");
-    }
+    let text = "val s = collection.immutable.SortedSet.empty[String]\n\
+                val a = s.collect { val n = 0; { case m => m } }\n";
+    assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()));
 }
 
 /// A type argument of another kind than its parameter is an error: E056 for a type constructor
@@ -7629,6 +7624,12 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
          object Sh { given ops: Ops = Ops() }\n\
          def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
     );
+    let undecided_container = with(
+        "class Ev\nobject Ev { given a: Ev = Ev(); given b: Ev = Ev() }\n\
+         class Ops { extension (s: Sh[Int]) def foo: String = \"ops\" }\n\
+         object Sh { given ops: (e: Ev) => Ops = Ops() }\n\
+         def h[X](w: W[X], s: Sh[X]): String = w match { case W.WI => s.foo }\n",
+    );
     let deepened = with(
         "class R1 { def bar(x: Int): Int = 1 }\nclass R2 { def bar(x: Int): String = \"\" }\n\
          object Sh {\n  implicit def c1[T](s: Sh[T]): R1 = R1()\n  implicit def c2[T](s: Sh[T]): R2 = R2()\n}\n\
@@ -7649,6 +7650,7 @@ fn implicits_of_a_type_scope_fitting_only_by_a_case_are_not_found() {
         (&member, &[(8, "length")]),
         (&extension, &[(8, "foo }")]),
         (&container, &[(8, "foo }")]),
+        (&undecided_container, &[(8, "foo }")]),
     ]);
 }
 

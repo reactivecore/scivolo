@@ -1,5 +1,6 @@
 use std::path::Path;
 use syntax::config::Config;
+use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -567,6 +568,25 @@ fn value_discard_warns_but_for_unit_ascriptions_and_singleton_results() {
 }
 
 #[test]
+fn a_discarded_value_of_an_uninferred_type_shows_no_type_variable() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "trait Box[F[_], A] { def value: F[A] }
+object M {
+  def mk[A]: List[A] = Nil
+  def two[F[_], B](n: Int): Box[F, B] = null
+  def f(): Unit = mk
+  def g(): Unit = two(1)
+}
+";
+    let warning =
+        |t: &str| format!("E175 discarded non-Unit value of type {t}. Add `: Unit` to discard silently.");
+    let expected = [warning("List[Any]"), warning("Box[[_] =>> Any, Any]")];
+    assert_eq!(shown(&["-Wvalue-discard"], text).0, expected);
+}
+
+#[test]
 fn non_local_returns_warn() {
     if universe().is_none() {
         return;
@@ -782,10 +802,11 @@ object UWarn:
     let Err(refusal) = lower::compile_with(&mut u, &source, Config::from_options(&[]), None) else {
         panic!("compiled: {in_match}")
     };
-    let mut errors: Vec<(u32, &str)> =
-        refusal.diags.items.iter().map(|d| (d.start, d.message.as_str())).collect();
-    errors.dedup();
-    assert_eq!(errors, [(in_match.find("_: K").unwrap() as u32, "Unreachable case")]);
+    let at = in_match.find("_: K").unwrap() as u32;
+    let reported: Vec<(u32, Level, &str)> =
+        refusal.diags.items.iter().map(|d| (d.start, d.level, d.message.as_str())).collect();
+    let unreachable = "Unreachable case";
+    assert_eq!(reported, [(at, Level::Warning, unreachable), (at, Level::Error, unreachable)]);
 }
 
 #[test]

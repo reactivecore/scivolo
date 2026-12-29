@@ -298,7 +298,11 @@ pub const PROGRAMS: &[Program] = &[
         "valthistype",
         "value class methods returning this type return the underlying value",
     ),
-    program("valtrystash", "valtrystash", "boxed value class arguments are stashed as objects around tries"),
+    program(
+        "valtrystash",
+        "valtrystash",
+        "boxed value class arguments and converted literals are stashed around tries",
+    ),
     program(
         "nestedobjlocals",
         "nestedobjlocals",
@@ -1005,6 +1009,31 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
+    program(
+        "checkedscopes",
+        "checkedscopesMain",
+        "the code of `typeChecks` in an inline method sees the caller's givens, members and imports only",
+    ),
+    program(
+        "recursiveinlinegivens",
+        "recursiveinlinegivensMain",
+        "inline givens that need themselves by name refer to themselves after their expansion",
+    ),
+    program(
+        "failingcandidates",
+        "failingcandidatesMain",
+        "inline givens whose expansion fails are no candidates, also below `NotGiven`",
+    ),
+    program(
+        "misfitderivation",
+        "misfitderivationMain",
+        "a derivation that fails for a nested field gives way to the fallback in a macro's search",
+    ),
+    program(
+        "transparentmacrogivens",
+        "transparentmacrogivensMain",
+        "transparent inline givens with a macro body are found after the typer",
+    ),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
@@ -1676,6 +1705,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
     ),
     program(
+        "pathmembers",
+        "pathmembers",
+        "dependent results that name a type member on a longer path of the argument (#1466)",
+    ),
+    program(
         "pathresultargs",
         "pathresultargs",
         "calls with a path-dependent result as arguments of generic methods (#1427)",
@@ -1705,6 +1739,32 @@ pub const PROGRAMS: &[Program] = &[
         "cyclicfunctiongivens",
         "givens for functions over a type member of an argument on which dotty overflows (#1453)",
     ),
+    program("nothingoperands", "nothingoperands", "operands of type Nothing in calls and trys (#1459)"),
+    program(
+        "nothingarrayupdates",
+        "nothingarrayupdates",
+        "elements of type Nothing stored in primitive arrays (#1459, upstream bug 210)",
+    ),
+    program(
+        "refinementparamrefs",
+        "refinementparamrefs",
+        "refinement methods whose types refer to their parameters or to other members (#1474)",
+    ),
+    program(
+        "iarrayspreads",
+        "iarrayspreads",
+        "immutable arrays and arrays of opaque types passed as `xs*`, also to Java varargs (#1429)",
+    ),
+    program(
+        "intersectionimports",
+        "intersectionimports",
+        "givens imported from values of intersection, union and refinement types (#1439)",
+    ),
+    program(
+        "nestedopaqueinlines",
+        "nestedopaqueinlines",
+        "inline methods calling others of their object inside an object with opaque types (#1463)",
+    ),
     program(
         "valuecandidates",
         "valuecandidates",
@@ -1719,5 +1779,35 @@ pub const PROGRAMS: &[Program] = &[
         "convertedusings",
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",
+    ),
+    program(
+        "unseencontainers",
+        "unseencontainers",
+        "extension containers that fit only by what a case knows complete no definition (#1363)",
+    ),
+    program(
+        "namedtuplelambdas",
+        "namedtuplelambdas",
+        "lambdas of several parameters over collections of named and plain tuples (#1499)",
+    ),
+    program(
+        "inversemaplambdas",
+        "inversemaplambdas",
+        "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
+    ),
+    program(
+        "convertedtupledargs",
+        "convertedtupledargs",
+        "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",
+    ),
+    program(
+        "typedtupledargs",
+        "typedtupledargs",
+        "lambdas of several typed parameters for overloads some of which take a tuple (#1499)",
+    ),
+    program(
+        "generictupletry",
+        "generictupletry",
+        "tuples of generic results and a try with handlers (#1551)",
     ),
 ];
