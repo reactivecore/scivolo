@@ -361,6 +361,7 @@ jvm/nullsingletoncasts	same
 jvm/numericoverany	same		
 jvm/numericviews	same		
 jvm/objectboundviews	same		
+jvm/objectparents	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
