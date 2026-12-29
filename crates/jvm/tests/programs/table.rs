@@ -1940,4 +1940,14 @@ pub const PROGRAMS: &[Program] = &[
         "inlineequality",
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
     ),
+    program(
+        "objectboundviews",
+        "objectboundviews",
+        "numbers not boxed for type variables bounded by `AnyRef` (#1594, #994)",
+    ),
+    program(
+        "pathcandidates",
+        "pathcandidates",
+        "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
+    ),
 ];
