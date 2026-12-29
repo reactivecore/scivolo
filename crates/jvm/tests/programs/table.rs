@@ -1035,6 +1035,11 @@ pub const PROGRAMS: &[Program] = &[
         "a macro given that a search from an expansion finds is owned by the definition around the search",
     ),
     program(
+        "summonowners",
+        "summonownersMain",
+        "a macro given that `Expr.summon` finds is owned by the definition of the quote around the splice",
+    ),
+    program(
         "failingcandidates",
         "failingcandidatesMain",
         "inline givens whose expansion fails are no candidates, also below `NotGiven`",

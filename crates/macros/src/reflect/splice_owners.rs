@@ -18,9 +18,17 @@ impl Host {
     /// to each definition it enters). In a class, a hole in the parents' arguments is owned by
     /// its primary constructor, one in a statement of its body by its local dummy.
     pub fn splice_owner(&mut self, owner: i32, holes: Vec<i32>) -> Fallible<SymbolId> {
-        for pair in holes.rchunks(2) {
-            let &[quote, hole] = pair else { return Err(NO_ARGUMENTS) };
-            let (root, placeholder) = self.hole_at(quote, hole)?;
+        let holes = holes.chunks(2).map(|pair| match pair {
+            &[quote, hole] => self.hole_at(quote, hole),
+            _ => Err(NO_ARGUMENTS),
+        });
+        let holes = holes.collect::<Fallible<Vec<_>>>()?;
+        self.owner_in_holes(owner, &holes)
+    }
+
+    /// `splice_owner` of the holes `holes`, each after the root of its quote.
+    pub fn owner_in_holes(&mut self, owner: i32, holes: &[(TNodeId, TNodeId)]) -> Fallible<SymbolId> {
+        for &(root, placeholder) in holes.iter().rev() {
             if let Some(Some(s)) = self.definition_around(root, placeholder) {
                 return Ok(s);
             }

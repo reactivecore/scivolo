@@ -5,12 +5,21 @@ use tasty::{SymbolId, TypeId};
 
 /// An implicit search of a macro: of an argument of type `pt`, the candidates `ignored` left out
 /// (`Implicits.searchIgnoring`), the givens and implicits `locals` of its quotes and owners in
-/// scope, by nested scope, outermost first.
+/// scope, by nested scope, outermost first, in the definition `owner`, as the value of the quote
+/// around the splice that searches; `None` for the one around the expansion.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Search {
     pub pt: TypeId,
     pub ignored: Vec<SymbolId>,
     pub locals: Vec<Vec<SymbolId>>,
+    pub owner: Option<SymbolId>,
+}
+
+impl Search {
+    /// Makes the search of an argument of type `pt` from an expansion.
+    pub fn of(pt: TypeId) -> Search {
+        Search { pt, ignored: Vec::new(), locals: Vec::new(), owner: None }
+    }
 }
 
 /// The type of an argument of an overloaded call a macro builds, and its name for `x = 1`.

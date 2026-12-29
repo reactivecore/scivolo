@@ -4,7 +4,7 @@
 use super::local_implicits::Scope;
 use super::{
     AnnotationCall, AroundSearch, CheckedCall, Expanded, Inlining, MacroCall, MacroError, OverloadedCall,
-    Reports, Unsupported,
+    Reports, Search, Unsupported,
 };
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
@@ -236,28 +236,25 @@ impl Inlining<'_> {
     /// An implicit argument of type `pt` at `at` in the context of the outermost call; `Ok(None)`
     /// if there is none. Refused where implicits the expansion defines may take part.
     pub fn summon(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
-        self.summon_ignoring(pt, at, (&[], &[]), true)
+        self.summon_as(&Search::of(pt), at, true)
     }
 
     /// `summon` for a pattern of `summonFrom` or for `summonInline`, the type variables of the outer
     /// calls that the argument found constrains left open (dotty's `InlineReducer.reducePattern`
     /// and `Inlines.searchImplicitOrError`).
     pub fn summon_open(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
-        self.summon_ignoring(pt, at, (&[], &[]), false)
+        self.summon_as(&Search::of(pt), at, false)
     }
 
-    /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
-    /// the givens and implicits `defined` inside the expansion, its type variables instantiated if
-    /// `force`.
-    pub fn summon_ignoring(
+    /// `summon` of `search`, its type variables instantiated if `force`.
+    pub fn summon_as(
         &mut self,
-        pt: TypeId,
+        search: &Search,
         at: Span,
-        (ignored, defined): (&[SymbolId], &[Vec<SymbolId>]),
         force: bool,
     ) -> Result<Option<TNodeId>, Unsupported> {
-        let ctx = self.search_ctx(pt, at, defined)?;
-        let found = self.searched((pt, ignored), at, (ctx, force))?;
+        let ctx = self.search_ctx(search, at)?;
+        let found = self.searched((search.pt, &search.ignored), at, (ctx, force))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),
@@ -270,7 +267,7 @@ impl Inlining<'_> {
     /// error tree; refused with local implicits of the expansion or where the host reports nothing
     /// (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
-        let ctx = self.search_ctx(pt, at, &[])?;
+        let ctx = self.search_ctx(&Search::of(pt), at)?;
         if !self.outer_implicits.is_empty() {
             return Err((span.focus(), NOT_FOUND).into());
         }
@@ -284,15 +281,15 @@ impl Inlining<'_> {
         Ok(self.error_tree(span))
     }
 
-    /// Makes the context of a search of `pt` at `at` in the outermost call, owned by the definition
-    /// around it, with the scopes of the expansion and the givens and implicits `defined` inside
-    /// it; refused where implicits the expansion defines may take part.
-    fn search_ctx(&mut self, pt: TypeId, at: Span, defined: &[Vec<SymbolId>]) -> Result<Ctx, Unsupported> {
+    /// Makes the context of `search` at `at` in the outermost call, owned by the definition around
+    /// it, with the scopes of the expansion and the givens and implicits defined inside it; refused
+    /// where implicits the expansion defines may take part.
+    fn search_ctx(&mut self, search: &Search, at: Span) -> Result<Ctx, Unsupported> {
         let Some(ctx) = self.ctx else {
             return Err((at, "implicit search without the call's context").into());
         };
         let outer = std::mem::take(&mut self.outer_implicits);
-        let fits_outer = self.may_fit(&outer, pt);
+        let fits_outer = self.may_fit(&outer, search.pt);
         self.outer_implicits = outer;
         if self.local_implicits || fits_outer {
             return Err((at, "implicit search in an inline body with local implicits").into());
@@ -306,13 +303,12 @@ impl Inlining<'_> {
             }
         }
         let mut ctx = self.phase_ctx(ctx);
-        let definer = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
-        let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
+        let defined = search.locals.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
         for scope in scopes.into_iter().chain(defined) {
             ctx = self.within_scope(ctx, scope);
         }
-        if let Some(owner) = definer.or(self.owner) {
+        if let Some(owner) = search.owner.or(self.owner) {
             ctx = ctx.with_owner(owner);
         }
         Ok(ctx)
