@@ -284,9 +284,9 @@ impl Inlining<'_> {
         Ok(self.error_tree(span))
     }
 
-    /// The context of a search of `pt` at `at` in the outermost call, with the scopes of the
-    /// expansion and the givens and implicits `defined` inside it; refused where implicits the
-    /// expansion defines may take part.
+    /// Makes the context of a search of `pt` at `at` in the outermost call, owned by the definition
+    /// around it, with the scopes of the expansion and the givens and implicits `defined` inside
+    /// it; refused where implicits the expansion defines may take part.
     fn search_ctx(&mut self, pt: TypeId, at: Span, defined: &[Vec<SymbolId>]) -> Result<Ctx, Unsupported> {
         let Some(ctx) = self.ctx else {
             return Err((at, "implicit search without the call's context").into());
@@ -306,13 +306,13 @@ impl Inlining<'_> {
             }
         }
         let mut ctx = self.phase_ctx(ctx);
-        let owner = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
+        let definer = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
         let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
         for scope in scopes.into_iter().chain(defined) {
             ctx = self.within_scope(ctx, scope);
         }
-        if let Some(owner) = owner {
+        if let Some(owner) = definer.or(self.owner) {
             ctx = ctx.with_owner(owner);
         }
         Ok(ctx)
