@@ -4,12 +4,15 @@
 
 use super::Cmp;
 use crate::types::{Type, TypeId, VarId};
-use crate::{SymbolId, Universe};
+use crate::{Kind, SymbolId, Universe};
 
 impl Universe {
     /// Selects the member of `prefix` with the name and kind of `s`, as `c.in` for `in` of `trait A
     /// { val in: A }` and `object c extends A { val in: A { type T = Int } }`; `s` if there is none.
     pub fn reselected(&mut self, prefix: TypeId, s: SymbolId) -> SymbolId {
+        if self.symbol(s).kind == Kind::Val {
+            return self.member_on_prefix(prefix, s);
+        }
         let (name, kind) = (self.symbol(s).name.clone(), self.symbol(s).kind);
         let members = self.member_of_type(prefix, &name);
         members.into_iter().find(|&m| self.symbol(m).kind == kind).unwrap_or(s)

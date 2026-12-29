@@ -30,7 +30,7 @@ impl Held {
     /// Determines how a lazy value of type `info` is held, if `info` is a value class; generic
     /// ones as their type arguments erase, `Box[Int]` as `Integer`.
     pub fn of(l: &mut Lower, info: TypeId) -> Option<Held> {
-        let class = l.u.value_class(info)?;
+        let class = l.u.erased_value_class(info)?;
         let value = l.u.underlying(class).expect("a value class's value");
         let erased = l.u.erase(info).boxing_unit();
         let stored = match l.u.type_params(class).is_empty() {

@@ -8,9 +8,11 @@ use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId, Universe};
 
 impl Universe {
-    /// The erasure of member `s` of `prefix`: of alias `s` seen from the prefix, of the info a
-    /// refinement of the prefix's type gives abstract type `s`, of the alias by which the prefix's
-    /// class overrides it, of abstract type `s`'s bounds seen from the prefix and met with those
+    /// The erasure of member `s` of `prefix`: of alias or opaque type `s` seen from the prefix, as
+    /// `String` for `N.T` with `trait S[A] { opaque type T = A }` and `object N extends S[String]`
+    /// (dotty erases after `ElimOpaque` made `T` an alias), of the info a
+    /// refinement of the prefix's type gives abstract type `s`, of the alias or opaque type by which
+    /// the prefix's class overrides it, of abstract type `s`'s bounds seen from the prefix and met with those
     /// of the members of the prefix's type it meets (`overriding_bounds`), of the argument the
     /// prefix's type gives class type parameter `s`, for a wildcard met with the bounds of `s`
     /// (`x.T` of `x: EventListenerProxy[?]` is an `EventListener`), of value `s`'s type seen from
@@ -28,7 +30,7 @@ impl Universe {
                 _ => self.erase(info),
             };
         }
-        if let Some(alias) = self.alias_of(s)
+        if let Some(alias) = self.opaque_alias(s).or_else(|| self.alias_of(s))
             && let Some(owner) = self.symbol(s).owner.filter(|&o| self.symbol(o).kind == Kind::Class)
         {
             let seen = self.as_seen_from(alias, prefix, owner);
@@ -39,14 +41,12 @@ impl Universe {
                 let info = self.member_info(prefix, s);
                 return self.erase(info);
             }
-            if let Some(a) = self.overriding_alias(prefix, s) {
+            if let Some(a) = self.overriding_definition(prefix, s) {
                 return self.erase(a);
             }
-            if self.opaque_alias(s).is_none() {
-                let met = self.overriding_bounds(prefix, s);
-                let info = met.unwrap_or_else(|| self.member_info(prefix, s));
-                return self.erase(info);
-            }
+            let met = self.overriding_bounds(prefix, s);
+            let info = met.unwrap_or_else(|| self.member_info(prefix, s));
+            return self.erase(info);
         }
         self.erase_symbol(s)
     }

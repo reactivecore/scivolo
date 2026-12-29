@@ -179,7 +179,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inapplicableextensions	same		
 jvm/infixuntupling	same		
-jvm/inheritedopaques	differ	Person$.class Person.class	an inherited opaque type of a type parameter is erased to Object
+jvm/inheritedopaques	differ	Person$.class	line numbers of lazy givens with an inline call (#1145), an unused inline proxy of a mirror in them (cosmetic)
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
 jvm/inheritedtypemembers	scalac failed		compiles against its lib
@@ -191,6 +191,7 @@ jvm/inlinedlocaltags	same
 jvm/inlinedmacroerrors	same		
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
+jvm/inlineequality	same		
 jvm/inlinegivens	same		
 jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
@@ -241,6 +242,8 @@ jvm/jdkproxies	same
 jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
+jvm/jointmembers	same		
+jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
 jvm/lambdaargviews	same		
 jvm/lambdaavoidance	same		
@@ -359,9 +362,11 @@ jvm/onerunrefinementaliases	same
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
+jvm/opaqueequality	scalac failed		compiles against its lib
 jvm/opaquegivens	same		
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
+jvm/opaqueparams	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
@@ -369,6 +374,7 @@ jvm/opaquepathviews	same
 jvm/opaqueproxyclasses	differ	Use$package$.class	lines of code inlined from another file (cosmetic)
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
+jvm/opaquevalueclasses	differ	Test$.class	redundant casts in a local lazy value of a generic value class (cosmetic)
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
 jvm/opentyconvars	same		
 jvm/outertypetests	same		
@@ -510,6 +516,7 @@ jvm/singleargviews	same
 jvm/singletonarrays	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
+jvm/singletonpaths	same		
 jvm/singletonselves	same		
 jvm/singletonunionimplicit	same		
 jvm/specializedlambdas	same		

@@ -164,7 +164,7 @@ impl Typer<'_> {
             return false;
         }
         self.complete(s);
-        let mut body = self.u.opaque_alias(s).unwrap_or_else(|| self.u.info(s));
+        let Some(mut body) = self.u.seen_opaque_rhs(tycon) else { return false };
         while let Type::Lambda { result: inner, .. } | Type::Alias(inner) = *self.u.ty(body) {
             body = inner;
         }
