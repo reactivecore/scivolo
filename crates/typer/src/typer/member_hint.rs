@@ -5,7 +5,8 @@
 //! and `didYouMean`).
 
 use super::Typer;
-use super::did_you_mean::{OBJECT_MEMBERS, close, distance};
+use super::did_you_mean::OBJECT_MEMBERS;
+use super::edit_distance::{close, distance};
 use crate::ctx::Ctx;
 use names::nme;
 use tasty::tags::{PRIVATE, SYNTHETIC};
