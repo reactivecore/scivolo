@@ -67,6 +67,9 @@ impl Constraint {
 
         for part in u.operands(hi, false) {
             let part = self.without_self(u, part, w, false);
+            if part == ANY {
+                continue;
+            }
             if selected_prefix(u, part).is_none() && !self.open_vars_in(u, part).contains(&w) {
                 joined.1 = u.glb_in(joined.1, part, self);
             }

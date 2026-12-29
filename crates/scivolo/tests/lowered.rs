@@ -101,6 +101,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("aliasedcallmembers", "aliasedcallmembers"),
     ("callmemberinlines", "callmemberinlines"),
     ("callmembergivens", "callmembergivens"),
+    ("boundedconstructors", "boundedconstructors"),
     ("openselectedmembers", "openselectedmembers"),
     ("laterclausebounds", "laterclausebounds"),
     ("declaredunionbounds", "declaredunionbounds"),
