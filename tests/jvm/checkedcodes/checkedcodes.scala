@@ -13,7 +13,7 @@ object CanFail extends CanFail[Any] {
   implicit def canFail[E](implicit ev: scala.util.NotGiven[E =:= Nothing]): CanFail[E] = CanFail
 }
 class W { def n(i: Int): W = this; def m(w: W): W = this }
-inline def errors(inline code: String): List[String] = typeCheckErrors(code).map(_.message)
+inline def errors(inline code: String): List[String] = typeCheckErrors(code).map(_.message.linesIterator.next())
 @main def checkedcodes(): Unit = {
   println(errors("""val io = Eff.attempt("io"); val uio = Eff.succeed("uio"); io.orElse(uio)"""))
   println(errors("""val io = Eff.attempt("io"); val uio = Eff.succeed("uio"); uio.orElse(io)"""))

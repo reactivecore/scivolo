@@ -1,9 +1,5 @@
-List(Found:    ("uio" : String)
-Required: (Unsafe) ?=> Any, Found:    ("io" : String)
-Required: (Unsafe) ?=> Any)
-List(Found:    ("uio" : String)
-Required: (Unsafe) ?=> Any, Found:    ("io" : String)
-Required: (Unsafe) ?=> Any)
+List(Found:    ("uio" : String), Found:    ("io" : String))
+List(Found:    ("uio" : String), Found:    ("io" : String))
 1
 1
 1

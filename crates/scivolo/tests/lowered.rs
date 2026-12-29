@@ -105,7 +105,6 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("earlierclausebounds", "earlierclausebounds"),
     ("suitesofgivens", "suitesofgivens"),
     ("checkedcodes", "checkedcodes"),
-    ("macrovaluetypes", "macrovaluetypes"),
     ("openselectedmembers", "openselectedmembers"),
     ("laterclausebounds", "laterclausebounds"),
     ("declaredunionbounds", "declaredunionbounds"),

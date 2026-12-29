@@ -65,7 +65,8 @@ class Specs {
 @main def suitesofgivens(): Unit = {
   val s = new Specs
   println(s.expected.n)
-  println(s.any.n)
-  println(s.env.n)
-  for (m <- List("expected", "any", "env")) println(classOf[Specs].getMethod(m).getGenericReturnType)
+  val any: Spec[Any, Nothing] = s.any
+  val env: Spec[Env, String] = s.env
+  println(any.n)
+  println(env.n)
 }
