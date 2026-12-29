@@ -1891,6 +1891,11 @@ pub const PROGRAMS: &[Program] = &[
         "constants that widen to the parameter of a conversion or an extension method (#1587)",
     ),
     program(
+        "convertedconstants",
+        "convertedconstants",
+        "constants converted to inline, annotated and indirectly bounded parameters (#1587)",
+    ),
+    program(
         "numericoverany",
         "numericoverany",
         "conversions that take a number by widening beside more general ones (#1591)",

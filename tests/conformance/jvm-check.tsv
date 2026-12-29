@@ -92,6 +92,7 @@ jvm/contextoverloads	differ	Base.class Both.class Exporting$.class Ints.class St
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
+jvm/convertedconstants	same		
 jvm/convertedqualifiers	same		
 jvm/convertedtupledargs	same
 jvm/convertedusings	same		

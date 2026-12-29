@@ -333,6 +333,9 @@ or by setting the compiler option -language:implicitConversions.
 See the Scala docs for value scala.language.implicitConversions for a discussion
 why the feature should be explicitly enabled.";
     assert_eq!(shown(&["-feature"], text).0, [warning]);
+
+    let twice = text.replace("f(\"a\")", "f(\"a\"); f(\"c\")");
+    assert_eq!(shown(&["-feature"], &twice).0, [warning, warning]);
 }
 
 #[test]
