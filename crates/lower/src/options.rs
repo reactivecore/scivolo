@@ -117,7 +117,7 @@ impl Options {
     }
 
     /// Determines the threads of a run: `given` by the program's `--threads`, else
-    /// `-Ybackend-parallelism`'s, else `typer::workers::DEFAULT_THREADS` (ADR 0147).
+    /// `-Ybackend-parallelism`'s, else `typer::workers::DEFAULT_THREADS` (ADR 0216).
     pub fn threads(&self, given: Option<u16>) -> usize {
         given.map(usize::from).or(self.backend_parallelism).unwrap_or(typer::workers::DEFAULT_THREADS)
     }

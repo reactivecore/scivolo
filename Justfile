@@ -465,7 +465,7 @@ instructions: fetch-libs
     python3 scripts/instructions.py
 
 # Compile each program of tests/jvm with scivolo-jvm and of tests/js with scivolo-js on 1, 2 and 8
-# threads and require the same exit status, stderr and output bytes (ADR 0147); a program of several
+# threads and require the same exit status, stderr and output bytes (ADR 0216); a program of several
 # Scala files also with `--processes` 2 and one per file, but for a refused run's stderr (ADR
 # 0158, scripts/par_check.py); `compiler` also Scala 3's compiler as bench-compile compiles it. Work
 # files under tmp/par-check.

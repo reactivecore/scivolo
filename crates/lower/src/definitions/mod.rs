@@ -39,7 +39,7 @@ pub use primitives::Primitive;
 pub use refs::{Ref, ref_class};
 pub use resolved::Serialization;
 pub use sequences::Sequences;
-use std::sync::OnceLock;
+use std::cell::OnceCell;
 pub use strings::Strings;
 use tasty::defn::PrimitiveClass;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -88,7 +88,7 @@ pub struct Definitions {
     product: Option<SymbolId>,
     scala_run_time: Option<SymbolId>,
     array_clone: Option<SymbolId>,
-    known: [OnceLock<SymbolId>; known::COUNT],
+    known: [OnceCell<SymbolId>; known::COUNT],
 }
 
 impl Definitions {

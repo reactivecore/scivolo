@@ -1,18 +1,18 @@
 //! The linearizations of classes and the classes whose base classes the typer completed.
 
 use super::{Kind, SymbolId, Universe};
-use crate::shared_map::{SharedMap, SharedSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// The linearizations found and what the typer recorded of the classes in them, dropped together.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct Linearizations {
     /// Each class and its base classes, by the class.
-    pub of: SharedMap<SymbolId, Vec<SymbolId>>,
+    pub of: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The classes among them that a source defines and that have no parents yet, by the class,
     /// where there are any.
-    pub without_parents: SharedMap<SymbolId, Vec<SymbolId>>,
+    pub without_parents: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The classes the typer has nothing left to complete for the base classes of.
-    completed: SharedSet<SymbolId>,
+    completed: FxHashSet<SymbolId>,
 }
 
 impl Universe {

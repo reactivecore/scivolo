@@ -4,26 +4,26 @@
 //! (dotty's `moduleClass`, `sourceModule`, `companionClass`, `companionModule`).
 
 use super::{Kind, SymbolId, Universe};
-use crate::shared_map::SharedMap;
+use rustc_hash::FxHashMap;
 
 /// What the name of an object's class adds to the object's.
 const MODULE_CLASS_SUFFIX: &str = "$";
 
 /// Holds the companions made outside their owners' declarations.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct MadeCompanions {
     /// The constructor proxy object made for each class outside its owner's declarations.
-    constructor_proxies: SharedMap<SymbolId, SymbolId>,
+    constructor_proxies: FxHashMap<SymbolId, SymbolId>,
     /// The companion object of each class a block defines beside it, and that class for the
     /// object's class, with the owner of the block.
-    block_companions: SharedMap<SymbolId, (SymbolId, SymbolId)>,
+    block_companions: FxHashMap<SymbolId, (SymbolId, SymbolId)>,
     /// The owner of the block of each class and object class a block defines without a companion.
-    alone_in_block: SharedMap<SymbolId, SymbolId>,
+    alone_in_block: FxHashMap<SymbolId, SymbolId>,
     /// The object of each object class moved together with its block, outside the declarations of
     /// its owner.
-    moved_objects: SharedMap<SymbolId, SymbolId>,
+    moved_objects: FxHashMap<SymbolId, SymbolId>,
     /// The `apply` methods made for the class of each constructor proxy object.
-    proxy_applies: SharedMap<SymbolId, Vec<SymbolId>>,
+    proxy_applies: FxHashMap<SymbolId, Vec<SymbolId>>,
 }
 
 /// The name of the class of object `module`: `C$` for `C`.
@@ -42,7 +42,7 @@ impl Universe {
     pub fn module_class(&mut self, module: SymbolId) -> Option<SymbolId> {
         let owner = self.symbol(module).owner?;
         let Universe { symbols, types, .. } = self;
-        let name = types.intern_joined_name(&symbols.get(module).name, MODULE_CLASS_SUFFIX);
+        let name = types.intern_joined_name(&symbols[module.0 as usize].name, MODULE_CLASS_SUFFIX);
         let beside: Vec<SymbolId> =
             self.decls_named(owner, name).into_iter().filter(|&c| self.is_class(c)).collect();
         if let [c] = beside[..] {

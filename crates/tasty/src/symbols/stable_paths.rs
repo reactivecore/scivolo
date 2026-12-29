@@ -2,13 +2,13 @@
 //! `StableRealizable`.
 
 use super::{SymbolId, Universe};
-use crate::shared_map::SharedSet;
+use rustc_hash::FxHashSet;
 
 /// The values and parameters the run's trees use as paths, and whether trees of the run went
 /// untyped.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct StablePaths {
-    used: SharedSet<SymbolId>,
+    used: FxHashSet<SymbolId>,
     partial: bool,
 }
 

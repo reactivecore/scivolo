@@ -7,6 +7,7 @@ use super::resolve::supertypes;
 use crate::symbols::{Kind, SymbolId, Universe};
 use crate::types::{Type, TypeId};
 use classfile::ClassInfo;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// A class or object a Scala source of the run writes in another one: its name, an object's
@@ -15,7 +16,7 @@ use std::sync::Arc;
 pub struct NestedClass {
     pub name: String,
     pub object: bool,
-    pub nested: Arc<[NestedClass]>,
+    pub nested: Rc<[NestedClass]>,
 }
 
 /// A Scala class found by name: the innermost symbol entered on the way to it, the classes and
@@ -23,7 +24,7 @@ pub struct NestedClass {
 pub struct ScalaClass {
     symbol: SymbolId,
     path: Vec<NestedClass>,
-    nested: Arc<[NestedClass]>,
+    nested: Rc<[NestedClass]>,
 }
 
 impl ScalaClass {
@@ -36,7 +37,7 @@ impl ScalaClass {
 impl Universe {
     /// Records the classes and objects `nested` written in the top-level class `class` of a Scala
     /// source, which a Java source of the run may name before `class` is completed.
-    pub fn record_nested_classes(&mut self, class: SymbolId, nested: Arc<[NestedClass]>) {
+    pub fn record_nested_classes(&mut self, class: SymbolId, nested: Rc<[NestedClass]>) {
         self.loaders.nested_classes.insert(class, nested);
     }
 
@@ -108,7 +109,7 @@ pub fn scala_class(u: &mut Universe, internal: &str) -> Option<ScalaClass> {
         return None;
     }
     let package = u.package(&package.replace('/', "."))?;
-    let package = ScalaClass { symbol: package, path: Vec::new(), nested: Arc::default() };
+    let package = ScalaClass { symbol: package, path: Vec::new(), nested: Rc::default() };
     member(u, &package, &parts)
 }
 

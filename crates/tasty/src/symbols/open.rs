@@ -7,7 +7,6 @@ use crate::types::Types;
 use libimage::Image;
 use rustc_hash::FxHashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 impl Universe {
     /// The universe of the TASTy files in `jars`.
@@ -28,8 +27,8 @@ impl Universe {
 
     fn of(library: Library) -> Self {
         let mut u = Self {
-            library: Arc::new(library),
-            symbols: super::arena::Symbols::default(),
+            library,
+            symbols: Vec::new(),
             packages: Default::default(),
             pending: Default::default(),
             pending_stems: Default::default(),
@@ -104,7 +103,7 @@ impl Universe {
                 continue;
             };
             let pkg = u.enter_package(pkg);
-            u.pending.get_or_insert_with(pkg, Vec::new).push((stem.to_owned(), path.to_owned()));
+            u.pending.entry(pkg).or_default().push((stem.to_owned(), path.to_owned()));
         }
         u.defn = builtin::enter(&mut u);
         u

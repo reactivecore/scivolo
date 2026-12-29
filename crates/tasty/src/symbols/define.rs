@@ -16,14 +16,14 @@ impl Universe {
     /// owner gets a symbol with a run-time name, or one without TASTy other than a method or a
     /// value that is not a class parameter's accessor.
     pub fn define(&mut self, s: Symbol) -> SymbolId {
-        let id = self.symbols.next_id();
+        let id = self.next_symbol();
         let (tasty, targeted) = (s.tree.is_some(), s.target.is_some());
         let plain_term = s.kind == Kind::Def || s.kind == Kind::Val && !s.flags.has(PARAMsetter);
         if let Some(o) = s.owner {
-            self.symbols.get_mut(o).decls.push(id);
+            self.symbols[o.0 as usize].decls.push(id);
             if s.kind == Kind::TypeParam {
                 self.this_types.remove(&o);
-                self.declared_type_params.get_or_insert_with(o, Vec::new).push(id);
+                self.declared_type_params.entry(o).or_default().push(id);
             }
             if targeted {
                 self.targeted.insert(o);
@@ -38,7 +38,7 @@ impl Universe {
                 let named = index.entry(self.types.intern_name(&s.name)).or_default();
                 let new_name = named.is_empty();
                 named.push(id);
-                if new_name || !tasty || self.symbols.get(o).kind == Kind::Class {
+                if new_name || !tasty || self.symbols[o.0 as usize].kind == Kind::Class {
                     self.changed();
                 }
             }
@@ -113,14 +113,14 @@ impl Universe {
 
     /// Sets the flags of `sym`; changed flags drop the resolved references.
     pub fn set_flags(&mut self, sym: SymbolId, flags: Flags) {
-        if std::mem::replace(&mut self.symbols.get_mut(sym).flags, flags) != flags {
+        if std::mem::replace(&mut self.symbols[sym.0 as usize].flags, flags) != flags {
             self.changed();
         }
     }
 
     /// Sets the kind of `sym`, a term defined outside TASTy; drops the resolved references.
     pub fn set_kind(&mut self, sym: SymbolId, kind: Kind) {
-        self.symbols.get_mut(sym).kind = kind;
+        self.symbols[sym.0 as usize].kind = kind;
         match self.symbol(sym).owner {
             Some(owner) => self.decls_changed(owner),
             None => self.changed(),
@@ -136,8 +136,8 @@ impl Universe {
 
     /// Gives `sym`, a symbol defined outside TASTy, the run-time name `target` (`@targetName`).
     pub fn set_target(&mut self, sym: SymbolId, target: &str) {
-        self.symbols.get_mut(sym).target = Some(target.to_owned());
-        self.targeted.extend(self.symbols.get(sym).owner);
+        self.symbols[sym.0 as usize].target = Some(target.to_owned());
+        self.targeted.extend(self.symbols[sym.0 as usize].owner);
         self.drop_erasures();
     }
 
@@ -170,7 +170,7 @@ impl Universe {
     pub fn unenter(&mut self, sym: SymbolId) {
         self.stand_ins.remove(&sym);
         if let Some(owner) = self.symbol(sym).owner {
-            self.symbols.get_mut(owner).decls.retain(|&d| d != sym);
+            self.symbols[owner.0 as usize].decls.retain(|&d| d != sym);
             self.decls_changed(owner);
         }
     }
@@ -188,8 +188,8 @@ impl Universe {
     /// Makes `owner` the owner of `sym`, a local symbol defined outside TASTy, out of its declarations.
     pub fn set_owner(&mut self, sym: SymbolId, owner: SymbolId) {
         self.unenter(sym);
-        self.symbols.get_mut(sym).owner = Some(owner);
-        if self.symbols.get(sym).target.is_some() {
+        self.symbols[sym.0 as usize].owner = Some(owner);
+        if self.symbols[sym.0 as usize].target.is_some() {
             self.targeted.insert(owner);
         }
         self.changed();
@@ -198,14 +198,14 @@ impl Universe {
     /// Enters `sym`, a symbol defined outside TASTy, into its owner's declarations.
     pub fn enter(&mut self, sym: SymbolId) {
         if let Some(owner) = self.symbol(sym).owner {
-            self.symbols.get_mut(owner).decls.push(sym);
+            self.symbols[owner.0 as usize].decls.push(sym);
             self.decls_changed(owner);
         }
     }
 
     /// Renames `sym`; the kind of its name stays.
     pub fn rename(&mut self, sym: SymbolId, name: &str) {
-        self.symbols.get_mut(sym).name = name.to_owned();
+        self.symbols[sym.0 as usize].name = name.to_owned();
         if let Some(owner) = self.symbol(sym).owner {
             self.decls_changed(owner);
         }
@@ -213,6 +213,6 @@ impl Universe {
 
     /// Gives the name of `sym` kind `kind`.
     pub fn set_name_kind(&mut self, sym: SymbolId, kind: crate::NameKind) {
-        self.symbols.get_mut(sym).name_kind = kind;
+        self.symbols[sym.0 as usize].name_kind = kind;
     }
 }
