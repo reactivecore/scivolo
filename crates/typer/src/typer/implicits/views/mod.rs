@@ -42,6 +42,7 @@ use super::search::AMBIGUOUS;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
 use deepened::Deepened;
+use names::nme;
 
 /// The refusal of a view search that finds an implicit value with an extension method where it
 /// takes only a conversion.
@@ -84,10 +85,11 @@ impl Typer<'_> {
     }
 
     /// Converts `tree` to fit `goal` by the implicit conversion the search selects, or finds the
-    /// implicit value with the extension method a member goal names; `None` if neither applies or `ctx` has no views (dotty's
-    /// `inferView`).
+    /// implicit value with the extension method a member goal names; `None` if neither applies,
+    /// `ctx` has no views or the member is a constructor (dotty's `inferView`,
+    /// `tryExtensionOrConversion`).
     pub fn viewed(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<Viewed>, Refusal> {
-        if ctx.mode.is(Mode::NO_VIEWS) {
+        if ctx.mode.is(Mode::NO_VIEWS) || goal.member() == Some(nme::CONSTRUCTOR) {
             return Ok(None);
         }
         ViewSearch::new(tree, goal, ctx).run(self)

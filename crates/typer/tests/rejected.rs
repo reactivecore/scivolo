@@ -135,6 +135,20 @@ object Main { import G.given; val r = summon[N[P]] }\n";
     check(&[(program, "implicit priority change between Scala 3.6 and 3.7")], &[]);
 }
 
+/// No conversion gives a type without a constructor that of another class, as `Predef`'s of arrays
+/// would `IArray`.
+#[test]
+fn views_do_not_supply_constructors() {
+    check(
+        &[
+            ("class T { def f = new IArray[String] }\n", "IArray[String] does not have a constructor"),
+            ("class T { def f = new IArray[String]() }\n", "IArray[String] does not have a constructor"),
+            ("class T { def f = new IArray[String](10) }\n", "IArray[String] does not have a constructor"),
+        ],
+        &["class T { type Foo[A] = Array[A]; def f = new Foo[String](10) }\n"],
+    );
+}
+
 /// A given of a constant type is as specific as one of the type of its values: neither ranks above the
 /// other, though `5 <: Int` (#1590).
 #[test]

@@ -60,6 +60,7 @@ jvm/bridgesignatures	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
+jvm/candidateorder	same		
 jvm/candidaterank	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
@@ -315,6 +316,7 @@ jvm/memberscope	same
 jvm/methodbodybounds	same		
 jvm/mirrormisfits	same		
 jvm/misfitderivation	differ	misfitderivation$package$.class	the number of a lifted parameter (cosmetic)
+jvm/misfitviews	same		
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedimportproxies	same		
