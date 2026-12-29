@@ -7,6 +7,7 @@ use super::Typer;
 use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
+use syntax::ast::flags::CASE;
 use syntax::ast::{List, NodeId, TName, Tree};
 use syntax::config::SourceVersion;
 use tasty::{ANY, Kind, NOTHING, NameId, SymbolId, Type, TypeId};
@@ -144,7 +145,7 @@ impl Typer<'_> {
             if let Some(s) = u.sym_of(part)
                 && s.0 >= first.0
                 && u.symbol(s).kind == Kind::Type
-                && u.symbol(s).tree.is_none()
+                && self.syms.flags_of(s).is(CASE)
                 && !captures.contains(&s)
             {
                 captures.push(s);

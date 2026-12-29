@@ -33,7 +33,9 @@ impl Typer<'_> {
         let naming = self.syms.naming.take();
         let probing = std::mem::take(&mut self.probing_extensions);
         let outer = self.profile_completion(sym, tree);
+        let watched = self.u.pause_placeholder_watch();
         self.outside_gadt_cases(ctx.level, |t| t.outside_searches(|t| t.complete_pending(sym, tree, ctx)));
+        self.u.resume_placeholder_watch(watched);
         self.u.profile_at(outer);
         self.probing_extensions = probing;
         self.syms.naming = naming;

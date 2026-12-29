@@ -46,6 +46,17 @@ impl Universe {
         reads
     }
 
+    /// Interrupts the watch until `resume_placeholder_watch` gets it back, for the completion of
+    /// another definition, whose reads are its own.
+    pub fn pause_placeholder_watch(&mut self) -> Option<Vec<SymbolId>> {
+        self.dependencies.placeholder_reads.watched.take()
+    }
+
+    /// Goes on with the watch `outer` that `pause_placeholder_watch` interrupted.
+    pub fn resume_placeholder_watch(&mut self, outer: Option<Vec<SymbolId>>) {
+        self.dependencies.placeholder_reads.watched = outer;
+    }
+
     /// Records a read of `sym`'s info `t` if `t` is the placeholder of a symbol other than a class
     /// or package.
     pub fn record_info_read(&mut self, sym: SymbolId, t: TypeId) {

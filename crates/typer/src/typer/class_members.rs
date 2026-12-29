@@ -154,7 +154,7 @@ impl Typer<'_> {
     }
 
     /// Whether `s` is a definition of the unit not completed yet.
-    fn is_pending(&self, s: SymbolId) -> bool {
+    pub fn is_pending(&self, s: SymbolId) -> bool {
         matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. }))
     }
 }

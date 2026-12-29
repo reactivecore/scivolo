@@ -256,6 +256,7 @@ jvm/latecompanionimplicits	same
 jvm/latequalifierviews	same		
 jvm/laterclassaliases	same		
 jvm/laterclauseapply	same		
+jvm/laterexpectedtypes	same		
 jvm/laterextractoroverloads	same		
 jvm/latergivens	same		
 jvm/laterselfaliases	same		

@@ -36,7 +36,7 @@ impl Typer<'_> {
         }
         self.check_no_wildcard_args(tpt);
         if let Some(s) = self.u.sym_of(tpe)
-            && self.u.symbol(s).kind == Kind::Type
+            && matches!(self.u.symbol(s).kind, Kind::Type | Kind::Class)
         {
             self.complete(s);
         }

@@ -274,6 +274,46 @@ fn an_extractor_named_as_a_method_in_a_later_file_is_the_companion_of_the_type()
     prints_in_orders("extractor_order", &files, THREE_FILES, "1\n");
 }
 
+const ERASING: &str = "import language.experimental.erasedDefinitions
+object Main {
+  def apply(f: (Aliases.Token, Int) => Int) = f(new Aliases.Token, 5)
+  def main(args: Array[String]): Unit = println(apply((x, y) => y + 1))
+}
+";
+
+const TOKEN: &str = "import language.experimental.erasedDefinitions
+object Aliases { type Token = Capability }
+class Capability extends Marker
+trait Marker extends compiletime.Erased
+";
+
+#[test]
+fn a_function_type_has_an_erased_parameter_by_a_class_in_a_later_file() {
+    let files = [("Erasing.scala", ERASING), ("Token.scala", TOKEN)];
+    prints_in_orders("erased_order", &files, &[&[0, 1], &[1, 0]], "6\n");
+}
+
+const REDUCED: &str = "object Main {
+  val text: Matches.Of[Names.S] = \"text\"
+  def number(x: Matches.Of[Names.I]): Int = x
+  def main(args: Array[String]): Unit = println((text, number(1)))
+}
+";
+
+const MATCHES: &str = "object Matches {
+  type Of[X] = X match { case Names.I => Int; case Names.S => String; case List[t] => t }
+}
+";
+
+const CASES: &str = "object Names { type I = Int; type S = String }
+";
+
+#[test]
+fn a_match_type_case_is_the_alias_of_a_later_file_and_binds_no_variable() {
+    let files = [("Reduced.scala", REDUCED), ("Matches.scala", MATCHES), ("Cases.scala", CASES)];
+    prints_in_orders("match_order", &files, THREE_FILES, "(text,1)\n");
+}
+
 const DEFAULTS: &str = "trait Defaults {
   val size = 1
 
@@ -290,21 +330,22 @@ const FENCED: &str = "object Main extends Defaults {
 
 #[test]
 fn the_release_fence_has_a_line_in_the_file_of_its_class() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let dir = root.join("tmp/jvm-test/fence_order");
-    std::fs::create_dir_all(&dir).expect("the test directory");
-    let files = [("Defaults.scala", DEFAULTS), ("Fenced.scala", FENCED)].map(|(name, code)| {
-        let file = dir.join(name);
-        std::fs::write(&file, code).expect("a source file");
-        file
-    });
+    let files = [("Defaults.scala", DEFAULTS), ("Fenced.scala", FENCED)];
+    writes_the_same_in_both_orders("fence_order", files, "defaults1\n", "Main$.class");
+}
 
-    let [first, second] = [[0, 1], [1, 0]].map(|order| {
-        let printed = compiled_and_run(&root, &dir.join("out"), &order.map(|i| files[i].clone()));
-        assert!(printed.is_none_or(|p| p == "defaults1\n"), "{order:?}");
-        std::fs::read(dir.join("out/Main$.class")).expect("the object's class file")
-    });
-    assert!(first == second, "the class files differ");
+const CREATING: &str = "object Main {
+  def main(args: Array[String]): Unit = println(new Box(1).content)
+}
+";
+
+const CREATED: &str = "class Box[T](val content: T)
+";
+
+#[test]
+fn the_class_of_a_new_is_eta_expanded_in_tasty_before_the_file_of_the_class() {
+    let files = [("Creating.scala", CREATING), ("Created.scala", CREATED)];
+    writes_the_same_in_both_orders("new_order", files, "1\n", "Main.tasty");
 }
 
 /// Each order of three files.
@@ -324,6 +365,17 @@ fn prints_in_orders(test: &str, files: &[(&str, &str)], orders: &[&[usize]], exp
         let printed = compiled_and_run(&root, &dir.join("out"), &files);
         assert!(printed.is_none_or(|p| p == expected), "{order:?}");
     }
+}
+
+/// Checks that `files`, each a name and its code, compiled in both orders print `expected` and
+/// that the file `output` they are compiled to is the same.
+fn writes_the_same_in_both_orders(test: &str, files: [(&str, &str); 2], expected: &str, output: &str) {
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/jvm-test").join(test).join("out");
+    let [first, second] = [[0, 1], [1, 0]].map(|order| {
+        prints_in_orders(test, &files, &[&order], expected);
+        std::fs::read(out.join(output)).expect("an output file")
+    });
+    assert!(first == second, "{output} differs");
 }
 
 /// Compiles `files` in their order into `out` and runs `Main`; what it prints, `None` without java.

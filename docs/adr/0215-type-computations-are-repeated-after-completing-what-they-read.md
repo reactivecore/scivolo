@@ -18,6 +18,10 @@ the order of the files (#1621).
 - A member lookup completes no methods: dotty's `findMember` gives them uncompleted, and
   completing them makes cyclic references, as of overloads without result types that call each
   other.
+- A question about types, as whether an expected type is a context function type, a class is
+  erased, bounds conflict or a match is exhaustive, completes only the classes and type members it
+  read: the inferred type of a value or method may need the definition being completed.
+- The completion of a definition does not add its reads to the computation it interrupts.
 - No memo keeps a result whose computation read a placeholder.
 - A symbol already being completed stays a placeholder, as in dotty's cyclic references.
 
@@ -31,5 +35,5 @@ the order of the files (#1621).
 
 ## Consequences
 - A direct call of `Universe::is_subtype`, `dealias` or `derives_from` in the typer is not
-  repeated; where its types may reach a later file, it goes through `Typer::conforms` or
-  `Typer::completing`.
+  repeated; where its types may reach a later file, it goes through `Typer::conforms`,
+  `Typer::completing` or `Typer::completing_types`.

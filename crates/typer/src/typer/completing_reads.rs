@@ -52,6 +52,13 @@ impl Typer<'_> {
         self.completing_kinds(find, |kind| kind != Kind::Def)
     }
 
+    /// Runs `check`, a question about types, as `completing` does, but completes only the classes
+    /// and type members it read, no methods or values, whose inferred types may need the
+    /// definition being completed.
+    pub fn completing_types<R>(&mut self, check: impl FnMut(&mut Self) -> R) -> R {
+        self.completing_kinds(check, |kind| matches!(kind, Kind::Class | Kind::Type))
+    }
+
     fn completing_kinds<R>(
         &mut self,
         mut compute: impl FnMut(&mut Self) -> R,
