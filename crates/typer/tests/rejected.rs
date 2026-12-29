@@ -94,6 +94,13 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
     }
 }
 
+/// A given of a constant type is as specific as one of the type of its values: neither ranks above the
+/// other, though `5 <: Int` (#1590).
+#[test]
+fn givens_of_a_constant_type_rank_as_their_widened_ones() {
+    check_codes(&[("given i: Int = 3\ngiven c: 5 = 5\nval x = summon[Int]; def y = 1\n", &[(172, "; def y")])]);
+}
+
 /// A function parameter without a type that neither the expected type nor the body gives is E081,
 /// a function of another number of parameters than expected E086, and one untupled from a by-name
 /// tuple an error at each parameter.

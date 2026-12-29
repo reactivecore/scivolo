@@ -1866,6 +1866,16 @@ pub const PROGRAMS: &[Program] = &[
         "type constructor variables a search leaves without a bound (#1482)",
     ),
     program(
+        "candidaterank",
+        "candidaterank",
+        "givens ranked after nested searches fail, find defaults or refer to themselves (#1482)",
+    ),
+    program(
+        "viewrank",
+        "viewrank",
+        "conversions and extension containers ranked together (#1482, #1535, #1536, #1588)",
+    ),
+    program(
         "numericviews",
         "numericviews",
         "constants that widen to the parameter of a conversion or an extension method (#1587)",

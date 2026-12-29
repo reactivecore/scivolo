@@ -8,6 +8,7 @@ use super::super::candidates::Candidate;
 use super::super::eligibility::Kind;
 use super::super::misfits::{CONVERSION_TO_OTHER_TYPE, NOT_CONVERSION, OTHER_TYPE, TOO_UNSPECIFIC};
 use super::super::rank::{Found, Ranking, best_of};
+use super::super::search::AMBIGUOUS;
 use super::deepened::Deepened;
 use super::member_fits::member_applies;
 use super::{AMBIGUOUS_VIEWS, Goal, ViewSearch, Viewed};
@@ -145,10 +146,15 @@ impl RankedViews<'_> {
         }
     }
 
-    /// Applies `c`, a container of the extension method the goal names, to its implicit arguments.
+    /// Applies `c`, a container of the extension method the goal names, to its implicit arguments; one
+    /// of them ambiguous makes `c` a misfit, unlike for a conversion (dotty's `typedImplicit`, where
+    /// the type of the selected method hides the failure).
     fn extension(&self, t: &mut Typer<'_>, c: Candidate) -> Result<Found, Refusal> {
         let name = self.search.goal.member().ok_or(NOT_CONVERSION)?;
-        let tree = self.search.fitting_container(t, c, name)?;
+        let tree = self.search.fitting_container(t, c, name).map_err(|r| match r {
+            AMBIGUOUS | TOO_UNSPECIFIC => OTHER_TYPE,
+            r => r,
+        })?;
         if self.deepened.is_deep()
             && let Goal::Typed(_, pt) = self.search.goal
             && !self.search.extension_result_fits(t, tree, name, pt)?

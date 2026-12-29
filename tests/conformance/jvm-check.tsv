@@ -60,6 +60,7 @@ jvm/bridgesignatures	same
 jvm/bynameaccessors	same		
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
+jvm/candidaterank	same		
 jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
 jvm/capturedmatches	differ	capturedmatches$.class	#729
@@ -622,6 +623,7 @@ jvm/viewdivergence	same
 jvm/viewmemberargs	differ	viewmemberargs$package$.class	line numbers of a by-name argument an ambiguous view search typed before (cosmetic, #1285)
 jvm/viewoverloadaccess	same		
 jvm/viewparamclasses	same		
+jvm/viewrank	same		
 jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
