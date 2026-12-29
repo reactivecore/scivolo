@@ -134,7 +134,10 @@ impl<'a> ViewSearch<'a> {
             let mut names = Vec::new();
             let mut found = fitting(t, &conversions, |t, c| {
                 names.push((c, t.fresh.counters()));
-                self.try_conversion(t, c)
+                let reported = t.diags.items.len();
+                let tried = self.try_conversion(t, c);
+                t.retract_diags(reported);
+                tried
             })?;
 
             found = match goal {
