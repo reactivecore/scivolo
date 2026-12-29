@@ -169,7 +169,8 @@ impl Typer<'_> {
             _ => self.constant_of(tree),
         };
         let Some(c) = c.filter(is_numeric) else { return false };
-        if self.u.is_singleton(pt) {
+        if self.u.is_singleton(pt) || self.u.applied(pt).is_some_and(|(tycon, _)| self.u.var(tycon).is_some())
+        {
             return false;
         }
         if self.class_bound(pt).is_none() {

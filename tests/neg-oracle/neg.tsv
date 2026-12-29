@@ -610,7 +610,7 @@ i15939.scala	refused	the typer does not support implicit scope with an inner com
 i15987.scala	passed			
 i15991.abstract.scala	refused	the typer does not support wrong number of patterns	typer	gap
 i15991.scala	refused	the typer does not support wrong number of patterns	typer	gap
-i15998.scala	missing errors	i15998.scala:6		
+i15998.scala	passed			
 i16035.scala	passed			
 i16035a.scala	passed			
 i1605.scala	passed			

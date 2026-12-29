@@ -4254,3 +4254,25 @@ the release binaries, run from the repository root:
        upstream report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: no — `conv` (4c71af522).
+
+222. **Two givens with an extension method of the same name crash the compiler if one takes more arguments**.
+     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 Ext.scala`.
+
+       ```scala
+       // Ext.scala
+       class R
+       trait E1 { extension (i: Int) def foo: R = new R }
+       trait E2 { extension (i: Int) def foo(x: Int): R = new R }
+       object Test {
+         given ext: E1 = new E1 {}
+         given ext2: E2 = new E2 {}
+         val x = 1.foo
+       }
+       ```
+
+     - **Expected**: it compiles, or an error for an ambiguity.
+     - **Observed**: `scala.MatchError: AppliedType(…Function1…)` in `stripExtension` (`Implicits.scala:1419`).
+     - **Evidence**: a crash. `disambiguate` expects a method reference in both results, but `1.foo` of
+       `E2` is already a function value. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no crash; refused as `ambiguous implicit conversions` (2d58c4252).
