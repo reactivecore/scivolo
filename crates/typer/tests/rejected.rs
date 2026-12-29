@@ -98,7 +98,10 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
 /// other, though `5 <: Int` (#1590).
 #[test]
 fn givens_of_a_constant_type_rank_as_their_widened_ones() {
-    check_codes(&[("given i: Int = 3\ngiven c: 5 = 5\nval x = summon[Int]; def y = 1\n", &[(172, "; def y")])]);
+    check_codes(&[(
+        "given i: Int = 3\ngiven c: 5 = 5\nval x = summon[Int]; def y = 1\n",
+        &[(172, "; def y")],
+    )]);
 }
 
 /// A function parameter without a type that neither the expected type nor the body gives is E081,
@@ -370,7 +373,7 @@ fn applications_of_values() {
 
 /// A named argument no parameter left takes is an error without a code at the argument (#1252),
 /// as is a summoned mirror whose expected type asks for other element types (#1246); one an
-/// extension of the qualifier's companion may take, which dotty accepts, is refused.
+/// extension of the qualifier's companion takes is typed.
 #[test]
 fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
     let lone = "class Lone { def m(x: Int): String = \"m\" }\nval a = new Lone().m(q = 3)\n";
@@ -385,9 +388,8 @@ fn named_arguments_without_a_parameter_and_mirrors_of_other_elements() {
             (lone, "method m in class Lone: (x: Int): String does not have a parameter q"),
             (twice, "parameter x of method n: (x: Int, y: Int): Int is already instantiated"),
             (mirror, "MirroredElemTypes mismatch, expected: (Int, String), found:  = (Int, Int)."),
-            (viewed, "named argument without a parameter, beside a view of the qualifier"),
         ],
-        &[],
+        &[viewed],
     );
 }
 
@@ -2463,9 +2465,9 @@ fn givens_of_a_stuck_match_alias_and_of_its_argument_bound_are_ambiguous() {
 }
 
 #[test]
-fn givens_of_one_singleton_type_are_not_reported_ambiguous() {
+fn givens_of_one_singleton_type_are_not_ambiguous() {
     let same = "class C\nobject O:\n  val x = C()\n  given a: x.type = x\n  given b: x.type = x\n  val c = summon[C]\n";
-    check(&[(same, "unsupported implicit candidates whose ranking is undecided")], &[]);
+    check(&[], &[same]);
 }
 
 #[test]
@@ -4159,8 +4161,7 @@ fn bounds_propagated_too_deeply_are_refused() {
 }
 
 #[test]
-fn overloads_refused_while_tried_are_not_viewed() {
-    let error = "unsupported overload resolution with implicit conversions";
+fn overloads_taking_an_argument_by_one_of_two_same_conversions() {
     let d = "import scala.language.implicitConversions\nclass D\nobject D:\n  \
              val x: Conversion[Int, D] = _ => D()\n  given a: x.type = x\n  given b: x.type = x\n";
     let rich = |m: &str, call: &str| {
@@ -4170,7 +4171,7 @@ fn overloads_refused_while_tried_are_not_viewed() {
              object T:\n  val q = new A\n  val r = {call}\n"
         )
     };
-    check(&[(&rich("apply", "q(1)"), error), (&rich("m", "q.m(1)"), error)], &[]);
+    check(&[], &[&rich("apply", "q(1)"), &rich("m", "q.m(1)")]);
 }
 
 #[test]
