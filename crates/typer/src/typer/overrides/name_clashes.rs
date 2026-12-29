@@ -113,9 +113,10 @@ fn own_clash(t: &mut Typer<'_>, pairs: &mut ComparedPairs, own: &[SymbolId]) -> 
         for &b in &own[..k] {
             if t.u.symbol(a).run_name() == t.u.symbol(b).run_name()
                 && t.is_scala_static(a) == t.is_scala_static(b)
-                && pairs.contain(t, a, b)
-                && pairs.same_name(t, a, b)
-                && signature(t, pairs, a) == signature(t, pairs, b)
+                && (!pairs.context_results && signatures_alone_equal(t, a, b)
+                    || pairs.contain(t, a, b)
+                        && pairs.same_name(t, a, b)
+                        && signature(t, pairs, a) == signature(t, pairs, b))
                 && !super::is_erroneous(t, a)
                 && !super::is_erroneous(t, b)
             {
@@ -124,6 +125,13 @@ fn own_clash(t: &mut Typer<'_>, pairs: &mut ComparedPairs, own: &[SymbolId]) -> 
         }
     }
     None
+}
+
+/// Whether methods `a` and `b` of a class have equal signatures but other erasures, an error of
+/// typing also for `def f(x: Array[Meters]): Int ?=> Int` and `def f(x: Array[Double]): Int ?=> Int`.
+fn signatures_alone_equal(t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
+    let typed = ComparedPairs::default();
+    t.u.erased_method(a) != t.u.erased_method(b) && signature(t, &typed, a) == signature(t, &typed, b)
 }
 
 /// Whether script symbol `s` is not completed yet and its definition has annotations, one of

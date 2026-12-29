@@ -13,12 +13,15 @@ pub struct Search {
     pub ignored: Vec<SymbolId>,
     pub locals: Vec<Vec<SymbolId>>,
     pub owner: Option<SymbolId>,
+    /// How many other definitions with the name and owners of `owner` the macro searched in before:
+    /// 1 for the second `x` of `'{ { val x = $a; x }; { val x = $b; x } }`.
+    pub same_named: usize,
 }
 
 impl Search {
     /// Makes the search of an argument of type `pt` from an expansion.
     pub fn of(pt: TypeId) -> Search {
-        Search { pt, ignored: Vec::new(), locals: Vec::new(), owner: None }
+        Search { pt, ignored: Vec::new(), locals: Vec::new(), owner: None, same_named: 0 }
     }
 }
 

@@ -115,14 +115,18 @@ impl Host {
                 |l: &Vec<SymbolId>| l.iter().map(|&d| self.u.symbol(d).name.clone()).collect::<Vec<_>>();
             s.locals.iter().map(level).collect::<Vec<_>>()
         };
-        let path = |s: &Search| {
-            let owners = std::iter::successors(s.owner, |&o| self.u.symbol(o).owner);
-            owners.map(|o| self.u.symbol(o).name.clone()).collect::<Vec<_>>()
-        };
+        let path = |s: &Search| s.owner.map(|o| self.owner_path(o));
         earlier.pt == search.pt
             && earlier.ignored == search.ignored
             && names(earlier) == names(search)
+            && earlier.same_named == search.same_named
             && path(earlier) == path(search)
+    }
+
+    /// Lists the names of definition `s` and its owners, innermost first.
+    pub fn owner_path(&self, s: SymbolId) -> Vec<String> {
+        let owners = std::iter::successors(Some(s), |&o| self.u.symbol(o).owner);
+        owners.map(|o| self.u.symbol(o).name.clone()).collect()
     }
 
     /// Argument `found` of an earlier run's search with local candidates `earlier`, referring

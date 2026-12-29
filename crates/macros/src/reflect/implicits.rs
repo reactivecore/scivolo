@@ -22,6 +22,8 @@ pub struct FromTyper {
     pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
+    /// The definitions this run searched implicit arguments in, in order.
+    pub searched_in: Vec<SymbolId>,
     /// The types whose definitions `known_parts` has found typed.
     pub known: HashSet<TypeId>,
     /// The TASTy file whose source `Host::expansion` is in: that of a quote of another macro.
@@ -81,7 +83,19 @@ impl Host {
             }
             locals.extend(found);
         }
-        self.answered(Search { pt, ignored, locals, owner: Some(definition) })
+        let same_named = self.same_named_before(definition);
+        self.answered(Search { pt, ignored, locals, owner: Some(definition), same_named })
+    }
+
+    /// Counts the definitions with the name and owners of `definition` that this run searched in
+    /// before it, noting it.
+    fn same_named_before(&mut self, definition: SymbolId) -> usize {
+        if !self.typer.searched_in.contains(&definition) {
+            self.typer.searched_in.push(definition);
+        }
+        let (name, path) = (&self.u.symbol(definition).name, self.owner_path(definition));
+        let before = self.typer.searched_in.iter().take_while(|&&d| d != definition);
+        before.filter(|&&d| self.u.symbol(d).name == *name && self.owner_path(d) == path).count()
     }
 
     /// The givens and implicits of quote `root` in scope at `hole`, by nested scope, outermost

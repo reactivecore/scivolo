@@ -19,6 +19,7 @@ mod inherited_types;
 mod member_overrides;
 mod mirror_overrides;
 mod name_clashes;
+mod overloaded_defaults;
 mod override_kinds;
 mod overrides_nothing;
 mod overriding_aliases;
@@ -124,6 +125,7 @@ impl OverrideChecks {
     /// dotty's `RefChecks` and `ElimErasedValueType` but for unimplemented members; whether none
     /// failed that stops the later ones.
     fn refchecks(&self, t: &mut Typer<'_>, own: Vec<SymbolId>) -> bool {
+        self.overloaded_defaults(t);
         let mut pairs = ComparedPairs::default();
         self.name_clash(t, &mut pairs);
         self.private_overrides(t, &own);

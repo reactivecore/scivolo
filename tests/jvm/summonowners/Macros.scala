@@ -34,6 +34,18 @@ object Quoted {
     '{ val inQuoted = ${ Expr.summon[Trace].get }; new Quoted[T](inQuoted.path) }
 }
 
+class Method(val shown: String)
+object Method {
+  inline given method: Method = ${ impl }
+
+  def impl(using Quotes): Expr[Method] = {
+    import quotes.reflect.*
+    def around(s: Symbol): Symbol = if (s.isDefDef) s else around(s.owner)
+    val method = around(Symbol.spliceOwner)
+    '{ new Method(${ Expr(method.name + method.paramSymss.flatten.map(_.name)) }) }
+  }
+}
+
 object Macros {
   private def trace(using Quotes): Expr[Trace] = Expr.summon[Trace].get
   private def traced(using Quotes): Expr[Traced] = Expr.summon[Traced].get
@@ -48,6 +60,19 @@ object Macros {
 
   inline def inLambda: String = ${ inLambdaImpl }
   def inLambdaImpl(using Quotes): Expr[String] = '{ List(1).map(_ => $trace.path).head }
+
+  inline def inSameNamed: String = ${ inSameNamedImpl }
+  def inSameNamedImpl(using Quotes): Expr[String] = {
+    def method(using Quotes): Expr[Method] = Expr.summon[Method].get
+    '{
+      class K {
+        def f(i: Int) = { val x = $method; x.shown }
+        def f(s: String, k: Int) = { val x = $method; x.shown }
+      }
+      val lambdas = List(List(1).map(a => $method.shown), List(1).map(b => $method.shown))
+      new K().f(1) + " " + new K().f("", 1) + " " + lambdas.flatten.mkString(" ")
+    }
+  }
 
   inline def inClass: String = ${ inClassImpl }
   def inClassImpl(using Quotes): Expr[String] =

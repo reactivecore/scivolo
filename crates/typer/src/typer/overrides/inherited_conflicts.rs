@@ -61,8 +61,8 @@ impl OverrideChecks {
         false
     }
 
-    /// Whether members `a` and `b`, whose signatures match, also match by their types.
-    fn types_match(&self, t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
+    /// Determines whether members `a` and `b`, whose signatures match, also match by their types.
+    pub fn types_match(&self, t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
         let methods = [a, b].iter().all(|&m| t.u.symbol(m).kind == Kind::Def);
         !methods || t.is_nullary(a) && t.is_nullary(b) || self.matches_after_elim_repeated(t, a, b)
     }

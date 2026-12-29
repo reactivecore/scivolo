@@ -6717,12 +6717,47 @@ fn context_results_clash_after_erasure() {
         throws("trait A { def a: Int throws E = 7 }\nclass D extends A { @targetName(\"a\") def b: Int = 9 }"),
         throws(&format!("{both}: String throws E = \"\" }}\nclass C extends A, B")),
     ];
+    let arrays = "class D { def a(x: Array[V]): Int ?=> Int = 1; def a(x: Array[Object]): Int ?=> Int = 2 }";
+    let checked = "class V(val n: Object) extends AnyVal\nval e: false = compiletime.testing.typeChecks";
+    let checked = format!("{checked}(\"{arrays}\")\n");
     let rejected: Vec<(&str, &str)> = rejected.iter().map(|(code, error)| (code.as_str(), *error)).collect();
-    let accepted: Vec<&str> = accepted.iter().map(String::as_str).collect();
+    let accepted: Vec<&str> = accepted.iter().chain([&checked]).map(String::as_str).collect();
     check(&rejected, &accepted);
     let clash = a("class D extends A { def a(x: Int): Int = 9 }");
     let conflicting = "trait A { def o(x: List[Int]): Int = 1 }\ntrait B { def o(x: List[String]): Int = 2 }\nclass C extends A with B\n";
     check_first_errors(&[(&clash, Some(120), "D extends"), (conflicting, Some(120), "C extends")]);
+}
+
+/// A class inheriting overloaded methods of which two have default arguments, whose default getters
+/// would override each other, is refused as dotty's `checkOverloadedRestrictions` does.
+#[test]
+fn inherited_overloads_with_defaults_are_refused() {
+    let both = |second: &str, class: &str| {
+        format!("trait A {{ def o(x: List[Int] = List(1)): Int = x.sum }}\ntrait B {{ {second} }}\n{class}\n")
+    };
+    let strings = "def o(x: List[String] = List(\"b\")): String = x.mkString";
+    let class = "class C extends A, B";
+    let error = |class: &str| {
+        format!(
+            "in {class}, multiple overloaded alternatives of method o define default arguments.\nThe members with defaults are defined in trait B and trait A."
+        )
+    };
+    let rejected = [
+        (both(strings, class), error("class C")),
+        (both("def o(x: String = \"b\"): String = x", "trait C extends A, B"), error("trait C")),
+        (both("def o(x: List[String])(y: Int = 2): String = \"\"", class), error("class C")),
+    ];
+    let accepted = [
+        both("def o(x: List[String]): String = x.mkString", class),
+        both(
+            "def o(x: String): Int = 2",
+            "trait D extends A { override def o(x: List[Int] = Nil): Int = 2 }\nclass C extends A, B, D",
+        ),
+        "class A(x: Int = 1)\nclass C(y: String = \"\") extends A(2)\n".into(),
+    ];
+    let rejected: Vec<_> = rejected.iter().map(|(code, error)| (code.as_str(), error.as_str())).collect();
+    let accepted: Vec<_> = accepted.iter().map(String::as_str).collect();
+    check(&rejected, &accepted);
 }
 
 /// An enum companion's own `ordinal(x: E)` of another result type is an incompatible override of

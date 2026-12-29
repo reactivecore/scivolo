@@ -46,7 +46,7 @@ mod opaque_cycles;
 mod package_private;
 mod param_infos;
 mod params;
-mod private_leaks;
+pub(crate) mod private_leaks;
 mod provisional;
 pub(crate) mod replaced_members;
 mod scala2_parents;
