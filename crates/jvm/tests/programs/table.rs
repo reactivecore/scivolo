@@ -1800,4 +1800,9 @@ pub const PROGRAMS: &[Program] = &[
         "typedtupledargs",
         "lambdas of several typed parameters for overloads some of which take a tuple (#1499)",
     ),
+    program(
+        "generictupletry",
+        "generictupletry",
+        "tuples of generic results and a try with handlers (#1551)",
+    ),
 ];
