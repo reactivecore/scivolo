@@ -93,7 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
-| 214–218 | dotty | not reported | no |
+| 214–220 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4190,3 +4190,46 @@ the release binaries, run from the repository root:
      - **Evidence**: an accepted program that fails at run time. No upstream report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: no — `9` (d1ccc6132).
+
+219. **A library method whose result is a match type of a context function crashes the compiler**.
+     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 Lib.scala --compile-output lib`, then
+       `scala-cli run --server=false -S 3.9.0 --jar lib Use.scala`.
+
+       ```scala
+       // Lib.scala
+       type Mt[X] = X match { case Int => Int ?=> Int }
+       trait Many { def mt(x: Int): Mt[Int] = x * summon[Int] }
+       ```
+
+       ```scala
+       // Use.scala
+       class D extends Many
+       object Main { def main(args: Array[String]): Unit = println(new D().mt(2)(using 3)) }
+       ```
+
+     - **Expected**: `6`.
+     - **Observed**: the second compile crashes in `erasure`: `scala.MatchError: AppliedType(…Mt…)` in
+       `ContextFunctionResults.integrateContextResults`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `6` (#1549).
+
+220. **Named arguments of an overloaded method in another order are refused beside a function argument**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Named.scala`.
+
+       ```scala
+       // Named.scala
+       def o(f: Int => Int, s: String): String = "i" + f(1)
+       def o(f: Int => Int, s: Int): String = "j" + f(1)
+       def g(x: Int): Int = x
+       @main def Main() = println(o(s = "a", f = g))
+       ```
+
+     - **Expected**: `i1`, as with `o(f = g, s = "a")`.
+     - **Observed**: E134, `None of the overloaded alternatives of method o … match arguments
+       (scala.collection.immutable.WrappedString, Int => Int)`.
+     - **Evidence**: the order of named arguments must not matter. `Applications.pretypeArgs` types each
+       argument against the parameter at its position, so `"a"` is converted to a function. No upstream
+       report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `i1` (a65849e8a).
