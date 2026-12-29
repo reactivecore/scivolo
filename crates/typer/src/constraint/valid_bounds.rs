@@ -39,11 +39,14 @@ impl Constraint {
     /// Replaces `v` by its upper bound `above` among the parts of the upper bounds of the variables
     /// without instance (dotty's `addToConstraint` and `addBoundTransitively` have passed it on),
     /// and drops `v` where the lower bound does not conform to `above`, as `1` to `x.St` (dotty
-    /// refuses the ordering then, and `canDefineFurther` instantiates the variable).
+    /// refuses the ordering then, and `canDefineFurther` instantiates the variable). `v` stays where
+    /// it is a declared bound that is a type, no ordering (`declare_upper_vars`), as `R` of `R1` in
+    /// `f[R].apply[R1 <: R]`, whose instance bounds `R1`.
     fn drop_from_upper_bounds(&mut self, u: &mut Universe, v: VarId, above: TypeId) {
         for w in self.pending_from(0).collect::<Vec<_>>() {
             let (lo, hi) = self.bounds(w);
-            if u.operands(hi, false).into_iter().any(|p| u.var(p) == Some(v)) {
+            let ordered = u.operands(hi, false).into_iter().any(|p| u.var(p) == Some(v));
+            if ordered && !self.is_declared_upper_var(w, v) {
                 let rest = self.without_self(u, hi, v, false);
                 let hi = match u.is_subtype_frozen_in(lo, above, self) {
                     true if rest == ANY => above,

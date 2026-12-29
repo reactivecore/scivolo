@@ -1961,6 +1961,11 @@ pub const PROGRAMS: &[Program] = &[
         "type constructor parameters bounded from below by those of the call before (#1579)",
     ),
     program(
+        "earlierclausebounds",
+        "earlierclausebounds",
+        "type parameters bounded by one of an earlier clause that is settled first (#1579)",
+    ),
+    program(
         "openselectedmembers",
         "openselectedmembers",
         "members of a value typed by a type member of a call whose type argument is open (#1579)",

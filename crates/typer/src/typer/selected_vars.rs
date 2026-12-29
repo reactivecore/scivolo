@@ -15,17 +15,24 @@ impl Typer<'_> {
     /// it (dotty's `couldInstantiateTypeVar`).
     pub fn instantiated_selected(&mut self, t: TypeId) -> TypeId {
         let t = self.zonk(t);
+        match self.settles_var(t) {
+            true => self.zonk(t),
+            false => t,
+        }
+    }
+
+    /// Instantiates the variable `instantiated_selected` finds in `t`; whether there was one.
+    fn settles_var(&mut self, t: TypeId) -> bool {
         let var = match *self.u.ty(t) {
             Type::Flexible(inner) => inner,
             _ => self.u.dealias(t),
         };
-        if let Some(v) = self.u.var(var)
-            && self.constraint.bounds(v).0 != tasty::NOTHING
-            && self.instantiate_var(v, true).is_ok()
-        {
-            return self.zonk(t);
-        }
-        t
+        self.u.var(var).is_some_and(|v| {
+            self.constraint.instance(v).is_none()
+                && self.constraint.bounds(v).0 != tasty::NOTHING
+                && self.instantiate_var(v, true).is_ok()
+                && self.constraint.instance(v).is_some()
+        })
     }
 
     /// Determines the type of qualifier `qual` that a selection looks up members in: with
@@ -64,7 +71,7 @@ impl Typer<'_> {
         let t = self.tpd.tpe(qual);
         let t = self.u.widen(t);
         let open = self.zonk(t);
-        self.instantiated_selected(open) != open
+        self.settles_var(open)
     }
 
     /// Finds the variables that have a type member in lower bound `lo` of `v` which stands for `v`, as

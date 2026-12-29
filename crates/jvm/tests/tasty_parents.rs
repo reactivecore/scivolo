@@ -241,6 +241,11 @@ fn paths_go_through_a_value_both_sides_of_an_intersection_from_tasty_have() {
 }
 
 #[test]
+fn views_apply_to_types_with_aliases_read_from_tasty_in_an_alias() {
+    runs_against_tasty("aliasedviews", "aliasedviews");
+}
+
+#[test]
 fn values_of_opaque_types_read_from_tasty_compare_as_primitives() {
     runs_against_tasty("opaqueequality", "Test");
 }
