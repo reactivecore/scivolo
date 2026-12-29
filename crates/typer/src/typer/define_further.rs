@@ -17,8 +17,10 @@ impl Typer<'_> {
     /// Tells whether `tpe` may conform to `pt` for some instances of the type variables of both, as
     /// `ArrowAssoc[?A]` never does to `?B & Short`.
     pub fn may_be_defined_further(&mut self, tpe: TypeId, pt: TypeId) -> bool {
-        let (tpe, pt) = (self.types().vars_assumed(tpe), self.types().vars_assumed(pt));
-        self.unconstrained(|t| t.conforms(tpe, pt))
+        self.unconstrained(|t| {
+            let pt = t.types().wild_approx(pt);
+            t.u.may_be_subtype_in(tpe, pt, &mut t.constraint)
+        })
     }
 
     /// Tells whether `tpe` conforms to `pt` once the type variables in `tpe` are instantiated or, if

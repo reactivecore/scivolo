@@ -1781,6 +1781,16 @@ pub const PROGRAMS: &[Program] = &[
         "givens that fit by their declared type or not, and of a body that checks a conversion (#1482, #1484, #1498)",
     ),
     program(
+        "eligiblecandidates",
+        "eligiblecandidates",
+        "givens tried only where their types may fit the type searched (#1471)",
+    ),
+    program(
+        "constructorvariances",
+        "constructorvariances",
+        "type constructor variables fit only constructors of their variances (#1471)",
+    ),
+    program(
         "convertedusings",
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",
@@ -1844,5 +1854,15 @@ pub const PROGRAMS: &[Program] = &[
         "generictupletry",
         "generictupletry",
         "tuples of generic results and a try with handlers (#1551)",
+    ),
+    program(
+        "matchvargivens",
+        "matchvargivens",
+        "givens over match types of type variables bounded in the search (#1482)",
+    ),
+    program(
+        "opentyconvars",
+        "opentyconvars",
+        "type constructor variables a search leaves without a bound (#1482)",
     ),
 ];

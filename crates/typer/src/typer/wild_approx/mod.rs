@@ -42,31 +42,6 @@ impl TypeOps<'_> {
         let t = self.zonk(t);
         approx(self.u, self.constraint, t, &mut Vec::new())
     }
-
-    /// `t` with its uninstantiated type variables, taken to conform to and from every type, replaced
-    /// by unbounded wildcards, as is a member selected on one, `?p.T`, but for `F` in `F[A]`, which
-    /// fits only an applied type (dotty's comparisons under `Mode.TypevarsMissContext`).
-    pub fn vars_assumed(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        assume(self.u, t)
-    }
-}
-
-fn assume(u: &mut Universe, t: TypeId) -> TypeId {
-    u.map_type(t, &mut |u, part| {
-        if let Some((tycon, args)) = u.applied(part)
-            && u.var(tycon).is_some()
-        {
-            let mut args = args.to_vec();
-            args.iter_mut().for_each(|a| *a = assume(u, *a));
-            return Some(u.intern_applied(tycon, &args));
-        }
-        if let Some(prefix) = prefix_of(u, part) {
-            let assumed = assume(u, prefix);
-            return matches!(u.ty(assumed), Type::Wildcard(_)).then_some(assumed);
-        }
-        u.var(part).map(|_| u.intern_type(Type::Wildcard(None)))
-    })
 }
 
 fn approx(u: &mut Universe, constraint: &Constraint, t: TypeId, seen: &mut Vec<VarId>) -> TypeId {

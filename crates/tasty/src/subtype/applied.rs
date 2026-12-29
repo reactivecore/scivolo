@@ -158,6 +158,7 @@ impl Cmp<'_> {
                         || self.lifted_left(a, b)
                         || self.gadt_applied_above(b, tycon, args)
                 }
+                Some(Meaning::Class(c)) if c == self.u.defn().nothing => self.recur(tycon, b),
                 _ => false,
             },
             Type::Annotated(inner, _) => {
