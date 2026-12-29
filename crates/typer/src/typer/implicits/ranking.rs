@@ -14,22 +14,6 @@ use syntax::ast::Span;
 use syntax::config::SourceVersion;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
-/// The candidate of `found` that ranks above all others in `ctx`.
-pub fn most_specific(t: &mut Typer<'_>, found: &[Candidate], ctx: Ctx) -> Option<Candidate> {
-    let mut alts: Vec<Candidate> = Vec::new();
-    for &c in found {
-        if !alts.contains(&c) {
-            alts.push(c);
-        }
-    }
-    if let [only] = alts[..] {
-        return Some(only);
-    }
-    alts.iter()
-        .copied()
-        .find(|&c| alts.iter().filter(|&&d| d != c).all(|&d| compare(t, c, d, ctx) == Some(1)))
-}
-
 /// How candidates' types are compared (dotty's `CompareScheme` with `preferGeneral`).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scheme {

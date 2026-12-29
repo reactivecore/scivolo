@@ -4,7 +4,6 @@
 
 use super::super::super::Typer;
 use super::super::super::overloads::{Member, leading_implicit, undefaulted_alternative};
-use super::ViewProto;
 use names::nme;
 use tasty::{SymbolId, Type, TypeId};
 
@@ -19,18 +18,18 @@ pub fn offered_members(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Vec<Symbol
     if inherited.is_empty() { found } else { inherited }
 }
 
-/// Finds what members `name` of `tpe` a call to the arguments of `proto` is matched with, each with
+/// Finds what members `name` of `tpe` a call is matched with, each with
 /// its prefix, none if it is a copy (dotty's `normalize` with a `FunProto`):
-/// - `def m(using C)(s: String)` without its `using` clause, unless the call passes one;
+/// - `def m(using C)(s: String)` without its `using` clause, also where the call passes one;
 /// - `def m(using C): F` with a value `F` as the `apply` of `F`;
 /// - a method `normalize` changes without its default arguments, as `def m[T](t: T, i: Int = 1)`.
-pub fn called_members(t: &mut Typer<'_>, tpe: TypeId, name: &str, proto: &ViewProto) -> Vec<Member> {
+pub fn called_members(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Vec<Member> {
     let mut called = Vec::new();
     for s in offered_members(t, tpe, name) {
         let member = t.u.intern_type(Type::Sym(Some(tpe), s));
         let info = t.method_info(member).unwrap_or(member);
-        if proto.using || leading_implicit(t.u, s).is_none() {
-            let copied = !proto.using && t.has_defaults(s) && !is_normalized(t, info, s);
+        if leading_implicit(t.u, s).is_none() {
+            let copied = t.has_defaults(s) && !is_normalized(t, info, s);
             called.push(if copied { (undefaulted_alternative(t, s, info), None) } else { (s, Some(tpe)) });
             continue;
         }

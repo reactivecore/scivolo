@@ -43,7 +43,6 @@ mod using_args;
 mod views;
 
 pub use attempts::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
-pub use candidates::Candidate;
 pub use clauses::{
     SelectionProto, summoned_expansion_failure_text, summoned_not_found_text, summoned_unsynthesized_text,
 };

@@ -9,15 +9,21 @@ use super::{Goal, ViewSearch};
 use tasty::{Kind, Type, TypeId};
 
 impl ViewSearch<'_> {
-    /// Collects the implicit scope of a view of `from`, widened, to the goal, with the containers
+    /// Collects the implicit scope of a view of `from`, widened, to the goal and of the types
+    /// `args` of the arguments its member is called with, with the containers
     /// of extension methods in that of `from`, those that are eligible outside the opaque types
     /// around the search; fails when the scope holds an extension method of the selected name itself
     /// (dotty's `ViewProto` of `argument.tpe.widen`).
-    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, Refusal> {
+    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId, args: &[TypeId]) -> Result<ImplicitScope, Refusal> {
         let from = t.u.widen(from);
         let mut scope = ImplicitScope::of(t, from)?;
-        if let Goal::Conform(pt) = self.goal {
-            for c in t.implicit_scope(pt)? {
+        let targets = match self.goal {
+            Goal::Conform(pt) => vec![pt],
+            Goal::Applied(_, proto) => proto.arg_types().to_vec(),
+            _ => args.to_vec(),
+        };
+        for target in targets {
+            for c in t.implicit_scope(target)? {
                 scope.add_implicit(t.u, c);
             }
         }

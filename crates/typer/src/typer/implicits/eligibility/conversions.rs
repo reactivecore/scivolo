@@ -105,7 +105,9 @@ impl Conversion {
             let given = Type::Method { binder, params, result, implicit: true, contextual: true };
             let given = t.u.intern_type(given);
             let result = t.wildcard_result(given, Some(sym));
-            return Some(Conversion { param: widened_param(t, param), result, bounded: clauses == 0 });
+            let direct = clauses == 0;
+            let param = if direct { widened_param(t, param) } else { param };
+            return Some(Conversion { param, result, bounded: direct });
         }
 
         let function = t.function_class(1).and_then(|f| t.u.class_symbol(f))?;

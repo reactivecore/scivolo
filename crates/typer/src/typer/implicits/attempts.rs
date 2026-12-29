@@ -4,7 +4,7 @@ use super::super::refusal::Refusal;
 use super::super::{Typer, state::TyperMark};
 use super::candidates::Candidate;
 use super::eligibility::{Eligibility, Proto};
-use super::search::{AMBIGUOUS, ImplicitSearch};
+use super::search::ImplicitSearch;
 use crate::ctx::Ctx;
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
@@ -87,26 +87,4 @@ pub fn complete_candidate(t: &mut Typer<'_>, c: Candidate) -> Result<(), Refusal
     }
     t.complete(c.sym);
     Ok(())
-}
-
-/// The candidates of `group` that `attempt` accepts, each tried with the typer's state restored
-/// afterwards; `Err` if one fails other than by not fitting.
-pub fn fitting<'a>(
-    t: &mut Typer<'a>,
-    group: &[Candidate],
-    mut attempt: impl FnMut(&mut Typer<'a>, Candidate) -> Result<TNodeId, Refusal>,
-) -> Result<Vec<Candidate>, Refusal> {
-    let mut found = Vec::new();
-    for &c in group {
-        complete_candidate(t, c)?;
-        let (result, clean) = t.speculatively(|t| attempt(t, c));
-        match result {
-            _ if !clean => return Err(CANDIDATE_OUTSIDE),
-            Ok(_) => found.push(c),
-            Err(AMBIGUOUS) => return Err(AMBIGUOUS),
-            Err(r) if r.is_misfit() => {}
-            Err(r) => return Err(r),
-        }
-    }
-    Ok(found)
 }

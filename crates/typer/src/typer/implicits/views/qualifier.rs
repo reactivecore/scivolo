@@ -5,11 +5,11 @@
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
 use super::super::super::overloads::ArgMatch;
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Typer, state::TyperMark};
 use super::super::divergence::THROUGH_CONVERSION;
-use super::member_fits::{constrain_by_member, member_applies, value_viewed_apply, value_without_apply};
+use super::member_fits::{constrain_by_member, value_viewed_apply, value_without_apply};
 use super::plain_args::is_retypable_arg;
-use super::{Goal, ViewSearch, Viewed};
+use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
@@ -21,7 +21,7 @@ pub enum QualifierView {
     /// As a call of the extension methods in scope.
     Extension,
     /// As a call of an extension method of this implicit value or companion object.
-    Implicit(super::super::candidates::Candidate),
+    Implicit(TNodeId),
     /// On the qualifier converted.
     Converted(TNodeId),
 }
@@ -120,33 +120,29 @@ impl Typer<'_> {
         self.defined_fail_bottom(self.tpd.tpe(qual));
         let view_proto = self.applied_view_proto(proto, types.to_vec(), all_args);
         let goal = Goal::Applied(name, &view_proto);
-        let tried = self.explored(|t| match t.viewed(qual, goal, ctx) {
-            Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &view_proto, ctx))),
-            Ok(Some(Viewed::Extension(_))) => Ok(Some(true)),
-            Ok(None) => Ok(Some(false)),
-            Err(what) if what == THROUGH_CONVERSION => Err(what),
-            _ => Ok(None),
-        });
-        let converted = match tried.result {
-            Err(what) => {
-                self.unsupported_at(self.tpd.span(qual), what);
+        let before = TyperMark::trial(self);
+        let found = self.viewed(qual, goal, ctx);
+        match found {
+            Ok(Some(view)) if !before.reports.recorded(self) => {
+                before.commit();
+                Some(match view {
+                    Viewed::Extension(container) => QualifierView::Implicit(container),
+                    Viewed::Converted(q) => {
+                        if !tupled {
+                            constrain_by_member(self, q, name, &view_proto, ctx);
+                        }
+                        QualifierView::Converted(q)
+                    }
+                })
+            }
+            _ => {
+                before.abandon(self);
+                if found.is_err_and(|what| what == THROUGH_CONVERSION) {
+                    self.unsupported_at(self.tpd.span(qual), THROUGH_CONVERSION);
+                }
                 None
             }
-            _ if !tried.clean => None,
-            Ok(Some(true)) => match self.viewed(qual, goal, ctx) {
-                Ok(Some(Viewed::Converted(q))) => Some(q),
-                Ok(Some(Viewed::Extension(c))) => return Some(QualifierView::Implicit(c)),
-                _ => None,
-            },
-            Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &view_proto),
-            Ok(None) => None,
-        };
-        if let Some(q) = converted
-            && !tupled
-        {
-            constrain_by_member(self, q, name, &view_proto, ctx);
         }
-        converted.map(QualifierView::Converted)
     }
 }
 

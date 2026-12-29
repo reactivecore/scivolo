@@ -9,9 +9,9 @@ use syntax::ast::NodeId;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Finds `qual` converted to have a member `name` with parameters for the named arguments of
-    /// call `pt`, as `f.copy(arguments = a)` where `copy` of `f` has no parameter `arguments`:
-    /// `None` if one of `syms`, the members of `prefix`, has parameters for them, if an extension
+    /// Finds `qual` converted to have a member `name` that applies to the named arguments of call
+    /// `pt`, as `f.copy(arguments = a)` where `copy` of `f` has no parameter `arguments`, or one
+    /// with parameters of their names where the types of the arguments are unknown: `None` if one of `syms`, the members of `prefix`, has parameters for them, if an extension
     /// `name` is visible, if the call is not tried again (`is_call_retried`), or if no view leads to
     /// such a member.
     pub fn named_args_view(
@@ -33,6 +33,9 @@ impl Typer<'_> {
             || self.extension_visible(name, ctx)
         {
             return None;
+        }
+        if let Some(types) = self.explored_arg_types(proto) {
+            return self.converted_for(qual, name, (proto, true), (&types, false), ctx);
         }
         let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(name), ctx) else { return None };
 

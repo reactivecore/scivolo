@@ -4,7 +4,7 @@
 //! `FunProto.isMatchedBy` within `SelectionProto.isMatchedBy`).
 
 use super::super::super::Typer;
-use super::super::super::overloads::{ArgMatch, Member};
+use super::super::super::overloads::{ArgMatch, Member, applicable_slots};
 use super::super::candidates::Candidate;
 use super::called_members::called_members;
 use super::{Goal, ViewProto};
@@ -52,13 +52,32 @@ pub fn refines_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> bool {
 /// them, as within an implicit search.
 pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewProto, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(q);
-    let members = called_members(t, tpe, name, proto);
-    let (applies, _) = t.speculatively(|t| {
-        members.iter().any(|&(s, prefix)| {
-            t.applicable(s, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx) != Some(false)
-        })
-    });
+    let members = called_members(t, tpe, name);
+    let (applies, _) =
+        t.speculatively(|t| members.iter().any(|&m| applies_to(t, m, proto, ctx) != Some(false)));
     applies
+}
+
+/// Tells whether `s`, a member of `prefix`, applies to the arguments of `proto`, a named one at the
+/// parameter it names, without converting them; `None` if that is unknown.
+fn applies_to(t: &mut Typer<'_>, (s, prefix): Member, proto: &ViewProto, ctx: Ctx) -> Option<bool> {
+    if proto.names.is_empty() {
+        return t.applicable(s, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx);
+    }
+    let member = t.ref_type(prefix, s);
+    let info = t.method_info(member)?;
+    let info = t.u.strip_poly(info);
+    let method = t.u.method(info)?;
+    let params: Vec<String> = method.names().into_iter().map(|n| t.u.name(n).to_owned()).collect();
+    let mut slots: Vec<Option<TypeId>> = vec![None; params.len()];
+    for (i, (&arg, name)) in proto.arg_types().iter().zip(&proto.names).enumerate() {
+        let at = name.as_ref().map_or(Some(i), |name| params.iter().position(|p| p == name));
+        match at.and_then(|at| slots.get_mut(at)) {
+            Some(slot) if slot.is_none() => *slot = Some(arg),
+            _ => return Some(false),
+        }
+    }
+    applicable_slots(t, s, prefix, &slots, false, ArgMatch::Compatible, ctx)
 }
 
 /// Constrains the type variables of converted `q` by the only member `name` that applies to the
@@ -67,15 +86,16 @@ pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewPro
 /// unconstrained if several members apply.
 pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewProto, ctx: Ctx) {
     let (tpe, args) = (t.tpd.tpe(q), proto.arg_types());
-    let applying: Vec<Member> = called_members(t, tpe, name, proto)
+    let applying: Vec<Member> = called_members(t, tpe, name)
         .into_iter()
-        .filter(|&(s, prefix)| {
-            let (applies, clean) =
-                t.speculatively(|t| t.applicable(s, prefix, args, false, ArgMatch::Compatible, ctx));
+        .filter(|&m| {
+            let (applies, clean) = t.speculatively(|t| applies_to(t, m, proto, ctx));
             applies == Some(true) && clean
         })
         .collect();
-    if let [(s, prefix)] = applying[..] {
+    if let [(s, prefix)] = applying[..]
+        && proto.names.is_empty()
+    {
         t.applicable_constraining(s, prefix, args, ctx);
     }
 }
@@ -93,11 +113,11 @@ pub fn member_fits(
 ) -> Option<bool> {
     let tpe = t.tpd.tpe(q);
     let mut known = true;
-    for (m, prefix) in called_members(t, tpe, name, proto) {
+    for (m, prefix) in called_members(t, tpe, name) {
         if takes_no_arguments(t, prefix, m) {
             continue;
         }
-        match t.applicable(m, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx) {
+        match applies_to(t, (m, prefix), proto, ctx) {
             Some(true) => {}
             Some(false) => continue,
             None => {
