@@ -9,6 +9,7 @@ use super::compatible::{compatible, is_compatible};
 use super::normalized::{mentions_params, normalized};
 use super::poly_instances::poly_instance;
 use super::{Resolution, UNDECIDED};
+use crate::defn::referenced_class;
 use crate::typer::{Pt, Refusal, Typer};
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, TypeId};
 
@@ -37,11 +38,15 @@ impl Resolution {
     }
 
     /// Finds the parameter and result types of the expected type if it is a function or single
-    /// abstract method type (dotty's `SAMType`).
+    /// abstract method type, the lower bound of a wildcard parameter and the upper bound of a
+    /// wildcard result (dotty's `SAMType`).
     fn sam_of_pt(self, t: &mut Typer) -> Result<Option<(Vec<TypeId>, TypeId)>, Refusal> {
         let Pt::Type(p) = self.pt else { return Ok(None) };
-        if let Some(parts) = (0..=MAX_IMPLEMENTED_ARITY).find_map(|n| t.function_parts(p, n)) {
-            return Ok(Some(parts));
+        let p = t.zonk(p);
+        if let Some((params, result)) = (0..=MAX_IMPLEMENTED_ARITY).find_map(|n| t.function_parts(p, n)) {
+            let params = params.into_iter().map(|p| t.u.bounds(p).map_or(p, |(lo, _)| lo)).collect();
+            let result = t.u.bounds(result).map_or(result, |(_, hi)| hi);
+            return Ok(Some((params, result)));
         }
         for n in 0..=MAX_IMPLEMENTED_ARITY {
             if let Some(sam) = t.sam_shape(p, n)? {
@@ -52,8 +57,9 @@ impl Resolution {
     }
 
     /// Checks whether alternative `s` of type `tp` applies to arguments of types `args` with a
-    /// result fitting `result` (dotty's `isApplicableMethodRef`), constraining type variables; a
-    /// result that depends on the parameters approximated as dotty's `resultTypeApprox` does.
+    /// result fitting `result`, any result for `Unit` (dotty's `isApplicableMethodRef`),
+    /// constraining type variables; a result that depends on the parameters approximated as
+    /// dotty's `resultTypeApprox` does.
     fn applies_to_types(
         self,
         t: &mut Typer,
@@ -86,6 +92,9 @@ impl Resolution {
             if !compatible(t, a, f, views, self.ctx).ok_or(UNDECIDED)? {
                 return Ok(false);
             }
+        }
+        if referenced_class(t.u, result) == Some(t.defn.unit) {
+            return Ok(true);
         }
         let rest = normalized(t, rest, s, Pt::Type(result))?;
         is_compatible(t, rest, result, views, self.ctx).ok_or(UNDECIDED)

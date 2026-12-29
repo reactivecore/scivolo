@@ -94,6 +94,7 @@ jvm/convertedusings	same
 jvm/ctorlambdacaptures	same		
 jvm/ctorlambdaclasses	same		
 jvm/ctorlocalclasses	same		
+jvm/curriedtuplelambdas	same		
 jvm/cyclicbounds	same		
 jvm/cyclicfunctiongivens	differ	cyclicfunctiongivens$package$.class	upstream bug 204 (case 3)
 jvm/cyclicmembergivens	differ	cyclicmembergivens$package$.class	upstream bug 204 (case 3)
@@ -559,6 +560,7 @@ jvm/transparentmacrogivens	differ	transparentmacrogivens$package$.class transpar
 jvm/transparentmacros	scalac failed		compiles against its lib
 jvm/treeshortcode	same		
 jvm/trycatch	same		
+jvm/tupledreferences	same		
 jvm/twoouters	same		
 jvm/typeboundstrees	same		
 jvm/typecheckerrors	same		
@@ -616,6 +618,7 @@ jvm/wildcardmembers	same
 jvm/wildcardoverloads	same		
 jvm/wildcardproxies	same		
 jvm/wildcardtrees	same		
+jvm/wildcardtuplelambdas	same		
 jvm/wildcardtycons	same		
 jvm/wildcardvariances	same		
 jvm/withoutnativelib	same		

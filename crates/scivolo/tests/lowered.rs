@@ -103,6 +103,9 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("nothingoperands", "nothingoperands"),
     ("intersectionimports", "intersectionimports"),
     ("convertedusings", "convertedusings"),
+    ("tupledreferences", "tupledreferences"),
+    ("wildcardtuplelambdas", "wildcardtuplelambdas"),
+    ("curriedtuplelambdas", "curriedtuplelambdas"),
 ];
 
 #[test]

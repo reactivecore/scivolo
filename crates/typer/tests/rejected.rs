@@ -6017,22 +6017,39 @@ val barF: (x: Int, erased y: Int) => Int = bar\n";
     assert_eq!(starts, [method("Int = foo"), method("Int = bar")], "{text}");
 }
 
-/// A method of two parameters eta-expanded to a function of one pair is refused, not reported as
-/// a mismatch (`i19415.scala` of dotty's `tests/pos`).
+/// A method of two parameters, also a polymorphic one, is eta-expanded to a function of one pair
+/// (`i19415.scala` of dotty's `tests/pos`).
 #[test]
-fn eta_expansions_with_parameter_untupling_are_refused() {
+fn eta_expansions_with_parameter_untupling_are_accepted() {
     check(
-        &[(
+        &[],
+        &[
             "case class Both[A, B](a: A, b: B)
 def map[T](f: ((String, Int)) => T): T = ???
-val x = map(Both.apply)\n",
-            "unsupported eta-expansion with parameter untupling",
-        )],
-        &["class Foo:
+val x: Both[String, Int] = map(Both.apply)\n",
+            "class Foo:
   def foo(f: ((Int, Int)) => Int) = f
   def bar(x: Int, y: Int) = x + y
-  foo(bar)\n"],
+  foo(bar)\n",
+        ],
     );
+}
+
+/// A method of two parameters is not converted as a function of two where a single abstract method
+/// type of one parameter that is no pair is expected: its parameters take their types from there (#1544).
+#[test]
+fn method_references_of_another_arity_are_not_converted() {
+    let defs = "trait Sam:
+  def run(x: Int): Int
+trait Pairs:
+  def run(x: (Int, String)): Int
+given Conversion[(Int, String) => Int, Sam] = f => x => f(x, \"abc\")
+def plus(a: Int, b: String): Int = a + b.length
+def m(f: Sam): Int = f.run(5)
+def p(f: Pairs): Int = f.run((5, \"a\"))\n";
+    let refused = format!("{defs}val x = m(plus)\n");
+    let accepted = format!("{defs}val x = p(plus)\n");
+    check(&[(&refused, "Wrong number of parameters, expected: 1")], &[&accepted]);
 }
 
 /// The implicit of a partial application is searched with the type argument the expected function

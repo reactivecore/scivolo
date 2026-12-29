@@ -76,9 +76,6 @@ impl Typer<'_> {
         let repeated = params.last().is_some_and(|&(_, p)| self.repeated_elem(p).is_some());
         let last = self.u.method(result).is_none_or(|m| m.implicit);
         let below = if let Pt::Type(p) = pt { Some(self.var_upper(p)) } else { None };
-        if let Some(refused) = below.and_then(|p| self.eta_refusal(p, &params)) {
-            return Err(refused);
-        }
         let (function, unannotated) = match (pt, below) {
             (_, Some(p))
                 if self.function_parts(p, params.len()).is_some()

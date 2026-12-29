@@ -28,10 +28,11 @@ impl Resolution {
         }
     }
 
-    /// Finds the function type `(A, B) => ?` reference `arg` at position `i` is typed against
-    /// while `alts` are compared, if each alternative takes a function of parameters `A`, `B`
-    /// there: `nullToNone` in `m.map(nullToNone)` of `def nullToNone[K, V](t: (K, V))`, where
-    /// `map` takes `((String, String)) => B` and `((String, String)) => (K2, V2)`.
+    /// Finds the function type `(A, B) => ?` reference `arg`, applied to type arguments or not, at
+    /// position `i` is typed against while `alts` are compared, if each alternative takes a
+    /// function of parameters `A`, `B` there: `nullToNone` in `m.map(nullToNone)` of
+    /// `def nullToNone[K, V](t: (K, V))`, where `map` takes `((String, String)) => B` and
+    /// `((String, String)) => (K2, V2)`.
     fn reference_pt(
         self,
         t: &mut Typer,
@@ -39,7 +40,12 @@ impl Resolution {
         alts: &[Member],
     ) -> Result<Option<TypeId>, Refusal> {
         let arg = unblocked_all(t.ast, arg);
-        if !matches!(t.ast.tree(arg), Tree::Ident { name } | Tree::Select { name, .. } if !name.is_type) {
+        let reference = match *t.ast.tree(arg) {
+            Tree::TypeApply { fun, .. } => fun,
+            _ => arg,
+        };
+        if !matches!(t.ast.tree(reference), Tree::Ident { name } | Tree::Select { name, .. } if !name.is_type)
+        {
             return Ok(None);
         }
         self.common_formal(t, arg, i, alts)

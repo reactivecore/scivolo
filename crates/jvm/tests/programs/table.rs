@@ -1786,6 +1786,21 @@ pub const PROGRAMS: &[Program] = &[
         "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
     ),
     program(
+        "tupledreferences",
+        "tupledreferences",
+        "references to methods of several parameters for a member taking a tuple beside a conversion's (#1544)",
+    ),
+    program(
+        "wildcardtuplelambdas",
+        "wildcardtuplelambdas",
+        "lambdas and method references of several parameters for a wildcard of a tuple (#1545)",
+    ),
+    program(
+        "curriedtuplelambdas",
+        "curriedtuplelambdas",
+        "curried lambdas over tuples for overloaded methods (#1546)",
+    ),
+    program(
         "convertedtupledargs",
         "convertedtupledargs",
         "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",
