@@ -172,6 +172,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inapplicableextensions	same		
 jvm/infixuntupling	same		
+jvm/inheritedopaques	differ	Person$.class Person.class	an inherited opaque type of a type parameter is erased to Object
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
 jvm/inheritedtypemembers	scalac failed		compiles against its lib

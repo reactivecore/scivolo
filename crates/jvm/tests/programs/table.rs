@@ -1020,6 +1020,11 @@ pub const PROGRAMS: &[Program] = &[
         "inline givens that need themselves by name refer to themselves after their expansion",
     ),
     program(
+        "inheritedopaques",
+        "inheritedopaquesMain",
+        "inline givens of an object that inherits an opaque type are found from an expansion",
+    ),
+    program(
         "failingcandidates",
         "failingcandidatesMain",
         "inline givens whose expansion fails are no candidates, also below `NotGiven`",
