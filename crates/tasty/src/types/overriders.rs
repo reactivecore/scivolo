@@ -20,6 +20,14 @@ impl Universe {
         }
     }
 
+    /// Determines the opaque type by which the class of `prefix`'s type overrides abstract type
+    /// member `s`, selected on `prefix`, as `o.T` for `T` of `trait A { type T }` and
+    /// `object o extends A { opaque type T = Int }`.
+    pub fn overriding_opaque(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
+        let found = self.overriders(prefix, s).into_iter().find(|&(m, _)| self.symbol(m).is_opaque());
+        found.map(|(m, _)| self.intern_type(Type::Sym(Some(prefix), m)))
+    }
+
     /// Finds, for each class `overriding_classes` gives, the first alias or class among its
     /// overriders of `s`, seen from `prefix`, without repeating one.
     pub fn part_aliases(&mut self, prefix: TypeId, s: SymbolId) -> Vec<TypeId> {

@@ -9,7 +9,7 @@ use crate::{Lower, Result};
 use names::nme;
 use syntax::ast::Span;
 use tasty::tags::OPAQUE;
-use tasty::{SymbolId, Type};
+use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
@@ -37,12 +37,13 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
 /// has one, else left a call of `Any`'s method (dotty's `applyOverloaded`).
 fn resolve_equality(l: &mut Lower, t: TNodeId, s: SymbolId, qualifier: TNodeId) -> Result<()> {
     let Tree::Apply { args, .. } = *l.tpd.tree(t) else { return Ok(()) };
-    let Some(class) = underlying_class(l, qualifier) else { return Ok(()) };
-    if !is_primitive(&l.u.full_name(class)) {
-        return Ok(());
-    }
+    let tpe = l.tpd.tpe(qualifier);
+    let Some(class) = primitive_class(l, tpe) else { return Ok(()) };
     let arg = match *l.tpd.items(args) {
-        [arg] => underlying_class(l, arg),
+        [arg] => {
+            let tpe = l.tpd.tpe(arg);
+            primitive_class(l, tpe)
+        }
         _ => None,
     };
     let name = l.u.symbol(s).name.clone();
@@ -60,15 +61,19 @@ fn resolve_equality(l: &mut Lower, t: TNodeId, s: SymbolId, qualifier: TNodeId) 
     Ok(())
 }
 
-/// The class of the type of `t`, widened and dealiased.
-fn underlying_class(l: &mut Lower, t: TNodeId) -> Option<SymbolId> {
-    let widened = l.u.widen(l.tpd.tpe(t));
+/// The primitive value class of `t`, widened and dealiased, or of a side of the intersection it
+/// is, as `Int` of `Int & Tag`.
+fn primitive_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
+    let widened = l.u.widen(t);
     let dealiased = l.u.dealias(widened);
-    l.u.class_symbol(dealiased)
+    if let Type::And(a, b) = *l.u.ty(dealiased) {
+        return primitive_class(l, a).or_else(|| primitive_class(l, b));
+    }
+    l.u.class_symbol(dealiased).filter(|&c| is_primitive(&l.u.full_name(c)))
 }
 
 /// Whether `t`, widened and dealiased, refers to an opaque type.
-fn is_opaque(l: &mut Lower, t: tasty::TypeId) -> bool {
+fn is_opaque(l: &mut Lower, t: TypeId) -> bool {
     let t = l.u.widen(t);
     let t = l.u.dealias(t);
     let s = match *l.u.ty(t) {

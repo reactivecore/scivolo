@@ -120,17 +120,22 @@ impl Universe {
         t
     }
 
-    /// The right-hand side of opaque type reference `tycon`, as seen from its prefix.
-    fn seen_opaque_rhs(&mut self, tycon: TypeId) -> Option<TypeId> {
-        let s = self
-            .referenced(tycon)
-            .filter(|&s| self.symbol(s).kind == Kind::Type && self.symbol(s).flags.has(OPAQUE))?;
-        let rhs = self.opaque_rhs(s)?;
+    /// Determines the right-hand side of opaque type reference `tycon` as seen from its prefix,
+    /// whatever the scope, as `String` for `N.T` with `trait S[A] { opaque type T = A }` and
+    /// `object N extends S[String]`; that of the opaque type by which the class of its prefix
+    /// overrides abstract type `tycon` (dotty's `TypeRef.translucentSuperType`).
+    pub fn seen_opaque_rhs(&mut self, tycon: TypeId) -> Option<TypeId> {
+        let s = self.referenced(tycon).filter(|&s| self.symbol(s).kind == Kind::Type)?;
         let prefix = match *self.ty(tycon) {
             Type::Sym(p, _) => p,
             Type::TypeRef(p, _) => Some(p),
             _ => None,
         };
+        if !self.symbol(s).is_opaque() {
+            let overriding = self.overriding_opaque(prefix?, s)?;
+            return self.seen_opaque_rhs(overriding);
+        }
+        let rhs = self.opaque_rhs(s)?;
         Some(match (prefix, self.symbol(s).owner) {
             (Some(p), Some(o)) if self.symbol(o).kind == Kind::Class => self.as_seen_from(rhs, p, o),
             _ => rhs,

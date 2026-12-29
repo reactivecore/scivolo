@@ -1815,4 +1815,9 @@ pub const PROGRAMS: &[Program] = &[
         "singletonpaths",
         "dependent results that name a type member behind a member typed as an object's singleton (#1568)",
     ),
+    program(
+        "opaqueparams",
+        "opaqueparams",
+        "an inherited opaque type for a type parameter erases to its argument (#1578)",
+    ),
 ];

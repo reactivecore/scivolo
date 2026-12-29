@@ -172,7 +172,7 @@ jvm/importedproxyterms	same
 jvm/importpaths	same		
 jvm/inapplicableextensions	same		
 jvm/infixuntupling	same		
-jvm/inheritedopaques	differ	Person$.class Person.class	an inherited opaque type of a type parameter is erased to Object
+jvm/inheritedopaques	differ	Person$.class	line numbers of lazy givens with an inline call (#1145), an unused inline proxy of a mirror in them (cosmetic)
 jvm/inheritedparameters	same		
 jvm/inheritedreturns	same		
 jvm/inheritedtypemembers	scalac failed		compiles against its lib
@@ -352,6 +352,7 @@ jvm/opaqueclosures	same
 jvm/opaquegivens	same		
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
+jvm/opaqueparams	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathmembers	same		
 jvm/opaquepathselections	scalac failed		upstream bug 193 (case 3)
