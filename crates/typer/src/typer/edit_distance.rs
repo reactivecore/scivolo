@@ -3,12 +3,17 @@
 
 /// The largest edit distance of a name a hint suggests (dotty's `maxDist`).
 const MAX_DISTANCE: usize = 3;
+/// The most bytes of UTF-8 a UTF-16 unit takes.
+const MAX_BYTES_PER_UNIT: usize = 3;
 
 /// Determines whether dotty's `closestTo` keeps candidate `cand` for name `missing`, in UTF-16
 /// units: an edit distance of at most `MAX_DISTANCE`, at most a quarter of the summed lengths, and
 /// below each length.
 pub fn close(missing: &[u16], cand: &str) -> bool {
-    let len = cand.encode_utf16().count();
+    if cand.len() > MAX_BYTES_PER_UNIT * (missing.len() + MAX_DISTANCE) {
+        return false;
+    }
+    let len = if cand.is_ascii() { cand.len() } else { cand.encode_utf16().count() };
     let Some(below_lengths) = missing.len().min(len).checked_sub(1) else {
         return false;
     };

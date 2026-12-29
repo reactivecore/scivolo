@@ -141,6 +141,7 @@ mod generic_arrays;
 mod harden_unions;
 mod harmonize;
 mod hidden_extensions;
+mod hint_names;
 mod ident_hint;
 mod idents;
 mod implicit_suppliers;
@@ -442,6 +443,8 @@ pub struct Typer<'a> {
     pub ignore_scala2_macros: bool,
     /// `Config::max_inlines`.
     pub max_inlines: u32,
+    /// `Config::implicit_search_limit`.
+    pub implicit_search_limit: u32,
     pub nullables: nullables::Nullables,
     /// The setting that makes the top-level definitions experimental (`Config::experimental`).
     pub experimental: Option<&'static str>,
@@ -483,6 +486,8 @@ pub struct Typer<'a> {
     pub probing_extensions: bool,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
+    /// The names "did you mean" hints choose from.
+    hint_names: hint_names::HintNames,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parents, applied constructor types and annotations.
@@ -642,6 +647,7 @@ impl<'a> Typer<'a> {
             explicit_nulls: cfg.explicit_nulls,
             ignore_scala2_macros: cfg.ignore_scala2_macros,
             max_inlines: cfg.max_inlines,
+            implicit_search_limit: cfg.implicit_search_limit,
             nullables: Default::default(),
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
@@ -661,6 +667,7 @@ impl<'a> Typer<'a> {
             proxy_applies: FxHashMap::default(),
             probing_extensions: false,
             late_views: Default::default(),
+            hint_names: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
             object_parents_assumed: Vec::new(),

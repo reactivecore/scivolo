@@ -8,7 +8,7 @@ use super::super::{Typer, refusal::Refusal};
 use super::attempts::{CANDIDATE_OUTSIDE, complete_candidate};
 use super::candidates::Candidate;
 use super::eligible_order::in_eligible_order;
-use super::misfits::{OTHER_TYPE, TOO_UNSPECIFIC};
+use super::misfits::{OTHER_TYPE, SEARCH_TOO_LARGE, TOO_UNSPECIFIC};
 use super::ranking::{compare, compare_pending};
 use super::scope_paths::same_static_member;
 use super::search::AMBIGUOUS;
@@ -82,7 +82,7 @@ struct Rank<'s, R> {
 ///   ranking above the ambiguous ones, one of which heals it;
 /// - an extension method is taken over a conversion found before it that ranks the same.
 ///
-/// `None` if no candidate fits; `Err(AMBIGUOUS)` or `Err(TOO_UNSPECIFIC)` if an ambiguity
+/// `None` if no candidate fits, or once the search tried too many, a success dropped; `Err(AMBIGUOUS)` or `Err(TOO_UNSPECIFIC)` if an ambiguity
 /// remains, its two successes recorded if the search is outermost; another `Err` if a candidate
 /// is refused or a comparison the outcome depends on cannot be decided (dotty's `rank`).
 pub fn best_of(
@@ -113,6 +113,10 @@ impl<R: Ranking> Rank<'_, R> {
                 Ok(found) => {
                     let state = before.park(t);
                     self.succeeded(t, Success { found, state })?;
+                }
+                Err(SEARCH_TOO_LARGE) => {
+                    before.abandon(t);
+                    return Ok(None);
                 }
                 Err(r) => {
                     before.abandon(t);

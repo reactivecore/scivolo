@@ -74,7 +74,7 @@ impl Typer<'_> {
                         None => self.typed_pattern_type_arg(a, (tycon, i), ctx),
                     })
                     .unzip();
-                let arg_types: Vec<TypeId> = typed_args.iter().map(|&a| self.tpd.tpe(a)).collect();
+                let mut arg_types: Vec<TypeId> = typed_args.iter().map(|&a| self.tpd.tpe(a)).collect();
                 if self.check_type_args(id, tycon, (&typed_args, &arg_types)) {
                     let (args, error) = (self.tpd.list(&typed_args), self.u.intern_type(tasty::Type::Error));
                     return self.tpd.node(T::AppliedTypeTree { tpt, args }, span, Some(error), None);
@@ -82,9 +82,7 @@ impl Typer<'_> {
                 if let Some(refused) = self.check_compiletime_op(id, tpt, &arg_types, ctx) {
                     return refused;
                 }
-                if self.report_wrong_kinds(tycon, &typed_args, &arg_types) {
-                    return self.error_tree(span);
-                }
+                self.report_wrong_kinds(tycon, &typed_args, &mut arg_types);
                 if let Some(what) = self.type_args_problem(tycon, arity, &arg_types) {
                     return self.unsupported(id, what);
                 }

@@ -6542,6 +6542,37 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
     }
 }
 
+/// A search past `-Ximplicit-search-limit` warns and fails; another outermost candidate may still
+/// succeed, the warning of the first kept.
+#[test]
+fn implicit_searches_past_the_limit_warn_and_fail() {
+    let program = |other: &str| {
+        format!(
+            "//> using options -Ximplicit-search-limit:2\nclass A; class B; class C; class R\nobject Test {{\n  \
+             implicit def c(implicit a: A, b: B): C = ???\n  implicit def a: A = ???\n  \
+             implicit def b: B = ???\n  implicit def r(implicit c: C): R = ???\n  {other}\n  \
+             val x = implicitly[R]\n}}\n"
+        )
+    };
+    let too_large = "Implicit search problem too large.\n\
+                     an implicit search was terminated with failure after trying 2 expressions.\n\
+                     The root candidate for the search was:\n\n  method r in object Test  for  R}\n\n";
+
+    let healed = program("implicit def r1(implicit a: A, b: B): R = ???");
+    let Some(typed) = typed_unit(&healed, Units::default()) else { return };
+    let Ok(typed) = typed else { panic!("not typed: {healed}") };
+    let shown = typed.diags.unique();
+    assert!(matches!(shown[..], [d] if d.message.starts_with(too_large)), "{shown:?}");
+
+    let failing = program("");
+    let Some(Err(Fallback::Errors(diags))) = typed_unit(&failing, Units::errors_first()) else {
+        panic!("no errors: {failing}")
+    };
+    let shown: Vec<&str> = diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown[0].starts_with(too_large) && shown[1].starts_with("No given instance of type R"));
+}
+
 /// A candidate whose result depends on its implicit parameters and whose applied result misfits
 /// a goal without type variables is discarded, as tapir's `join` for `concatSingleAndSingle` of
 /// an output chain with a declared type, also where the candidate fixes a type variable of the
