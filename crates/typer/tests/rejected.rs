@@ -6542,6 +6542,22 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
     }
 }
 
+/// A comparison or type argument of a type whose argument was reported as an error has no error of
+/// its own.
+#[test]
+fn types_of_a_reported_error_have_no_further_error() {
+    let text = "trait H[F[_]]\ntrait K[F[_]]\nclass Of[F[_], A]\nobject Test {\n  val h: H[Int] = ???\n  \
+                h == \"A\"\n  \"A\" == h\n  val k: K[Of[List, Missing]] = ???\n}\n";
+    let Some(Err(Fallback::Errors(diags))) = typed_unit(text, Units::errors_first()) else {
+        assert!(typed_unit(text, Units::errors_first()).is_none(), "no errors: {text}");
+        return;
+    };
+    let shown: Vec<&str> = diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown[0].starts_with("Type argument Int does not have the same kind"), "{shown:?}");
+    assert!(shown[1].starts_with("Not found: type Missing"), "{shown:?}");
+}
+
 /// A search past `-Ximplicit-search-limit` warns and fails; another outermost candidate may still
 /// succeed, the warning of the first kept.
 #[test]

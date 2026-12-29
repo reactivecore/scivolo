@@ -388,6 +388,7 @@ mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
 mod wildcard_type_args;
+mod wrong_kinds;
 pub(crate) mod zonk;
 mod zonk_trees;
 
