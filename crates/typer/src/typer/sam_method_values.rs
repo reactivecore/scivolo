@@ -7,34 +7,24 @@ use crate::tpd::TNodeId;
 use tasty::TypeId;
 
 impl Typer<'_> {
-    /// Whether the parameters of a method of `n` parameters eta-expanded against `pt` take their
-    /// types from it: it is a single abstract method type of as many parameters, or of one, whose
-    /// tuple they then take (`untupled_function`), or a union with such a type or function type, as
-    /// `S | Null`, or a type variable below one. With the parent of `pt` if its class is not
-    /// `@FunctionalInterface`, none for a JDK interface of one parameter not known to be; `Err` for
-    /// one of `n` parameters.
-    pub fn sam_method_value(&mut self, pt: TypeId, n: usize) -> Result<(bool, Option<TypeId>), Refusal> {
-        let outside = Refusal::gap("method value of a single abstract method type");
+    /// Whether the parameters of a method eta-expanded against `pt` take their types from it: it is
+    /// a single abstract method type, whose method takes as many parameters, one tuple of them
+    /// (`untupled_function`) or else is refused as dotty does, or a union with such a type or
+    /// function type, as `S | Null`, or a type variable below one. With the parent of `pt` if its
+    /// class is not `@FunctionalInterface`.
+    pub fn sam_method_value(&mut self, pt: TypeId) -> Result<(bool, Option<TypeId>), Refusal> {
         let (pt, upper) = (self.zonk(pt), self.var_upper(pt));
         let Some(function) = self.function_type_in(upper) else { return Ok((false, None)) };
-        let arities = if n > 1 { vec![n, 1] } else { vec![n] };
-        if arities.iter().any(|&n| self.function_parts(function, n).is_some()) {
+        if self.types().is_function_type(function) {
             return Ok((true, None));
         }
-        let mut sam = None;
-        for n in arities {
-            sam = sam.or(self.sam_parts(function, n, true).map_err(|_| outside)?);
-        }
-        let (Some(sam), Some(class)) = (sam, self.u.class_symbol(function)) else { return Ok((false, None)) };
-        if self.u.class_symbol(pt) != Some(class) {
-            return Ok((true, None));
-        }
-        let java = self.is_java_class_name(class);
-        if java && !super::java_classes::is_functional_interface(&self.u.full_name(class)) {
-            return if sam.params.len() == n { Err(outside) } else { Ok((true, None)) };
-        }
-        let annotated = self.u.has_recorded_annotation(class, crate::defn::FUNCTIONAL_INTERFACE);
-        Ok((true, (!java && !annotated).then_some(sam.parent)))
+
+        let outside = Refusal::gap("method value of a single abstract method type");
+        let Some(sam) = self.sam_type(function).map_err(|_| outside)? else { return Ok((false, None)) };
+        let dealiased = self.u.dealias(pt);
+        let (unrefined, _) = self.u.without_refinements(dealiased);
+        let class = self.u.class_symbol(unrefined).filter(|&c| !self.is_functional_interface(c));
+        Ok((true, class.map(|_| sam.parent)))
     }
 
     /// Warns that method reference `tree` is eta-expanded to `parent`, of a class not

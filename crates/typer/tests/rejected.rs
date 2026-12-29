@@ -127,16 +127,16 @@ fn function_parameters_without_a_type() {
     );
 }
 
-/// Function parameters without a type that dotty infers and the typer does not are refused, not an
-/// error: in a block passed to an overloaded method.
+/// The parameters of a function value that ends a block passed to an overloaded method take the
+/// types all alternatives agree on, those they do not agree on are E081.
 #[test]
-fn function_parameters_dotty_infers_are_refused() {
-    if universe().is_none() {
-        return;
-    }
-    let text = "val s = collection.immutable.SortedSet.empty[String]\n\
-                val a = s.collect { val n = 0; { case m => m } }\n";
-    assert_eq!(outcome(text), Err("unsupported function parameter without a type".to_owned()));
+fn function_parameters_in_blocks_passed_to_overloaded_methods() {
+    let accepted = "val s = collection.immutable.SortedSet.empty[String]\n\
+                    val a = s.collect { val n = 0; { case m => m } }\n";
+    check(&[], &[accepted]);
+    let ov = "def ov(f: Int => Int): Int = 1\ndef ov(f: String => Int, n: Int = 0): Int = 2\n";
+    let refused = format!("{ov}val a = ov {{ val n = 0; x => 1 }}\n");
+    assert_eq!(universe().map(|_| outcome(&refused).is_err()), universe().map(|_| true));
 }
 
 /// A type argument of another kind than its parameter is an error: E056 for a type constructor
@@ -6050,6 +6050,50 @@ def p(f: Pairs): Int = f.run((5, \"a\"))\n";
     let refused = format!("{defs}val x = m(plus)\n");
     let accepted = format!("{defs}val x = p(plus)\n");
     check(&[(&refused, "Wrong number of parameters, expected: 1")], &[&accepted]);
+}
+
+/// A method reference where a single abstract method type of another number of parameters is
+/// expected, also below a type variable or in a union, is not converted either (#1544).
+#[test]
+fn method_references_are_not_converted_to_methods_of_other_parameters() {
+    let sam = "trait Three:\n  def run(a: Int, b: Int, c: Int): Int\n\
+               given Conversion[(Int, Int) => Int, Three] = f => (a, b, c) => f(a, b) + c\n\
+               given Conversion[Int => Int, Runnable] = f => () => println(f(3))\n\
+               def one(a: Int): Int = a\ndef two(a: Int, b: Int): Int = a + b\n";
+    let three = "Wrong number of parameters, expected: 3";
+    check(
+        &[
+            (&format!("{sam}val x: Three = two\n"), three),
+            (&format!("{sam}val x: Three | Null = two\n"), three),
+            (&format!("{sam}def m[A <: Three](a: A): Int = a.run(1, 2, 3)\nval x = m(two)\n"), three),
+            (&format!("{sam}val x: Runnable = one\n"), "Wrong number of parameters, expected: 0"),
+        ],
+        &[&format!("{sam}val f: (Int, Int) => Int = two\nval x: Three = f\n")],
+    );
+}
+
+/// A method reference for a single abstract method type with type refinements or of the library
+/// is warned about unless its class is `@FunctionalInterface` (#1544).
+#[test]
+fn method_references_for_refined_and_library_interfaces_are_warned_about() {
+    let text = "trait Sam:
+  type A
+  def run(a: A): Int
+def f(x: Int): Int = x
+def g(x: String): Int = 1
+def h(t: Thread, e: Throwable): Unit = ()
+val refined: Sam { type A = Int } = f
+val comparable: Comparable[String] = g
+val handler: Thread.UncaughtExceptionHandler = h
+";
+    let Some(warned) = warnings(text) else { return };
+    let text = |m: &str, class: &str| {
+        format!(
+            "method {m} is eta-expanded even though {class} does not have the @FunctionalInterface annotation."
+        )
+    };
+    let expected = [(7, 0, text("f", "Sam{type A = Int}")), (8, 0, text("g", "Comparable[String]"))];
+    assert_eq!(warned, expected);
 }
 
 /// The implicit of a partial application is searched with the type argument the expected function

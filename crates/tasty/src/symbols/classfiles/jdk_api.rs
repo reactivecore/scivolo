@@ -1,7 +1,7 @@
 //! The members of the library's JDK classes as the JDK's class files declare them (ADR 0118).
 
 use super::super::{Kind, SymbolId, Universe};
-use super::class::is_deprecated;
+use super::annotation::is_deprecated;
 use super::descriptor_erasure;
 use super::javalib::library_owners;
 use super::method_type::method_type;

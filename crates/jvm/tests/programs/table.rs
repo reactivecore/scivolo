@@ -1801,6 +1801,21 @@ pub const PROGRAMS: &[Program] = &[
         "curried lambdas over tuples for overloaded methods (#1546)",
     ),
     program(
+        "pretypedarguments",
+        "pretypedarguments",
+        "arguments of overloaded methods typed against the function type all alternatives take (#1544)",
+    ),
+    program(
+        "blocksams",
+        "blocksams",
+        "blocks that end in a function value for a single abstract method type of an overloaded method (#1544)",
+    ),
+    program(
+        "jdkreferences",
+        "jdkreferences",
+        "method references for interfaces of the JDK, also one not `@FunctionalInterface` (#1544)",
+    ),
+    program(
         "convertedtupledargs",
         "convertedtupledargs",
         "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",

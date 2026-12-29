@@ -459,6 +459,28 @@ fn refuses_warnings_under_fatal_warnings() {
     assert!(!out.exists());
 }
 
+/// A method reference for an interface of the JDK that its class file marks `@FunctionalInterface`
+/// is no warning, one for another interface is (#1544).
+#[test]
+fn warns_of_references_for_interfaces_not_functional() {
+    let text = "import java.time.temporal.{Temporal, TemporalAdjuster}
+class T:
+  def next(t: Temporal): Temporal = t
+  def size(s: String): Int = 1
+  val adjuster: TemporalAdjuster = next
+  val filter: java.nio.file.DirectoryStream.Filter[String] = _.isEmpty
+  val handler: Thread.UncaughtExceptionHandler = report
+  def report(t: Thread, e: Throwable): Unit = ()
+  val comparable: Comparable[String] = size
+";
+    let (run, records, _, _) = report("functional-interfaces", &[], &[("T.scala", text)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let warnings: Vec<_> = records.iter().filter(|r| r[0] == "problem").map(|r| (&*r[3], &*r[8])).collect();
+    let expected = "method size is eta-expanded even though Comparable[String] does not have the \
+                    @FunctionalInterface annotation.";
+    assert_eq!(warnings, [("9", expected)], "{records:?}");
+}
+
 #[test]
 fn compiles_warnings_wconf_or_nowarn_silences_under_fatal_warnings() {
     let warned = "object W:\n  def f(implicit x: Int): Int = x\n  val y: Int = f(2)\n";

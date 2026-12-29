@@ -84,7 +84,7 @@ impl Typer<'_> {
             {
                 (true, None)
             }
-            (Pt::Type(p), _) => self.sam_method_value(p, params.len())?,
+            (Pt::Type(p), _) => self.sam_method_value(p)?,
             _ => (false, None),
         };
         let inferred = last && params.len() == xarity && function;

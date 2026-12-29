@@ -48,12 +48,7 @@ impl Resolution {
             let result = t.u.bounds(result).map_or(result, |(_, hi)| hi);
             return Ok(Some((params, result)));
         }
-        for n in 0..=MAX_IMPLEMENTED_ARITY {
-            if let Some(sam) = t.sam_shape(p, n)? {
-                return Ok(Some((sam.params, sam.result)));
-            }
-        }
-        Ok(None)
+        Ok(t.sam_type(p)?.map(|sam| (sam.params, sam.result)))
     }
 
     /// Checks whether alternative `s` of type `tp` applies to arguments of types `args` with a

@@ -106,6 +106,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("tupledreferences", "tupledreferences"),
     ("wildcardtuplelambdas", "wildcardtuplelambdas"),
     ("curriedtuplelambdas", "curriedtuplelambdas"),
+    ("pretypedarguments", "pretypedarguments"),
+    ("blocksams", "blocksams"),
 ];
 
 #[test]

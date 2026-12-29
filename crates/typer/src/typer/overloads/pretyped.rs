@@ -91,23 +91,21 @@ impl Resolution {
                     self.common_formal(t, f, i, alts)?.map(|p| typed_unmapped(t, a, Pt::Type(p), ctx))
                 }
                 (None, inner) if t.is_sequence_arg(a) => Some(t.sequence_arg(inner.unwrap_or(a), None, ctx)),
-                (None, None) if let Some(pt) = self.function_arg_pt(t, (a, i), alts, ctx)? => {
-                    Some(typed_unmapped(t, unblocked_all(t.ast, a), Pt::Type(pt), ctx))
-                }
                 (None, inner) => {
                     let arg = inner.unwrap_or_else(|| unblocked_all(t.ast, a));
-                    if is_unknown_param_block(t, arg) {
+                    let formal = self.function_arg_pt(t, (&args, i), alts, ctx)?;
+                    if formal.is_none() && is_unknown_param_block(t, arg) {
                         return Err(UNTYPED_PARAM);
                     }
-                    Some(typed_unmapped(t, arg, Pt::Any, ctx))
+                    Some(typed_unmapped(t, arg, formal.map_or(Pt::Any, Pt::Type), ctx))
                 }
             });
         }
         Ok(typed)
     }
 
-    /// Finds for function `f` without parameter types, or a reference, at position `i` the
-    /// function or partial function type of the parameter types all of `alts` agree on there.
+    /// Finds for argument `f` at position `i`, no function with parameter types, the function or
+    /// partial function type of the parameter types all of `alts` agree on there.
     pub fn common_formal(
         self,
         t: &mut Typer,

@@ -3,6 +3,7 @@
 //! Whether an alternative applies to named arguments, reordered by its parameter names (dotty's
 //! `ApplicableToTypes` with `reorder`).
 
+use super::Member;
 use super::applicability::{ArgMatch, applicable, applicable_slots, rigid_param_types};
 use crate::ctx::Ctx;
 use crate::typer::Typer;
@@ -54,15 +55,20 @@ pub fn formal_of_arg(
     i: usize,
 ) -> Option<TypeId> {
     let (formals, repeated) = rigid_param_types(t, alt, Some(prefix))?;
-    let Some(name) = t.arg_name(args[i]) else {
+    if t.arg_name(args[i]).is_none() {
         return formals.get(i).or(formals.last().filter(|_| repeated)).copied();
-    };
+    }
+    formals.get(position_of_arg(t, (alt, Some(prefix)), args, i)?).copied()
+}
 
-    let tpe = t.u.intern_type(Type::Sym(Some(prefix), alt));
+/// Finds the position of the parameter of the first clause of `alt`, seen from `prefix`, that
+/// argument `i` of `args` is passed for: that of its name for a named argument, else `i`.
+pub fn position_of_arg(t: &mut Typer, (alt, prefix): Member, args: &[NodeId], i: usize) -> Option<usize> {
+    let Some(name) = t.arg_name(args[i]) else { return Some(i) };
+    let tpe = t.u.intern_type(Type::Sym(prefix, alt));
     let info = t.method_info(tpe)?;
     let info = t.u.strip_poly(info);
     let names: Vec<_> = t.u.method(info)?.params.iter().map(|&(n, _)| n).collect();
     let names = t.param_names(Some(alt), &names, args);
-    let at = names.names.iter().position(|p| names.is_matched_by(p, &name))?;
-    formals.get(at).copied()
+    names.names.iter().position(|p| names.is_matched_by(p, &name))
 }

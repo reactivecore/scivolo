@@ -127,10 +127,15 @@ impl Typer<'_> {
         }
     }
 
-    /// Whether `t` is a function or single abstract method type.
+    /// Whether `t` is a function or single abstract method type, also one with refinements.
     fn is_function_like(&mut self, t: TypeId) -> bool {
-        self.types().is_function_type(t)
-            || self.context_function_parts(t).is_some()
-            || self.u.class_symbol(t).is_some_and(|c| self.sam_method(c).is_some())
+        if self.types().is_function_type(t) || self.context_function_parts(t).is_some() {
+            return true;
+        }
+        let (unrefined, _) = self.u.without_refinements(t);
+        if unrefined != t && self.types().is_function_type(unrefined) {
+            return false;
+        }
+        self.u.class_symbol(unrefined).is_some_and(|c| self.sam_method(c).is_some())
     }
 }

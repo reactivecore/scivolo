@@ -44,6 +44,7 @@ jvm/bareuniversals	same
 jvm/basetypes	scalac failed		several programs
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
+jvm/blocksams	same		
 jvm/boundbounds	same		
 jvm/boundclasstags	same		
 jvm/boundedcallees	same		
@@ -231,6 +232,7 @@ jvm/jdkonlymembers	same
 jvm/jdkoverloads	same		
 jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
+jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
 jvm/keptliteralviews	same		
@@ -398,6 +400,7 @@ jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
 jvm/prefixvalueclass	same		
+jvm/pretypedarguments	same		
 jvm/privatecaseapply	same		
 jvm/privateobjects	same		
 jvm/privateopaques	same		
