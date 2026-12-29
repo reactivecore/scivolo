@@ -108,7 +108,7 @@ fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) ->
         Type::Var(v) if seen.contains(&v) => Some(tasty::ANY),
         Type::Var(v) => {
             seen.push(v);
-            let (_, hi) = ty.constraint.bounds(v);
+            let hi = whole_upper_bound(ty, v);
             let upper = open_upper_bound(ty, hi, seen).unwrap_or(hi);
             seen.pop();
             Some(upper)
@@ -135,6 +135,19 @@ fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) ->
         }
         _ => None,
     }
+}
+
+/// Gives the upper bound of `v`, as the intersection it is declared with where the constraint keeps
+/// only one side for the whole: `AnyRef & Matchable` for `AnyRef`, which a search may answer.
+fn whole_upper_bound(ty: &mut TypeOps<'_>, v: VarId) -> TypeId {
+    let (_, hi) = ty.constraint.bounds(v);
+    let Some(declared) = ty.constraint.declared_upper(v) else { return hi };
+    let dealiased = ty.u.dealias(declared);
+    let same = matches!(ty.u.ty(dealiased), Type::And(..))
+        && ty.u.is_subtype_frozen_in(hi, dealiased, ty.constraint)
+        && ty.u.is_subtype_frozen_in(dealiased, hi, ty.constraint);
+
+    if same { dealiased } else { hi }
 }
 
 /// Determines the upper bounds of both sides of an intersection or union (`open_upper_bound`), a
