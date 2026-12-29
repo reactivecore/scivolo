@@ -31,7 +31,7 @@ fn as_good_in(
 ) -> Option<bool> {
     match *t.u.ty(t1) {
         Type::Method { params, .. } => {
-            let args: Vec<TypeId> = t.u.params_of(params).iter().map(|&(_, p)| p).collect();
+            let mut args: Vec<TypeId> = t.u.params_of(params).iter().map(|&(_, p)| p).collect();
             let lambda = matches!(t.u.ty(t2), Type::Method { .. } | Type::Poly { .. } | Type::Lambda { .. });
             if args.is_empty() && lambda {
                 return Some(true);
@@ -39,8 +39,12 @@ fn as_good_in(
             if t.u.symbol(a.sym).is_extension() && !t.u.symbol(b.sym).is_extension() {
                 return Some(false);
             }
-            if args.last().is_some_and(|&p| t.repeated_elem(p).is_some()) {
-                return None;
+            if let Some(elem) = args.last().copied().and_then(|p| t.repeated_elem(p)) {
+                if !takes_varargs(t, t2) {
+                    return Some(false);
+                }
+                args.pop();
+                args.push(elem);
             }
             let full_b = t.types().ref_type(b.prefix, b.sym);
             let full_b = t.method_info(full_b).unwrap_or(full_b);
@@ -64,6 +68,13 @@ fn as_good_in(
             _ => as_good_value(t, t1, t2, (a, scheme)),
         },
     }
+}
+
+/// Tells whether the last parameter of the first clause of method type `tpe` is repeated.
+fn takes_varargs(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let tpe = t.u.strip_poly(tpe);
+    let last = t.u.method(tpe).and_then(|m| m.params.last().map(|&(_, p)| p));
+    last.is_some_and(|p| t.repeated_elem(p).is_some())
 }
 
 /// dotty's `isAsGoodValueType`: under the intermediate scheme or for an old-style implicit `a`

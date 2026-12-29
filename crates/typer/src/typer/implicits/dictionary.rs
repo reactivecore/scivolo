@@ -4,7 +4,7 @@
 //! per implicit, and its instance (dotty's `SearchRoot.emitDictionary`).
 
 use super::super::{Refusal, Typer};
-use super::history::Lazy;
+use super::history::{Lazy, STALE};
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use names::name_kinds::LAZY_IMPLICIT;
@@ -12,7 +12,7 @@ use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::flags as f;
 use syntax::ast::{Span, TName};
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, SymbolId, Type, TypeVars};
 
 /// The emission of the by-name implicits an outermost search linked, as for
 /// `given Codec[List[A]] = ...` that needs itself by name: the local class
@@ -34,7 +34,8 @@ impl Dictionary {
     }
 
     /// Wraps `tree`, the result of the search, in a block with the dictionary of the by-name
-    /// implicits it refers to, if any; fails if one of them was never defined.
+    /// implicits it refers to, if any; fails if one of them was never defined, refuses one whose
+    /// definition has type variables of a candidate not taken.
     pub fn around(self, t: &mut Typer<'_>, tree: TNodeId) -> Result<TNodeId, Refusal> {
         let (at, owner) = (self.at, self.owner);
         let pruned = self.pruned(&t.tpd, tree);
@@ -43,6 +44,9 @@ impl Dictionary {
         }
         let rhss: Option<Vec<TNodeId>> = pruned.iter().map(|&i| self.lazies[i].rhs).collect();
         let rhss = rhss.ok_or(super::misfits::NOT_FOUND)?;
+        if rhss.iter().any(|&rhs| has_discarded_vars(t, rhs)) {
+            return Err(STALE);
+        }
         let (cls, ctor) = self.class(t)?;
         let mut members = FxHashMap::default();
         let mut vals = Vec::new();
@@ -168,6 +172,16 @@ impl Dictionary {
         let select = t.build().select(new, ctor, at);
         Ok(t.build().apply(select, &[], tpe, at))
     }
+}
+
+/// Tells whether the type of a tree in `tree` has a type variable discarded without an instance.
+fn has_discarded_vars(t: &mut Typer<'_>, tree: TNodeId) -> bool {
+    t.tpd.subtrees(tree).into_iter().any(|n| {
+        let Some(tpe) = t.tpd.get(n).tpe else { return false };
+        let tpe = t.zonk(tpe);
+        let discarded = |v| t.constraint.instance(v).is_none() && !t.constraint.is_pending(v);
+        t.u.any_part(tpe, &mut |u, part| u.var(part).is_some_and(discarded))
+    })
 }
 
 /// Takes the next number of a `$_lazy_implicit_$N` in the file of `at` (dotty's

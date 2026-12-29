@@ -12,6 +12,7 @@ mod covering;
 mod dictionary;
 mod divergence;
 mod eligibility;
+mod eligible_order;
 mod explanation;
 mod failed_inlines;
 mod false_deps;

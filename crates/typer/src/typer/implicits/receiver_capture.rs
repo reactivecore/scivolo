@@ -37,7 +37,7 @@ impl Typer<'_> {
         let Some(captured) = self.captured_wildcards(t) else { return qual };
         let Ok(cast) = self.cast_to_captured(qual, captured) else { return qual };
         let diags = self.diags.items.len();
-        let (found, clean, _) = self.speculatively(|t| t.viewed(cast, Goal::of_select(name, pt), ctx));
+        let (found, clean) = self.speculatively(|t| t.viewed(cast, Goal::of_select(name, pt), ctx));
         self.diags.items.truncate(diags);
         match found {
             Ok(Some(Viewed::Converted(q))) if clean && by_name_conversion(self, q) => qual,

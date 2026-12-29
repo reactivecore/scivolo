@@ -14,6 +14,10 @@ pub const DIVERGING: Refusal = Refusal::misfit("diverging implicit");
 pub const NOT_IMPLICIT: Refusal = Refusal::misfit("not an implicit value");
 /// The failure of a search that finds no candidate.
 pub const NOT_FOUND: Refusal = Refusal::misfit("no implicit argument").reported_as(MISSING_GIVEN);
+/// The failure of a nested search for a type any value fits, as `B` of `[B] => (B) => T[Int]`; its
+/// candidate fails as by an ambiguity (dotty's `TooUnspecific`).
+pub const TOO_UNSPECIFIC: Refusal =
+    Refusal::misfit("implicit argument of an underspecified type").reported_as(MISSING_GIVEN);
 /// The failure of a view candidate that is no conversion.
 pub const NOT_CONVERSION: Refusal = Refusal::misfit("not a conversion");
 /// The failure of a conversion that does not take the tree.
@@ -36,12 +40,13 @@ pub const OTHER_ELEMENTS: Refusal =
 pub const SCALA2_MACRO: Refusal = Refusal::misfit("implicit Scala 2 macro");
 
 /// The misfits, each the failure of one candidate.
-pub const MISFITS: [Refusal; 12] = [
+pub const MISFITS: [Refusal; 13] = [
     OTHER_TYPE,
     INACCESSIBLE,
     DIVERGING,
     NOT_IMPLICIT,
     NOT_FOUND,
+    TOO_UNSPECIFIC,
     NOT_CONVERSION,
     CONVERSION_OF_OTHER_TYPE,
     CONVERSION_TO_OTHER_TYPE,

@@ -56,7 +56,7 @@ impl Typer<'_> {
         if self.extension_visible(&name, ctx) {
             return true;
         }
-        let (viewed, _, _) = self.speculatively(|t| t.viewed(qualifier, Goal::Member(&name), ctx));
+        let (viewed, _) = self.speculatively(|t| t.viewed(qualifier, Goal::Member(&name), ctx));
         !matches!(viewed, Ok(None))
     }
 

@@ -103,7 +103,7 @@ impl ViewSearch<'_> {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
                 let value = t.context_result(value);
-                let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
+                let (fits, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
                     return Err(TO_OTHER);
                 }

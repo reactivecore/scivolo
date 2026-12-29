@@ -53,7 +53,7 @@ pub fn refines_member(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> bool {
 pub fn member_applies(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &ViewProto, ctx: Ctx) -> bool {
     let tpe = t.tpd.tpe(q);
     let members = called_members(t, tpe, name, proto);
-    let (applies, _, _) = t.speculatively(|t| {
+    let (applies, _) = t.speculatively(|t| {
         members.iter().any(|&(s, prefix)| {
             t.applicable(s, prefix, proto.arg_types(), false, ArgMatch::Compatible, ctx) != Some(false)
         })
@@ -70,7 +70,7 @@ pub fn constrain_by_member(t: &mut Typer<'_>, q: TNodeId, name: &str, proto: &Vi
     let applying: Vec<Member> = called_members(t, tpe, name, proto)
         .into_iter()
         .filter(|&(s, prefix)| {
-            let (applies, clean, _) =
+            let (applies, clean) =
                 t.speculatively(|t| t.applicable(s, prefix, args, false, ArgMatch::Compatible, ctx));
             applies == Some(true) && clean
         })

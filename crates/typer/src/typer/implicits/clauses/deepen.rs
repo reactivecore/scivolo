@@ -60,7 +60,7 @@ impl Typer<'_> {
             .type_members(tpe, &name)
             .into_iter()
             .filter(|&s| {
-                let (applies, clean, _) = self
+                let (applies, clean) = self
                     .speculatively(|t| t.applicable(s, Some(tpe), &types, false, ArgMatch::Compatible, ctx));
                 applies == Some(true) && clean
             })
@@ -98,7 +98,7 @@ impl Typer<'_> {
         }
         let (reported, uniques, counters) =
             (self.diags.items.len(), self.syms.uniques.clone(), self.fresh.counters());
-        let (types, clean, _) = self.forgetting_definitions(&args, |t| {
+        let (types, clean) = self.forgetting_definitions(&args, |t| {
             t.speculatively(|t| {
                 let mut types = Vec::new();
                 for &a in &args {

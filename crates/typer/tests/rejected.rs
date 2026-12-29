@@ -4331,7 +4331,7 @@ object M:\n  def f: Unit =\n    val x = new A1 with B1 { type U = String }\n    
 }
 
 #[test]
-fn candidates_whose_nested_search_is_underspecified_are_no_misfits() {
+fn an_underspecified_nested_search_is_not_healed_by_a_lower_candidate() {
     let defs = "trait T1[A] { def name: String }
 object T1 extends LowT1 {
   implicit def hi[A, B](implicit b: B): T1[A] = new T1[A] { def name = \"hi\" }
@@ -4340,8 +4340,7 @@ trait LowT1 { implicit def lo[A]: T1[A] = new T1[A] { def name = \"lo\" } }
 def g1[A](implicit s: T1[A]): String = s.name\n";
     let open = format!("{defs}def f = g1\n");
     let closed = format!("{defs}def f = g1[Int]\n");
-    let refused = "nested implicit search of an underspecified type";
-    check(&[(&open, refused), (&closed, refused)], &[]);
+    check(&[(&open, "No given instance of type T1[A]"), (&closed, "No given instance of type T1[Int]")], &[]);
 }
 
 #[test]

@@ -37,9 +37,9 @@ pub use plain_args::is_plain_arg;
 pub use qualifier::QualifierView;
 
 use super::super::{Refusal, Typer};
+use super::attempts::fitting;
 use super::candidates::Candidate;
 use super::eligibility::{Eligibility, Kind, Proto};
-use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;

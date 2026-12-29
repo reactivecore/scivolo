@@ -91,7 +91,7 @@ impl ViewSearch<'_> {
         let methods = extension_members(t, value, name)?;
         if let [_, _, ..] = methods[..] {
             for m in methods {
-                let (fits, clean, _) = t.speculatively(|t| self.receiver_fits(t, container, m));
+                let (fits, clean) = t.speculatively(|t| self.receiver_fits(t, container, m));
                 if clean && fits.is_ok() {
                     return self.expanded_container(t, container);
                 }
@@ -137,7 +137,7 @@ impl ViewSearch<'_> {
             Ok::<bool, Refusal>(t.conforms(from, receiver))
         };
         for method in extension_members(t, value, name)? {
-            let (fit, clean, _) = t.speculatively(|t| fits(t, method));
+            let (fit, clean) = t.speculatively(|t| fits(t, method));
             if clean && fit? {
                 fits(t, method)?;
                 return match t.with_implicit_args(container, (at, at), self.ctx, 1) {

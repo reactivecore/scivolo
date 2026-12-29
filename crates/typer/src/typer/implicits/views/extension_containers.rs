@@ -4,8 +4,8 @@
 //! selection (dotty's `rank` and `disambiguate` of extension candidates).
 
 use super::super::super::{Refusal, Typer};
+use super::super::attempts::fitting;
 use super::super::candidates::{Candidate, candidate_ref};
-use super::super::rank::fitting;
 use super::super::ranking::most_specific;
 use super::view_kinds::extension_members;
 use super::{Goal, ViewSearch};
@@ -32,7 +32,7 @@ impl ViewSearch<'_> {
             _ => match most_specific(t, &found, self.ctx) {
                 Some(c) => Ok(Some(c)),
                 None => {
-                    let (best, _, _) = t.speculatively(|t| self.by_extension_methods(t, &found, name));
+                    let (best, _) = t.speculatively(|t| self.by_extension_methods(t, &found, name));
                     if let Some(c) = best {
                         return Ok(Some(c));
                     }
@@ -52,7 +52,7 @@ impl ViewSearch<'_> {
     /// clause whose result conforms to `pt`, tried without changing the constraint.
     fn extension_result_fits(&self, t: &mut Typer<'_>, c: Candidate, name: &str, pt: TypeId) -> bool {
         let at = t.tpd.span(self.tree).start_pos();
-        let (fits, clean, _) = t.speculatively(|t| {
+        let (fits, clean) = t.speculatively(|t| {
             let Ok(container) = candidate_ref(t, c, at, self.ctx) else { return false };
             let value = t.tpd.tpe(container);
             let Ok(members) = extension_members(t, value, name) else { return false };

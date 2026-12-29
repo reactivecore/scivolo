@@ -31,9 +31,16 @@ impl Typer<'_> {
 
     /// Drops the diagnostics from `mark` on but those completions reported.
     pub fn retract_diags(&mut self, mark: usize) {
-        let dropped = self.diags.items.split_off(mark.min(self.diags.items.len()));
-        let kept = dropped.into_iter().filter(|d| self.late.completion_diags.iter().any(|c| same(c, d)));
+        self.take_diags(mark);
+    }
+
+    /// Takes the diagnostics from `mark` on but those completions reported.
+    pub fn take_diags(&mut self, mark: usize) -> Vec<Diagnostic> {
+        let since = self.diags.items.split_off(mark.min(self.diags.items.len()));
+        let of_completion = |d: &Diagnostic| self.late.completion_diags.iter().any(|c| same(c, d));
+        let (kept, taken): (Vec<_>, Vec<_>) = since.into_iter().partition(of_completion);
         self.diags.items.extend(kept);
+        taken
     }
 
     /// Drops the diagnostics from `mark` on but those completions reported outside the code of

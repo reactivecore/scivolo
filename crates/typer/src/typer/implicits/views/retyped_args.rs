@@ -25,7 +25,7 @@ impl Typer<'_> {
             return None;
         }
         let arg_ctx = self.protos[proto].ctx;
-        let (types, _, _) = self.forgetting_definitions(args, |t| {
+        let (types, _) = self.forgetting_definitions(args, |t| {
             t.speculatively(|t| {
                 let typed: Vec<TNodeId> = args.iter().map(|&a| t.unexpected_arg(a, arg_ctx)).collect();
                 typed.into_iter().map(|a| t.zonk(t.tpd.tpe(a))).collect::<Vec<_>>()
