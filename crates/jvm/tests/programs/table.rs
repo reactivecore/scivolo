@@ -1786,6 +1786,11 @@ pub const PROGRAMS: &[Program] = &[
         "inline methods calling others of their object inside an object with opaque types (#1463)",
     ),
     program(
+        "valuecandidates",
+        "valuecandidates",
+        "givens that fit by their declared type or not, and of a body that checks a conversion (#1482, #1484, #1498)",
+    ),
+    program(
         "convertedusings",
         "convertedusings",
         "calls with using clauses on qualifiers converted by a conversion (#1450)",
@@ -1804,6 +1809,36 @@ pub const PROGRAMS: &[Program] = &[
         "inversemaplambdas",
         "inversemaplambdas",
         "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
+    ),
+    program(
+        "tupledreferences",
+        "tupledreferences",
+        "references to methods of several parameters for a member taking a tuple beside a conversion's (#1544)",
+    ),
+    program(
+        "wildcardtuplelambdas",
+        "wildcardtuplelambdas",
+        "lambdas and method references of several parameters for a wildcard of a tuple (#1545)",
+    ),
+    program(
+        "curriedtuplelambdas",
+        "curriedtuplelambdas",
+        "curried lambdas over tuples for overloaded methods (#1546)",
+    ),
+    program(
+        "pretypedarguments",
+        "pretypedarguments",
+        "arguments of overloaded methods typed against the function type all alternatives take (#1544)",
+    ),
+    program(
+        "blocksams",
+        "blocksams",
+        "blocks that end in a function value for a single abstract method type of an overloaded method (#1544)",
+    ),
+    program(
+        "jdkreferences",
+        "jdkreferences",
+        "method references for interfaces of the JDK, also one not `@FunctionalInterface` (#1544)",
     ),
     program(
         "convertedtupledargs",

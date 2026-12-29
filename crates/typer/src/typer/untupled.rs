@@ -35,6 +35,7 @@ impl Typer<'_> {
             return None;
         }
         let contextual = self.is_given_param(params[0]);
+        let p = self.var_upper(p);
         let p = self.function_type_in(p).unwrap_or(p);
         let formals = match self.function_parts(p, 1) {
             _ if contextual => self.context_function_parts(p).filter(|(ps, _)| ps.len() == 1)?.0,
@@ -42,9 +43,7 @@ impl Typer<'_> {
             None => self.sam_parts(p, 1, true).ok()??.params,
         };
         let formal = self.zonk(formals[0]);
-        if self.u.bounds(formal).is_some() {
-            return Some(self.unsupported(id, "untupled parameters of a wildcard formal"));
-        }
+        let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
         let Ok(formal) = self.fully_defined(formal) else { return None };
         if let Some(tuple) = self.u.by_name(formal)
             && self.derived_named_tuple_parts(tuple).is_none()

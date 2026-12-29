@@ -43,7 +43,7 @@ impl Typer<'_> {
             }
             let declared = self.typed_type(tpt, ctx);
             let declared = self.tpd.tpe(declared);
-            if !self.u.is_subtype(elem, declared) {
+            if !self.conforms(elem, declared) {
                 return Ok(None);
             }
         }

@@ -8,7 +8,8 @@ both and compares what they print; one dotty JVM and one scivolo-jvm at a time. 
 `same`, `same-error` (both refuse; the errors are not compared), `wrong` (another output),
 `refused` (only we refuse), `accepted` (only dotty refuses) or `dotty-crash`. Writes the rows (case
 as SEED/cN, class, dotty's outcome, ours) to tmp/implicit-oracle/results.tsv and the programs to
-tmp/implicit-oracle/cases. Prints the differences that tests/implicit-oracle/known.tsv (case, class,
+tmp/implicit-oracle/cases, the macros of a case with two files, compiled before it, to its
+subdirectory `macros`. Prints the differences that tests/implicit-oracle/known.tsv (case, class,
 issue or the reason it is accepted) does not list with their class, and those it lists that are
 gone; fails on a new one. `--record` updates that file for the cases run, new ones with the issue
 `?`. dotty's outcomes are kept in tmp/implicit-oracle/dotty.tsv by the hash of the program.
@@ -28,6 +29,7 @@ from dotc_server import Server
 from dotty_jvm import LAUNCHER, LIBRARY, launcher
 from harness import RELEASE, ROOT, first_line, read_tsv, run, write_tsv
 from implicit_cases import case
+from implicit_nested_cases import MACROS_ABOVE
 
 WORK = ROOT / "tmp/implicit-oracle"
 KNOWN = ROOT / "tests/implicit-oracle/known.tsv"
@@ -39,13 +41,20 @@ TIMEOUT = 60
 ERROR = re.compile(r"-- (?:\[(E\d+)\] )?[\w ]*Error: \S*/(c\d+)\.scala:")
 
 
+def macros_of(f):
+    """The file of the macros case `f` calls, which not every case has."""
+    return f.parent / "macros" / f.name
+
+
 def dotty_errors(server, out, files):
     """dotty's outcome (`ERR code`, `CRASH`, also a timeout) of each of `files` it refuses; the rest is
-    compiled into `out`. The files without errors are compiled again until all pass, so an error
-    hides none of a later phase."""
-    found, live = {}, files
+    compiled into `out`, after the macros they call. The files without errors are compiled again until
+    all pass, so an error hides none of a later phase."""
+    macros = [macros_of(f) for f in files if macros_of(f).exists()]
+    found = dotty_errors(server, out, macros) if macros else {}
+    live = [f for f in files if f.stem not in found]
     while live:
-        args = ["-color:never", "-classpath", LIBRARY, "-d", out, *live]
+        args = ["-color:never", "-classpath", f"{LIBRARY}{os.pathsep}{out}", "-d", out, *live]
         code, _, text = server.compile(args, TIMEOUT if len(live) > 1 else TIMEOUT // 2)
         if code == 0:
             break
@@ -73,7 +82,8 @@ def printed(out, names):
 
 def dotty_outcomes(files, out):
     """dotty's outcome of each of `files`, from CACHE where it has the program."""
-    key = {f.stem: hashlib.sha256(f.read_bytes()).hexdigest()[:20] for f in files}
+    text = lambda f: (macros_of(f).read_bytes() if macros_of(f).exists() else b"") + f.read_bytes()
+    key = {f.stem: hashlib.sha256(text(f)).hexdigest()[:20] for f in files}
     cache = dict(read_tsv(CACHE))
     todo = [f for f in files if key[f.stem] not in cache]
     server = Server(compiler_jar.classpath(), LAUNCHER, ["-Xmx1200m"])
@@ -93,7 +103,12 @@ def our_outcomes(files, out, jvm):
     """The outcome of each of `files` compiled alone by `jvm`, the scivolo-jvm."""
     found = {}
     for f in files:
-        code, _, err = run([jvm, "--no-javac", "-d", out, f], TIMEOUT)
+        code, options = 0, []
+        if macros_of(f).exists():
+            code, _, err = run([jvm, "--no-javac", "-d", out, macros_of(f)], TIMEOUT)
+            options = ["--cp", out]
+        if code == 0:
+            code, _, err = run([jvm, "--no-javac", *options, "-d", out, f], TIMEOUT)
         if code != 0:
             found[f.stem] = f"ERR {'timeout' if code is None else first_line(err)}"
     return found | printed(out, [f.stem for f in files if f.stem not in found])
@@ -116,8 +131,12 @@ def seed_rows(seed, count, jvm):
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
     files = [cases / f"c{n}.scala" for n in range(count)]
+    (cases / "macros").mkdir()
     for n, f in enumerate(files):
-        f.write_text(case(seed, n))
+        *macros, calls = case(seed, n).split(MACROS_ABOVE)
+        f.write_text(calls)
+        for text in macros:
+            macros_of(f).write_text(text)
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         theirs = pool.submit(dotty_outcomes, files, outs[0])
         ours = pool.submit(our_outcomes, files, outs[1], jvm)

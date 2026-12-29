@@ -5,3 +5,6 @@ curried
 q.T
 poly
 a.type
+Array[q.type]
+using x.type
+comp

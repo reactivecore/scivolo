@@ -90,6 +90,14 @@ fn macros_see_the_alias_of_an_opaque_type_named_by_path_in_its_scope() {
         .for_each(prints_the_check);
 }
 
+/// The tag of a type a quote pattern refers to is found beside a given of another type, beside a
+/// second tag, as the innermost given of the type, and beside a `using` clause of the enclosing
+/// method (#1482).
+#[test]
+fn quote_patterns_find_the_tags_of_the_types_they_refer_to() {
+    prints_the_check("quotedpatterntags");
+}
+
 /// The questions a macro asks about an opaque type see its alias in its scope, by its simple name
 /// and through a `this`, and its upper bound through its path and outside (#1404).
 #[test]

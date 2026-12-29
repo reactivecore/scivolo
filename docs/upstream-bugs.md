@@ -93,6 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
+| 214–220 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4096,3 +4097,139 @@ the release binaries, run from the repository root:
        `tryImplicit`). No upstream report searched.
      - **Checked**: 2026-12-28, reproduces on the JVM.
      - **scivolo**: no — `(false,true,false)` (#1508).
+
+214. **An override of a method with a `throws` result is not called through its base class**: it gets
+     another name in the class file and no bridge.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Throws.scala`.
+
+       ```scala
+       // Throws.scala
+       //> using options -experimental
+       import scala.language.experimental.saferExceptions
+       class E extends Exception
+       class Base { def t(x: Int): Int throws E = x }
+       class Sub extends Base { override def t(x: Int): Int throws E = x * 2 }
+       object Main { def main(args: Array[String]): Unit =
+         try println((new Sub: Base).t(2)) catch case _: E => println("E") }
+       ```
+
+     - **Expected**: `4`: `Sub.t` overrides `Base.t`.
+     - **Observed**: `2`. `Base` has the method `t(int)`, `Sub` only `t$direct(int)`.
+     - **Evidence**: a wrong result: overriding without dynamic dispatch. `Erasure.erasedName` gives the `$direct`
+       name to a method that overrides, not to the one of the class it overrides. No upstream report
+       searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `4` (#1549).
+
+215. **A super call of an outer class to a method with a context function result crashes the compiler**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Super.scala`.
+
+       ```scala
+       // Super.scala
+       class Outer { def m(x: Int): Int ?=> Int = x + summon[Int] }
+       class C extends Outer {
+         override def m(x: Int): Int ?=> Int = -1
+         class In { def q: Int = C.super.m(1)(using 3) }
+       }
+       object Main { def main(args: Array[String]): Unit = { val c = new C; println(new c.In().q) } }
+       ```
+
+     - **Expected**: `4`.
+     - **Observed**: the compiler crashes: `assertion failed: bad adapt for super[Outer].m(x): (x$0: Int): Int`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `4` (#1549).
+
+216. **A method of a value class with a context function result crashes the compiler**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Value.scala`.
+
+       ```scala
+       // Value.scala
+       class V(val x: Int) extends AnyVal { def m(y: Int): Int ?=> Int = x + y + summon[Int] }
+       object Main { def main(args: Array[String]): Unit = println(new V(1).m(2)(using 3)) }
+       ```
+
+     - **Expected**: `6`.
+     - **Observed**: the compiler crashes in `erasure`: `scala.MatchError: Apply(Apply(Ident(m$extension),…` in
+       `Erasure.Typer.skipContextClosures`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: refuses the program: `the JVM backend does not support a call of a function value` (d1ccc6132).
+
+217. **A method reference for a function of a by-name tuple throws at run time**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ByNameTuple.scala`.
+
+       ```scala
+       // ByNameTuple.scala
+       def m(f: (=> (Int, String)) => Int): Any = f((1, "xx"))
+       def plus(a: Int, b: String): Int = a + b.length
+       @main def Main() = println(m(plus))
+       ```
+
+     - **Expected**: an error, `Parameter untupling cannot be used for call-by-name parameters`, as for a lambda,
+       or `3`.
+     - **Observed**: compiles and throws `ClassCastException: class …$$Lambda cannot be cast to class scala.Tuple2`.
+     - **Evidence**: an accepted program that fails with a cast it does not contain. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — refused with the message above (d1ccc6132).
+
+218. **A polymorphic method for an overloaded SAM type of primitives throws at run time**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 PolySam.scala`.
+
+       ```scala
+       // PolySam.scala
+       trait Sam2 { def run(x: Int, y: String): Int }
+       object O { def m(f: Sam2): Any = f.run(1, "xx"); def m(f: String): Any = "string" }
+       def poly[X, Y](a: X, b: Y): Int = 9
+       @main def Main() = println(O.m(poly))
+       ```
+
+     - **Expected**: `9`.
+     - **Observed**: compiles and throws `BootstrapMethodError`, caused by `LambdaConversionException: Type mismatch for
+       dynamic parameter 0: class java.lang.Object is not a subtype of int`.
+     - **Evidence**: an accepted program that fails at run time. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `9` (d1ccc6132).
+
+219. **A library method whose result is a match type of a context function crashes the compiler**.
+     - **Reproduce**: `scala-cli compile --server=false -S 3.9.0 Lib.scala --compile-output lib`, then
+       `scala-cli run --server=false -S 3.9.0 --jar lib Use.scala`.
+
+       ```scala
+       // Lib.scala
+       type Mt[X] = X match { case Int => Int ?=> Int }
+       trait Many { def mt(x: Int): Mt[Int] = x * summon[Int] }
+       ```
+
+       ```scala
+       // Use.scala
+       class D extends Many
+       object Main { def main(args: Array[String]): Unit = println(new D().mt(2)(using 3)) }
+       ```
+
+     - **Expected**: `6`.
+     - **Observed**: the second compile crashes in `erasure`: `scala.MatchError: AppliedType(…Mt…)` in
+       `ContextFunctionResults.integrateContextResults`.
+     - **Evidence**: a crash; no upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `6` (#1549).
+
+220. **Named arguments of an overloaded method in another order are refused beside a function argument**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Named.scala`.
+
+       ```scala
+       // Named.scala
+       def o(f: Int => Int, s: String): String = "i" + f(1)
+       def o(f: Int => Int, s: Int): String = "j" + f(1)
+       def g(x: Int): Int = x
+       @main def Main() = println(o(s = "a", f = g))
+       ```
+
+     - **Expected**: `i1`, as with `o(f = g, s = "a")`.
+     - **Observed**: E134, `None of the overloaded alternatives of method o … match arguments
+       (scala.collection.immutable.WrappedString, Int => Int)`.
+     - **Evidence**: the order of named arguments must not matter. `Applications.pretypeArgs` types each
+       argument against the parameter at its position, so `"a"` is converted to a function. No upstream
+       report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `i1` (a65849e8a).
