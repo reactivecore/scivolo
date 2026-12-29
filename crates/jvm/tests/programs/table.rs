@@ -1820,4 +1820,9 @@ pub const PROGRAMS: &[Program] = &[
         "opaqueparams",
         "an inherited opaque type for a type parameter erases to its argument (#1578)",
     ),
+    program(
+        "opaquevalueclasses",
+        "Test",
+        "captured, lazy and matched values of opaque types of value classes are boxed as the class (#1578)",
+    ),
 ];
