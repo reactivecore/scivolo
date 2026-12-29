@@ -122,7 +122,10 @@ impl ImplicitSearch {
         }
         let mut search = ImplicitSearch::new(negated, self.at, self.ctx, self.depth + 1, Vec::new());
         search.by_name = self.by_name;
-        match finds_negated(t, search) {
+        let before = t.history.tries;
+        let found = finds_negated(t, search);
+        t.count_negation(before, self.at);
+        match found {
             Ok(true) => return Err(NOT_FOUND),
             Ok(false) => {}
             Err(AMBIGUOUS) => {}

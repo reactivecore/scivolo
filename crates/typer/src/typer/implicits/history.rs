@@ -53,6 +53,8 @@ pub struct History {
     /// How many candidates the searches nested in the outermost candidate tried (dotty's
     /// `nestedSearches`), one more once they tried too many.
     pub tries: u32,
+    /// Where the first search of the unit that tried too many was.
+    pub ended_early: Option<Span>,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
     /// Dotty's error for the last mirror whose expected type asked for other element types or

@@ -112,6 +112,9 @@ impl Typer<'_> {
                 let from = self.tpd.sym(tpt).is_some_and(|s| self.u.symbol(s).name == "From");
                 let tpe = if from { self.with_case_fields(tpe) } else { tpe };
                 if self.is_ground_match(tpe) {
+                    if self.is_of_reported_error(tpe) {
+                        return self.error_tree(span);
+                    }
                     return self.unsupported(id, "match type that may reduce");
                 }
                 let tpe = match ctx.mode.is(Mode::PATTERN_TYPE) {

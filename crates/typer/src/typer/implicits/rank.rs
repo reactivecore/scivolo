@@ -83,8 +83,9 @@ struct Rank<'s, R> {
 /// - an extension method is taken over a conversion found before it that ranks the same.
 ///
 /// `None` if no candidate fits, or once the search tried too many, a success dropped;
-/// `Err(AMBIGUOUS)` or `Err(TOO_UNSPECIFIC)` if an ambiguity remains, its two successes recorded if
-/// the search is outermost; another `Err` if a candidate is refused or a comparison the outcome depends on cannot be decided (dotty's `rank`).
+/// `Err(AMBIGUOUS)` or `Err(TOO_UNSPECIFIC)` if an ambiguity remains, also once the search tried too
+/// many, its two successes recorded if the search is outermost; another `Err` if a candidate is
+/// refused or a comparison the outcome depends on cannot be decided (dotty's `rank`).
 pub fn best_of(
     t: &mut Typer<'_>,
     search: &impl Ranking,
@@ -116,7 +117,8 @@ impl<R: Ranking> Rank<'_, R> {
                 }
                 Err(SEARCH_TOO_LARGE) => {
                     before.abandon(t);
-                    return Ok(None);
+                    self.best = None;
+                    break;
                 }
                 Err(r) => {
                     before.abandon(t);

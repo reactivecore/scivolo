@@ -131,11 +131,13 @@ fn classes_differ(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
         || classes_differ(u, ra, rb)
 }
 
-/// Tells whether `a` and `b` are types of two classes, applied or not.
+/// Tells whether `a` and `b` are types of two classes, applied or not, that have no type in common:
+/// not of a tuple's, as `(A, B)` is `A *: B *: EmptyTuple`.
 fn of_two_classes(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
     let class = |t| {
         let tycon = u.applied(t).map_or(t, |(tycon, _)| tycon);
-        u.sym_of(tycon).filter(|&s| u.is_class(s))
+        let class = u.sym_of(tycon).filter(|&s| u.is_class(s))?;
+        (!u.symbol(class).name.starts_with("Tuple")).then_some(class)
     };
     matches!((class(a), class(b)), (Some(a), Some(b)) if a != b)
 }

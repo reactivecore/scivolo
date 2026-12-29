@@ -104,6 +104,22 @@ fn implicits_with_erroneous_type_arguments() {
     assert!((1..100).contains(&searches), "{searches} searches");
 }
 
+/// Six givens of one signature, half of them with `(A, A)` written as `A *: A *: EmptyTuple`: each is
+/// tried below none of the others.
+#[test]
+fn givens_whose_signatures_write_a_tuple_two_ways() {
+    let givens: String = (0..6)
+        .map(|i| {
+            let pair = if i % 2 == 0 { "(A, A)" } else { "A *: A *: EmptyTuple" };
+            format!("  given g{i}[T](using f: F[T], x: {pair}): F[T] = f\n")
+        })
+        .collect();
+    let text = format!("class A\ntrait F[T]\nobject Test {{\n{givens}  val x = summon[F[Int]]\n}}\n");
+    let Some(u) = typed(&text) else { return };
+    let searches = u.profile.counters.implicit_searches;
+    assert!((1..10).contains(&searches), "{searches} searches");
+}
+
 /// Aliases of a covariant class nested 200 levels deep, compared by their arguments within a time
 /// budget.
 #[test]
