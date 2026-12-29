@@ -22,8 +22,8 @@ val res2: Int = 31
 scala> class O { def m(x: Int): Int ?=> String ?=> Int = x + summon[Int] + summon[String].length }
 // defined class O
 
-scala> class P extends O { class In { def q: Int = P.super.m(1)(using 3)(using "ab") } }
+scala> class P extends O { class In { def q: Int = P.super.m(1)(using 3)(using "ab") }; def q: Int = new In().q }
 // defined class P
 
-scala> { val p = new P; new p.In().q }
+scala> (new P).q
 val res3: Int = 6
