@@ -1025,6 +1025,11 @@ pub const PROGRAMS: &[Program] = &[
         "inline givens of an object that inherits an opaque type are found from an expansion",
     ),
     program(
+        "searchowners",
+        "searchownersMain",
+        "a macro given that a search from an expansion finds is owned by the definition around the search",
+    ),
+    program(
         "failingcandidates",
         "failingcandidatesMain",
         "inline givens whose expansion fails are no candidates, also below `NotGiven`",
