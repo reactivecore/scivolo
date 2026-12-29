@@ -117,8 +117,7 @@ impl Typer<'_> {
         self.late_views.capture = Some((a, proto));
         let arg = self.typed(a, Pt::Type(formal), ctx);
         self.late_views.capture = None;
-        let captured = self.late_views.captured.take();
-        let captured = captured.filter(|c| !self.takes_implicits_first(c.tree));
+        let captured = self.late_views.captured.take().filter(|c| !self.takes_implicits_first(c.tree));
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));

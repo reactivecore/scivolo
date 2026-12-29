@@ -4,6 +4,7 @@
 //! per implicit, and its instance (dotty's `SearchRoot.emitDictionary`).
 
 use super::super::{Refusal, Typer};
+use super::discarded_vars::has_discarded_vars;
 use super::history::{Lazy, STALE};
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
@@ -12,7 +13,7 @@ use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::flags as f;
 use syntax::ast::{Span, TName};
-use tasty::{Kind, SymbolId, Type, TypeVars};
+use tasty::{Kind, SymbolId, Type};
 
 /// The emission of the by-name implicits an outermost search linked, as for
 /// `given Codec[List[A]] = ...` that needs itself by name: the local class
@@ -172,16 +173,6 @@ impl Dictionary {
         let select = t.build().select(new, ctor, at);
         Ok(t.build().apply(select, &[], tpe, at))
     }
-}
-
-/// Tells whether the type of a tree in `tree` has a type variable discarded without an instance.
-fn has_discarded_vars(t: &mut Typer<'_>, tree: TNodeId) -> bool {
-    t.tpd.subtrees(tree).into_iter().any(|n| {
-        let Some(tpe) = t.tpd.get(n).tpe else { return false };
-        let tpe = t.zonk(tpe);
-        let discarded = |v| t.constraint.instance(v).is_none() && !t.constraint.is_pending(v);
-        t.u.any_part(tpe, &mut |u, part| u.var(part).is_some_and(discarded))
-    })
 }
 
 /// Takes the next number of a `$_lazy_implicit_$N` in the file of `at` (dotty's

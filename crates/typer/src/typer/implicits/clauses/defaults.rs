@@ -4,6 +4,8 @@
 //! `addImplicitArgs` in `adaptNoArgsImplicitMethod`).
 
 use super::super::super::{Refusal, Typer, state::TyperMark};
+use super::super::misfits::NOT_FOUND;
+use super::super::search::AMBIGUOUS;
 use super::super::synthesis::SYNTHESIZED;
 use super::ImplicitClause;
 use crate::constraint::attempt::Attempt;
@@ -12,10 +14,29 @@ use syntax::ast::{Attrs, NodeId, TName, Tree};
 use tasty::{Type, TypeId, TypeVars};
 
 impl ImplicitClause {
+    /// Whether the failed search `arg` for parameter `i` of type `formal` may succeed once the
+    /// call the tree is the qualifier or the function of constrains its type variables: if it is
+    /// ambiguous, or `formal` is not fully defined and has no default (dotty's
+    /// `canProfitFromMoreConstraints`).
+    pub fn may_profit_from_constraints(
+        &self,
+        t: &mut Typer<'_>,
+        arg: &Result<TNodeId, Refusal>,
+        i: usize,
+        formal: TypeId,
+    ) -> bool {
+        self.depth == 0
+            && match *arg {
+                Err(AMBIGUOUS) => true,
+                Err(NOT_FOUND) => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
+                _ => false,
+            }
+    }
+
     /// Whether parameter `n` of type `formal` may take its default argument when no implicit is
     /// found, as `(using o: Options = Options())`, `(using c: Conversion[T, U] | Null = null)`
-    /// and `(using n: => Int = 4)` do, also while type variables of `formal` are open, unless `formal` is a type the
-    /// compiler synthesizes, such as `ClassTag[T]`.
+    /// and `(using n: => Int = 4)` do, also while type variables of `formal` are open, unless `formal`
+    /// is a type the compiler synthesizes, such as `ClassTag[T]`.
     pub fn defaultable(&self, t: &mut Typer<'_>, n: usize, formal: TypeId) -> bool {
         let Some(m) = self.meth else { return false };
         let formal = match *t.u.ty(formal) {

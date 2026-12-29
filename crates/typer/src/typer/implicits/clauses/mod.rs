@@ -186,25 +186,6 @@ impl ImplicitClause {
         Ok(t.build().apply(self.tree, &args, result, self.span))
     }
 
-    /// Whether the failed search `arg` for parameter `i` of type `formal` may succeed once the
-    /// call the tree is the qualifier or the function of constrains its type variables: if it is
-    /// ambiguous, or `formal` is not fully defined and has no default (dotty's
-    /// `canProfitFromMoreConstraints`).
-    fn may_profit_from_constraints(
-        &self,
-        t: &mut Typer<'_>,
-        arg: &Result<TNodeId, Refusal>,
-        i: usize,
-        formal: TypeId,
-    ) -> bool {
-        self.depth == 0
-            && match *arg {
-                Err(AMBIGUOUS) => true,
-                Err(NOT_FOUND) => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
-                _ => false,
-            }
-    }
-
     /// Whether `tpe` refers to a parameter of the clause.
     fn mentions_params(&self, t: &mut Typer<'_>, tpe: TypeId) -> bool {
         mentions_clause_params(t.u, tpe, (self.binder, &self.names), self.meth)

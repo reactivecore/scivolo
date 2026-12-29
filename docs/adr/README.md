@@ -38,7 +38,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0020](0020-inlining-runs-in-the-typer.md) | Inlining at the end of the typer | The typer hosts the `inlining` phase | |
 | [0022](0022-soft-unions.md) | Soft and hard unions | A flag of the union type | |
 | [0024](0024-tasty-symbol-tables.md) | TASTy symbol tables in the image | Files are entered from tables, trees decoded on use | |
-| [0025](0025-implicit-ranking-refusals.md) | Implicit ranking refusals | Refused where dotty's outcome depends on an order | 0151 |
+| [0025](0025-implicit-ranking-refusals.md) | Implicit ranking | Candidates tried once, in dotty's order, one ranking for all kinds | 0151 |
 | [0026](0026-type-variable-unification.md) | Type variable unification | Variables bounding each other are unified by level | |
 | [0027](0027-opaque-types-owner-on-the-comparer.md) | Opaque types | The comparer knows the owner; the lowering elides aliases | |
 | [0057](0057-unique-names-in-typer-order.md) | `$N$` names in typer order | Numbered as the typer meets them | |

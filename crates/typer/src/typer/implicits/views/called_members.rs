@@ -4,7 +4,11 @@
 
 use super::super::super::Typer;
 use super::super::super::overloads::{Member, leading_implicit, undefaulted_alternative};
+use super::Goal;
+use crate::ctx::Ctx;
+use crate::protected_access::javalib_only;
 use names::nme;
+use tasty::tags::{PROTECTED, PROTECTEDqualified};
 use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the members `name` of `tpe` a conversion to `tpe` offers, private ones only if there is no
@@ -18,8 +22,8 @@ pub fn offered_members(t: &mut Typer<'_>, tpe: TypeId, name: &str) -> Vec<Symbol
     if inherited.is_empty() { found } else { inherited }
 }
 
-/// Finds what members `name` of `tpe` a call is matched with, each with
-/// its prefix, none if it is a copy (dotty's `normalize` with a `FunProto`):
+/// Finds what members `name` of `tpe` a call is matched with, each with its prefix, none if it is a
+/// copy (dotty's `normalize` with a `FunProto`):
 /// - `def m(using C)(s: String)` without its `using` clause, also where the call passes one;
 /// - `def m(using C): F` with a value `F` as the `apply` of `F`;
 /// - a method `normalize` changes without its default arguments, as `def m[T](t: T, i: Int = 1)`.
@@ -54,4 +58,26 @@ fn is_normalized(t: &mut Typer<'_>, info: TypeId, meth: SymbolId) -> bool {
         }
         _ => !t.is_context_function_type(info),
     }
+}
+
+/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
+/// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
+/// protected member that javalib adds to a JDK class only where it is accessible.
+pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
+    let s = t.u.symbol(m);
+    if s.is_private() {
+        return false;
+    }
+    let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
+    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
+}
+
+/// Tells whether member `m` of a conversion's result takes parameters where `goal` selects another
+/// member of it than `apply`, which would need an eta-expansion and a view (dotty's
+/// `IgnoredProto.isMatchedBy`).
+pub fn takes_params(t: &mut Typer<'_>, m: SymbolId, goal: Goal) -> bool {
+    let Goal::Selected(_, (selected, _)) = goal else { return false };
+    let info = t.u.info(m);
+    let info = t.u.strip_poly(info);
+    t.text(selected) != nme::APPLY && t.u.method(info).is_some_and(|m| !m.implicit && !m.params.is_empty())
 }

@@ -10,16 +10,14 @@ use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
-use super::called_members::offered_members;
+use super::called_members::{offered_members, selectable_after_view, takes_params};
 use super::member_fits::{lacks_member, refines_member};
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
-use crate::ctx::{Ctx, Mode};
-use crate::protected_access::javalib_only;
+use crate::ctx::Mode;
 use crate::tpd::TNodeId;
 use names::nme;
-use tasty::tags::{PROTECTED, PROTECTEDqualified};
-use tasty::{Binding, SymbolId, Type, TypeId};
+use tasty::{Binding, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
@@ -220,26 +218,4 @@ impl ViewSearch<'_> {
         let target = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), pt]);
         t.gadt_adapted(fun, target)
     }
-}
-
-/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
-/// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
-/// protected member that javalib adds to a JDK class only where it is accessible.
-pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
-    let s = t.u.symbol(m);
-    if s.is_private() {
-        return false;
-    }
-    let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
-    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
-}
-
-/// Tells whether member `m` of a conversion's result takes parameters where `goal` selects another
-/// member of it than `apply`, which would need an eta-expansion and a view (dotty's
-/// `IgnoredProto.isMatchedBy`).
-fn takes_params(t: &mut Typer<'_>, m: SymbolId, goal: Goal) -> bool {
-    let Goal::Selected(_, (selected, _)) = goal else { return false };
-    let info = t.u.info(m);
-    let info = t.u.strip_poly(info);
-    t.text(selected) != nme::APPLY && t.u.method(info).is_some_and(|m| !m.implicit && !m.params.is_empty())
 }
