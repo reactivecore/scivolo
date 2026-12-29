@@ -136,6 +136,12 @@ pub fn receiver_type(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Optio
     t.u.by_name(receiver).is_none().then_some(receiver)
 }
 
+/// Tells whether a receiver parameter of type `receiver` takes a tree of type `from`, a constant also
+/// widened, as `1` by `extension (t: T) def show` of a `given Ops[Long]`.
+pub fn receiver_takes(t: &mut Typer<'_>, receiver: TypeId, from: TypeId) -> bool {
+    t.conforms(from, receiver) || t.constant_of_type(from).is_some() && t.types().widens_to(from, receiver)
+}
+
 /// The receiver clause of method type `info` as `receiver_type` finds it, also a by-name one,
 /// with the type after it.
 pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Option<ReceiverClause> {

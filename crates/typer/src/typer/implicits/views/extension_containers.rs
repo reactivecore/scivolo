@@ -7,7 +7,7 @@ use super::super::super::{Refusal, Typer};
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::ranking::compare;
 use super::ViewSearch;
-use super::fallback::receiver_clause;
+use super::fallback::{receiver_clause, receiver_takes};
 use super::view_kinds::extension_members;
 use crate::tpd::TNodeId;
 use tasty::{SymbolId, Type, TypeId};
@@ -26,14 +26,13 @@ impl ViewSearch<'_> {
         pt: TypeId,
     ) -> Result<bool, Refusal> {
         let (value, from) = (t.tpd.tpe(container), t.tpd.tpe(self.tree));
-        let from = t.u.widen(from);
         let [m] = extension_members(t, value, name)?[..] else { return Err(AMBIGUOUS) };
         let (fits, clean) = t.speculatively(|t| {
             let tpe = t.ref_type(Some(value), m);
             let info = t.method_info(tpe).unwrap_or(tpe);
             let clause = receiver_clause(t, m, info)?;
             let result = clause.rest?;
-            if !t.conforms(from, clause.receiver) {
+            if !receiver_takes(t, clause.receiver, from) {
                 return Some(false);
             }
             let result = t.strip_implicit_clauses(result, m).0;

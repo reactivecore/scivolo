@@ -26,12 +26,17 @@ const CONVERSION: &str = "scala.Conversion";
 
 impl ViewSearch<'_> {
     /// Applies conversion `c` to the tree with `c`'s implicit arguments if the result fits the
-    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type, or to the
-    /// numeric upper bound of a type parameter, first, the wildcards of its type captured where that fits, before trying it uncaptured;
-    /// never captured for a by-name parameter (dotty's `captureWildcardsCompat` before the view
-    /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
-    /// constrained by the goal first (dotty's `constrainResult`). A rejected candidate leaves no
-    /// diagnostics, as a lossy widening of the constant.
+    /// goal, as `1` becomes `intToBig(1)`:
+    ///
+    /// - the result is constrained by the goal first (dotty's `constrainResult`), so `1` becomes
+    ///   `of[Long](1L)` by `implicit def of[A: Num](a: A): Vec[A]` for a `Vec[Long]`;
+    /// - a constant tree that does not fit the parameter type is converted to it, or to the numeric
+    ///   bound of a type parameter (dotty's `adaptToSubType`);
+    /// - the wildcards of the tree's type are captured where that fits, before trying it uncaptured,
+    ///   never for a by-name parameter (dotty's `captureWildcardsCompat` before the view search in
+    ///   `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`).
+    ///
+    /// A rejected candidate leaves no diagnostics, as a lossy widening of the constant.
     pub fn try_conversion(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let reported = t.diags.items.len();
         let tried = self.applied_conversion(t, c);
@@ -68,9 +73,10 @@ impl ViewSearch<'_> {
         let [(name, param)] = params[..] else { return Err(NOT_CONVERSION) };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
         if let Goal::Conform(pt) = goal
-            && t.u.method(result).is_none()
+            && t.u.method(result).is_none_or(|m| m.implicit)
         {
-            let value = if t.is_context_function_type(pt) { result } else { t.context_result(result) };
+            let value = t.wildcard_result(result, Some(c.sym));
+            let value = if t.is_context_function_type(pt) { value } else { t.context_result(value) };
             if t.speculatively(|t| t.conforms(value, pt)).0 {
                 t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
             }
@@ -84,12 +90,11 @@ impl ViewSearch<'_> {
             t.cast_to_captured(tree, c)?
         } else if t.conforms(arg_tpe, param) {
             t.gadt_adapted(tree, param)
-        } else if let Some(widened) = t.converted_constant(tree, param) {
-            let tpe = t.tpd.tpe(widened);
-            if !t.types().widens_to(arg_tpe, tpe) || !t.conforms(tpe, param) {
-                return Err(OF_OTHER);
-            }
-            widened
+        } else if let Some(converted) = t.converted_constant(tree, param)
+            && let tpe = t.tpd.tpe(converted)
+            && t.conforms(tpe, param)
+        {
+            converted
         } else {
             return Err(OF_OTHER);
         };
