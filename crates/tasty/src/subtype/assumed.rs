@@ -6,7 +6,7 @@
 
 use super::{Cmp, TypeVars};
 use crate::Universe;
-use crate::types::{Type, TypeId, VarId};
+use crate::types::{Type, TypeId};
 
 impl Universe {
     /// Tells whether `a` may be a subtype of `b` for some choice of the type parameters and type
@@ -33,15 +33,6 @@ impl Cmp<'_> {
     pub fn is_assumed_param(&self, t: TypeId) -> bool {
         self.assumes_params
             && matches!(*self.u.ty(t), Type::Param(binder, _) if !self.compared_methods.contains(&binder))
-    }
-
-    /// Tells whether the comparison takes type constructor variable `v` to fit constructor `tycon`:
-    /// any whose parameters have the variances `v` declares.
-    pub fn is_assumed_constructor(&mut self, v: VarId, tycon: TypeId) -> bool {
-        let (_, hi) = self.vars.bounds(v);
-        let Some(binder) = self.u.lambda(hi).map(|l| l.binder) else { return true };
-        let tycon = self.eta_expand(tycon).unwrap_or(tycon);
-        self.variances_conform(tycon, hi, binder)
     }
 
     /// Tells whether the comparison takes the wildcards of a value of type `root` as captured: those
