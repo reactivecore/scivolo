@@ -1,58 +1,40 @@
 1/c21	accepted	#1457
-1/c40	refused	#1542
 1/c66	accepted	#1457
-1/c68	refused	#1542
-1/c79	refused	#1542
 1/c82	refused	#1472
-1/c124	refused	#1542
-1/c135	refused	#1561 conversion whose using argument is ambiguous beside another conversion
 1/c217	accepted	#1457
 1/c226	refused	#1472
 1/c248	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
 1/c278	refused	#1472
 1/c285	refused	#1472
 1/c310	accepted	#1457
-1/c320	refused	#1562 implicit candidate outside the subset, beside an underspecified search
 1/c349	accepted	#994 extension of T <: AnyRef takes an Int
-1/c359	refused	#1542
 1/c371	accepted	#1457
 1/c394	accepted	#1457
-1/c424	refused	#1561 ambiguous conversions of a companion and its parent
 1/c427	accepted	#1457
 1/c464	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
 1/c472	accepted	#1457
 1/c509	accepted	#1457
 1/c525	accepted	#1457
 1/c528	accepted	#1457
-1/c541	refused	#1472
 1/c544	refused	#1562 type variable instantiated to a type containing it, beside an underspecified search
 1/c550	refused	#1564 inline method giving a context function checks or summons in its body
+1/c595	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
 1/c625	refused	#1472
-1/c667	refused	#1542
 1/c668	accepted	#1457
 1/c672	refused	#1456
-1/c684	refused	#1542
 2/c10	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-2/c23	refused	#1542
 2/c54	refused	#1472
 2/c77	refused	#1472
-2/c96	refused	#1542
 2/c109	refused	#1564 inline method giving a context function checks or summons in its body
 2/c112	accepted	#1465
-2/c150	refused	#1472
 2/c164	accepted	#1457
 2/c186	refused	#1564 inline method giving a context function checks or summons in its body
 2/c245	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-2/c247	refused	#1562 nested implicit argument left to its default, beside an underspecified search
 2/c250	refused	#1472
-2/c292	refused	#1542
 2/c301	accepted	#1457
 2/c318	accepted	#1457
 2/c329	accepted	#1457
 2/c362	accepted	#1457
-2/c387	refused	#1562 implicit candidate outside the subset, beside an underspecified search
-2/c388	refused	#1561 extension of a companion beside ambiguous conversions
-2/c443	refused	#1542
 2/c483	accepted	#1457
 2/c528	accepted	#1457
 2/c548	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
@@ -60,33 +42,24 @@
 2/c569	refused	#1472
 2/c597	refused	#1472
 2/c598	accepted	#1457
-2/c611	refused	#1562 by-name implicit of a discarded candidate, beside an underspecified search
-2/c695	refused	#1542
-3/c8	refused	#1561 ambiguous conversions of a companion and its parent
 3/c30	refused	#1472
-3/c82	refused	#1472
 3/c119	accepted	#1457
 3/c147	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
 3/c178	accepted	#1457
 3/c196	accepted	#1465
 3/c231	accepted	#1457
-3/c247	refused	#1561 conversion whose using argument is ambiguous beside another conversion
 3/c265	refused	#1565 imported extension beside an outer one with a using clause
 3/c290	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
 3/c346	accepted	#1457
-3/c348	refused	#1542
 3/c351	accepted	#1566 extension of a companion beside ambiguous conversions
-3/c359	refused	#1542
 3/c385	accepted	#1457
 3/c407	refused	#1538 lambda without parameter types for a member with a using clause before it
 3/c416	accepted	#1457
 3/c469	accepted	#1457
 3/c537	refused	#1472
-3/c544	refused	#1562 nested implicit argument left to its default, beside an underspecified search
 3/c553	accepted	#1457
 3/c586	refused	#1472
 3/c619	refused	#1456
-3/c628	refused	#1542
 3/c637	accepted	#1457
 3/c674	accepted	#1457
 3/c684	refused	#1542
