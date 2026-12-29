@@ -8036,3 +8036,37 @@ object O { implicit def x(a: Int): X ?=> M = M(\"context\"); implicit def w(a: X
         &[&fits],
     );
 }
+
+/// No conversion boxes a number for a type variable whose upper bound is `AnyRef`, alone, with
+/// `| Null`, in an intersection, through another variable or as the result of a type constructor
+/// (#994, #1594).
+#[test]
+fn numbers_are_not_boxed_for_variables_bounded_by_object() {
+    let box_view = "class Box[T](val t: T)\ngiven Conversion[Int, Box[Int]] = Box(_)\n";
+    let constructor = format!("{box_view}def f[F[_], X](o: F[X]) = 1\nval a = f(2)\n");
+    let object_constructor = format!("{box_view}def f[F[_] <: Object, X](o: F[X]) = 1\nval a = f(2)\n");
+    let bounded_constructor = format!("{box_view}def f[F[X] <: Box[X], X](o: F[X]) = 1\nval a = f(2)\n");
+    check_codes(&[
+        ("def f[T <: Object](o: Option[T]): T = o.get\nval a = f(Option(1))\n", &[(7, "1)")]),
+        ("def f[T <: Object](o: T): T = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef | Null](o: T): T = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef](o: T & Any) = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef, U <: T](o: U) = o\nval a = f(1)\n", &[(7, "1)")]),
+        ("def f[T <: AnyRef](o: T, p: T) = o\nval a = f(\"a\", 1)\n", &[(7, "1)")]),
+        (
+            "class V(val i: Int) extends AnyVal\ndef f[T <: AnyRef](o: T) = o\nval a = f(V(1))\n",
+            &[(7, "(1)")],
+        ),
+    ]);
+    check(
+        &[
+            (&constructor, "adaptation"),
+            (&object_constructor, "adaptation"),
+            (
+                "given x: String = \"given\"\ndef g[T <: AnyRef, U <: AnyRef](using t: T & U): T = t\nval a = g\n",
+                "No given instance of type T & U",
+            ),
+        ],
+        &[&bounded_constructor],
+    );
+}

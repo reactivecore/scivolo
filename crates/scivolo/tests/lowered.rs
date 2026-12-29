@@ -118,6 +118,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("convertedconstants", "convertedconstants"),
     ("numericoverany", "numericoverany"),
     ("polyfunctiongivens", "polyfunctiongivens"),
+    ("objectboundviews", "objectboundviews"),
+    ("pathcandidates", "pathcandidates"),
 ];
 
 #[test]

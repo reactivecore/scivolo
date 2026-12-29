@@ -358,7 +358,8 @@ jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in 
 jvm/nullsingletoncasts	same		
 jvm/numericoverany	same		
 jvm/numericviews	same		
-jvm/objects	same		
+jvm/objectboundviews	same
+jvm/objects	same
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
@@ -404,7 +405,8 @@ jvm/partialapply	same
 jvm/partialhandlers	same		
 jvm/partialmembers	same		
 jvm/partialouters	same		
-jvm/pathmembers	same		
+jvm/pathcandidates	same
+jvm/pathmembers	same
 jvm/pathresultargs	same		
 jvm/pathstreams	scalac failed		compiles against its lib
 jvm/pathtypetags	same		
