@@ -504,7 +504,7 @@ i13769.scala	passed
 i13780-1.scala	passed			
 i13780.scala	passed			
 i13808.scala	passed			
-i13838.scala	skipped	option `-Ximplicit-search-limit`		
+i13838.scala	passed			
 i13838a.scala	passed			
 i13846.scala	missing errors	i13846.scala:3		
 i13848.scala	passed			

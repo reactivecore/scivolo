@@ -11,7 +11,6 @@ use super::failed_inlines::FailedInlines;
 use super::measures::Measure;
 use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
-use super::search_limit::Tries;
 use super::unsettled::is_underspecified;
 use super::views::ViewProto;
 use crate::ctx::Ctx;
@@ -51,7 +50,11 @@ pub struct History {
     pub lazies: Vec<Lazy>,
     /// The last `$_lazy_implicit_$N` each file that has one used.
     pub names: FxHashMap<usize, u32>,
-    tries: Tries,
+    /// How many candidates the searches nested in the outermost candidate tried (dotty's
+    /// `nestedSearches`), one more once they tried too many.
+    pub tries: u32,
+    /// Where the first search of the unit that tried too many was.
+    pub ended_early: Option<Span>,
     /// The two candidates the last outermost search found ambiguous, if it failed so.
     pub ambiguity: Option<(Candidate, Candidate)>,
     /// Dotty's error for the last mirror whose expected type asked for other element types or
@@ -70,11 +73,6 @@ pub const STALE: Refusal = Refusal::gap("by-name implicit of a discarded candida
 const THROUGH_VIEW: Refusal = Refusal::gap("by-name implicit in a conversion");
 
 impl History {
-    /// Counts a candidate about to be tried (dotty's `searchTooLarge`).
-    pub fn count_try(&mut self) -> Result<(), Refusal> {
-        self.tries.count(self.open.is_empty())
-    }
-
     pub fn snapshot(&self) -> Snapshot {
         (self.lazies.clone(), self.names.clone())
     }
@@ -122,7 +120,7 @@ impl ImplicitSearch {
         if self.diverges(t, c)? {
             return Err(DIVERGING);
         }
-        t.history.count_try()?;
+        t.count_try(self.at)?;
         let nests = !t.u.param_clauses(info).is_empty();
         let open_pt = nests && !t.types().is_fully_defined(pt);
         let measure = if open_pt { Measure::of(&mut t.types(), pt).ok() } else { None };

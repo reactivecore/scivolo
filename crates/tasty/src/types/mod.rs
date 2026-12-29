@@ -2,6 +2,7 @@
 //! method and lambda types.
 
 mod annotation_trees;
+mod class_args;
 mod class_projections;
 mod decode;
 mod flexible;

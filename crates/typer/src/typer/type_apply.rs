@@ -8,7 +8,7 @@ use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{List, NodeId};
-use tasty::{Binder, NameId, SymbolId, Type, TypeId};
+use tasty::{ANY, Binder, NOTHING, NameId, SymbolId, Type, TypeId};
 
 /// The context of the type arguments of method `fun_name` applied in `ctx`.
 fn type_arg_ctx(fun_name: Option<&str>, ctx: Ctx) -> Ctx {
@@ -130,12 +130,14 @@ pub fn instantiate_poly(
     args: &[TypeId],
     method: Option<SymbolId>,
 ) -> TypeId {
-    let params: Vec<TypeId> =
-        (0..names.len()).map(|i| u.intern_type(Type::Param(binder, i as u32))).collect();
+    if matches!(u.ty(t), Type::Bounds(NOTHING, ANY)) {
+        return t;
+    }
     let t = u.map_type(t, &mut |u, part| match *u.ty(part) {
         Type::Sym(_, s) if method.is_some() && u.symbol(s).owner == method && u.is_type_symbol(s) => {
             let name = &u.symbol(s).name;
-            names.iter().position(|&n| u.name(n) == name).map(|i| params[i])
+            let i = names.iter().position(|&n| u.name(n) == name)?;
+            Some(u.intern_type(Type::Param(binder, i as u32)))
         }
         _ => None,
     });

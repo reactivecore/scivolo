@@ -68,15 +68,16 @@ impl Constraint {
     /// being undone; changes to older variables stay undoable.
     pub fn keep(&mut self, a: Attempt) {
         self.settle_from(a.vars, Fate::Kept);
-        let older: Vec<_> = self.log.drain(a.mark.0..).filter(|&(i, _)| i < a.vars).collect();
+        let older: Vec<_> = self.log.drain(a.mark.0..).filter(|c| c.var < a.vars).collect();
         self.log.extend(older);
+        self.keep_changes();
     }
 
     /// Lists the variables made before `trial` that changed from `a` to `b`, a later state, if no
     /// local symbol escaped meanwhile.
     pub fn older_vars_changed(&self, trial: Attempt, (a, b): (Attempt, Attempt)) -> Option<Vec<VarId>> {
         let changed = self.log.get(a.mark.0..b.mark.0).filter(|_| a.escaped == b.escaped)?;
-        Some(changed.iter().filter(|&&(i, _)| i < trial.vars).map(|&(i, _)| VarId(i as u32)).collect())
+        Some(changed.iter().filter(|c| c.var < trial.vars).map(|c| VarId(c.var as u32)).collect())
     }
 
     /// Keeps the instances of the variables made from `a` to `b`, the current state, from being
@@ -87,7 +88,8 @@ impl Constraint {
         let vars = &self.vars;
         let made = a.vars..b.vars;
         self.log
-            .extend(changed.into_iter().filter(|&(i, _)| !made.contains(&i) || vars[i].instance.is_none()));
+            .extend(changed.into_iter().filter(|c| !made.contains(&c.var) || vars[c.var].instance.is_none()));
+        self.keep_changes();
     }
 
     /// Tells whether `v` was made since `a`.

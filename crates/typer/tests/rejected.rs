@@ -6542,6 +6542,92 @@ fn implicit_searches_dotty_decides_otherwise_are_refused() {
     }
 }
 
+/// A comparison or type argument of a type whose argument was reported as an error has no error of
+/// its own.
+#[test]
+fn types_of_a_reported_error_have_no_further_error() {
+    let text = "trait H[F[_]]\ntrait K[F[_]]\nclass Of[F[_], A]\nobject Test {\n  val h: H[Int] = ???\n  \
+                h == \"A\"\n  \"A\" == h\n  val k: K[Of[List, Missing]] = ???\n  \
+                def d(x: H[String] | Int): Int = x\n}\n";
+    let Some(Err(Fallback::Errors(diags))) = typed_unit(text, Units::errors_first()) else {
+        assert!(typed_unit(text, Units::errors_first()).is_none(), "no errors: {text}");
+        return;
+    };
+    let shown: Vec<&str> = diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(shown.len(), 3, "{shown:?}");
+    assert!(shown[0].starts_with("Type argument Int does not have the same kind"), "{shown:?}");
+    assert!(shown[1].starts_with("Not found: type Missing"), "{shown:?}");
+    assert!(shown[2].starts_with("Type argument String does not have the same kind"), "{shown:?}");
+}
+
+/// A match type applied to a type of a reported error is no refusal, which would hide the error.
+#[test]
+fn match_types_of_a_reported_error_are_erroneous() {
+    let text = "trait H[F[_]]\ntype M[X] = X match { case H[f] => Int; case _ => String }\n\
+                object Test {\n  val x: M[H[Int]] = 1\n}\n";
+    let Some(typed) = typed_unit(text, Units::default()) else { return };
+    let Err(Fallback::Errors(diags)) = typed else { panic!("no errors: {text}") };
+    let shown: Vec<&str> = diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert!(matches!(shown[..], [d] if d.starts_with("Type argument Int does not have")), "{shown:?}");
+}
+
+/// A search past `-Ximplicit-search-limit` warns and fails; where another given, a `NotGiven`,
+/// `summonFrom`, a default argument or `typeChecks` leaves no error, the program is refused. An
+/// ambiguity found before stays one.
+#[test]
+fn implicit_searches_past_the_limit_warn_and_fail() {
+    let program = |other: &str| {
+        format!(
+            "//> using options -Ximplicit-search-limit:2\nclass A; class B; class C; class R\nobject Test {{\n  \
+             implicit def c(implicit a: A, b: B): C = ???\n  implicit def a: A = ???\n  \
+             implicit def b: B = ???\n  implicit def r(implicit c: C): R = ???\n  {other}\n  \
+             val x = implicitly[R]\n}}\n"
+        )
+    };
+    let too_large = "Implicit search problem too large.\n\
+                     an implicit search was terminated with failure after trying 2 expressions.\n\
+                     The root candidate for the search was:\n\n  method r in object Test  for  R}\n\n";
+
+    let limited = "//> using options -Ximplicit-search-limit:2\nclass A; class B; class C; class R\n\
+                   given a: A = A()\ngiven b: B = B()\ngiven c(using A, B): C = C()\ngiven r(using C): R = R()\n";
+    let healed = program("implicit def r1(implicit a: A, b: B): R = ???");
+    let not_given = format!("{limited}val x = summon[scala.util.NotGiven[R]]\n");
+    let summon_from = format!(
+        "{limited}inline def f = compiletime.summonFrom {{ case r: R => 1; case _ => 2 }}\nval x = f\n"
+    );
+    let default = format!("{limited}def f(using r: R = null) = r\nval x = f\n");
+    let checked = format!("{limited}val x = compiletime.testing.typeChecks(\"summon[R]\")\n");
+    let nested_not_given =
+        "//> using options -Ximplicit-search-limit:3\nclass A; class B; class R; class X\n\
+                            given a: A = A()\ngiven b: B = B()\n\
+                            given r(using scala.util.NotGiven[X], A, B): R = R()\n\
+                            def f(using n: scala.util.NotGiven[R] = null) = n\nval x = f\n"
+            .to_owned();
+    for text in [healed, not_given, summon_from, default, checked, nested_not_given] {
+        let Some(typed) = typed_unit(&text, Units::default()) else { return };
+        let Err(Fallback::Unsupported { what, .. }) = typed else { panic!("not refused: {text}") };
+        assert_eq!(what, "implicit search over -Ximplicit-search-limit", "{text}");
+    }
+
+    let ambiguous = "//> using options -Ximplicit-search-limit:4\nclass A; class R; class S\n\
+                     trait Low { given r1: R = R(); given r2: R = R() }\n\
+                     object High extends Low { given r3(using A, A, A): R = R() }\nimport High.given\n\
+                     given a: A = A()\ngiven s(using R): S = S()\nval x = summon[S]\n";
+    let Some(Err(Fallback::Errors(diags))) = typed_unit(ambiguous, Units::errors_first()) else {
+        panic!("no errors: {ambiguous}")
+    };
+    let shown = diags.unique();
+    assert!(shown.iter().any(|d| d.message.starts_with("No best given instance of type S")), "{shown:?}");
+
+    let failing = program("");
+    let Some(Err(Fallback::Errors(diags))) = typed_unit(&failing, Units::errors_first()) else {
+        panic!("no errors: {failing}")
+    };
+    let shown: Vec<&str> = diags.unique().iter().map(|d| d.message.as_str()).collect();
+    assert_eq!(shown.len(), 2, "{shown:?}");
+    assert!(shown[0].starts_with(too_large) && shown[1].starts_with("No given instance of type R"));
+}
+
 /// A candidate whose result depends on its implicit parameters and whose applied result misfits
 /// a goal without type variables is discarded, as tapir's `join` for `concatSingleAndSingle` of
 /// an output chain with a declared type, also where the candidate fixes a type variable of the

@@ -8,6 +8,7 @@ mod applicability;
 mod apply_members;
 mod by_result;
 mod by_types;
+mod clause_params;
 mod compatible;
 mod errors;
 mod macro_calls;
@@ -31,6 +32,7 @@ mod tupled_args;
 mod unmatched_select;
 
 pub use applicability::{ArgMatch, applicable_slots};
+pub use clause_params::refers_to_params;
 pub use compatible::view_exists;
 pub use errors::method_text;
 pub use mapped::{leading_implicit, undefaulted_alternative};

@@ -41,7 +41,7 @@ impl ViewSearch<'_> {
         let reported = t.diags.items.len();
         let tried = self.applied_conversion(t, c);
         if tried.is_err() {
-            t.diags.items.truncate(reported);
+            t.retract_diags(reported);
         }
         tried
     }
@@ -52,8 +52,8 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
-        t.history.count_try()?;
         let span = t.tpd.span(tree);
+        t.count_try(span)?;
         let fun = macro_candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;

@@ -70,9 +70,7 @@ impl Cmp<'_> {
             (None, None) => match variance {
                 1 => self.recur(x, y),
                 -1 => self.recur_fresh(y, x),
-                _ => {
-                    self.instantiated(x) == self.instantiated(y) || self.recur_fresh(y, x) && self.recur(x, y)
-                }
+                _ => self.same_instantiated(x, y) || self.recur_fresh(y, x) && self.recur(x, y),
             },
         }
     }
@@ -89,6 +87,32 @@ impl Cmp<'_> {
             return None;
         }
         Some(self.u.intern_type(Type::Sym(Some(root), p)))
+    }
+
+    /// Tells whether `x` and `y` are equal, each instantiated type variable replaced by its instance:
+    /// classes and their arguments compared up to the first difference.
+    fn same_instantiated(&mut self, x: TypeId, y: TypeId) -> bool {
+        if x == y {
+            return true;
+        }
+        match (self.u.class_args(x), self.u.class_args(y)) {
+            (Some((c1, args1)), Some((c2, args2))) => {
+                let n = self.u.types_of(args1).len();
+                c1 == c2
+                    && n == self.u.types_of(args2).len()
+                    && (0..n)
+                        .all(|i| self.same_instantiated(self.u.types_of(args1)[i], self.u.types_of(args2)[i]))
+            }
+            (Some(_), None) if self.is_never_applied(y) => false,
+            (None, Some(_)) if self.is_never_applied(x) => false,
+            _ => self.instantiated(x) == self.instantiated(y),
+        }
+    }
+
+    /// Tells whether `t` is a wildcard or a class without arguments, also with its type variables
+    /// replaced.
+    fn is_never_applied(&self, t: TypeId) -> bool {
+        matches!(self.u.ty(t), Type::Wildcard(_)) || self.u.is_class_by_path(t)
     }
 
     /// Replaces in `t` each instantiated type variable by its instance.

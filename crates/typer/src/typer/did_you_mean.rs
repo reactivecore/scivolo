@@ -1,14 +1,10 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/reporting/DidYouMean.scala
-//! The names dotty's "did you mean" hints may suggest, of either kind, and `closestTo`'s
-//! distance (dotty's `DidYouMean`).
+//! The names dotty's "did you mean" hints may suggest, of either kind (dotty's `DidYouMean`).
 
 use super::Typer;
 use super::java_classes::java_classes;
 use crate::ctx::{Ctx, Level};
-use syntax::ast::children::Child;
-use syntax::ast::{Ast, NodeId, Tree};
-use syntax::names::Name;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// The root packages of the JDK's modules.
@@ -22,19 +18,18 @@ pub const OBJECT_MEMBERS: &str = "== != ## equals hashCode toString getClass isI
 pub const KNOWN_JAVA: [&str; 3] = ["java.lang.Object", "java.lang.Comparable", "java.io.Serializable"];
 
 impl Typer<'_> {
-    /// The names of all bindings dotty's hint may suggest in `ctx`, and more; `None` where they
-    /// are not all known, as with members of the JDK.
-    pub fn candidates(&mut self, ctx: Ctx) -> Option<Vec<String>> {
-        let mut script: Vec<SymbolId> = self.syms.flags.keys().copied().collect();
-        script.extend(self.syms.by_tree.values().copied());
-        script.extend(self.syms.closure_syms.iter().copied());
-        let mut names: Vec<String> = script.iter().map(|&s| self.u.symbol(s).name.clone()).collect();
-        names.extend(OBJECT_MEMBERS.split_whitespace().map(str::to_owned));
+    /// Collects the names `near` keeps of all bindings dotty's hint may suggest in `ctx`, and more;
+    /// `None` where they are not all known, as with members of the JDK.
+    pub fn candidates(&mut self, ctx: Ctx, near: &dyn Fn(&str) -> bool) -> Option<Vec<String>> {
+        let mut names = self.hint_names.of_symbols(self.u, &self.syms, near);
+        names.extend(OBJECT_MEMBERS.split_whitespace().filter(|n| near(n)).map(str::to_owned));
         let mut sites = vec![self.u.root()];
         let mut level = Some(ctx.level);
         while let Some(l) = level {
             match self.levels.get(l) {
-                Level::Scope(entries) => names.extend(entries.iter().map(|(n, _)| n.clone())),
+                Level::Scope(entries) => {
+                    names.extend(entries.iter().filter(|(n, _)| near(n)).map(|(n, _)| n.clone()));
+                }
                 &Level::Members(owner) => sites.push(owner),
                 &Level::Import(i) => {
                     let info = self.import_info(i)?;
@@ -47,20 +42,10 @@ impl Typer<'_> {
         }
         for site in sites {
             self.member_names(site, &mut names)?;
+            names.retain(|n| near(n));
         }
-        self.defined_names(&mut names);
+        names.extend(self.hint_names.of_trees((self.ast, self.unit), self.names, near));
         Some(names)
-    }
-
-    /// Adds the names the unit's trees define, entered or not, to `names`.
-    fn defined_names(&self, names: &mut Vec<String>) {
-        let mut found = Vec::new();
-        for (&t, &s) in &self.syms.by_tree {
-            if self.u.symbol(s).owner.is_none_or(|o| self.u.symbol(o).kind == Kind::Package) {
-                definitions(self.ast, t, false, &mut found);
-            }
-        }
-        names.extend(found.into_iter().map(|n| self.text(n).to_owned()));
     }
 
     /// The package or class whose members an import of a path of type `qual` makes visible.
@@ -128,105 +113,7 @@ impl Typer<'_> {
     }
 }
 
-/// Pushes the names that tree `id` and the trees under it define onto `out`, and those of all
-/// identifiers in patterns, not in match type case patterns, whose variables only their case
-/// sees; `pat` if `id` is in a pattern.
-fn definitions(ast: &Ast, id: NodeId, pat: bool, out: &mut Vec<Name>) {
-    if let Tree::MatchTypeTree { .. } = ast.tree(id) {
-        for n in ast.child_nodes(id) {
-            let parts = match ast.tree(n) {
-                Tree::CaseDef { .. } => ast.child_nodes(n),
-                _ => vec![n],
-            };
-            parts.into_iter().for_each(|p| definitions(ast, p, pat, out));
-        }
-        return;
-    }
-    let pats: &[NodeId] = match ast.tree(id) {
-        Tree::ValDef { name, .. }
-        | Tree::DefDef { name, .. }
-        | Tree::TypeDef { name, .. }
-        | Tree::ModuleDef { name, .. }
-        | Tree::Bind { name, .. } => {
-            out.push(name.name);
-            &[]
-        }
-        Tree::Ident { name } if pat => {
-            out.push(name.name);
-            &[]
-        }
-        Tree::PatDef { pats, .. } => ast.items(*pats),
-        Tree::CaseDef { pat, .. } | Tree::GenFrom { pat, .. } | Tree::GenAlias { pat, .. } => {
-            std::slice::from_ref(pat)
-        }
-        _ => &[],
-    };
-    let mut visit = |n: NodeId| definitions(ast, n, pat || pats.contains(&n), out);
-    for &c in ast.children(id).iter() {
-        match c {
-            Child::Node(n) => visit(n),
-            Child::List(l) => ast.items(l).iter().for_each(|&n| visit(n)),
-            Child::Clauses(cs) => {
-                ast.clause_items(cs).iter().flat_map(|&l| ast.items(l)).for_each(|&n| visit(n))
-            }
-            Child::Empty | Child::Mods(_) => {}
-        }
-    }
-}
-
 /// Whether full name `full` is in a root package of the JDK.
 pub fn is_jdk(full: &str) -> bool {
     JDK_ROOTS.contains(&full.split('.').next().unwrap_or_default())
-}
-
-/// Whether dotty's `closestTo` keeps candidate `cand` for name `missing`, in UTF-16 units: an edit
-/// distance of at most 3, at most a quarter of the summed lengths, and below each length.
-pub fn close(missing: &[u16], cand: &str) -> bool {
-    let cand: Vec<u16> = cand.encode_utf16().collect();
-    if cand.len().abs_diff(missing.len()) > 3 {
-        return false;
-    }
-    let d = distance(missing, &cand);
-    d <= 3 && d * 4 <= missing.len() + cand.len() && d < missing.len() && d < cand.len()
-}
-
-/// The Levenshtein distance of `a` and `b` (dotty's `DidYouMean.distance`).
-pub fn distance(a: &[u16], b: &[u16]) -> usize {
-    let mut row: Vec<usize> = (0..=a.len()).collect();
-    for (j, &cb) in b.iter().enumerate() {
-        let mut diag = row[0];
-        row[0] = j + 1;
-        for (i, &ca) in a.iter().enumerate() {
-            let next = if ca == cb { diag } else { diag.min(row[i]).min(row[i + 1]) + 1 };
-            diag = row[i + 1];
-            row[i + 1] = next;
-        }
-    }
-    row[a.len()]
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{close, distance};
-
-    fn units(s: &str) -> Vec<u16> {
-        s.encode_utf16().collect()
-    }
-
-    #[test]
-    fn measures_edit_distance() {
-        assert_eq!(distance(&units("kitten"), &units("sitting")), 3);
-        assert_eq!(distance(&units(""), &units("abc")), 3);
-        assert_eq!(distance(&units("flaw"), &units("lawn")), 2);
-    }
-
-    #[test]
-    fn keeps_candidates_as_closest_to_does() {
-        assert!(close(&units("printn"), "println"));
-        assert!(!close(&units("y"), "x"));
-        assert!(close(&units("y"), "y"));
-        assert!(!close(&units("ab"), "cd"));
-        assert!(close(&units("abc"), "abd"));
-        assert!(!close(&units("abcd"), "wxyz"));
-    }
 }

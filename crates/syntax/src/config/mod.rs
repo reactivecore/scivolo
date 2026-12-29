@@ -147,6 +147,9 @@ pub struct Config {
     pub needs_every_file: bool,
     /// How many inline calls may expand one inside another (`-Xmax-inlines`).
     pub max_inlines: u32,
+    /// How many candidates the implicit searches nested in one candidate may try
+    /// (`-Ximplicit-search-limit`).
+    pub implicit_search_limit: u32,
     /// `-Xcheck-macros`: the trees macros build are checked as dotty's `QuotesImpl` checks them.
     pub check_macros: bool,
     /// `-Xignore-scala2-macros`: a call of a Scala 2 macro warns and throws when run.
@@ -158,6 +161,8 @@ pub struct Config {
 
 /// The default of `-Xmax-inlines`.
 pub const MAX_INLINES: u32 = 32;
+/// The default of `-Ximplicit-search-limit`.
+pub const IMPLICIT_SEARCH_LIMIT: u32 = 50_000;
 
 impl Default for Config {
     fn default() -> Self {
@@ -182,6 +187,7 @@ impl Default for Config {
             names_exchange: None,
             needs_every_file: false,
             max_inlines: MAX_INLINES,
+            implicit_search_limit: IMPLICIT_SEARCH_LIMIT,
             check_macros: false,
             ignore_scala2_macros: false,
             check_trees: false,
