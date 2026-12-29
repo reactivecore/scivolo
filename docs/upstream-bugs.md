@@ -93,7 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
-| 214–216 | dotty | not reported | no |
+| 214–218 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4155,3 +4155,38 @@ the release binaries, run from the repository root:
      - **Evidence**: a crash; no upstream report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: refuses the program: `the JVM backend does not support a call of a function value` (d1ccc6132).
+
+217. **A method reference for a function of a by-name tuple throws at run time**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 ByNameTuple.scala`.
+
+       ```scala
+       // ByNameTuple.scala
+       def m(f: (=> (Int, String)) => Int): Any = f((1, "xx"))
+       def plus(a: Int, b: String): Int = a + b.length
+       @main def Main() = println(m(plus))
+       ```
+
+     - **Expected**: an error, `Parameter untupling cannot be used for call-by-name parameters`, as for a lambda,
+       or `3`.
+     - **Observed**: compiles and throws `ClassCastException: class …$$Lambda cannot be cast to class scala.Tuple2`.
+     - **Evidence**: an accepted program that fails with a cast it does not contain. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — refused with the message above (d1ccc6132).
+
+218. **A polymorphic method for an overloaded SAM type of primitives throws at run time**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 PolySam.scala`.
+
+       ```scala
+       // PolySam.scala
+       trait Sam2 { def run(x: Int, y: String): Int }
+       object O { def m(f: Sam2): Any = f.run(1, "xx"); def m(f: String): Any = "string" }
+       def poly[X, Y](a: X, b: Y): Int = 9
+       @main def Main() = println(O.m(poly))
+       ```
+
+     - **Expected**: `9`.
+     - **Observed**: compiles and throws `BootstrapMethodError`, caused by `LambdaConversionException: Type mismatch for
+       dynamic parameter 0: class java.lang.Object is not a subtype of int`.
+     - **Evidence**: an accepted program that fails at run time. No upstream report searched.
+     - **Checked**: 2026-12-29, reproduces on the JVM.
+     - **scivolo**: no — `9` (d1ccc6132).
