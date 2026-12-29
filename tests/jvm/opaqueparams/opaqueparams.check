@@ -7,6 +7,7 @@ i(): int
 i: int
 i_$eq(int): void
 list(scala.collection.immutable.List): scala.collection.immutable.List
+orNull(java.lang.Object): java.lang.Object
 over(int): java.lang.String
 over(java.lang.String): java.lang.String
 path(java.lang.String): java.lang.String
@@ -25,6 +26,7 @@ v(int): int
 f(int): int
 f(java.lang.Object): java.lang.Object bridge
 scala.collection.immutable.List<java.lang.Object>
+class java.lang.Object
 List(java.lang.String, Int, Array[java.lang.String])
 5stringint
 List([I, [Ljava.lang.String;)

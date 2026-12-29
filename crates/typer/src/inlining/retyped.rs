@@ -19,7 +19,9 @@ impl Inlining<'_> {
                 if applied && !method(self.u, self.tpd.tpe(t)) {
                     self.normalize_type_of(t);
                 }
-                Ok(self.const_to_literal(t))
+                let t = self.const_to_literal(t);
+                self.specialize_eq(t);
+                Ok(t)
             }
             _ if applied => Ok(self.const_to_literal(t)),
             T::Block { stats, expr } => {

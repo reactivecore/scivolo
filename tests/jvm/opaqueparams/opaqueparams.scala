@@ -30,6 +30,7 @@ class Members(val s: Str.T, var i: Num.T) {
   def two(x: Both.P, y: Both.Q) = y
   def path(x: S[String])(y: x.T) = y
   def list(x: List[Num.T]) = x
+  def orNull(x: Num.T | Null) = x
   val held = Held.x(Age.mk(3))
 }
 class Value(val t: Num.T) extends AnyVal { def same: Value = this }
@@ -55,6 +56,7 @@ def erased(c: Class[?]): Unit = {
 @main def opaqueparams(): Unit = {
   List(classOf[Members], Loc.getClass, classOf[Values], classOf[Bridged]).foreach(erased)
   println(classOf[Members].getMethod("list", classOf[List[?]]).toGenericString.split(' ')(1))
+  println(classOf[Members].getMethod("orNull", classOf[Object]).getGenericReturnType)
   println(List(summon[ClassTag[Str.T]], summon[ClassTag[Num.T]], summon[ClassTag[Array[Loc.T]]]))
   val m = new Members(Str.mk("s"), Num.mk(1))
   m.i = Num.mk(5)

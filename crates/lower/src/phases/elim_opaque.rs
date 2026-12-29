@@ -12,7 +12,10 @@ use tasty::tags::OPAQUE;
 use tasty::{SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
-pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
+/// Resolves the calls of `Any`'s `==` and `!=` under `root` on values of opaque types again with the
+/// underlying types (dotty's `ElimOpaque.transformApply`), before captured variables of opaque types
+/// become fields `elem` of their primitive types.
+pub fn resolve_equalities(l: &mut Lower, root: TNodeId) -> Result<()> {
     let mut equalities = Vec::new();
     for t in subtrees(l.tpd, root) {
         let Tree::Apply { fun, .. } = *l.tpd.tree(t) else { continue };
@@ -25,7 +28,6 @@ pub fn transform(l: &mut Lower, root: TNodeId) -> Result<()> {
             equalities.push((t, s, qualifier));
         }
     }
-    l.u.elide_opaques(true);
     for (t, s, qualifier) in equalities {
         resolve_equality(l, t, s, qualifier)?;
     }
@@ -61,25 +63,22 @@ fn resolve_equality(l: &mut Lower, t: TNodeId, s: SymbolId, qualifier: TNodeId) 
     Ok(())
 }
 
-/// The primitive value class of `t`, widened and dealiased, or of a side of the intersection it
-/// is, as `Int` of `Int & Tag`.
+/// The primitive value class of `t`, widened and dealiased, also through opaque types read from
+/// TASTy, or of a side of the intersection it is, as `Int` of `Int & Tag`.
 fn primitive_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
     let widened = l.u.widen(t);
-    let dealiased = l.u.dealias(widened);
+    let dealiased = l.u.dealias_opaque(widened);
     if let Type::And(a, b) = *l.u.ty(dealiased) {
         return primitive_class(l, a).or_else(|| primitive_class(l, b));
     }
     l.u.class_symbol(dealiased).filter(|&c| is_primitive(&l.u.full_name(c)))
 }
 
-/// Whether `t`, widened and dealiased, refers to an opaque type.
+/// Whether `t`, widened and dealiased, refers to an opaque type, applied to arguments or not.
 fn is_opaque(l: &mut Lower, t: TypeId) -> bool {
     let t = l.u.widen(t);
     let t = l.u.dealias(t);
-    let s = match *l.u.ty(t) {
-        Type::Sym(_, s) => Some(s),
-        Type::TypeRef(..) => l.u.resolve_ref(t),
-        _ => None,
-    };
-    s.is_some_and(|s| l.u.symbol(s).kind == tasty::Kind::Type && l.u.symbol(s).flags.has(OPAQUE))
+    let tycon = l.u.applied(t).map_or(t, |(tycon, _)| tycon);
+    l.u.referenced(tycon)
+        .is_some_and(|s| l.u.symbol(s).kind == tasty::Kind::Type && l.u.symbol(s).flags.has(OPAQUE))
 }

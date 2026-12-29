@@ -41,7 +41,7 @@ impl Universe {
                 let info = self.member_info(prefix, s);
                 return self.erase(info);
             }
-            if let Some(a) = self.overriding_alias(prefix, s).or_else(|| self.overriding_opaque(prefix, s)) {
+            if let Some(a) = self.overriding_definition(prefix, s) {
                 return self.erase(a);
             }
             let met = self.overriding_bounds(prefix, s);

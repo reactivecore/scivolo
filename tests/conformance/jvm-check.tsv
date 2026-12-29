@@ -188,6 +188,7 @@ jvm/inlinedlocaltags	same
 jvm/inlinedmacroerrors	same		
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
+jvm/inlineequality	same		
 jvm/inlinegivens	same		
 jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
@@ -238,6 +239,7 @@ jvm/jdkproxies	same
 jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
+jvm/jointmembers	same		
 jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
 jvm/lambdaargviews	same		
@@ -355,6 +357,7 @@ jvm/onerunrefinementaliases	same
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
+jvm/opaqueequality	scalac failed		compiles against its lib
 jvm/opaquegivens	same		
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		

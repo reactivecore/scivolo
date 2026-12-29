@@ -1880,4 +1880,14 @@ pub const PROGRAMS: &[Program] = &[
         "opentyconvars",
         "type constructor variables a search leaves without a bound (#1482)",
     ),
+    program(
+        "jointmembers",
+        "jointmembers",
+        "paths through a value and a method of the two sides of an intersection, long paths (#1568)",
+    ),
+    program(
+        "inlineequality",
+        "inlineequality",
+        "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
+    ),
 ];

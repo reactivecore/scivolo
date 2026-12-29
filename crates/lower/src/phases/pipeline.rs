@@ -80,6 +80,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let placeholders = inline_patterns::transform(l.at("inline_patterns", root), root, unit_owner)?;
     classes.retain(|td| !placeholders.contains(td));
     extension_methods::forwarder_spans(l.at("extension_methods", root), &moved);
+    elim_opaque::resolve_equalities(l.at("elim_opaque", root), root)?;
     for &td in &classes {
         local_singleton_tests::transform(l.at("local_singleton_tests", td), td)?;
         captured_vars::transform(l.at("captured_vars", td), td)?;
@@ -93,7 +94,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let dropped = pure_stats::transform(l.at("pure_stats", root), root);
     retain_outside(l.tpd, &mut classes, dropped);
     local_lazy::transform(l.at("local_lazy", root), root)?;
-    elim_opaque::transform(l.at("elim_opaque", root), root)?;
+    l.at("elim_opaque", root).u.elide_opaques(true);
     for &td in &classes {
         explicit_self::transform(l.at("explicit_self", td), td)?;
     }

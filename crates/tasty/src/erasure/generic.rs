@@ -87,7 +87,7 @@ impl Universe {
             _ => return None,
         };
         let s = self.referenced(t)?;
-        self.overriding_alias(prefix, s).or_else(|| self.overriding_opaque(prefix, s))
+        self.overriding_definition(prefix, s)
     }
 
     /// The body of match type case `case`, under its captures' lambda if any.

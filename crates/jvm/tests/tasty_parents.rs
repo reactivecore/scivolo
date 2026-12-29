@@ -241,6 +241,11 @@ fn paths_go_through_a_value_both_sides_of_an_intersection_from_tasty_have() {
 }
 
 #[test]
+fn values_of_opaque_types_read_from_tasty_compare_as_primitives() {
+    runs_against_tasty("opaqueequality", "Test");
+}
+
+#[test]
 fn classes_derive_type_classes_through_aliases_read_from_tasty() {
     runs_against_tasty("derivesalias", "Test");
 }

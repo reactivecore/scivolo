@@ -95,6 +95,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("pathmembers", "pathmembers"),
     ("singletonpaths", "singletonpaths"),
     ("opaquevalueclasses", "Test"),
+    ("jointmembers", "jointmembers"),
+    ("inlineequality", "inlineequality"),
     ("pathresultargs", "pathresultargs"),
     ("adaptedviews", "adaptedviews"),
     ("givenextensionargs", "givenextensionargs"),
