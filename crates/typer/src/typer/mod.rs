@@ -117,6 +117,7 @@ mod export_closures;
 mod export_trees;
 mod extension_alternatives;
 mod extension_calls;
+mod extension_retries;
 mod extension_setters;
 mod extractor_members;
 mod false_deps;

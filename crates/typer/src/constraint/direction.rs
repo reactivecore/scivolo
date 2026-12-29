@@ -45,10 +45,10 @@ impl Constraint {
         self.declared_lower_vars.contains(&(v.0, w.0))
     }
 
-    /// Whether `a <: b` holds for two lower bounds joined, frozen in this constraint if either is a
-    /// variable, as `T <: (String, Int)` for `T` bounded by it (dotty's `lub` in `addOneBound`).
+    /// Whether `a <: b` holds for two lower bounds joined, frozen in this constraint if either has
+    /// variables, as `T <: (String, Int)` for `T` bounded by it (dotty's `lub` in `addOneBound`).
     pub fn is_below_lower(&mut self, u: &mut Universe, a: TypeId, b: TypeId) -> bool {
-        match u.var(a).is_some() || u.var(b).is_some() {
+        match u.has_var(a) || u.has_var(b) {
             true => u.is_subtype_frozen_in(a, b, self),
             false => u.is_subtype(a, b),
         }

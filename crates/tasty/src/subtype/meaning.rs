@@ -45,6 +45,12 @@ impl Universe {
 
 /// What type member `name` stands for by a refinement of `prefix`'s type.
 pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option<Meaning> {
+    if let Type::Or(p, q, _) = *u.ty(prefix)
+        && let (Some(on_p), Some(on_q)) = (refined_meaning(u, p, name), refined_meaning(u, q, name))
+        && let Some(joined) = joined(u, on_p, on_q)
+    {
+        return Some(joined);
+    }
     let info = u.refinement_named(prefix, name)?;
     match *u.ty(info) {
         Type::Alias(a) => Some(Meaning::Alias(a)),
@@ -106,6 +112,18 @@ pub fn meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning
     }
 }
 
+/// Determines what a type member of a union of values stands for that both give an alias, `on_p`
+/// and `on_q`: the alias if it is the same, as `Int` for the `R` of two values of
+/// `G { type R = Int }`, else a type between the intersection and the union of the two (dotty's
+/// `goOr` of `findMember`, which searches the join, whose refinements `mergeRefinedOrApplied` joins).
+fn joined(u: &mut Universe, on_p: Meaning, on_q: Meaning) -> Option<Meaning> {
+    let (Meaning::Alias(on_p), Meaning::Alias(on_q)) = (on_p, on_q) else { return None };
+    if u.dealias(on_p) == u.dealias(on_q) {
+        return Some(Meaning::Alias(on_p));
+    }
+    Some(Meaning::Abstract(u.glb(on_p, on_q), u.lub(on_p, on_q)))
+}
+
 /// What type or type parameter `s` stands for when referred to through `prefix`.
 fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning {
     let seen = |u: &mut Universe, t: TypeId| match (prefix, u.symbol(s).owner) {
@@ -116,6 +134,12 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     let member = u.symbol(s).kind == Kind::Type;
     if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
         return Meaning::Unknown;
+    }
+    if let Some(Type::Or(p, q, _)) = prefix.filter(|_| member).map(|p| *u.ty(p)) {
+        let (on_p, on_q) = (meaning(u, s, Some(p)), meaning(u, s, Some(q)));
+        if let Some(joined) = joined(u, on_p, on_q) {
+            return joined;
+        }
     }
     let met = prefix.filter(|_| member).and_then(|p| u.met_refinement(p, s));
     match met.map(|m| *u.ty(m)) {

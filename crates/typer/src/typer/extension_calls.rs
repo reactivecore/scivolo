@@ -80,7 +80,14 @@ impl Typer<'_> {
             _ => span,
         };
         self.ast.with_span(apply, Span::synthetic(inner.start(), inner.end()));
+        let vars = self.constraint.count();
+        let locked = std::mem::replace(&mut self.locked_vars, vars);
         let typed = self.typed_apply(apply, fun, args, pt, ctx);
+        if let Pt::Type(_) = pt
+            && let Err(what) = self.interpolate_zonked(typed, pt, vars)
+        {
+            self.unsupported(id, what);
+        }
         let ctx = ctx.with_mode(ctx.mode.without(Mode::EXTENSION_METHOD));
         let typed = match pt {
             Pt::PolyFun(_) => Ok(typed),
@@ -89,13 +96,17 @@ impl Typer<'_> {
         };
         let typed = match typed {
             Ok(t) => t,
-            Err(what) => return self.unsupported(id, what),
+            Err(what) => {
+                self.locked_vars = locked;
+                return self.unsupported(id, what);
+            }
         };
         let typed = self.inlined_transparent(typed, pt, ctx).unwrap_or(typed);
         let adapted = match pt {
             Pt::Type(_) => self.adapt(typed, pt, ctx),
             _ => typed,
         };
+        self.locked_vars = locked;
         self.tpd.get_mut(adapted).span = span;
         if self.is_cast_of(adapted, typed) {
             self.tpd.get_mut(typed).span = span;

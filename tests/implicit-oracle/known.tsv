@@ -91,8 +91,3 @@
 3/c674	accepted	#1457
 3/c684	refused	#1542
 3/c688	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
-73/c294	wrong	#1579
-101/c423	wrong	#1579
-113/c115	wrong	#1579
-113/c448	wrong	#1579
-4711/c255	wrong	#1579

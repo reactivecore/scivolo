@@ -57,6 +57,9 @@ impl Typer<'_> {
             return Ok(apply);
         }
         let Some(found) = self.members_found(tpe, nme::APPLY, false) else {
+            if self.instantiates_selected(f) {
+                return self.with_apply(f, pt, ctx);
+            }
             if let Pt::Fun(_) = pt
                 && let Some(apply) = self.structural_apply(f, tpe, ctx)
             {
@@ -97,7 +100,8 @@ impl Typer<'_> {
         }
         self.check_reference(sym, Some(tpe), ctx)?;
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
-        let apply_tpe = self.ref_type(Some(tpe), sym);
+        let prefix = self.with_open_upper(tpe);
+        let apply_tpe = self.ref_type(Some(prefix), sym);
         let span = self.tpd.span(f).to_synthetic();
         let select = self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym));
         self.check_array_select(select, tpe, sym);

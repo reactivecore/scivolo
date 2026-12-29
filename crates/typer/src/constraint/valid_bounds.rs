@@ -15,8 +15,15 @@ impl Constraint {
     /// - a type member selected on `v` that `t` makes an alias of the variable, as
     ///   `?0 >: true | ?1.St` for `?1` instantiated to a value of type `W[?0]` with
     ///   `type W[T] = S { type St = T }`.
+    ///
+    /// If `t` has variables without instance, the upper bound of `v` bounds the variables below `v`
+    /// in its place, which may be among them.
     pub fn replace(&mut self, u: &mut Universe, v: VarId, t: TypeId) {
+        let above = self.bounds(v).1;
         self.instantiate(v, t);
+        if !self.open_vars_in(u, t).is_empty() {
+            self.drop_from_upper_bounds(u, v, above);
+        }
         if let Some(w) = u.var(t).filter(|&w| w != v && self.instance(w).is_none()) {
             self.drop_from_own_bounds(u, w);
             return;
@@ -24,6 +31,25 @@ impl Constraint {
 
         for w in self.open_vars_in(u, t) {
             self.drop_from_own_bounds(u, w);
+        }
+    }
+
+    /// Replaces `v` by its upper bound `above` among the parts of the upper bounds of the variables
+    /// without instance (dotty's `addToConstraint` and `addBoundTransitively` have passed it on),
+    /// and drops `v` where the lower bound does not conform to `above`, as `1` to `x.St` (dotty
+    /// refuses the ordering then, and `canDefineFurther` instantiates the variable).
+    fn drop_from_upper_bounds(&mut self, u: &mut Universe, v: VarId, above: TypeId) {
+        for w in self.pending_from(0).collect::<Vec<_>>() {
+            let (lo, hi) = self.bounds(w);
+            if u.operands(hi, false).into_iter().any(|p| u.var(p) == Some(v)) {
+                let rest = self.without_self(u, hi, v, false);
+                let hi = match u.is_subtype_frozen_in(lo, above, self) {
+                    true if rest == ANY => above,
+                    true => u.glb(rest, above),
+                    false => rest,
+                };
+                self.set(w, lo, hi);
+            }
         }
     }
 
@@ -64,7 +90,7 @@ impl Constraint {
             Type::Or(a, b, _) | Type::And(a, b) => (a, b),
             Type::Sym(Some(_), _) | Type::TypeRef(..) if u.has_var(t) => {
                 let zonked = zonked(u, self, t, false);
-                let alias = dealiased(u, zonked);
+                let alias = dealiased(u, zonked, lower);
                 if alias == zonked {
                     return t;
                 }
@@ -93,16 +119,26 @@ impl Constraint {
 }
 
 /// `t` dealiased; a member selected on a union of values as what it stands for on each of them if
-/// that is the same (dotty's `goOr` of `findMember`).
-fn dealiased(u: &mut Universe, t: TypeId) -> TypeId {
-    if let Type::Sym(Some(pre), s) = *u.ty(t)
+/// that is the same, else as the union of the two if `t` is a lower bound or their intersection if
+/// an upper one, the bounds of the member (dotty's `goOr` of `findMember`).
+fn dealiased(u: &mut Universe, t: TypeId, lower: bool) -> TypeId {
+    if let Type::Sym(Some(pre), _) | Type::TypeRef(pre, _) = *u.ty(t)
         && let Type::Or(p, q, _) = *u.ty(pre)
     {
         let [on_p, on_q] = [p, q].map(|x| {
-            let selected = u.intern_type(Type::Sym(Some(x), s));
-            dealiased(u, selected)
+            let selected = match *u.ty(t) {
+                Type::TypeRef(_, name) => Type::TypeRef(x, name),
+                Type::Sym(_, s) => Type::Sym(Some(x), s),
+                other => other,
+            };
+            let selected = u.intern_type(selected);
+            dealiased(u, selected, lower)
         });
-        return if on_p == on_q { on_p } else { t };
+        return match lower {
+            _ if on_p == on_q => on_p,
+            true => u.lub(on_p, on_q),
+            false => meet(u, on_p, on_q),
+        };
     }
     u.dealias(t)
 }

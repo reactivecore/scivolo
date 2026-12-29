@@ -36,7 +36,7 @@ pub fn var_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId) -> Option<TypeId> {
         .then(|| ty.u.intern_type(Type::Applied(hi, args)))
 }
 
-/// `tpe` with its type variables whose bounds are equal up to aliases instantiated to them, or
+/// `tpe` with its type variables whose bounds hold one type only instantiated to it, or
 /// to their upper bound if their lower bound is not normal and both normalize alike, dealiased
 /// with their annotations kept, and so those of the instances (dotty's `replaceSingletons`).
 pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
@@ -50,7 +50,10 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
                 let inst = ty.u.replacement(hi);
                 ty.constraint.instantiate(v, inst);
                 changed = true;
-            } else if lo == hi || dealiased_parts(ty, lo) == dealiased_parts(ty, hi) {
+            } else if lo == hi
+                || dealiased_parts(ty, lo) == dealiased_parts(ty, hi)
+                || is_singleton(ty, lo, hi)
+            {
                 let inst = ty.u.replacement(lo);
                 ty.constraint.instantiate(v, inst);
                 changed = true;
@@ -62,6 +65,16 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
         }
     }
     tpe
+}
+
+/// Tells whether bounds `lo` and `hi`, neither of them a type variable, hold one type only (dotty's
+/// `hi frozen_<:< lo` in `replaceSingletons`); not for the conflicting bounds of `t` in
+/// `case _: Foo[t]` with `trait Foo[X >: Any <: Nothing]`, which is no type variable in dotty.
+fn is_singleton(ty: &mut TypeOps<'_>, lo: TypeId, hi: TypeId) -> bool {
+    let bounded = lo != tasty::NOTHING && hi != tasty::ANY && ty.u.var(lo).or(ty.u.var(hi)).is_none();
+    bounded
+        && ty.u.is_subtype_frozen_in(hi, lo, ty.constraint)
+        && ty.u.is_subtype_frozen_in(lo, hi, ty.constraint)
 }
 
 /// `tpe` zonked with the aliases among its parts dealiased, also those of an alias's right-hand

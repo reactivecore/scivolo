@@ -10,6 +10,7 @@ use super::levels::LOCAL_REF_DEPTH;
 use super::unify::meet;
 use super::{At, Constraint};
 use crate::typer::avoid::class_param::class_param_bounds;
+use crate::typer::zonk::zonked;
 use classes::declares_members;
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
 
@@ -82,6 +83,7 @@ impl Constraint {
                 let pre = self.avoided(u, pre, at, v.max(0))?;
                 Some(u.intern_type(Type::Sym(Some(pre), s)))
             }
+            Type::Sym(Some(pre), _) if self.leveled_skolem(u, pre, at) => Some(t),
             Type::Applied(tycon, _)
                 if self.is_type_member_or_param(u, tycon)
                     && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
@@ -208,6 +210,15 @@ impl Constraint {
             }
             _ => None,
         }
+    }
+
+    /// Tells whether `pre` is an argument without a path, or a variable instantiated to one, whose
+    /// type refers to no local symbol defined since `at` once its variables are made `at`, as
+    /// `W[?T]` of `x.St` for `x: W[?T]` (dotty's `mapOver` of a `SkolemType`).
+    fn leveled_skolem(&mut self, u: &mut Universe, pre: TypeId, at: At) -> bool {
+        let pre = zonked(u, self, pre, false);
+        let Type::Skolem(_, info) = *u.ty(pre) else { return false };
+        self.leveled(u, info, at) && !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH)
     }
 
     /// Value reference `t` widened and dealiased, a match type reduced or kept as the application

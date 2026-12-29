@@ -10,6 +10,7 @@ mod avoid;
 mod direction;
 mod lambda_params;
 mod levels;
+mod ordering;
 mod unify;
 mod valid_bounds;
 mod wildcards;
@@ -222,7 +223,8 @@ impl Constraint {
         checked: TypeId,
     ) -> bool {
         let mark = self.mark();
-        let propagated = u.var(other).is_none_or(|w| self.propagated(u, w, t, lower));
+        let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(v, w));
+        let propagated = ordered.is_none_or(|w| self.propagated(u, w, t, lower));
         let ok = propagated && self.narrow(u, v, lo, hi, checked);
         if !ok {
             self.rollback(mark);
@@ -254,7 +256,11 @@ impl Constraint {
                     let lo_w = self.vars[w.0 as usize].lo;
                     u.is_subtype(checked, lo_w) || self.propagated(u, w, checked, true)
                 }
-                _ => self.satisfiable(u, checked, hi),
+                _ => {
+                    let (declared, rest) = self.split_declared(u, v, checked);
+                    declared.into_iter().all(|w| self.below_declared(u, w, hi))
+                        && (rest == NOTHING || self.satisfiable(u, rest, hi))
+                }
             };
         if !ok {
             self.rollback(mark);
@@ -343,6 +349,7 @@ impl TypeVars for Constraint {
         {
             return true;
         }
+        let added = hi;
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
@@ -357,7 +364,15 @@ impl TypeVars for Constraint {
         } else {
             u.glb(e.hi, hi)
         };
-        self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+        let implied = hi == e.hi && u.has_var(hi) && !self.is_open_var(u, added);
+        let mark = self.mark();
+        let ok = self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+            && (!implied || self.satisfiable(u, e.lo, added))
+            && self.below_upper(u, v, added);
+        if !ok {
+            self.rollback(mark);
+        }
+        ok
     }
 
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {

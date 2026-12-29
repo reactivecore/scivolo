@@ -32,13 +32,13 @@ impl TypeOps<'_> {
                     self.collect_variances(lo, v, &mut found);
                 }
                 for &w in below.get(&var).into_iter().flatten() {
-                    found.insert(w, v);
+                    add_variance(&mut found, w, v);
                 }
             }
             if v <= 0 {
                 self.collect_variances(hi, v, &mut found);
                 for &w in above.get(&var).into_iter().flatten() {
-                    found.insert(w, v);
+                    add_variance(&mut found, w, v);
                 }
             }
             for (w, x) in found {
@@ -67,7 +67,8 @@ impl TypeOps<'_> {
             for x in self.var_factors(hi, false) {
                 below.entry(x).or_insert_with(Vec::new).push(w);
             }
-            for x in self.var_factors(lo, true) {
+            let ordered = self.var_factors(lo, true).into_iter();
+            for x in ordered.filter(|&x| !self.constraint.is_declared_lower_var(VarId(w), VarId(x))) {
                 above.entry(x).or_insert_with(Vec::new).push(w);
             }
         }
@@ -96,10 +97,15 @@ impl TypeOps<'_> {
             return self.collect_variances(inst, v, out);
         }
         if self.constraint.is_pending(var) {
-            let entry = out.entry(var.0).or_insert(v);
-            if *entry != v {
-                *entry = 0;
-            }
+            add_variance(out, var.0, v);
         }
+    }
+}
+
+/// Adds an occurrence of variable `var` at variance `v` to `out`: 0 if it also occurs at another.
+fn add_variance(out: &mut FxHashMap<u32, i8>, var: u32, v: i8) {
+    let entry = out.entry(var).or_insert(v);
+    if *entry != v {
+        *entry = 0;
     }
 }

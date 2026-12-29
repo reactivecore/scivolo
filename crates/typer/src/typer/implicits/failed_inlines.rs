@@ -99,7 +99,7 @@ pub fn expanded_after_typer(t: &mut Typer<'_>, tree: TNodeId, ctx: Ctx) -> Resul
     let method = candidate_method(&t.tpd, tree).filter(|&m| t.u.symbol(m).flags.has(INLINE));
     let Some(method) = method.filter(|_| expands) else { return Ok(tree) };
 
-    t.define_tree(tree, true)?;
+    t.define_tree(tree)?;
     let nested = t.history.open.len() > t.history.around_checked + 1;
     let failed = std::mem::take(&mut t.history.failed_inlines.expanded);
     let around = t.around_search.is_none().then(|| t.history.enter_checked_code());

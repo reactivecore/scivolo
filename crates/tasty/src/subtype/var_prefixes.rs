@@ -50,7 +50,7 @@ impl Cmp<'_> {
 
     /// The instance of type variable `prefix`, or the path `prefix` with the variable it starts
     /// with replaced by its instance; `None` if there is none.
-    fn settled_path(&mut self, prefix: TypeId) -> Option<TypeId> {
+    pub fn settled_path(&mut self, prefix: TypeId) -> Option<TypeId> {
         match *self.u.ty(prefix) {
             Type::Var(v) => self.vars.instance(v),
             Type::Sym(Some(p), s) => {
@@ -75,5 +75,14 @@ impl Cmp<'_> {
         };
         let info = self.u.refinement_info(on, member);
         Some(info.and_then(|i| self.u.type_alias(i)).unwrap_or(instance))
+    }
+
+    /// Tells whether `t` is a type variable that stands for a value, as the one of parameter `x` of
+    /// a dependent result `x.T` (dotty's `isStable` of its upper bound `X & Singleton`).
+    pub fn is_singleton_var(&mut self, t: TypeId) -> bool {
+        let singleton = self.u.defn().singleton;
+        let Some(v) = self.u.var(t) else { return false };
+        let hi = self.vars.bounds(v).1;
+        self.u.operands(hi, false).into_iter().any(|p| self.u.sym_of(p) == Some(singleton))
     }
 }

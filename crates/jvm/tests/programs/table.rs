@@ -1725,6 +1725,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
     ),
     program(
+        "cyclicbranchgivens",
+        "cyclicbranchgivens",
+        "givens for a type member of the calls in the branches of an if, which dotty refuses (upstream bug 204)",
+    ),
+    program(
         "pathmembers",
         "pathmembers",
         "dependent results that name a type member on a longer path of the argument (#1466)",
@@ -1919,5 +1924,10 @@ pub const PROGRAMS: &[Program] = &[
         "inlineequality",
         "inlineequality",
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
+    ),
+    program(
+        "aliasedcallmembers",
+        "aliasedcallmembers",
+        "givens for a type member of a call typed by an applied alias of a refinement (#1579, #1609)",
     ),
 ];
