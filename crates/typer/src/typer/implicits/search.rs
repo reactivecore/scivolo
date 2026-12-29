@@ -15,9 +15,7 @@ use super::history::emitted;
 use super::misfits::{NOT_FOUND, OTHER_TYPE};
 use super::not_given::not_given_arg;
 use super::rank::{fitting, in_eligible_order};
-use super::unsettled::{
-    any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
-};
+use super::unsettled::{determined, is_underspecified, var_upper_bound};
 use crate::ctx::Ctx;
 use crate::defn::CAN_EQUAL;
 use crate::tpd::TNodeId;
@@ -84,7 +82,6 @@ impl ImplicitSearch {
             t.history.ambiguity = None;
         }
         t.constraint.enter_search();
-        let constructors = constructor_vars(t.u, formal);
         let found = match var_upper_bound(&mut t.types(), formal) {
             Some(hi) => {
                 self.pt = hi;
@@ -96,11 +93,6 @@ impl ImplicitSearch {
             None => self.search(t),
         };
         t.constraint.leave_search();
-        if found.is_ok() && any_open_constructor(&t.constraint, &constructors) {
-            return Err(Refusal::gap(
-                "higher-kinded type variable left without lower bound by an implicit search",
-            ));
-        }
         if outermost { emitted(t, found, at, ctx) } else { found }
     }
 

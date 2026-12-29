@@ -82,6 +82,14 @@ impl Constraint {
             _ => meet(u, x, y),
         }
     }
+
+    /// `Nothing` if `t` is an application of a variable instantiated to it, as the type `F[Int]` of
+    /// `f()` for `def f[F[_]](): F[Int]`, else `t` (dotty's `appliedTo` of `Nothing`).
+    pub fn unapplied_nothing(&self, u: &mut Universe, t: TypeId) -> TypeId {
+        let instance = u.applied(t).and_then(|(c, _)| u.var(c)).and_then(|v| self.instance(v));
+        let nothing = instance.is_some_and(|i| i == NOTHING || u.class_symbol(i) == Some(u.defn().nothing));
+        if nothing { NOTHING } else { t }
+    }
 }
 
 /// `t` dealiased; a member selected on a union of values as what it stands for on each of them if

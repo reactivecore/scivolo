@@ -65,6 +65,16 @@ impl TypeOps<'_> {
         t == ANY || sym == Some(self.u.defn().any)
     }
 
+    /// Whether `t` is `Any`, not an alias of it, or a type lambda with such a result, as the upper
+    /// bound `[_] =>> Any` of `F[_]`, which is no bound (dotty's `isTopOfSomeKind`).
+    pub fn is_top_of_some_kind(&mut self, t: TypeId) -> bool {
+        let dealiased = self.u.dealias(t);
+        match self.u.lambda(dealiased).map(|l| l.result) {
+            Some(result) => self.is_top_of_some_kind(result),
+            None => self.is_exactly_any(t),
+        }
+    }
+
     pub fn ref_type(&mut self, prefix: Option<TypeId>, sym: SymbolId) -> TypeId {
         crate::defn::ref_type(self.u, prefix, sym)
     }

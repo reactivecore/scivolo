@@ -1810,4 +1810,14 @@ pub const PROGRAMS: &[Program] = &[
         "generictupletry",
         "tuples of generic results and a try with handlers (#1551)",
     ),
+    program(
+        "matchvargivens",
+        "matchvargivens",
+        "givens over match types of type variables bounded in the search (#1482)",
+    ),
+    program(
+        "opentyconvars",
+        "opentyconvars",
+        "type constructor variables a search leaves without a bound (#1482)",
+    ),
 ];

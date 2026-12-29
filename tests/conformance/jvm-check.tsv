@@ -297,6 +297,7 @@ jvm/matches	same
 jvm/matchrefusals	same		
 jvm/matchresultclass	same		
 jvm/matchresults	same		
+jvm/matchvargivens	same		
 jvm/maxinlines	same		
 jvm/memberarrays	same		
 jvm/memberscope	same		
@@ -359,6 +360,7 @@ jvm/opaqueproxyclasses	differ	Use$package$.class	lines of code inlined from anot
 jvm/opaquetypequestions	differ	T$.class	line numbers of an inferred `Type` (cosmetic)
 jvm/opaqueunions	same		
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/opentyconvars	same		
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
