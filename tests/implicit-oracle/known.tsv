@@ -91,5 +91,7 @@
 3/c674	accepted	#1457
 3/c684	refused	#1542
 3/c688	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
-113/c115	wrong	unfiled: dependent argument with an open type variable: dotty keeps the argument a type variable in the goal, so its member is abstract
-113/c448	wrong	unfiled: dependent argument with an open type variable: dotty keeps the argument a type variable in the goal, so its member is abstract
+73/c294	wrong	unfiled: member of a call typed by an applied alias: dotty keeps `x.R` a selection, whose argument stays open in the goal, ours is the alias at once
+101/c423	wrong	unfiled: member of a call typed by an applied alias: dotty keeps `x.R` a selection, whose argument stays open in the goal, ours is the alias at once
+113/c115	wrong	unfiled: member of a call typed by an applied alias: dotty keeps `x.R` a selection, whose argument stays open in the goal, ours is the alias at once
+113/c448	wrong	unfiled: member of a call typed by an applied alias: dotty keeps `x.R` a selection, whose argument stays open in the goal, ours is the alias at once
