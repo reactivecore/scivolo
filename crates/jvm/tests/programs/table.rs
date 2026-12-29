@@ -1865,4 +1865,9 @@ pub const PROGRAMS: &[Program] = &[
         "opentyconvars",
         "type constructor variables a search leaves without a bound (#1482)",
     ),
+    program(
+        "numericviews",
+        "numericviews",
+        "constants that widen to the parameter of a conversion or an extension method (#1587)",
+    ),
 ];

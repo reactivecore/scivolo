@@ -108,6 +108,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("curriedtuplelambdas", "curriedtuplelambdas"),
     ("pretypedarguments", "pretypedarguments"),
     ("blocksams", "blocksams"),
+    ("numericviews", "numericviews"),
 ];
 
 #[test]

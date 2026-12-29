@@ -28,7 +28,6 @@ mod root_members;
 mod shaped_args;
 pub(super) mod view_kinds;
 mod view_scope;
-mod widened;
 
 pub use call_arg_views::CallArg;
 pub use goal::Goal;
@@ -43,7 +42,6 @@ use super::rank::fitting;
 use super::ranking::{compare, most_specific};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
-use widened::{beats_widened, best_widened};
 
 /// The refusal of a view search that finds an implicit value with an extension method where it
 /// takes only a conversion.
@@ -107,8 +105,8 @@ impl<'a> ViewSearch<'a> {
 
     /// Finds the conversion or extension container of the first group of candidates that gives
     /// one, of those eligible by their types (dotty tries no other: a conversion of `"a" | "b"` takes no
-    /// `"a"`); within a group the only one, else the most specific, a conversion of the constant
-    /// tree's own type above one of its widened type.
+    /// `"a"`); within a group the only one, else the most specific, whether it takes a constant tree
+    /// itself or widened.
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
         let (goal, ctx) = (self.goal, self.ctx);
         let from = t.zonk(t.tpd.tpe(self.tree));
@@ -122,7 +120,6 @@ impl<'a> ViewSearch<'a> {
             t.contextual_implicits(ctx, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())?;
         let levels = contextual.len();
         let mut contextual = contextual.into_iter();
-        let constant = t.constant_of_type(from).is_some();
         for _ in 0..=levels {
             let (group, containers) = match contextual.next() {
                 Some(group) => (group, Vec::new()),
@@ -136,17 +133,9 @@ impl<'a> ViewSearch<'a> {
             let conversions: Vec<Candidate> = kinds.iter().filter(|(_, k)| k.fits).map(|&(c, _)| c).collect();
             let mut names = Vec::new();
             let mut found = fitting(t, &conversions, |t, c| {
-                names.push((c, false, t.fresh.counters()));
-                self.try_conversion(t, c, false)
+                names.push((c, t.fresh.counters()));
+                self.try_conversion(t, c)
             })?;
-            let mut widened = Vec::new();
-            if constant {
-                widened = fitting(t, &conversions, |t, c| {
-                    names.push((c, true, t.fresh.counters()));
-                    self.try_conversion(t, c, true)
-                })?;
-                widened.retain(|c| !found.contains(c));
-            }
 
             found = match goal {
                 Goal::Applied(name, proto) if !found.is_empty() => self.applying_to(t, found, name, proto),
@@ -163,32 +152,25 @@ impl<'a> ViewSearch<'a> {
                 }
                 if let Some(c) = self.extension_container(t, &extending)? {
                     found.retain(|&v| compare(t, v, c, ctx) != Some(-1));
-                    widened.retain(|&v| compare(t, v, c, ctx) != Some(-1));
-                    if found.is_empty() && widened.is_empty() {
+                    if found.is_empty() {
                         return Ok(Some(Viewed::Extension(c)));
                     }
-                    if !found.iter().chain(&widened).any(|&v| compare(t, v, c, ctx) == Some(1)) {
+                    if !found.iter().any(|&v| compare(t, v, c, ctx) == Some(1)) {
                         return Err(Refusal::gap(
                             "implicit conversion beside an extension method of an implicit value",
                         ));
                     }
                 }
             }
-            let winner = match (&found[..], &widened[..]) {
-                ([], []) => continue,
-                ([c], _) | ([], [c]) => *c,
-                ([], _) => best_widened(t, &widened).ok_or(AMBIGUOUS_VIEWS)?,
+            let winner = match found[..] {
+                [] => continue,
                 _ => most_specific(t, &found, ctx).ok_or(AMBIGUOUS_VIEWS)?,
             };
-            if found.contains(&winner) && !beats_widened(t, winner, &widened) {
-                return Err(AMBIGUOUS_VIEWS);
-            }
-            let widen = widened.contains(&winner);
             let after = t.fresh.counters();
-            if let Some((_, _, before)) = names.into_iter().find(|&(c, w, _)| c == winner && w == widen) {
+            if let Some((_, before)) = names.into_iter().find(|&(c, _)| c == winner) {
                 t.fresh.reset_counters(before);
             }
-            let converted = self.try_conversion(t, winner, widen);
+            let converted = self.try_conversion(t, winner);
             t.fresh.raise_counters(after);
             return Ok(Some(Viewed::Converted(converted?)));
         }
