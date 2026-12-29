@@ -1875,4 +1875,9 @@ pub const PROGRAMS: &[Program] = &[
         "numericoverany",
         "conversions that take a number by widening beside more general ones (#1591)",
     ),
+    program(
+        "polyfunctiongivens",
+        "polyfunctiongivens",
+        "givens of polymorphic function types with open bounds (#1589)",
+    ),
 ];

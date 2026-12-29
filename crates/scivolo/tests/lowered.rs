@@ -110,6 +110,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("blocksams", "blocksams"),
     ("numericviews", "numericviews"),
     ("numericoverany", "numericoverany"),
+    ("polyfunctiongivens", "polyfunctiongivens"),
 ];
 
 #[test]

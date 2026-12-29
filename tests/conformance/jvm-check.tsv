@@ -401,6 +401,7 @@ jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
+jvm/polyfunctiongivens	same		
 jvm/polyinlineaccessors	same		
 jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyresults	scalac failed		compiles against its lib
