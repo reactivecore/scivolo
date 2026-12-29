@@ -9,6 +9,9 @@ pub struct OutsideFacts {
     pub deferred: SharedSet<SymbolId>,
     /// The classes defined outside TASTy that have initialization code.
     pub with_inits: SharedSet<SymbolId>,
+    /// How many context closures the right-hand side of each method with a context function result
+    /// nests.
+    pub context_result_counts: SharedMap<SymbolId, usize>,
     /// The parameter symbols of the methods of Java sources asked for.
     pub java_source_params: SharedMap<SymbolId, Vec<SymbolId>>,
     /// The classes defined outside TASTy in a unit that behaves as the Scala 2 library.

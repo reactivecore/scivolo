@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/ResolveSuper.scala
 //! The super accessors a class declares for the classes nested in it.
 
+use super::context_expansion::expand_body;
 use super::resolve_super::{accessed_member, is_super_accessor};
 use crate::{Lower, Result};
 use typer::tpd::{TNodeId, Tree};
@@ -29,6 +30,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             let fun = l.select(sup, member, span);
             l.apply(fun, args, result, span)
         });
+        expand_body(l, def, (class, member));
         l.copy_node(stat, def);
     }
     Ok(())

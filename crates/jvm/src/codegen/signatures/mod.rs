@@ -117,7 +117,10 @@ impl<'u> Sig<'u> {
     }
 
     fn result(&mut self, t: TypeId) {
-        if self.void { self.out.push('V') } else { self.jsig(t, false, Boxing::Unbox) }
+        match self.void && !self.u.is_context_function_type(t) {
+            true => self.out.push('V'),
+            false => self.jsig(t, false, Boxing::Unbox),
+        }
     }
 
     fn erased_sig(&mut self, e: &Erased, boxing: Boxing) {

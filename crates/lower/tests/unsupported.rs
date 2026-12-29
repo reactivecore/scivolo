@@ -93,8 +93,8 @@ const CASES: &[(&str, &str)] = &[
         "references to generic methods of local traits",
     ),
     (
-        "trait U { def f: Int ?=> Int }; trait T { def f: Int ?=> Int = 1 }; class X extends U with T",
-        "overriding methods with context function results flattened otherwise",
+        "trait T { def f: Int ?=> Int = 1 }; class X extends T { override val f: Int ?=> Int = 2 }",
+        "bridges of methods with context function results flattened otherwise",
     ),
     (
         "import scala.reflect.Selectable.reflectiveSelectable\n\

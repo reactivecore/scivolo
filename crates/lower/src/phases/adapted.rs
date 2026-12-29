@@ -43,7 +43,7 @@ pub fn behaves_as_scala2(l: &Lower, c: SymbolId) -> bool {
 /// The specialized interface a closure of a function type in class `class` implements, its
 /// method of erased parameters `params` and result `result` needing adaptations `needed`: a
 /// `JFunctionN`, or a `JProcedureN` where only its `Unit` result needs one (dotty's
-/// `adaptClosure`).
+/// `adaptClosure`); none on Scala.js.
 pub fn specialized_interface(
     l: &mut Lower,
     class: SymbolId,
@@ -52,6 +52,7 @@ pub fn specialized_interface(
 ) -> Option<Result<SymbolId, String>> {
     match needed {
         (false, false) => None,
+        _ if l.backend == crate::Backend::Js => None,
         _ if specializable(params, result) && !behaves_as_scala2(l, class) => {
             Some(specialized(l.u, params, result))
         }

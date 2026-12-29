@@ -17,6 +17,7 @@ mod classfiles;
 mod companions;
 mod completed_bases;
 mod context_memo;
+mod context_results;
 mod define;
 mod definition_points;
 pub mod defn;

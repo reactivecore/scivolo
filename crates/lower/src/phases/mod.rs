@@ -34,6 +34,7 @@ mod constructors;
 mod context_bridges;
 mod context_calls;
 mod context_closures;
+mod context_expansion;
 mod context_library;
 mod context_results;
 mod context_returns;
@@ -190,5 +191,6 @@ mod varargs_forwarders;
 mod vc_elide;
 pub(crate) mod walk;
 
+pub use context_results::restore as restore_context_results;
 pub use pipeline::run;
 pub use uncache_given_aliases::restore as recache_given_aliases;
