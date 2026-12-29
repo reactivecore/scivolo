@@ -4,7 +4,6 @@
 //! Context function results with erased parameters: `PolyFunction { def apply(using …): R }`,
 //! and the `$direct` name of a flattened method whose context parameters are all erased.
 
-use super::context_library::function_method;
 use crate::Lower;
 use crate::symbols::has;
 use names::name_kinds;
@@ -29,7 +28,7 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
         t = result;
     }
     let renamed = l.u.typed_run_name(m) != l.u.symbol(m).run_name();
-    if renamed || !all_erased(l, t) {
+    if renamed || !l.u.context_params_are_erased(t) {
         return;
     }
     let Some(owner) = l.u.symbol(m).owner else { return };
@@ -47,12 +46,4 @@ pub fn rename_direct(l: &mut Lower, m: SymbolId, info: TypeId) {
         let direct = name_kinds::direct(l.u.symbol(m).run_name());
         l.u.set_lowered_target(m, &direct);
     }
-}
-
-/// Whether the context functions `t` nests take erased parameters only.
-fn all_erased(l: &mut Lower, t: TypeId) -> bool {
-    let method = function_method(l, t);
-    let Some(m) = method.and_then(|m| l.u.method(m)) else { return true };
-    let (params, result) = (m.param_types(), m.result);
-    params.into_iter().all(|p| l.u.is_erased_param(p)) && all_erased(l, result)
 }

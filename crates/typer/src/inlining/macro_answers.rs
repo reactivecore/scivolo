@@ -37,7 +37,7 @@ impl Inlining<'_> {
                 return Ok(Answer::Sam(self.host.sam_for_macro(lent, function, formal)));
             }
         };
-        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
+        match self.summon_as(search, at, true) {
             Ok(Some(f)) => {
                 self.tpd.get_mut(f).span = Span::at(at.start());
                 Ok(Answer::Found(f))

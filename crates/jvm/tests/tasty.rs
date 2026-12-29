@@ -839,6 +839,33 @@ fn context_results_of_other_forms_are_parameters() {
     }
 }
 
+/// The classes of tests/jvm/tastylib/contextinherit/clash.scala, with a method of the erased
+/// signature a method of lib.scala with a context function result has in its class file, are refused
+/// against dotty's library and with lib.scala in one run, also of two processes (#1570).
+#[test]
+fn clashes_with_context_results_of_libraries_are_refused() {
+    let fixture = "tests/jvm/tastylib/contextinherit";
+    let (clash, lib) = (format!("{fixture}/clash.scala"), format!("{fixture}/lib.scala"));
+    let jar = format!("{fixture}/dotty-lib.jar");
+    let runs: [&[&str]; 3] = [&["--cp", &jar], &[&lib], &["--processes", "2", &lib]];
+    for args in runs {
+        let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+            .current_dir(root())
+            .args(["-d", "tmp/jvm-test/contextinherit-clash"])
+            .args(args)
+            .arg(&clash)
+            .output()
+            .expect("running scivolo-jvm");
+        let errors = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{args:?}");
+        for error in
+            ["clash.scala:5:6: Name clash between defined", "clash.scala:8:6: Name clash between inherited"]
+        {
+            assert!(errors.contains(error), "{args:?}: {errors}");
+        }
+    }
+}
+
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]

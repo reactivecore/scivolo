@@ -42,11 +42,11 @@ impl OverrideChecks {
 }
 
 /// The last line of dotty's `DoubleDefinition` for `decl` and `previous`, which have the same
-/// erased parameters, by how their signatures match (`Signature.matchDegree`): none unless both
-/// are methods other than accessors; the erased type of `decl` if both have term parameters and
-/// their results are erased alike or neither has, with a hint unless one has a `@targetName`;
-/// else `neither has parameters.` if just one has no parameters at all, else `have matching
-/// parameter types.`.
+/// erased parameters in their class files, by how their signatures match (`Signature.matchDegree`):
+/// none unless both are methods other than accessors; the erased type of `decl` if both have term
+/// parameters and their results are erased alike, neither has or the class file of one has context
+/// parameters of its result, with a hint unless one has a `@targetName`; else `neither has
+/// parameters.` if just one has no parameters at all, else `have matching parameter types.`.
 fn details(t: &mut Typer<'_>, decl: SymbolId, previous: SymbolId) -> String {
     let real = |t: &Typer<'_>, m| t.u.symbol(m).kind == Kind::Def && !t.syms.flags_of(m).is(f::ACCESSOR);
     if !real(t, decl) || !real(t, previous) {
@@ -62,7 +62,9 @@ fn details(t: &mut Typer<'_>, decl: SymbolId, previous: SymbolId) -> String {
         (no_result, no_result && !poly)
     };
     let ((a, plain_a), (b, plain_b)) = (shape(t, decl), shape(t, previous));
-    let same_result = a && b || !a && !b && t.u.erased_method(decl).1 == t.u.erased_method(previous).1;
+    let as_in_class_file = [decl, previous].into_iter().any(|m| t.class_file_info(m) != t.u.info(m));
+    let same_result =
+        as_in_class_file || a && b || !a && !b && t.u.erased_method(decl).1 == t.u.erased_method(previous).1;
     if !same_result {
         return match plain_a != plain_b {
             true => "neither has parameters.".to_owned(),
@@ -91,12 +93,12 @@ fn located_def(t: &mut Typer<'_>, def: SymbolId) -> String {
     format!("{} in {owner}{line}", t.u.show_def(def))
 }
 
-/// The erased type of method `def` as dotty shows it: `(x: List, y: Int): Unit`; `None` where a
-/// type is shown otherwise than by `show_user` as dotty does.
+/// The type method `def` has in its class file as dotty shows it: `(x: List, y: Int): Unit`; `None`
+/// where a type is shown otherwise than by `show_user` as dotty does.
 fn erased_text(t: &mut Typer<'_>, def: SymbolId) -> Option<String> {
-    let (params, result) = t.u.erased_method(def);
-    let names: Vec<String> =
-        t.syms.param_clauses.get(&def)?.iter().flatten().map(|&p| t.u.symbol(p).name.clone()).collect();
+    let (params, result) = t.class_file_erasure(def, false);
+    let info = t.class_file_info(def);
+    let names = param_names(t, info);
     if names.len() != params.len() {
         return None;
     }
@@ -104,9 +106,27 @@ fn erased_text(t: &mut Typer<'_>, def: SymbolId) -> Option<String> {
     for (name, p) in names.iter().zip(&params) {
         shown.push(format!("{name}: {}", erased_type_text(t, p)?));
     }
-    let info = t.u.info(def);
     let key = first_clause_key(t, info);
     Some(format!("({key}{}): {}", shown.join(", "), erased_type_text(t, &result)?))
+}
+
+/// The names of the parameters of method type `info` that are not erased.
+fn param_names(t: &mut Typer<'_>, mut info: tasty::TypeId) -> Vec<String> {
+    let mut names = Vec::new();
+    loop {
+        info = match *t.u.ty(info) {
+            Type::Poly { result, .. } => result,
+            Type::Method { params, result, .. } => {
+                for (name, p) in t.u.params_of(params).to_vec() {
+                    if !t.u.is_erased_param(p) {
+                        names.push(t.u.name(name).to_owned());
+                    }
+                }
+                result
+            }
+            _ => return names,
+        };
+    }
 }
 
 /// The keyword of the first parameter clause of method type `info`, which the erased type keeps:

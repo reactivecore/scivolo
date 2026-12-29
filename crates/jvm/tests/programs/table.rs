@@ -571,6 +571,11 @@ pub const PROGRAMS: &[Program] = &[
         "case class companions type placeholder functions",
     ),
     program(
+        "contextoverloads",
+        "contextoverloads",
+        "methods whose context function results tell their erased types apart do not clash",
+    ),
+    program(
         "contextfunctiontags",
         "contextfunctiontags",
         "class tags of context function types name their function class",
@@ -1028,6 +1033,11 @@ pub const PROGRAMS: &[Program] = &[
         "searchowners",
         "searchownersMain",
         "a macro given that a search from an expansion finds is owned by the definition around the search",
+    ),
+    program(
+        "summonowners",
+        "summonownersMain",
+        "a macro given that `Expr.summon` finds is owned by the definition of the quote around the splice",
     ),
     program(
         "failingcandidates",

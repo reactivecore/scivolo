@@ -10,11 +10,12 @@ use crate::symbols::Completion;
 use names::{name_kinds, nme};
 use syntax::ast::flags as f;
 use tasty::tags::{CASE, OVERRIDE, TRAIT};
-use tasty::{SymbolId, Universe};
+use tasty::{Kind, SymbolId, Universe};
 
 impl OverrideChecks {
     /// Whether the class inherits two concrete members of its base classes and neither overrides
-    /// the other, as `f` of `trait A { def f = 1 }; trait B { def f = 2 }; class C extends A, B`.
+    /// the other, as `f` of `trait A { def f = 1 }; trait B { def f = 2 }; class C extends A, B`; not
+    /// if only their signatures match, as those of `def f(x: List[Int])` and `def f(x: List[String])`.
     pub fn inherited_conflict(&self, t: &mut Typer<'_>) -> bool {
         let own_names: Vec<String> =
             t.u.symbol(self.cls).decls.iter().map(|&d| t.u.symbol(d).name.clone()).collect();
@@ -46,7 +47,7 @@ impl OverrideChecks {
                     let derived = t.u.derives_from(winner_owner, owner)
                         || t.u.jdk_derives_from(winner_owner, owner)
                         || t.u.jdk_derives_from(owner, winner_owner);
-                    if derived || !t.same_member(self.site, winner, m) {
+                    if derived || !t.same_member(self.site, winner, m) || !self.types_match(t, winner, m) {
                         continue;
                     }
                     if !self.overrides_through(t, winner, (winner_owner, owner))
@@ -58,6 +59,12 @@ impl OverrideChecks {
             }
         }
         false
+    }
+
+    /// Determines whether members `a` and `b`, whose signatures match, also match by their types.
+    pub fn types_match(&self, t: &mut Typer<'_>, a: SymbolId, b: SymbolId) -> bool {
+        let methods = [a, b].iter().all(|&m| t.u.symbol(m).kind == Kind::Def);
+        !methods || t.is_nullary(a) && t.is_nullary(b) || self.matches_after_elim_repeated(t, a, b)
     }
 
     /// Whether member `m` of class `a`, declared `override`, overrides the member of class `b`.

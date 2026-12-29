@@ -1850,7 +1850,7 @@ validate-refchecks.scala	passed
 validate.scala	missing errors	validate.scala:15 validate.scala:17 validate.scala:25 validate.scala:28 validate.scala:29 validate.scala:3 validate.scala:32 validate.scala:33 validate.scala:38		
 valueClasses.scala	passed			
 valueOf-skolem.scala	refused	the typer does not support ValueOf of a path outside the subset	typer	gap
-valueclasses-doubledefs2.scala	refused	the typer does not support conflicting inherited members	typer	gap
+valueclasses-doubledefs2.scala	passed			
 valueclasses-impl-restrictions.scala	passed			
 varargs-annot-2.scala	passed			
 varargs-annot.scala	errors elsewhere	varargs-annot.scala:18 Name clash between defined and inherited member:		

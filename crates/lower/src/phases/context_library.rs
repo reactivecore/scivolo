@@ -4,11 +4,10 @@
 //! The methods of libraries and of earlier units whose class files have context parameters of their
 //! results as their own (dotty's `integrateContextResults` in `eraseInfo`).
 
-use super::context_results::{synthetic_names, with_result};
 use crate::{Lower, Result, unsupported};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Flattens the methods that the classes of a unit of trees `trees` inherit from classes outside
@@ -56,39 +55,11 @@ pub fn flatten(l: &mut Lower, m: SymbolId, at: Span) -> Result<Option<(usize, us
     let Some(depth) = l.u.context_result_count(m).filter(|&d| d > 0) else { return Ok(None) };
     let info = l.u.info(m);
     let clauses = super::context_bridges::clauses(l, info).len();
-    let mut result = l.u.result_type(info);
-    let mut methods = Vec::new();
-    for _ in 0..depth {
-        let Some(method) = function_method(l, result) else {
-            return unsupported(at, "context parameters of a method whose result type has none");
-        };
-        methods.push(synthetic_names(l, method));
-        result = l.u.result_type(method);
-    }
-    let inner = methods.into_iter().rev().reduce(|inner, outer| with_result(l, outer, inner));
-    let flat = with_result(l, info, inner.expect("a context function"));
+    let Some(flat) = l.u.integrated_context_results(info, depth) else {
+        return unsupported(at, "context parameters of a method whose result type has none");
+    };
     l.u.set_info(m, flat);
     l.context_results.insert(m, (info, depth));
     super::erased_context_results::rename_direct(l, m, info);
     Ok(Some((clauses, depth)))
-}
-
-/// Determines the method type of context function type `t`: `(using A): B` of `A ?=> B`, of
-/// `(x: A) ?=> x.T` and of a function with erased parameters the type of its `apply` (dotty's
-/// `FunctionTypeOfMethod`); also of a match type that reduces to one.
-pub fn function_method(l: &mut Lower, t: TypeId) -> Option<TypeId> {
-    let t = if l.u.is_context_function_type(t) { t } else { l.u.try_normalize(t)? };
-    if !l.u.is_context_function_type(t) {
-        return None;
-    }
-    let function = l.u.dealias(t);
-    if let Type::Refined(_, _, info) = *l.u.ty(function) {
-        return l.u.method(info).is_some().then_some(info);
-    }
-    let args = l.u.applied(function)?.1.to_vec();
-    let (&result, params) = args.split_last()?;
-    let binder = l.u.fresh_binder();
-    let empty = l.u.intern_name("");
-    let params: Vec<_> = params.iter().map(|&p| (empty, p)).collect();
-    Some(l.u.intern_method(binder, &params, result, false, true))
 }
