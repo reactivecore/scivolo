@@ -87,7 +87,7 @@ jvm/constructorvariances	same
 jvm/constvaluebounds	same		
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
-jvm/contextoverloads	differ	Ints.class Strings.class	names of context parameters in the static methods of traits (cosmetic)
+jvm/contextoverloads	differ	Base.class Both.class Exporting$.class Ints.class Strings.class	names of context parameters in the static methods of traits, mixin forwarders of `throws` methods, order of exported forwarders (cosmetic)
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
@@ -527,7 +527,7 @@ jvm/structuralclassmember	same
 jvm/structuralnew	same		
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
-jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class	numbers of closure methods (cosmetic)
+jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class summonowners/Macros$.class summonowners/Method$.class	numbers of closure and local methods, names of unused parameters (cosmetic)
 jvm/structuralrecbound	same		
 jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
 jvm/structuralvarargs	same		
