@@ -8,7 +8,8 @@ use crate::tpd::{TNodeId, Tree as T};
 
 impl Typer<'_> {
     /// `tree`, a value of a context function type, applied to the implicit arguments of its
-    /// `apply` for `pt`; `None` if it is no such value.
+    /// `apply` for `pt`; `None` if it is no such value or in the inlining phase, where dotty inserts
+    /// no `apply`, as for the code of `typeChecks` in a non-transparent inline method.
     pub fn context_function_applied(
         &mut self,
         tree: TNodeId,
@@ -17,7 +18,8 @@ impl Typer<'_> {
     ) -> Option<Result<TNodeId, Refusal>> {
         let type_tree = self.tpd.sym(tree).is_some_and(|s| self.u.is_type_symbol(s))
             || matches!(self.tpd.tree(tree), T::Select { name, .. } if name.is_type);
-        if ctx.mode.is(Mode::PATTERN)
+        if ctx.after_typer
+            || ctx.mode.is(Mode::PATTERN)
             || ctx.mode.is(Mode::ASSIGNMENT_LHS.with(Mode::SINGLETON_REF))
             || type_tree
             || self.is_closure_tree(tree)

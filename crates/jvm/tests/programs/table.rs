@@ -1930,4 +1930,9 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedcallmembers",
         "givens for a type member of a call typed by an applied alias of a refinement (#1579, #1609)",
     ),
+    program(
+        "aftertyperadapts",
+        "aftertyperadapts",
+        "context functions and companions in the code of `typeChecks` in an inline method (#1610)",
+    ),
 ];

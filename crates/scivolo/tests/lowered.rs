@@ -99,6 +99,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("jointmembers", "jointmembers"),
     ("inlineequality", "inlineequality"),
     ("aliasedcallmembers", "aliasedcallmembers"),
+    ("aftertyperadapts", "aftertyperadapts"),
     ("pathresultargs", "pathresultargs"),
     ("adaptedviews", "adaptedviews"),
     ("givenextensionargs", "givenextensionargs"),

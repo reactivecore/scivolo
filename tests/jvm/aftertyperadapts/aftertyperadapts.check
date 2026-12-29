@@ -1,0 +1,5 @@
+c0false.foo
+true
+false
+List(false, false, false, false, false, true)
+List(true, true, true, true, true, true)

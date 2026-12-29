@@ -32,9 +32,9 @@ impl Typer<'_> {
     /// `def andThen[C](o: Setter[B, C])`; an error tree, also, without a report, where an error
     /// reported before is part of one of the types. `None`, a refusal, after a refusal that is
     /// no error's or bounds propagated too deeply, where the tree is synthetic, dotty may still
-    /// conform or convert it (`mismatch_uncertain`), `pt` is a context function type, the found
-    /// type holds open type variables, or, outside the code of `typeChecks`, dotty's message
-    /// shows the types otherwise (`mismatch_text`).
+    /// conform or convert it (`mismatch_uncertain`), the found type holds open type variables, or,
+    /// outside the code of `typeChecks`, `pt` is a context function type or dotty's message shows
+    /// the types otherwise (`mismatch_text`).
     pub fn type_mismatch(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
@@ -48,7 +48,9 @@ impl Typer<'_> {
         if refused || span.is_synthetic() || !span.exists() || self.mismatch_uncertain(tree, pt) {
             return None;
         }
-        let reported = self.reported_pt(found, pt).filter(|r| !self.is_context_function_type(r.pt))?;
+        let checked = self.checked_code.is_some();
+        let reported =
+            self.reported_pt(found, pt).filter(|r| checked || !self.is_context_function_type(r.pt))?;
         let (pt, clause) = (reported.pt, reported.clause);
 
         let widened = self.u.widen(found);
