@@ -1875,4 +1875,24 @@ pub const PROGRAMS: &[Program] = &[
         "opentyconvars",
         "type constructor variables a search leaves without a bound (#1482)",
     ),
+    program(
+        "numericviews",
+        "numericviews",
+        "constants that widen to the parameter of a conversion or an extension method (#1587)",
+    ),
+    program(
+        "convertedconstants",
+        "convertedconstants",
+        "constants converted to inline, annotated and indirectly bounded parameters (#1587)",
+    ),
+    program(
+        "numericoverany",
+        "numericoverany",
+        "conversions that take a number by widening beside more general ones (#1591)",
+    ),
+    program(
+        "polyfunctiongivens",
+        "polyfunctiongivens",
+        "givens of polymorphic function types with open bounds (#1589)",
+    ),
 ];

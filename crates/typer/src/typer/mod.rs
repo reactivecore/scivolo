@@ -448,9 +448,9 @@ pub struct Typer<'a> {
     pub lints: Lints,
     /// Whether `$` in a definition's name is warned about (source 3.9 and later).
     pub dollar_names_warned: bool,
-    /// The use sites a feature warning has explained the feature for (dotty's
-    /// `reportNewFeatureUseSite`).
-    pub feature_sites: FxHashSet<Option<SymbolId>>,
+    /// The use sites a feature warning has explained the feature for, with the span of the warning
+    /// (dotty's `reportNewFeatureUseSite`).
+    pub feature_sites: FxHashMap<SymbolId, Span>,
     /// The ranges, `start..end`, of the expressions ascribed `Unit` (dotty's `AscribedToUnit`).
     pub unit_ascribed: FxHashSet<(syntax::source::Offset, syntax::source::Offset)>,
     /// Whether the unit behaves as the Scala 2 library (`language.\`2.13\``).
@@ -645,7 +645,7 @@ impl<'a> Typer<'a> {
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
             dollar_names_warned: v.is_at_least(SourceVersion::V3_9),
-            feature_sites: FxHashSet::default(),
+            feature_sites: FxHashMap::default(),
             unit_ascribed: FxHashSet::default(),
             scala2: v.is_scala2(),
             source_version: v,

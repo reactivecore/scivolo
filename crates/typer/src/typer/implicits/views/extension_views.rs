@@ -8,7 +8,7 @@ use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
-use super::fallback::receiver_type;
+use super::fallback::{receiver_takes, receiver_type};
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
@@ -134,7 +134,7 @@ impl ViewSearch<'_> {
             let selected = t.ref_type(Some(value), method);
             let method_info = t.method_info(selected).unwrap_or(selected);
             let receiver = receiver_type(t, method, method_info).ok_or(METHOD_EXTENSION)?;
-            Ok::<bool, Refusal>(t.conforms(from, receiver))
+            Ok::<bool, Refusal>(receiver_takes(t, receiver, from))
         };
         for method in extension_members(t, value, name)? {
             let (fit, clean, _) = t.speculatively(|t| fits(t, method));
@@ -172,11 +172,8 @@ impl ViewSearch<'_> {
         let from = t.tpd.tpe(self.tree);
         let from = t.zonk(from);
         let from = t.u.normalized(from);
-        if t.conforms(from, receiver) {
+        if receiver_takes(t, receiver, from) {
             return self.using_args_exist(t, (binder, result), method);
-        }
-        if t.constant_of(self.tree).is_some() && t.types().widens_to(from, receiver) {
-            return Err(Refusal::gap("extension method of an implicit value on a widened constant"));
         }
         Err(OTHER_TYPE)
     }

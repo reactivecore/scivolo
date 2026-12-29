@@ -102,7 +102,7 @@ impl ViewSearch<'_> {
         let mut offering = Vec::new();
         for &c in found {
             let tried = t.explored(|t| {
-                let q = self.try_conversion(t, c, false).ok()?;
+                let q = self.try_conversion(t, c).ok()?;
                 let prefix = t.tpd.tpe(q);
                 t.type_members(prefix, name).into_iter().try_fold(false, |any, m| {
                     let tpe = t.ref_type(Some(prefix), m);

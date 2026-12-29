@@ -19,6 +19,19 @@ struct Aligned {
 }
 
 impl Cmp<'_> {
+    /// Determines whether polymorphic method type `a` is below `b`, as the `apply` of a `[A] => A => A`
+    /// against another: the erased parameters the same, the bounds of `b`'s type parameters within
+    /// `a`'s with the constraint frozen, so the open `X` of `[A <: X] => List[A] => A` takes no
+    /// `[A <: Int] => List[A] => A`, the results below each other (dotty's `comparePoly` with
+    /// `matchingPolyParams`).
+    pub fn compare_polys(&mut self, a: TypeId, b: TypeId) -> bool {
+        let Type::Poly { binder: b1, params: p1, result: r1 } = *self.u.ty(a) else { return false };
+        let Type::Poly { binder: b2, params: p2, result: r2 } = *self.u.ty(b) else { return false };
+        let (p1, p2) = (self.u.params_of(p1).to_vec(), self.u.params_of(p2).to_vec());
+        self.consistent_params((a, false), b)
+            && self.compare_binders((b1, &p1, r1), (b2, &p2, r2), Self::recur_fresh_frozen)
+    }
+
     /// Determines whether method type `a` is below method type `b`: parameter types the same, `b`
     /// implicit only if `a` is, results below each other (dotty's `compareMethod`).
     pub fn compare_methods(&mut self, a: TypeId, b: TypeId) -> bool {

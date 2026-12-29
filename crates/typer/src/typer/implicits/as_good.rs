@@ -4,6 +4,7 @@
 //! `isAsGoodValueType` with `preferGeneral`).
 
 use super::super::Typer;
+use super::super::gadt_cast::unannotated;
 use super::super::overloads::ArgMatch;
 use super::super::type_ops::TypeOps;
 use super::alt_types::prepared;
@@ -94,8 +95,10 @@ pub fn may_conform(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
     ty.u.may_be_subtype_in(a, b, ty.constraint) || widens(ty, a, b)
 }
 
-/// Tells whether `a` widens to the value class `b` refers to.
+/// Tells whether `a` widens to the value class `b` refers to, also annotated, as the parameter of
+/// `implicit inline def f(inline x: Long): R` is.
 fn widens(ty: &mut TypeOps<'_>, a: TypeId, b: TypeId) -> bool {
+    let b = unannotated(ty.u, b);
     ty.referenced(b).is_some() && ty.widens_to(a, b)
 }
 

@@ -7,6 +7,7 @@
 use super::super::super::{Pt, Typer};
 use super::super::candidates::Candidate;
 use super::super::divergence::THROUGH_CONVERSION;
+use super::super::ranking::most_specific;
 use super::member_fits::{member_applies, member_fits};
 use super::{Goal, ViewProto, ViewSearch};
 use crate::tpd::TNodeId;
@@ -34,7 +35,7 @@ impl ViewSearch<'_> {
         let mut applying = Vec::new();
         for &c in &found {
             let tried = t.explored(|t| {
-                let q = member.try_conversion(t, c, false).ok()?;
+                let q = member.try_conversion(t, c).ok()?;
                 member_fits(t, (c, q), name, &view_proto, result, self.ctx)
             });
             match tried.result {
@@ -60,7 +61,7 @@ impl ViewSearch<'_> {
         let mut applying = Vec::new();
         for &c in &found {
             let tried = t.explored(|t| {
-                let q = self.try_conversion(t, c, false);
+                let q = self.try_conversion(t, c);
                 q.is_ok_and(|q| member_applies(t, q, name, proto, self.ctx))
             });
             if !tried.clean {
@@ -73,8 +74,9 @@ impl ViewSearch<'_> {
         applying
     }
 
-    /// Converts the tree to have a member `name` by the only conversion of the implicit scopes
-    /// of the argument types of `proto` that gives it one (the scope of dotty's `SelectionProto` of a
+    /// Converts the tree to have a member `name` by the most specific conversion of the implicit
+    /// scopes of the argument types of `proto` that gives it one, as `1 + big` by `int2bigInt`, not
+    /// `long2bigInt` (the scope of dotty's `SelectionProto` of a
     /// `FunProto`).
     pub fn arg_scope_view(&self, t: &mut Typer<'_>, name: &str, proto: &ViewProto) -> Option<TNodeId> {
         let mut candidates = Vec::new();
@@ -91,7 +93,7 @@ impl ViewSearch<'_> {
             if !eligibility.candidate_kind(t, c).fits {
                 continue;
             }
-            let tried = t.explored(|t| match self.try_conversion(t, c, false) {
+            let tried = t.explored(|t| match self.try_conversion(t, c) {
                 Ok(q) => Ok(member_applies(t, q, name, proto, self.ctx)),
                 Err(THROUGH_CONVERSION) => Err(THROUGH_CONVERSION),
                 Err(_) => Ok(false),
@@ -107,7 +109,7 @@ impl ViewSearch<'_> {
                 fitting.push(c);
             }
         }
-        let [c] = fitting[..] else { return None };
-        self.try_conversion(t, c, false).ok()
+        let c = most_specific(t, &fitting, self.ctx)?;
+        self.try_conversion(t, c).ok()
     }
 }

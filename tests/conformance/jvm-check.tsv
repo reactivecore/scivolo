@@ -91,6 +91,7 @@ jvm/contextoverloads	differ	Base.class Both.class Exporting$.class Ints.class St
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
+jvm/convertedconstants	same		
 jvm/convertedqualifiers	same		
 jvm/convertedtupledargs	same
 jvm/convertedusings	same		
@@ -349,6 +350,8 @@ jvm/nothingcaptures	same
 jvm/nothingconstructors	same		
 jvm/nothingoperands	differ	nothingoperands$package$.class	places of `athrow` in dead code (cosmetic)
 jvm/nullsingletoncasts	same		
+jvm/numericoverany	same		
+jvm/numericviews	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
@@ -400,6 +403,7 @@ jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
+jvm/polyfunctiongivens	same		
 jvm/polyinlineaccessors	same		
 jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyresults	scalac failed		compiles against its lib
