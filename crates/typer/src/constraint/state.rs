@@ -12,7 +12,7 @@ pub struct Change {
 }
 
 /// A state of the bounds and instances of the variables: when it is the same as earlier, so are
-/// the entries of the variables there were then.
+/// those of the variables there were then.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct State {
     /// The last change not undone.
@@ -101,6 +101,31 @@ mod tests {
         c.remember_approximation(v, ANY);
         c.instantiate(v, NOTHING);
         c.keep(attempt);
+        assert_eq!(c.approximation(v), None);
+
+        let attempt = c.attempt();
+        let t = c.fresh(&mut u);
+        let w = u.var(t).expect("a fresh variable");
+        c.remember_approximation(w, ANY);
+        c.instantiate(w, NOTHING);
+        c.keep_instances((attempt, c.attempt()));
+        assert_eq!(c.approximation(w), None);
+    }
+
+    #[test]
+    fn an_approximation_is_dropped_when_bounds_change_or_changes_are_made_again() {
+        let (mut c, mut u) = (Constraint::default(), Universe::empty());
+        let t = c.fresh(&mut u);
+        let v = u.var(t).expect("a fresh variable");
+        let attempt = c.attempt();
+        c.set(v, NOTHING, NOTHING);
+        let aside = c.set_aside(attempt);
+        c.remember_approximation(v, ANY);
+        c.resume(aside);
+        assert_eq!(c.approximation(v), None);
+
+        c.remember_approximation(v, NOTHING);
+        c.set(v, NOTHING, ANY);
         assert_eq!(c.approximation(v), None);
     }
 }

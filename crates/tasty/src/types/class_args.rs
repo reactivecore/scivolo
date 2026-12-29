@@ -7,7 +7,7 @@ use crate::symbols::Kind;
 
 impl Universe {
     /// Determines the class and the arguments of `t`, a class applied to arguments, if the class is
-    /// referred to by a path of packages, classes and objects alone, as `scala.List[A]`: replacing
+    /// referred to by a path as of `is_class_by_path`, as `scala.List[A]`: replacing
     /// type variables and normalizing `t` changes only the arguments.
     pub fn class_args(&self, t: TypeId) -> Option<(TypeId, TypeList)> {
         match *self.ty(t) {
@@ -16,7 +16,8 @@ impl Universe {
         }
     }
 
-    /// Determines whether `t` refers to a class by a path of packages, classes and objects alone.
+    /// Determines whether `t` refers to a class by a path of symbols and `this` alone, as `scala.List`
+    /// or `x.C` of a value `x`, so without type variables or applied types.
     pub fn is_class_by_path(&self, t: TypeId) -> bool {
         let Type::Sym(mut prefix, s) = *self.ty(t) else { return false };
         if self.symbol(s).kind != Kind::Class {
