@@ -104,8 +104,9 @@ impl<R: Ranking> Rank<'_, R> {
                 before.abandon(t);
                 return Err(UNDECIDED);
             }
+            let last = self.pending.is_empty() && self.best.is_none() && self.failure.is_none();
             match tried {
-                Ok(found) if self.search.is_coherent() || self.best.is_none() && self.pending.is_empty() => {
+                Ok(found) if self.search.is_coherent() || last => {
                     before.commit();
                     return Ok(Some(found));
                 }

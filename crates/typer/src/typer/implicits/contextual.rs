@@ -128,7 +128,8 @@ fn combined<'a>(
     own.filter(|&(c, _)| !named_in(t, c, &shadowed) || named_in(t, c, &names)).chain(kept_outer).collect()
 }
 
-/// The implicits level `l` makes visible, if any; the outermost level, the root package, has
+/// The implicits level `l` makes visible, if any, those of a block or parameter list the last
+/// defined first (dotty's `implicitDecls`); the outermost level, the root package, has
 /// none, the empty package's being those of its package clause's level. A package's are seen
 /// through the package, those of a package object enclosing `ctx` through its `this`; an
 /// import's not selectable through its qualifier are left out (dotty's `isAccessible`).
@@ -140,6 +141,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
             let owner = entries.first().and_then(|&(_, s)| t.u.symbol(s).owner);
             let cands = entries
                 .into_iter()
+                .rev()
                 .filter(|&(_, s)| t.u.symbol(s).is_implicit())
                 .map(|(_, sym)| Candidate::new(sym, None))
                 .collect();

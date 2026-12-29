@@ -49,8 +49,8 @@ impl<'a> ViewSearch<'a> {
         }
 
         let scope = self.scope(t, from, deepened.arg_types())?;
-        let mut group = scope.implicits;
-        for c in scope.containers {
+        let mut group = scope.containers;
+        for c in scope.implicits {
             if !group.contains(&c) {
                 group.push(c);
             }

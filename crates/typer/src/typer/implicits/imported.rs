@@ -10,7 +10,8 @@ use names::nme;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the implicits import `i` makes visible, also under another name: implicit members by a
-/// wildcard, both by `given`, either by name; a wildcard import drops the names it renames. Of an
+/// wildcard, both by `given`, either by name, those of an import of names only in the order it names
+/// them; a wildcard import drops the names it renames. Of an
 /// intersection's members of one name, those accessible at the import; `ctx` is the search's.
 /// Recorded in `ImplicitMemos::imported` once no imported class is completing.
 pub fn imported_implicits(t: &mut Typer<'_>, i: usize, ctx: Ctx) -> Result<Vec<Candidate>, Refusal> {
@@ -58,6 +59,9 @@ pub fn imported_implicits(t: &mut Typer<'_>, i: usize, ctx: Ctx) -> Result<Vec<C
         if !excluded && (named || wild) {
             out.push(Candidate::new(sym, Some(qual)));
         }
+    }
+    if !wildcard && !givens {
+        out.sort_by_key(|c| names.iter().position(|(n, _)| *n == t.u.symbol(c.sym).name));
     }
     if settled {
         t.implicit_memos.imported.insert(i, out.clone());
