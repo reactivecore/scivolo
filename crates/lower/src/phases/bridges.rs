@@ -59,7 +59,7 @@ pub fn transform(l: &mut Lower, td: TNodeId, deferred: &FxHashSet<SymbolId>) -> 
         };
         let at = coord.unwrap_or_else(|| Span::at(point(l, own.unwrap_or(td))));
         let depth = |l: &Lower, s| l.context_results.get(&s).map_or(0, |&(_, d)| d);
-        match depth(l, member) > depth(l, other) {
+        match depth(l, member) != depth(l, other) {
             true => {
                 let (def, closures) = super::context_bridges::bridge(l, class, member, other, at)?;
                 bridges.push(def);

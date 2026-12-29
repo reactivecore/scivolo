@@ -75,14 +75,14 @@ impl Gen<'_, '_> {
             cf.method(flags, &name, &desc, Some(code));
             self.emit_method_annotations(cf, m);
             let this = self.l.u.this_type(module);
-            let unflattened = self.l.unflattened_info(target);
-            let info = unflattened.unwrap_or_else(|| self.l.u.member_info(this, target));
+            let declared = self.l.u.member_info(this, target);
+            let info = self.l.unflattened_info(module, target).unwrap_or(declared);
             self.exceptions(cf, m);
             let thrown = self.signature_thrown(m);
             let member = Member { forwarder: true, ..self.signed_member(target, target) };
             if !self.l.is_mixin_accessor(m)
                 && !self.made_after_erasure(target)
-                && (unflattened.is_some() || self.erases_as_declared(target, info, &desc))
+                && self.erases_as_declared(target, declared, &desc)
                 && let Some(sig) = self.member_signature(member, info, &desc, &thrown)
             {
                 cf.member_signature(Last::Method, &sig);

@@ -186,7 +186,7 @@ impl TreePickler<'_> {
             self.native_annotations(sym, self.tpd.span(method))?;
         }
         if let Some(method) = method {
-            self.context_result_annotation(sym, method)?;
+            self.context_result_annotation(method)?;
         }
         for (class, annot) in classes.into_iter().zip(trees) {
             self.annotation_anew(sym, annot);

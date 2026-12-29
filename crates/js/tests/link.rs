@@ -1,5 +1,5 @@
 //! `scivolo-js --link` linking tests/programs/moderate in both modes, tests/js/users/paramforwarding
-//! and tests/js/jsmodule as CommonJS and ES modules, and scala-cli `--js`
+//! and contextbridges, tests/js/jsmodule as CommonJS and ES modules, and scala-cli `--js`
 //! compiling tests/jvm/tastylib/user.scala against scivolo-js's output of its library.
 
 use std::path::{Path, PathBuf};
@@ -94,6 +94,19 @@ fn js_classes_keep_parameters_passed_to_their_superclass() {
     }
     let out = compile(&["--link", "fast"], &[PARAM_FORWARDING], "link-paramforwarding");
     assert_prints(&out, "main.js", "tests/js/users/paramforwarding.check");
+}
+
+/// A program whose classes implement methods with context function results by flattened ones, also
+/// of 23 context parameters, and call one by `super`.
+const CONTEXT_BRIDGES: &str = "tests/js/users/contextbridges.scala";
+
+#[test]
+fn bridges_of_context_function_results_return_closures() {
+    if !can_link(&[]) {
+        return;
+    }
+    let out = compile(&["--link", "fast"], &[CONTEXT_BRIDGES], "link-contextbridges");
+    assert_prints(&out, "main.js", "tests/js/users/contextbridges.check");
 }
 
 #[test]

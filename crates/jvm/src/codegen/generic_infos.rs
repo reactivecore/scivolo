@@ -30,7 +30,8 @@ impl Gen<'_, '_> {
         let java_forwarded = self.java_forwarded(sym);
         let accessed = self.l.super_accessed(sym).or_else(|| self.implemented_super_accessor(sym));
         let origin = mixed.or(java_forwarded.map(|f| f.target)).or(accessed).unwrap_or(sym);
-        let unflattened = self.l.unflattened_info(origin);
+        let class = self.l.u.symbol(sym).owner.unwrap_or(sym);
+        let unflattened = self.l.unflattened_info(class, origin);
         let info = match (unflattened, java_forwarded) {
             (Some(info), _) => info,
             (None, Some(f)) => f.info,
@@ -49,7 +50,14 @@ impl Gen<'_, '_> {
             return Some(sig);
         }
 
-        match unflattened.is_some() || self.erases_as_declared(origin, info, desc) {
+        let declared = match unflattened {
+            Some(_) => {
+                let this = self.l.u.this_type(class);
+                self.l.u.member_info(this, origin)
+            }
+            None => info,
+        };
+        match self.erases_as_declared(origin, declared, desc) {
             true => Some(sig),
             false => self.erased_signature(sym, desc, false),
         }

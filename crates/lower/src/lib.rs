@@ -330,6 +330,7 @@ fn lower_with_rules<R>(
         .and_then(|()| l.at("codegen", root).reporting_in(Phase::AfterErasure, |l| generate(l, root)));
     l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
+    phases::restore_context_results(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();
@@ -658,9 +659,14 @@ impl<'a> Lower<'a> {
         false
     }
 
-    /// The type of `m` before its context closures became parameter clauses, if they did.
-    pub fn unflattened_info(&self, m: SymbolId) -> Option<tasty::TypeId> {
-        self.context_results.get(&m).map(|&(t, _)| t)
+    /// Determines the type of `m` as a member of class `class` before its context closures became
+    /// parameter clauses, if they did.
+    pub fn unflattened_info(&mut self, class: SymbolId, m: SymbolId) -> Option<tasty::TypeId> {
+        let &(before, _) = self.context_results.get(&m)?;
+        let owner = self.u.symbol(m).owner.filter(|&o| o != class && self.u.is_class(o));
+        let Some(owner) = owner else { return Some(before) };
+        let this = self.u.this_type(class);
+        Some(self.u.as_seen_from(before, this, owner))
     }
 
     /// Whether `m` is an accessor `Mixin` made for a trait value, not a forwarder.

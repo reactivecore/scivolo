@@ -18,6 +18,8 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     drop_inlined::transform(l.at("drop_inlined", root), root)?;
     native_interop::transform(l.at("native_interop", root), root);
     var_handle_interop::transform(l.at("var_handle_interop", root), root, unit_owner)?;
+    let classes = class_defs(l.tpd, root);
+    super_accessors::transform(l.at("super_accessors", root), &classes)?;
     context_results::transform(l.at("context_results", root), root)?;
     l.at("trait_init", root);
     trait_init::find_inits(l, &class_defs(l.tpd, root));
@@ -26,7 +28,6 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     companion_order::transform(l.at("companion_order", root), root);
     let mut classes = class_defs(l.tpd, root);
     let inits = module_purity::objects_with_inits(l.at("module_purity", root), &classes);
-    super_accessors::transform(l.at("super_accessors", root), &classes)?;
     synthetic::add_all(l.at("synthetic", root), root)?;
     l.u.set_view(tasty::SymbolView::Transforms);
     for &td in &classes {
