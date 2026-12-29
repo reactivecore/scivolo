@@ -1810,4 +1810,9 @@ pub const PROGRAMS: &[Program] = &[
         "generictupletry",
         "tuples of generic results and a try with handlers (#1551)",
     ),
+    program(
+        "singletonpaths",
+        "singletonpaths",
+        "dependent results that name a type member behind a member typed as an object's singleton (#1568)",
+    ),
 ];

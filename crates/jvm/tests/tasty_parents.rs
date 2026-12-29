@@ -236,6 +236,11 @@ fn values_have_their_refined_types_of_aliases_read_from_tasty() {
 }
 
 #[test]
+fn paths_go_through_a_value_both_sides_of_an_intersection_from_tasty_have() {
+    runs_against_tasty("jointpaths", "Test");
+}
+
+#[test]
 fn classes_derive_type_classes_through_aliases_read_from_tasty() {
     runs_against_tasty("derivesalias", "Test");
 }

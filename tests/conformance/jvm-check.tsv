@@ -233,6 +233,7 @@ jvm/jdkpackages	scalac failed		compiles against its lib
 jvm/jdkproxies	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
+jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
 jvm/lambdaargviews	same		
 jvm/lambdaavoidance	same		
@@ -495,6 +496,7 @@ jvm/singleargviews	same
 jvm/singletonarrays	same		
 jvm/singletonbounds	same		
 jvm/singletongivens	same		
+jvm/singletonpaths	same		
 jvm/singletonselves	same		
 jvm/singletonunionimplicit	same		
 jvm/specializedlambdas	same		
