@@ -3,8 +3,10 @@
 //! Expected types with their open type variables approximated by wildcards (dotty's
 //! `wildApprox`), as transparent inline methods constrain their results.
 
+mod plain;
 mod sides;
 
+use self::plain::Approximation;
 use self::sides::{approx_and, approx_or, wildcard_within};
 use super::Typer;
 use super::type_ops::TypeOps;
@@ -39,8 +41,7 @@ impl TypeOps<'_> {
     /// its bounds, a parameter of a method in its result one below its type, and a member selected on
     /// a wildcard an unbounded one.
     pub fn wild_approx(&mut self, t: TypeId) -> TypeId {
-        let t = self.zonk(t);
-        approx(self.u, self.constraint, t, &mut Vec::new())
+        Approximation::new(self.u, self.constraint).of(t)
     }
 }
 

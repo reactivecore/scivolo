@@ -275,7 +275,7 @@ impl Universe {
 
 /// Records `x`, the mapped `i`th of `items`, in `changed`, which starts with the first item that
 /// changed: a copy of the items before it.
-fn record<T: Copy + PartialEq>(changed: &mut Option<Vec<T>>, items: &[T], i: usize, x: T) {
+pub fn record<T: Copy + PartialEq>(changed: &mut Option<Vec<T>>, items: &[T], i: usize, x: T) {
     match changed {
         Some(mapped) => mapped.push(x),
         None if x != items[i] => *changed = Some([&items[..i], &[x]].concat()),

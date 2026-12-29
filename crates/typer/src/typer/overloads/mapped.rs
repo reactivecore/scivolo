@@ -6,11 +6,12 @@
 //! the type after their first clause (`skipParamClause`) or without their leading implicit
 //! clauses (`stripImplicit`).
 
+use super::clause_params::without_params;
 use super::poly::poly_arg_types;
 use super::skipped_clause::{Skipped, flattened_poly};
 use super::{Member, Resolution, Unchosen};
 use crate::typer::{Pt, Typer};
-use tasty::{Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
+use tasty::{Symbol, SymbolId, Type, TypeId, Universe};
 
 /// An alternative's copy, paired with the alternative.
 type Mapped = (SymbolId, SymbolId);
@@ -119,23 +120,7 @@ fn choose_mapped(
 pub fn strip_implicit_clauses(u: &mut Universe, info: TypeId, meth: SymbolId) -> (TypeId, usize) {
     match *u.ty(info) {
         Type::Method { binder, params, result, implicit: true, .. } => {
-            let names: Vec<NameId> = u.params_of(params).iter().map(|&(n, _)| n).collect();
-            let wild = u.intern_type(Type::Wildcard(None));
-            let wilds = vec![wild; names.len()];
-            let mut approx = Vec::new();
-            for i in 0..names.len() {
-                let p = u.params_of(params)[i].1;
-                let p = u.subst(p, binder, &names, &wilds);
-                let bounds = u.intern_type(Type::Bounds(p, p));
-                approx.push(u.intern_type(Type::Wildcard(Some(bounds))));
-            }
-            let result = u.subst(result, binder, &names, &approx);
-            let result = u.map_type(result, &mut |u, t| match *u.ty(t) {
-                Type::Sym(None, s) if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(meth) => {
-                    names.iter().position(|&n| u.name(n) == u.symbol(s).name).map(|i| approx[i])
-                }
-                _ => None,
-            });
+            let result = without_params(u, result, (binder, params), meth);
             let (result, clauses) = strip_implicit_clauses(u, result, meth);
             (result, clauses + 1)
         }
