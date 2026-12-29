@@ -1941,6 +1941,11 @@ pub const PROGRAMS: &[Program] = &[
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
     ),
     program(
+        "objectparents",
+        "objectparents",
+        "a trait whose class parent takes the trait as type argument, beside an object of its name (#1621)",
+    ),
+    program(
         "laterclassaliases",
         "laterclassaliases",
         "an overload and a member found by type members of classes defined later (#1621)",
