@@ -27,7 +27,7 @@ impl Universe {
 
     fn of(library: Library) -> Self {
         let mut u = Self {
-            library: library,
+            library,
             symbols: Vec::new(),
             packages: Default::default(),
             pending: Default::default(),
