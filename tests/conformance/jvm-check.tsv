@@ -68,6 +68,7 @@ jvm/boxedoperands	same
 jvm/boxedunitlubs	same		
 jvm/bridgesignatures	same		
 jvm/bynameaccessors	same		
+jvm/bynamedivergence	same		
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
 jvm/callmembergivens	same		
@@ -431,6 +432,7 @@ jvm/opentyconvars	same
 jvm/outertypetests	same		
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
+jvm/overloadedconversionmembers	same		
 jvm/overloadedpolyvalue	same		
 jvm/overloadedviewarguments	same		
 jvm/overloadextmember	same		

@@ -4,6 +4,7 @@ use super::super::refusal::Refusal;
 use super::super::{Typer, state::TyperMark};
 use super::candidates::Candidate;
 use super::eligibility::{Eligibility, Proto};
+use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
 use crate::ctx::Ctx;
 use crate::symbols::Completion;
@@ -54,7 +55,10 @@ impl Typer<'_> {
             return Some(Eligibility::new(Proto::Value(pt)).candidate_kind(self, c).is_eligible());
         }
         let search = ImplicitSearch::new(pt, at, ctx, 0, Vec::new());
-        let (result, clean) = self.speculatively(|t| search.tried(t, c));
+        let (result, clean) = self.speculatively(|t| match search.diverges(t, c)? {
+            true => Err(DIVERGING),
+            false => search.tried(t, c),
+        });
         match result {
             _ if !clean => None,
             Ok(_) => Some(true),

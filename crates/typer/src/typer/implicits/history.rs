@@ -9,7 +9,6 @@ use super::candidates::Candidate;
 use super::dictionary::{Dictionary, next_number};
 use super::failed_inlines::FailedInlines;
 use super::measures::Measure;
-use super::misfits::DIVERGING;
 use super::search::ImplicitSearch;
 use super::unsettled::is_underspecified;
 use super::views::ViewProto;
@@ -111,15 +110,12 @@ pub fn emitted(
 }
 
 impl ImplicitSearch {
-    /// Tries candidate `c`, one `Eligibility` accepts, within the history, unless it diverges; a
+    /// Tries candidate `c`, one `Eligibility` accepts, which does not diverge, within the history; a
     /// successful result defines the by-name implicit of `pt` if there is one (dotty's
     /// `tryImplicit`).
     pub fn tried(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let (pt, by_name) = (self.pt, self.by_name);
         let info = t.u.info(c.sym);
-        if self.diverges(t, c)? {
-            return Err(DIVERGING);
-        }
         t.count_try(self.at)?;
         let nests = !t.u.param_clauses(info).is_empty();
         let open_pt = nests && !t.types().is_fully_defined(pt);

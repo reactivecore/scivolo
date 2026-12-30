@@ -8,7 +8,7 @@ use super::super::{Typer, refusal::Refusal};
 use super::attempts::{CANDIDATE_OUTSIDE, complete_candidate};
 use super::candidates::Candidate;
 use super::eligible_order::in_eligible_order;
-use super::misfits::{OTHER_TYPE, SEARCH_TOO_LARGE, TOO_UNSPECIFIC};
+use super::misfits::{DIVERGING, OTHER_TYPE, SEARCH_TOO_LARGE, TOO_UNSPECIFIC};
 use super::ranking::{compare, compare_pending};
 use super::scope_paths::same_static_member;
 use super::search::AMBIGUOUS;
@@ -36,6 +36,12 @@ pub trait Ranking {
     /// Tells whether the first success is taken (dotty's `isCoherent`).
     fn is_coherent(&self) -> bool {
         false
+    }
+
+    /// Tells whether trying candidate `c` diverges; what it instantiates stays for the later
+    /// candidates (dotty's `checkDivergence`).
+    fn diverging(&self, _t: &mut Typer<'_>, _c: Candidate) -> Result<bool, Refusal> {
+        Ok(false)
     }
 
     /// Tries candidate `c`, leaving its changes; `Err` with a misfit, `AMBIGUOUS` or
@@ -149,8 +155,13 @@ impl<R: Ranking> Rank<'_, R> {
     /// error; `Err` if it met a construct outside the subset.
     fn tried(&self, t: &mut Typer<'_>, c: Candidate) -> Result<(Result<Found, Refusal>, TyperMark), Refusal> {
         complete_candidate(t, c)?;
+        let diverging = self.search.diverging(t, c);
         let before = TyperMark::trial(t);
-        let tried = self.search.attempt(t, c);
+        let tried = match diverging {
+            Ok(false) => self.search.attempt(t, c),
+            Ok(true) => Err(DIVERGING),
+            Err(r) => Err(r),
+        };
         let refusal = match tried {
             _ if before.reports.refused(t) => CANDIDATE_OUTSIDE,
             Ok(_) if before.reports.failed(t) => return Ok((Err(OTHER_TYPE), before)),

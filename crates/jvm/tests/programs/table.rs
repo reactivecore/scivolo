@@ -749,6 +749,16 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("implicitmethodvalues", "implicitmethodvalues", "implicit methods as function values"),
     program(
+        "overloadedconversionmembers",
+        "overloadedconversionmembers",
+        "overloaded members of a conversion's result whose type parameter an argument decides",
+    ),
+    program(
+        "bynamedivergence",
+        "bynamedivergence",
+        "a by-name search that instantiates the outer goal for the candidates after it",
+    ),
+    program(
         "improvedinstances",
         "improvedinstances",
         "instances of variables below others in a function argument",
