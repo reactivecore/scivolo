@@ -52,6 +52,7 @@ impl Typer<'_> {
         }
         let f = self.inlined_transparent(f, Pt::Any, ctx).unwrap_or(f);
         let f = self.scala2_macro_call(f).unwrap_or(f);
+        self.record_inline_call(f, ctx);
         let tpe = self.widen_if_unstable(self.tpd.tpe(f));
         if let Some(apply) = self.poly_apply(f, tpe, self.tpd.span(f).to_synthetic()) {
             return Ok(apply);

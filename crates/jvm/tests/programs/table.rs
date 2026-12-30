@@ -1997,4 +1997,9 @@ pub const PROGRAMS: &[Program] = &[
         "checkedunknownnames",
         "typeChecks of unbound names beside self types and renaming imports (#1553)",
     ),
+    program(
+        "inlinefunctionresults",
+        "inlinefunctionresults",
+        "inline methods whose function result is applied at the call (#1608, #1564)",
+    ),
 ];

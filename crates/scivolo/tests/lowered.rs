@@ -131,6 +131,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("polyopenbounds", "polyopenbounds"),
     ("polycontextfunctions", "polycontextfunctions"),
     ("checkedunknownnames", "checkedunknownnames"),
+    ("inlinefunctionresults", "inlinefunctionresults"),
 ];
 
 #[test]
