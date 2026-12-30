@@ -146,6 +146,9 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("polycontextfunctions", "polycontextfunctions"),
     ("checkedunknownnames", "checkedunknownnames"),
     ("inlinefunctionresults", "inlinefunctionresults"),
+    ("retriedcalls", "Test"),
+    ("extensionfallbacks", "Test"),
+    ("repeatederrors", "Test"),
 ];
 
 #[test]

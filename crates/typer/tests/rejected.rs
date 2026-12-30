@@ -95,7 +95,7 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
 }
 
 /// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
-/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+/// it if its implicit argument is ambiguous.
 #[test]
 fn failing_extension_methods_do_not_give_way_to_conversions() {
     let program = |extensions: &str, a: &str| {
@@ -111,14 +111,29 @@ fn failing_extension_methods_do_not_give_way_to_conversions() {
     let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
                       extension (b: String) def go(s: String): String = s";
     let misfit = "extension (b: String) def go(i: Int): String = b";
-    let leading = "extension method with a using clause before its receiver";
+    check(
+        &[(&program(go, given), "ambiguous"), (&program("", go), "ambiguous")],
+        &[&program(misfit, given), &program(overloaded, given)],
+    );
+}
+
+/// A call whose function argument has an error inside its body does not convert its qualifier, one
+/// whose whole body is erroneous does (dotty's `FunProto.hasErrorArg`).
+#[test]
+fn functions_with_an_error_inside_convert_no_qualifier() {
+    let program = |body: &str| {
+        format!(
+            "class A {{ def h(i: Int, g: Int => Int): Any = 1 }}\n\
+             class B {{ def h(i: String, g: String => Int): Any = g(i) }}\n\
+             given Conversion[A, B] = _ => B()\nval r = A().h(\"a\", x => {body})\n"
+        )
+    };
     check(
         &[
-            (&program(go, given), "ambiguous"),
-            (&program("", go), "ambiguous"),
-            (&program(overloaded, given), leading),
+            (&program("x.length + 1"), "length is not a member of Int"),
+            (&program("{ println(x.trim); 3 }"), "trim is not a member of Int"),
         ],
-        &[&program(misfit, given)],
+        &[&program("x.length"), &program("x.charAt(0)")],
     );
 }
 

@@ -5,6 +5,7 @@
 //! `extMethodApply`): `qual.name` typed as `name(qual)` for an extension method `name` in scope.
 
 use super::find_ref::AMBIGUOUS_REFERENCE;
+use super::refusal_errors::AMBIGUOUS_NAME;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::symbols::Completion;
@@ -41,8 +42,13 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let ctx = extension_ctx(ctx);
         let mut alts = Vec::new();
-        let Ok(Some(found)) = self.find_ref_with(&text, false, ctx, Some(&mut alts)) else {
-            return self.unsupported(id, "extension method among other definitions");
+        let found = match self.find_ref_with(&text, false, ctx, Some(&mut alts)) {
+            Ok(Some(found)) => found,
+            Err(AMBIGUOUS_REFERENCE) => {
+                let what = Refusal::error("extension method among other definitions");
+                return self.unsupported(id, what.reported_as(AMBIGUOUS_NAME));
+            }
+            _ => return self.unsupported(id, "extension method among other definitions"),
         };
         if self.is_error_found(&found) {
             return self.error_tree(self.ast.span(id));

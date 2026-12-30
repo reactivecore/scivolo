@@ -41,7 +41,7 @@ impl Typer<'_> {
             if type_def.is_none() {
                 self.u.unenter(s);
             }
-            self.syms.by_tree.insert(p, s);
+            self.syms.enter_tree(p, s);
             self.syms.param_trees.insert(s, p);
             self.record_definition_point(s, p);
             self.kind_projector_qmark(p);

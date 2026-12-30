@@ -10,7 +10,7 @@ use super::varargs::Varargs;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::{NodeId, Tree};
+use syntax::ast::NodeId;
 use tasty::{Binder, NameId, SymbolId, TypeId};
 
 /// A parameter clause: its binder and parameter names, and the method it belongs to.
@@ -31,7 +31,7 @@ impl Typer<'_> {
         (args, aligned, pretyped): (&[NodeId], &Aligned, Option<&[Option<TNodeId>]>),
         (params, formals): (&[(NameId, TypeId)], &[TypeId]),
         (dependent, using): (Option<Clause>, bool),
-        ctx: Ctx,
+        (proto, ctx): (usize, Ctx),
     ) -> Result<(TNodeId, Vec<TNodeId>, Vec<TNodeId>), Refusal> {
         let pre = |a: NodeId| pretyped.and_then(|p| args.iter().position(|&b| b == a).and_then(|i| p[i]));
         let args_typed = pretyped.map_or(args.is_empty(), |p| p.iter().all(Option::is_some));
@@ -66,14 +66,7 @@ impl Typer<'_> {
                 before_elems = Some(self.before_harmonic());
             }
             let arg = match *slot {
-                Some(a) => match *self.ast.tree(a) {
-                    Tree::NamedArg { name, arg } => {
-                        let arg = self.arg_against(arg, pre(a), formal, ctx);
-                        let tpe = self.tpd.get(arg).tpe;
-                        self.tpd.node(T::NamedArg { name, arg }, self.ast.span(a), tpe, None)
-                    }
-                    _ => self.arg_against(a, pre(a), formal, ctx),
-                },
+                Some(a) => self.trial_arg_against(proto, (a, pre(a)), formal, ctx),
                 None => {
                     let method = method.ok_or(DEFAULT_ARGUMENT)?;
                     let defaulted = self.may_default(f, method, i);

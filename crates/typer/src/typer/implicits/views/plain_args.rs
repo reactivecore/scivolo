@@ -2,65 +2,19 @@
 //! types them, whose local definitions are entered anew when typed again.
 
 use super::super::super::{Pt, Typer};
-use crate::ctx::Ctx;
-use names::nme;
+use rustc_hash::FxHashSet;
 use syntax::ast::{Ast, NodeId, Tree};
-use syntax::config::Features;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Type, TypeId};
 
 impl Typer<'_> {
-    /// Finds the arguments of `proto` that `qualifier_view` checks `syms`, members `name` of
-    /// `prefix`, against: `None` if it tries no view for them, as for a constructor, arguments
-    /// typed before but not kept by a failed call to them, arguments auto-tupled, a call not tried
-    /// again (`is_call_retried`), or arguments
-    /// not all literals or paths unless a failed call to `syms` may keep them typed, as the block
-    /// in `1 + { val x = 5; x * big }`.
-    pub fn viewed_args(
-        &mut self,
-        (prefix, syms): (TypeId, &[SymbolId]),
-        name: &str,
-        proto: usize,
-        ctx: Ctx,
-    ) -> Option<Vec<NodeId>> {
-        if !self.is_call_retried((prefix, syms), proto) {
-            return None;
-        }
-        let args = self.untupled_args(proto, syms).unwrap_or_else(|| self.protos[proto].args.clone());
-        let p = &self.protos[proto];
-        let kept = p.typed.is_some() && self.late_views.kept_args(proto);
-        let keepable = args == p.args && (kept || p.typed.is_none() && self.args_keepable(proto));
-        if name == nme::CONSTRUCTOR
-            || (p.typed.is_some() && !kept)
-            || !(keepable || args.iter().all(|&a| is_plain_arg(self.ast, a)))
-            || auto_tupled(self, (prefix, syms), args.len(), ctx)
-        {
-            return None;
-        }
-        Some(args)
-    }
-
     /// Runs `f`, which types `args` speculatively, and forgets the definitions under `args` it
     /// entered, as `val y` in `(x: Int) => { val y = x; y }`, so that typing them again defines
     /// them anew.
     pub fn forgetting_definitions<T>(&mut self, args: &[NodeId], f: impl FnOnce(&mut Self) -> T) -> T {
-        let fresh = self.undefined_trees(args);
+        let entered = self.syms.entered();
         let result = f(self);
-        self.forget_definitions(fresh);
+        self.forget_definitions_since(args, entered);
         result
-    }
-
-    /// Finds the trees under `args` that define no symbol yet.
-    pub fn undefined_trees(&self, args: &[NodeId]) -> Vec<NodeId> {
-        let mut fresh = Vec::new();
-        for &a in args {
-            self.ast.for_each_tree(a, &mut |n| {
-                if !self.syms.by_tree.contains_key(&n) {
-                    fresh.push(n);
-                }
-                true
-            });
-        }
-        fresh
     }
 
     /// Types the arguments of `proto` speculatively without expected types, as dotty's
@@ -100,9 +54,22 @@ impl Typer<'_> {
         tried.result.filter(|_| tried.diags.is_empty() && tried.clean)
     }
 
-    /// Forgets the definitions entered for `trees`, so that typing them again defines them anew.
-    pub fn forget_definitions(&mut self, trees: Vec<NodeId>) {
-        for n in trees {
+    /// Forgets the definitions under `args` entered since `Syms::entered` gave `mark`, so that
+    /// typing them again defines them anew.
+    pub fn forget_definitions_since(&mut self, args: &[NodeId], mark: usize) {
+        let entered: FxHashSet<NodeId> = self.syms.entered_since(mark).iter().copied().collect();
+        if entered.is_empty() {
+            return;
+        }
+        let mut defined = Vec::new();
+        for &a in args {
+            self.ast.for_each_tree(a, &mut |n| {
+                defined.extend(entered.contains(&n).then_some(n));
+                true
+            });
+        }
+
+        for n in defined {
             if let Some(s) = self.syms.by_tree.remove(&n) {
                 self.syms.def_trees.remove(&s);
                 let file = self.file_of(self.ast.span(n));
@@ -141,27 +108,6 @@ pub fn is_plain_arg(ast: &Ast, a: NodeId) -> bool {
         }
         _ => false,
     }
-}
-
-/// Tells whether `n` arguments are passed to the only one of `syms` as a tuple of their arity.
-fn auto_tupled(t: &mut Typer<'_>, (prefix, syms): (TypeId, &[SymbolId]), n: usize, ctx: Ctx) -> bool {
-    let &[s] = syms else { return false };
-    if n < 2 || !t.is_unary(s) || t.feature_enabled(Features::NO_AUTO_TUPLING, nme::NO_AUTO_TUPLING, ctx) {
-        return false;
-    }
-    let Some(class) = t.resolve_full_name(&format!("scala.Tuple{n}"), true) else { return true };
-    let tuple = crate::defn::applied(t.u, class, vec![tasty::NOTHING; n]);
-    let (fits, _) = t.speculatively(|t| {
-        t.param_types(s, Some(prefix), true).is_none_or(|(params, _)| t.conforms(tuple, params[0]))
-    });
-    fits
-}
-
-/// Tells whether argument `a` may be typed without an expected type for a view on the qualifier
-/// of its call that kept no typed arguments: a plain argument, or one defining no member, as
-/// `{ val x = 5; W(x) }` (dotty's `FunProto.typedArgs` of an argument not cached).
-pub fn is_retypable_arg(ast: &Ast, a: NodeId) -> bool {
-    is_plain_arg(ast, a) || defines_no_member(ast, a)
 }
 
 /// Tells whether argument `a` may be typed speculatively without an expected type: one that

@@ -193,7 +193,7 @@ crates/typer/src/tpd/print/types/mod.rs	fn-lines	tpe
 crates/typer/src/tpd/tree.rs	fn-lines	fields
 crates/typer/src/typer/adapt.rs	fn-lines	adapt
 crates/typer/src/typer/anon_classes.rs	fn-lines	typed_anon_class
-crates/typer/src/typer/apply.rs	fn-lines	typed_call
+crates/typer/src/typer/apply.rs	fn-lines	apply_to_args
 crates/typer/src/typer/apply_insertion.rs	fn-lines	with_apply
 crates/typer/src/typer/assign.rs	fn-lines	typed_assign
 crates/typer/src/typer/avoid/map.rs	fn-lines	at
@@ -219,7 +219,6 @@ crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
 crates/typer/src/typer/implicits/synthesis/manifests.rs	fn-lines	manifest_of
 crates/typer/src/typer/implicits/synthesis/mirrors/sources.rs	fn-lines	reduced_source
 crates/typer/src/typer/implicits/views/conversions.rs	fn-lines	applied_conversion
-crates/typer/src/typer/implicits/views/qualifier.rs	fn-lines	qualifier_view
 crates/typer/src/typer/inline_accessors/accessor_defs.rs	fn-lines	accessor_def
 crates/typer/src/typer/inline_accessors/passing_defs.rs	fn-lines	passing_def
 crates/typer/src/typer/inline_accessors/retained.rs	fn-lines	body_retainer

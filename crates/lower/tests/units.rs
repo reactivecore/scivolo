@@ -873,7 +873,7 @@ fn type_check_errors_see_the_parameters_of_their_own_file_only_and_refusals_name
     let (names, refused, listed) = compile(&missing, conversion);
     assert!(refused.is_empty() && names.contains(&"A$".to_owned()), "{refused:?} {names:?}");
     assert_eq!(listed, 1);
-    let (names, refused, _) = compile(&checks("List(1).map(y => y.foo)"), conversion);
+    let (names, refused, _) = compile(&checks("List(1).map(_.foo).map(_.bar)"), conversion);
     let [refused] = &refused[..] else { panic!("{refused:?}") };
     assert!(refused.starts_with("a.scala: ") && refused.contains("at a.scala:2:"), "{refused}");
     assert!(names.contains(&"B$".to_owned()), "{names:?}");

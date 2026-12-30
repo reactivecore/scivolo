@@ -72,7 +72,7 @@ adhoc-extension	passed
 aliasing-subtypes.scala	refused	the typer does not support new of a class not conforming to its self type	typer	gap
 alloc-abstract.scala	passed			
 ambiref.scala	refused	the typer does not support ambiguous reference: inherited and defined outside	typer	gap
-amp.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
+amp.scala	missing errors	amp.scala:13 amp.scala:14		
 and-wildcard.scala	passed			
 annot-printing.scala	passed			
 anon-mirror-gen-local.scala	passed			
@@ -159,7 +159,7 @@ doubleDefinition.scala	passed
 duplicate-parents.scala	passed			
 dynamicApplyDynamicTest1.scala	passed			
 dynamicApplyDynamicTest2.scala	passed			
-dynamicApplyDynamicTest3.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
+dynamicApplyDynamicTest3.scala	passed			
 dynamicApplyDynamicTest4.scala	passed			
 dynamicApplyDynamicTest5.scala	passed			
 dynamicApplyDynamicTest6.scala	passed			
@@ -1360,7 +1360,7 @@ i9331.scala	refused	the typer does not support package used as a value	typer	gap
 i9332.scala	refused	the typer does not support enum extending java.lang.Enum outside a static scope	typer	gap
 i9344.scala	passed			
 i9408b	refused	the typer does not support source version 3.0-migration	typer	gap
-i941.scala	refused	the typer does not support `_` after a value that is not a function	typer	gap
+i941.scala	missing errors	i941.scala:5 i941.scala:6		
 i9432.scala	passed			
 i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6		
 i9436.scala	refused	the typer does not support default argument	typer	gap

@@ -40,6 +40,7 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
+mod callee;
 mod callee_formals;
 mod callee_types;
 mod cannot_be_accessed;
@@ -165,6 +166,7 @@ mod inline_host;
 mod inline_refs;
 mod inlined_access;
 mod inlining_ctxs;
+mod inner_errors;
 mod interpolate;
 mod irrefutable;
 mod java_children;
@@ -784,8 +786,8 @@ impl<'a> Typer<'a> {
         }
         let tree = self.structural_call(tree, inner);
         self.share_typed_in_place(id, tree);
-        if let Some(proto) = capture {
-            self.capture_unadapted((id, tree), proto);
+        if capture {
+            self.capture_unadapted(id, tree);
         }
         let adapted = self.adapt(tree, pt, ctx);
         let adapted = self.structural_call(adapted, inner);

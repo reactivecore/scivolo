@@ -7,7 +7,7 @@ use super::normalized::{is_method_ignoring_pt, normalized_compatible};
 use super::poly_instances::mapped_info;
 use super::resolve::result_is_method;
 use super::selection::takes_params;
-use super::{AMBIGUOUS, OVERLOADED_REFERENCE, Resolution, Unchosen};
+use super::{AMBIGUOUS, NO_EXPECTED, OVERLOADED_REFERENCE, Resolution, Unchosen};
 use crate::typer::{Pt, Refusal, Typer};
 use tasty::{SymbolId, TypeId};
 
@@ -31,7 +31,10 @@ impl Resolution {
         }
         match found[..] {
             [s] => Ok(s),
-            _ => try_parameterless(t, syms),
+            _ => try_parameterless(t, syms).map_err(|what| match self.pt {
+                Pt::Type(_) if found.is_empty() => NO_EXPECTED,
+                _ => what,
+            }),
         }
     }
 

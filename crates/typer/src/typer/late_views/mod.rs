@@ -1,71 +1,80 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
-//! Views on the qualifier of a call tried after the call failed (dotty's `typedApply` with
+//! Calls that fail typed again on their qualifier converted (dotty's `typedApply` with
 //! `tryWithImplicitOnQualifier` as the fallback of `tryEither`).
 
 mod arg_outcomes;
 mod chosen;
-mod inserted_apply;
+mod failed;
 mod mark;
+mod method_args;
+mod retried;
 pub(super) mod trial;
 mod unadapted;
 
-use super::{Pt, Typer, implicits::QualifierView};
+use super::{Pt, Typer, callee::Callee, implicits::QualifierView, repeated_arg_errors::AloneErrors};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use arg_outcomes::ArgOutcome;
 pub use chosen::Chosen;
+pub use retried::Retried;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::NodeId;
-use tasty::{SymbolId, TypeId};
+use syntax::diag::Diagnostic;
+use tasty::TypeId;
 use trial::{CallTrial, TrialArgs};
 use unadapted::{Captured, Unadapted};
 
-/// The selections whose qualifier view waits for their call to fail, those retyped with one, and
-/// those whose call failed while the outermost application open was typed; the prototypes of the
-/// calls tried that keep their typed arguments, those of one method that keep them before their
-/// adaptation, and of those failed that kept them; the argument and prototype whose typing is to
-/// record it before its adaptation, and that record; how the arguments of the calls tried fared.
+/// The selections to be typed with a view of their qualifier, and those typed with one; the
+/// references to several alternatives that are not applied; the calls, by their function and the
+/// type it is selected from, that failed also on their qualifier converted while the outermost
+/// application open was typed, with the errors of their arguments typed without expected types;
+/// these errors of the call typed last, whether a function argument of it has an error inside
+/// its body, and whether dotty lists the errors; the prototypes of the calls
+/// tried that keep their typed arguments, those of one method that keep them before their
+/// adaptation, and those whose typed arguments are kept from a failed call; the argument whose
+/// typing is to record it before its adaptation, and that record; how the arguments of the calls
+/// tried fared.
 #[derive(Default)]
 pub struct LateViews {
-    calls: FxHashSet<NodeId>,
-    deferred: FxHashMap<NodeId, Deferred>,
+    overloaded: FxHashSet<NodeId>,
     forced: FxHashMap<NodeId, (TNodeId, QualifierView)>,
-    failed: FxHashSet<NodeId>,
+    viewed: FxHashSet<TNodeId>,
+    failed: FxHashMap<(NodeId, TypeId), Vec<Diagnostic>>,
+    pub alone: Vec<Diagnostic>,
+    pub function_errs: bool,
+    pub alone_listed: Option<AloneErrors>,
     open: usize,
     trials: FxHashMap<usize, Option<TrialArgs>>,
     unadapted: FxHashMap<usize, Unadapted>,
     kept: FxHashSet<usize>,
-    capture: Option<(NodeId, usize)>,
+    capture: Option<NodeId>,
     captured: Option<Captured>,
     typed_args: FxHashMap<(usize, NodeId), ArgOutcome>,
 }
 
-/// A selection `qual.name` of members `syms` as seen from `prefix`, called with arguments.
-pub struct Deferred {
-    qual: TNodeId,
-    prefix: TypeId,
-    syms: Vec<SymbolId>,
-    name: String,
-    ctx: Ctx,
-}
-
 impl LateViews {
-    /// Tells whether `id` is the function of a call being typed, which tries a qualifier view
-    /// only if it fails.
-    pub fn is_call(&self, id: NodeId) -> bool {
-        self.calls.contains(&id)
-    }
-
-    /// Records that selection `id` tries the qualifier view `d` only if its call fails.
-    pub fn defer(&mut self, id: NodeId, d: Deferred) {
-        self.deferred.insert(id, d);
-    }
-
-    /// Takes the view selection `id` is to be retyped with, and its typed qualifier.
+    /// Takes the view selection `id` is to be typed with, and its typed qualifier.
     pub fn take_forced(&mut self, id: NodeId) -> Option<(TNodeId, QualifierView)> {
         self.forced.remove(&id)
+    }
+
+    /// Records that `id` refers to several alternatives and is not applied, while a call is tried.
+    pub fn note_overloaded(&mut self, id: NodeId) {
+        if !self.trials.is_empty() {
+            self.overloaded.insert(id);
+        }
+    }
+
+    /// Tells whether `note_overloaded` recorded `id`.
+    pub fn is_overloaded(&self, id: NodeId) -> bool {
+        self.overloaded.contains(&id)
+    }
+
+    /// Tells whether the call to the arguments of `proto` is tried.
+    pub fn is_tried(&self, proto: usize) -> bool {
+        self.trials.contains_key(&proto)
     }
 
     /// Tells whether the typed arguments of `proto` are those a failed call to them kept.
@@ -89,28 +98,19 @@ pub struct Call {
 }
 
 impl Typer<'_> {
-    /// Gives the qualifier view of selection `qual.name` of `syms`, members of `prefix`, that
-    /// waits for the call to the arguments of `pt` to fail; `None` if `qualifier_view` would try
-    /// none.
-    pub fn deferred_view(
-        &mut self,
-        (qual, prefix): (TNodeId, TypeId),
-        syms: &[SymbolId],
-        name: &str,
-        pt: Pt,
-        ctx: Ctx,
-    ) -> Option<Deferred> {
-        let Pt::Fun(proto) = pt else { return None };
-        self.viewed_args((prefix, syms), name, proto, ctx)?;
-        Some(Deferred { qual, prefix, syms: syms.to_vec(), name: name.to_owned(), ctx })
-    }
-
-    /// Types application `call`, a qualifier view of its function deferred until the call fails.
-    /// A call that failed is not tried again while the outermost application is typed.
+    /// Types application `call`: its function, adapted to the arguments, then the function applied
+    /// to them. Where one of these fails, the call is undone and typed again on the qualifier of the
+    /// function converted, or as a call of an extension method; if that fails too, it is typed as
+    /// first tried, for its errors (dotty's `realApply`). A call that failed in both ways is not
+    /// converted again while the outermost application is typed.
     pub fn typed_application(&mut self, call: Call) -> TNodeId {
         self.late_views.open += 1;
-        let f = self.typed_callee(call.fun, Pt::Fun(call.proto), call.fun_ctx);
-        let tree = self.call_or_viewed(call, f);
+        let f = self.typed(call.fun, Pt::Fun(call.proto), call.fun_ctx);
+        self.check_selected_from_error(f);
+        let tree = match self.callee_or_viewed(call, f) {
+            Callee::Function(fun) => self.applied_or_viewed(call, fun),
+            Callee::Done(tree) | Callee::Failed(tree) | Callee::Applied(tree) => tree,
+        };
         self.late_views.open -= 1;
         if self.late_views.open == 0 {
             self.late_views.failed.clear();
@@ -118,82 +118,85 @@ impl Typer<'_> {
         tree
     }
 
-    /// Types `fun`, the function of a call, with expected type `pt`, a selection's qualifier
-    /// view deferred until the call fails.
-    fn typed_callee(&mut self, fun: NodeId, pt: Pt, ctx: Ctx) -> TNodeId {
-        let fresh = self.late_views.calls.insert(fun);
-        let f = self.typed(fun, pt, ctx);
-        if fresh {
-            self.late_views.calls.remove(&fun);
-        }
-        f
-    }
-
-    /// Types `call` of its function typed as `f`: if the function is a selection whose qualifier
-    /// view was deferred and the call fails, as `n.max(big)` with `n: Int` and `big: BigInt`,
-    /// the call is undone, and typed again on the qualifier converted or as an extension call if
-    /// a view applies (dotty's `tryWithImplicitOnQualifier`), else on the value of the function
-    /// converted to have an `apply` for the arguments; a call refused, or not tried again
-    /// (`is_call_retried`), is kept.
-    fn call_or_viewed(&mut self, call: Call, f: TNodeId) -> TNodeId {
-        let Some(d) = self.late_views.deferred.remove(&call.fun) else { return self.call_of_value(call, f) };
-        if let Some(chosen) = self.tpd.sym(self.tpd.meth_part(f))
-            && !self.is_call_retried((d.prefix, &[chosen]), call.proto)
-        {
-            return self.typed_call(call, f);
-        }
-        if !self.late_views.failed.contains(&call.fun) {
-            let trial = CallTrial::start_keeping_unadapted(self, call.proto);
-            let tree = self.typed_call(call, f);
-            if !trial.failed(self, tree) || trial.refused(self) {
-                trial.succeed(self, call.proto);
-                return tree;
-            }
-            trial.undo(self, call.proto);
-            self.late_views.failed.insert(call.fun);
-        }
-
-        let pt = Pt::Fun(call.proto);
-        let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) else {
-            return match self.applied_value(f) {
-                Some(value) => self.viewed_value(call, f, value),
-                None => self.typed_call(call, f),
-            };
+    /// Adapts `f`, the function of `call`, to its arguments (`callee_of_args`), each application to
+    /// a leading `using` clause in turn. A value whose `apply` does not take the arguments, by the
+    /// choice among overloaded ones or for a missing `using` argument, is converted to one with an
+    /// `apply` that does, else its own qualifier is, as `x` of `x.m(true)` for `val m: Foo` of
+    /// `class Foo { def apply(using Miss)(s: String) }` and a view of `x` with `def m(b: Boolean)`:
+    /// the whole call is then `Done` (dotty's `tryInsertApplyOrImplicit`).
+    fn callee_or_viewed(&mut self, call: Call, f: TNodeId) -> Callee {
+        let f = self.value_type_applied(f);
+        let callee = match self.is_applied_value(f) && !self.failed_before(call, f) {
+            true => self.value_callee_or_viewed(call, f),
+            false => self.callee_of_args(call, f),
         };
-        self.viewed_call(call, f, d.qual, view)
+        match callee {
+            Callee::Applied(f) => self.callee_or_viewed(call, f),
+            callee => callee,
+        }
     }
 
-    /// Types `call` with the view `view` of its qualifier `qual`, or with its first errors, those of
-    /// function `f`, if the extension method of an implicit value fails too.
-    fn viewed_call(&mut self, call: Call, f: TNodeId, qual: TNodeId, view: QualifierView) -> TNodeId {
-        let implicit = matches!(view, QualifierView::Implicit(_));
-        self.late_views.forced.insert(call.fun, (qual, view));
-        let viewed = |t: &mut Self| {
-            t.refusing_only(|t| {
-                let f = t.typed(call.fun, Pt::Fun(call.proto), call.fun_ctx);
-                t.typed_call(call, f)
-            })
-        };
-        if implicit { self.call_or_first_errors(call, f, viewed) } else { viewed(self) }
+    /// Adapts value `f` as `callee_or_viewed` does.
+    fn value_callee_or_viewed(&mut self, call: Call, f: TNodeId) -> Callee {
+        let trial = CallTrial::start_keeping_args(self, call.proto);
+        let callee = self.callee_of_args(call, f);
+        let failed = matches!(callee, Callee::Failed(_)) || trial.reported(self);
+        if !failed || trial.refused(self) {
+            trial.succeed(self, call.proto);
+            return callee;
+        }
+
+        trial.undo(self, call.proto);
+        let apply = self.applied_value(f, call.fun_ctx);
+        if let Some(tree) = apply.and_then(|r| self.viewed_call(call, r)) {
+            return Callee::Done(tree);
+        }
+        let own = self.retried_selection(f, call.fun_ctx);
+        if let Some(tree) = own.and_then(|r| self.viewed_call(call, r)) {
+            return Callee::Done(tree);
+        }
+        self.note_failed(call, f);
+        self.callee_of_args(call, f)
     }
 
-    /// Types `call` by `viewed`, the call of an extension method of an implicit value; if that fails
-    /// too, by its function `f` again for its first errors, as `A1().foo(true)` for `class A1 { def
-    /// foo(i: Int) }` beside a given `extension (a: A1) def foo(s: String)` (dotty's
-    /// `tryWithImplicitOnQualifier` failing).
-    fn call_or_first_errors(
-        &mut self,
-        call: Call,
-        f: TNodeId,
-        viewed: impl FnOnce(&mut Self) -> TNodeId,
-    ) -> TNodeId {
-        let trial = CallTrial::start(self, call.proto);
-        let tree = viewed(self);
+    /// Applies `fun`, adapted to the arguments of `call`, to them. If it is a selection, also with
+    /// inferred type arguments, and the call fails, as `n.max(big)` with `n: Int` and
+    /// `big: BigInt`, the call is typed on its qualifier viewed (dotty's
+    /// `tryWithImplicitOnQualifier`); a call refused is kept.
+    fn applied_or_viewed(&mut self, call: Call, fun: TNodeId) -> TNodeId {
+        let applies_receiver = self.is_extension_apply(Pt::Fun(call.proto));
+        if applies_receiver || self.retried_select(fun).is_none() {
+            return self.applied_and_checked(call, fun);
+        }
+        if self.failed_before(call, fun) {
+            return self.failed_applied(call, fun);
+        }
+        let trial = CallTrial::start_keeping_unadapted(self, call.proto);
+        self.late_views.function_errs = false;
+        let tree = self.applied_and_checked(call, fun);
         if !trial.failed(self, tree) || trial.refused(self) {
             trial.succeed(self, call.proto);
             return tree;
         }
+
         trial.undo(self, call.proto);
-        self.typed_call(call, f)
+        let viewable = !std::mem::take(&mut self.late_views.function_errs);
+        let retried = viewable.then(|| self.retried_selection(fun, call.fun_ctx)).flatten();
+        if let Some(tree) = retried.and_then(|r| self.viewed_call(call, r)) {
+            return tree;
+        }
+        self.note_failed(call, fun);
+        self.failed_applied(call, fun)
+    }
+
+    /// Applies `fun` to the arguments of `call` and checks an infix call that does not fail
+    /// (dotty's `checkValidInfix` in `typedInfixOp`).
+    pub fn applied_and_checked(&mut self, call: Call, fun: TNodeId) -> TNodeId {
+        let tree = self.apply_to_args(call, fun);
+        let method = self.tpd.sym(self.tpd.meth_part(fun));
+        if !self.is_error(tree) && self.is_invalid_infix(call.id, call.fun, method) {
+            return self.unsupported(call.id, "alphanumeric infix operator under -source future");
+        }
+        tree
     }
 }

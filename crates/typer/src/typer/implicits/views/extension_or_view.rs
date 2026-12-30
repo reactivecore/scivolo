@@ -23,12 +23,13 @@ impl Typer<'_> {
     }
 
     /// Types selection `id` of `name` from `qual` as a call of the extension methods named `name`
-    /// that `ctx` sees; where none of several applies to the arguments of `pt`, none takes
-    /// `qual`, or the call does not conform to expected type `pt` (`val f: Int => String =
-    /// c.name`), through a given extension method or an implicit conversion of `qual` instead
-    /// (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the overloaded
-    /// `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a class
-    /// with `should(right: String)`. A single extension method that takes `qual` is called, also
+    /// that `ctx` sees; where none of several applies to the arguments of `pt`, none takes `qual`,
+    /// a given of a `using` clause is missing or ambiguous, an inner scope imports another
+    /// extension method `name` than an outer one defines, or the call does not conform to expected
+    /// type `pt` (`val f: Int => String = c.name`), through a given extension method or an implicit
+    /// conversion of `qual` instead (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the
+    /// overloaded `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a
+    /// class with `should(right: String)`. A single extension method that takes `qual` is called, also
     /// where its other arguments do not fit, as dotty commits to `name(qual)`. The arguments the
     /// failed extension call typed are kept with their variables' instances, or typed again where
     /// that cannot be (`CallTrial::undo`, dotty's `FunProto.typedArgs`). Without such a
@@ -53,7 +54,9 @@ impl Typer<'_> {
         let mismatched =
             reports.recorded_as(self, MISMATCH) || reports.first_error_is(self, ErrorMessageId::TypeMismatch);
         let applied = trial.is_some();
-        if !(overloaded || mismatched) || !(applied || matches!(pt, Pt::Type(_))) {
+        let own = !(overloaded || mismatched) && reports.failed(self) && !reports.refused(self);
+        let mismatched = mismatched && (applied || matches!(pt, Pt::Type(_)));
+        if !(own || overloaded || mismatched) {
             before.commit();
             if let Some((trial, proto)) = trial {
                 trial.succeed(self, proto);
@@ -66,7 +69,7 @@ impl Typer<'_> {
             None => before.abandon(self),
         }
         let text = self.text(name.name).to_owned();
-        if applied && !overloaded && !self.extensions_reject(qual, &text, pt, ctx) {
+        if applied && mismatched && !self.extensions_reject(qual, &text, pt, ctx) {
             return self.extension_select(id, qual, name, pt, ctx);
         }
         let viewed = self.tried(|t| t.view_select(id, qual, name, pt, ctx).ok().flatten());

@@ -135,6 +135,7 @@ jvm/explicitnulls	same
 jvm/exportedopaqueextensions	same		
 jvm/extbesidenullary	same		
 jvm/extensionalternatives	same		
+jvm/extensionfallbacks	differ	InlineDerived$$_lazy_implicit_$3$1.class InlineDerived$$_lazy_implicit_$4$1.class InlineDerived$$anon$6.class InlineDerived$.class	the proxies of by-name arguments that refer to the given itself (cosmetic)
 jvm/extensiontupling	differ	extensiontupling$package$.class	upstream bug 36 (case 3)
 jvm/extensionusingfallback	same		
 jvm/extoverloads	same		
@@ -503,12 +504,14 @@ jvm/renamedgivens	same
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
 jvm/reorderedtraitargs	same		
 jvm/repeateddependents	same		
+jvm/repeatederrors	same		
 jvm/repeatedfunctions	same		
 jvm/repeatedmacro	differ	rm/Use$.class	number in the name of an inline proxy, debug information only (case 1)
 jvm/repeatedtrees	differ	Steps.class	names of the parameters of closure methods
 jvm/requireconsterrors	same		
 jvm/resultapplies	same		
 jvm/resultapplyoverloads	same		
+jvm/retriedcalls	same		
 jvm/sambridgesgeneric	same		
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)

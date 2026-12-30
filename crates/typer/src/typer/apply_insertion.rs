@@ -3,7 +3,7 @@
 //! `apply` inserted on an applied value (dotty's `tryInsertApplyOrImplicit`), an extension
 //! method `apply` if the member does not apply (`tryWithImplicitOnQualifier`).
 
-use super::implicits::{Goal, QualifierView, Viewed};
+use super::implicits::{Goal, Viewed};
 use super::{Pt, Refusal, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -78,14 +78,7 @@ impl Typer<'_> {
             }
             return self.dynamic_apply_insertion(f, ctx)?.ok_or(NOT_APPLICABLE);
         };
-        if self.extension_visible(nme::APPLY, ctx)
-            && let Some(QualifierView::Extension) =
-                self.qualifier_view(f, (tpe, &found.syms), nme::APPLY, pt, ctx)
-            && let Some(apply) = self.extension_apply(f, pt, ctx)
-        {
-            return Ok(apply);
-        }
-        let syms = self.accessible_alternatives(found.syms.clone(), tpe, ctx);
+        let syms = self.accessible_alternatives(found.syms, tpe, ctx);
         let sym = match self.choose(&syms, Some(tpe), pt, ctx) {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
             chosen => chosen.map_err(|e| e.what)?,

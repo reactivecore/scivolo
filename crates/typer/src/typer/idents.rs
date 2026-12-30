@@ -3,7 +3,7 @@
 //! Identifiers (dotty's `typedIdent`) and the references they make.
 
 use super::imported_proxies::{CONSTRUCTOR_PROXY, EXPORTED_PROXY, applied_name};
-use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
+use super::overloads::{AMBIGUOUS, NO_APPLICABLE, NO_EXPECTED, NO_SIZE, OVERLOADED_REFERENCE, Unchosen};
 use super::refined_self_names::REFINED_SELF;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -116,7 +116,7 @@ impl Typer<'_> {
                     None => self.unsupported(id, what),
                 };
             }
-            Err(Unchosen { what: what @ OVERLOADED_REFERENCE, .. }) => {
+            Err(Unchosen { what: what @ (OVERLOADED_REFERENCE | NO_EXPECTED), .. }) => {
                 let alts = (&found.syms[..], found.prefix);
                 return (self.unmatched_in_checked_code(id, alts, (pt, ctx)))
                     .unwrap_or_else(|| self.unchosen(id, what, pt));

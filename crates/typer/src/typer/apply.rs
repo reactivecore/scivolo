@@ -4,13 +4,13 @@
 
 use super::late_views::Call;
 use super::reordered_args::Misaligned;
-use super::repeated_arg_errors::TypedArgs;
+use super::repeated_arg_errors::{AloneErrors, TypedArgs};
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{Attrs, List, NodeId, Tree};
+use syntax::ast::{Attrs, List, NodeId};
 use syntax::config::Features;
 use tasty::{Kind, NameId, Type, TypeId};
 
@@ -32,65 +32,17 @@ impl Typer<'_> {
         self.typed_application(Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx })
     }
 
-    /// Types call `call` of its function typed as `f`.
-    pub fn typed_call(&mut self, call: Call, f: TNodeId) -> TNodeId {
-        let Call { id, fun, proto, pt, plain_ctx, ctx, .. } = call;
-        let fun_ctx = plain_ctx;
-        let once = !matches!(self.ast.tree(fun), Tree::Apply { .. });
-        if self.protos[proto].args.is_empty() && once && self.drops_empty_args(f) {
-            return f;
-        }
-        let f = match self.with_apply(f, Pt::Fun(proto), fun_ctx) {
-            Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
-            Ok(f) if self.is_error(f) => {
-                self.type_args_of_erroneous(f, proto);
-                return self.error_tree(self.ast.span(id));
-            }
-            Ok(f) => f,
-            Err(super::apply_insertion::NOT_APPLICABLE) => {
-                match self.non_method_applied((id, fun), f, proto, fun_ctx) {
-                    Ok(f) => f,
-                    Err(error) => return error,
-                }
-            }
-            Err(what) => return self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx),
-        };
-        if let Err(what) = self.untuple_unless_unary_clause(proto, f) {
-            return self.unsupported(id, what);
-        }
-        let arg_ids = self.protos[proto].args.clone();
+    /// Applies `f`, the function of `call` adapted to its arguments (`callee_of_args`), to them:
+    /// typed against the parameter types, those of named arguments in the order of the parameters,
+    /// those left out taking their defaults, those of a repeated parameter packed into its
+    /// sequence; the definitions lifted out of the function and the arguments before the call
+    /// (dotty's `simpleApply` with `ApplyTo`).
+    pub fn apply_to_args(&mut self, call: Call, f: TNodeId) -> TNodeId {
+        let Call { id, proto, pt, ctx, .. } = call;
         let method = self.tpd.sym(f);
         let infix_meth = self.tpd.sym(self.tpd.meth_part(f));
-        if self.is_invalid_infix(id, fun, infix_meth) {
-            return self.unsupported(id, "alphanumeric infix operator under -source future");
-        }
-        if method.is_some_and(|m| self.u.full_name(m) == crate::defn::SUMMON_FROM) {
-            return self.summon_from_applied(id, &arg_ids, pt, ctx);
-        }
         let using = self.protos[proto].using;
-        let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
-        let f = match typed.and_then(|f| self.with_using_args(f, using, Pt::Fun(proto), fun_ctx)) {
-            Ok(g) if g != f => {
-                if let Err(what) = self.interpolate_zonked(g, Pt::Fun(proto), self.locked_vars) {
-                    return self.unsupported(id, what);
-                }
-                let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
-                let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
-                applied.and_then(|h| self.with_all_type_vars(h))
-            }
-            other => other.and_then(|f| self.signature_polymorphic_call(f, proto)),
-        };
-        let f = match f {
-            Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
-            Ok(f) if self.is_error(f) => {
-                self.type_args_of_erroneous(f, proto);
-                return self.error_tree(self.ast.span(id));
-            }
-            Ok(f) => f,
-            Err(what) => return self.unsupported(id, what),
-        };
         let (outer, f) = self.lifted_fun(f);
-        let pretyped = self.protos[proto].typed.take();
         let fun_tpe = self.tpd.tpe(f);
         let info = self.method_info(fun_tpe).or(Some(fun_tpe));
         let Some(Type::Method { binder, params, result, implicit, contextual }) = info.map(|i| *self.u.ty(i))
@@ -102,6 +54,7 @@ impl Typer<'_> {
             return self.unsupported(id, what);
         }
         let arg_ids = self.protos[proto].args.clone();
+        let pretyped = self.protos[proto].typed.take().map(|typed| self.without_erroneous(&arg_ids, typed));
         if let Err(what) = self.check_clause_args((id, &arg_ids), &params, implicit, contextual) {
             return self.unsupported(id, what);
         }
@@ -139,9 +92,6 @@ impl Typer<'_> {
         let param_names = self.param_names(meth, &names, &arg_ids);
         let aligned = match self.aligned_args(unnamed, &param_names, repeated.is_some()) {
             Ok(aligned) => aligned,
-            Err(Misaligned::Unmatched(_)) if self.named_args_may_view(f, fun_ctx) => {
-                return self.unsupported(id, super::reordered_args::UNMATCHED_VIEWED);
-            }
             Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &param_names),
             Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
@@ -182,7 +132,13 @@ impl Typer<'_> {
             let call = (f, method, varargs.as_ref());
             let args = (&arg_ids[..], a, pretyped.as_deref());
             let dependent_clause = param_dependent.then_some(clause);
-            self.typed_aligned_args(call, args, (&all_params, &formals), (dependent_clause, using), ctx)
+            self.typed_aligned_args(
+                call,
+                args,
+                (&all_params, &formals),
+                (dependent_clause, using),
+                (proto, ctx),
+            )
         });
         let (f, mut typed_args, lifted) = match aligned_args {
             Some(Err(super::report::MISSING_ARGUMENT)) => return self.missing_argument(id, f, &all_params),
@@ -219,7 +175,7 @@ impl Typer<'_> {
             }
             let by_name = params.get(i).is_some_and(|&(_, p)| self.u.by_name(p).is_some());
             let arg_ctx = if by_name { self.nullables.retract_mutables(self.u, ctx) } else { ctx };
-            let arg = self.trial_arg_against((proto, i), (a, pre), formal, arg_ctx);
+            let arg = self.trial_arg_against(proto, (a, pre), formal, arg_ctx);
             let arg = if by_name { self.by_name_uncaptured(arg) } else { arg };
             typed_args.push(self.by_name_flow_dropped(arg, i, meth));
         }
@@ -262,16 +218,17 @@ impl Typer<'_> {
         if let Some(aligned) = &aligned {
             self.missing_after_error(id, f, &all_params, (aligned, &typed_args));
         }
-        let functions = self.open_functions(&arg_ids);
-        let typed = TypedArgs {
-            args: &typed_args,
-            lifted: &lifted,
-            formals: &formals,
-            params: &all_params,
-            functions: &functions,
-        };
-        let typed_before = pretyped.is_some() && !self.late_views.kept_args(proto);
-        self.repeat_retyped_arg_errors(fun, f, &typed, typed_before);
+        if self.diags.has_errors() && (self.checked_code.is_some() || self.late_views.is_tried(proto)) {
+            let typed =
+                TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals, params: &all_params };
+            self.late_views.function_errs =
+                aligned.is_none() && self.function_errs_inside(&arg_ids, f, &typed);
+            let alone = match pretyped.is_some() && !self.late_views.kept_args(proto) {
+                true => AloneErrors::None,
+                false => self.alone_errors(f, &typed),
+            };
+            self.late_views.alone_listed = Some(alone);
+        }
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {

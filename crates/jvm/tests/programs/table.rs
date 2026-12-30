@@ -2072,4 +2072,19 @@ pub const PROGRAMS: &[Program] = &[
         "inlinefunctionresults",
         "inline methods whose function result is applied at the call (#1608, #1564)",
     ),
+    program(
+        "retriedcalls",
+        "Test",
+        "failed calls typed again on their qualifier or value converted (#1472, #1473, #1490, #1516, #1540, #1541, #1543, #1574, #1575, #1576)",
+    ),
+    program(
+        "extensionfallbacks",
+        "Test",
+        "failing extension methods beside conversions, needy candidates (#1483, #1538, #1539, #1565, #1615, #1487, #1542, #1552, #1555, #1559, #1581)",
+    ),
+    program(
+        "repeatederrors",
+        "Test",
+        "errors in the arguments of failed calls listed as often as dotty does (#1513)",
+    ),
 ];

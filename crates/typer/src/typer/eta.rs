@@ -6,6 +6,7 @@
 //! ..., xn)`, its impure prefix and arguments lifted into values before the function, its
 //! parameter types from the method unless a function type of that arity is expected.
 
+use super::refusal_errors::UNDERSCORE_AFTER_VALUE;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -167,6 +168,9 @@ impl Typer<'_> {
             _ => Pt::AnyFunction,
         };
         let res = self.typed(qual, pt1, ctx);
+        if self.is_error(res) {
+            return res;
+        }
         let mut end = res;
         while let T::Block { expr, .. } = *self.tpd.tree(end) {
             end = expr;
@@ -175,7 +179,8 @@ impl Typer<'_> {
             let tpe = self.tpd.tpe(res);
             let widened = self.u.widen(tpe);
             if self.function_arity(widened).is_none() {
-                return self.unsupported(id, "`_` after a value that is not a function");
+                let what = Refusal::error("`_` after a value that is not a function");
+                return self.unsupported(id, what.reported_as(UNDERSCORE_AFTER_VALUE));
             }
         }
         let span = self.ast.span(id);

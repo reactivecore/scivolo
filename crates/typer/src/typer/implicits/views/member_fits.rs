@@ -9,25 +9,42 @@ use super::super::candidates::Candidate;
 use super::called_members::called_members;
 use super::{Goal, ViewProto};
 use crate::ctx::Ctx;
-use crate::tpd::{TNodeId, Tree};
+use crate::tpd::TNodeId;
 use names::nme;
-use syntax::ast::Span;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// Tells whether `result`, a conversion's result before its implicit arguments and context function
 /// applications, is a class type other than `Nothing`, refined or not, without the member `goal`
 /// selects, so that the conversion is no candidate and its implicit arguments are not searched
-/// (dotty's `SelectionProto.isMatchedBy` in `candidateKind`).
+/// (dotty's `SelectionProto.isMatchedBy` in `candidateKind`); not for a type member of an implicit
+/// argument, as `t.R` of `implicit def k[A](a: A)(using t: TC[A]): t.R`, known once that is found.
 pub fn lacks_member(t: &mut Typer<'_>, result: TypeId, goal: Goal) -> bool {
     let Some(name) = goal.member() else { return false };
     let value = t.strip_implicit(result);
     let value = t.context_result(value);
     let value = t.zonk(value);
     let class_type = without_refinements(t, value);
+    if t.u.method(result).is_some() && is_member_of_param(t, class_type) {
+        return false;
+    }
     t.u.class_symbol(class_type).is_some()
         && !t.u.is_nothing_ref(class_type)
         && t.type_members(class_type, name).is_empty()
         && !refines_member(t, value, name)
+}
+
+/// Tells whether `tpe` is a type member, other than a class, of a value parameter, as `t.R`.
+fn is_member_of_param(t: &mut Typer<'_>, tpe: TypeId) -> bool {
+    let prefix = match *t.u.ty(tpe) {
+        Type::Sym(Some(prefix), s) if !t.u.is_class(s) => prefix,
+        Type::TypeRef(prefix, _) => prefix,
+        _ => return false,
+    };
+    match *t.u.ty(prefix) {
+        Type::Param(..) => true,
+        Type::Sym(_, s) => t.u.symbol(s).kind == Kind::Param,
+        _ => false,
+    }
 }
 
 /// Strips the refinements off `tpe`, as `Ops[F] { type T = F }` to `Ops[F]`.
@@ -154,29 +171,4 @@ fn takes_no_arguments(t: &mut Typer<'_>, prefix: Option<TypeId>, m: SymbolId) ->
     };
     let value = t.u.widen(value);
     t.u.class_symbol(value).is_some() && t.type_members(value, nme::APPLY).is_empty()
-}
-
-/// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
-/// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
-/// `m.end(g)` (dotty's `isApplicableType` of a value).
-pub fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
-    if !t.is_nullary(s) && t.u.symbol(s).kind != tasty::Kind::Val {
-        return false;
-    }
-    let result = value_type(t, s, prefix);
-    t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
-}
-
-/// Whether a view gives the value of member `s` of `prefix` an `apply`, as a `String` has one: the
-/// arguments are then those of that `apply` (dotty's `tryInsertApplyOrImplicit`).
-pub fn value_viewed_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId, ctx: Ctx) -> bool {
-    let result = value_type(t, s, prefix);
-    let value = t.tpd.node(Tree::TypeTree { inferred: true }, Span::NONE, Some(result), None);
-    !matches!(t.viewed(value, Goal::Member(nme::APPLY), ctx), Ok(None))
-}
-
-/// Determines the type of the value of `s`, a value or a method without parameters of `prefix`.
-fn value_type(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> TypeId {
-    let info = t.u.member_info(prefix, s);
-    t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info))
 }

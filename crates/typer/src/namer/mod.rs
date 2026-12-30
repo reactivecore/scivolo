@@ -199,7 +199,7 @@ impl Typer<'_> {
         if in_package && tasty::is_package_object_name(&text) {
             self.syms.package_object_defs.entry(ctx.owner).or_default().push(sym);
         }
-        if self.syms.by_tree.insert(tree, sym).is_some() {
+        if self.syms.enter_tree(tree, sym).is_some() {
             self.unsupported(tree, "definition tree shared by two definitions");
         }
         self.syms.def_trees.insert(sym, tree);
