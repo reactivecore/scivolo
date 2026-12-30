@@ -61,7 +61,11 @@ pub struct Constraint {
     searches: Vec<usize>,
     /// The tree typed when a lower bound first referred to a local symbol defined after its
     /// variable and could not do without it.
-    escaped: Option<syntax::ast::Span>,
+    escaped: Option<avoid::Escape>,
+    /// The abstract types and type parameters `avoided` is replacing by a bound, with the variance.
+    avoiding: Vec<(SymbolId, i32)>,
+    /// Whether avoiding a type led back to a type it was replacing by a bound.
+    avoids_cyclic: bool,
     /// The declared bounds of each variable, `Nothing` and `Any` past its end.
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
@@ -286,10 +290,12 @@ impl TypeVars for Constraint {
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);
         let raw = lo;
+        self.avoids_cyclic = false;
         let lo = match self.avoided(u, lo, e.at, 1) {
             Some(avoided) => avoided,
             None => {
-                self.escaped.get_or_insert(self.site.span);
+                let cyclic = self.avoids_cyclic;
+                self.escaped.get_or_insert(avoid::Escape { span: self.site.span, cyclic });
                 lo
             }
         };
