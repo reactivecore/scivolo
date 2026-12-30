@@ -87,9 +87,13 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     let Some(s) = l.tpd.sym(t) else { return };
     let inlined = is_inline_value(l, s);
     let foldable = is_pure_with_by_name(l, t) && (inlined || !through(l, t, inits));
-    if !foldable && !(inlined && is_idempotent(l, t)) {
-        return;
+    if foldable || inlined && is_idempotent(l, t) {
+        reference_to_literal(l, t);
     }
+}
+
+/// Makes reference `t` to a value of constant type its constant.
+pub fn reference_to_literal(l: &mut Lower, t: TNodeId) {
     let info = term_ref_underlying(l, l.tpd.tpe(t));
     let info = l.u.dealias(info);
     let Some(lit) = literal(l.u, info) else { return };
@@ -206,10 +210,10 @@ fn is_stable(l: &Lower, s: SymbolId) -> bool {
     }
 }
 
-/// Whether `t` is a path of symbols `allowed` takes, from `this` or one of them.
+/// Whether `t` is a path of symbols `allowed` takes, from `this`, `super` or one of them.
 fn is_path(l: &Lower, t: TNodeId, allowed: &impl Fn(SymbolId) -> bool) -> bool {
     match *l.tpd.tree(t) {
-        Tree::This { .. } => true,
+        Tree::This { .. } | Tree::Super { .. } => true,
         Tree::Ident { .. } => l.tpd.sym(t).is_some_and(allowed),
         Tree::Select { qualifier, .. } => l.tpd.sym(t).is_some_and(allowed) && is_path(l, qualifier, allowed),
         _ => false,

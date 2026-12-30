@@ -7,6 +7,7 @@
 //! (`resolve_super.rs`); a class's call `m` (`transformSuperSelect`, `superAccessorCall`).
 
 use super::extension_symbols::has_extension;
+use super::first_transform::reference_to_literal;
 use super::mixin::{has_body, java_named};
 use super::protected_accessors::super_accessor_needed;
 use super::walk;
@@ -18,6 +19,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{ABSTRACT, ARTIFACT, INLINE, OVERRIDE};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
+use typer::constant_paths::is_constant_path;
 use typer::tpd::{TNodeId, Tree};
 
 /// A super selection: its tree, the class whose `super` it selects on, the mixin's name if
@@ -43,6 +45,10 @@ pub fn transform(l: &mut Lower, classes: &[TNodeId]) -> Result<()> {
     for (current, ss) in &selects {
         for s in ss {
             let span = l.tpd.span(s.sel);
+            if is_constant_path(l.tpd, l.u, s.sel) {
+                reference_to_literal(l, s.sel);
+                continue;
+            }
             if matches!(l.u.symbol(s.member).kind, Kind::Val | Kind::Param) {
                 return unsupported(span, "super calls of values");
             }

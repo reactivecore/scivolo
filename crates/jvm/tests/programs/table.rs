@@ -1961,6 +1961,21 @@ pub const PROGRAMS: &[Program] = &[
         "an endless match type as an argument that an alias or match type does not use",
     ),
     program(
+        "renamingimports",
+        "renamingimports",
+        "imports without a path that rename objects, classes, packages and members",
+    ),
+    program(
+        "constantreferences",
+        "constantreferences",
+        "references to constants through super and before their definition",
+    ),
+    program(
+        "aliasedsams",
+        "aliasedsams",
+        "functions against single abstract method types behind aliases, mixed refinements and intersections",
+    ),
+    program(
         "relatedunions",
         "relatedunions",
         "type patterns with wildcards and type variables against unions of related or opaque types",

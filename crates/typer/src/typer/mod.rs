@@ -149,6 +149,7 @@ mod implicit_suppliers;
 mod implicits;
 mod import_alternatives;
 mod import_paths;
+mod import_renames;
 mod import_selectors;
 mod import_tree;
 mod imported_proxies;
