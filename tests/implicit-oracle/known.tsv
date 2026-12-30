@@ -25,7 +25,6 @@
 2/c54	refused	#1472
 2/c77	refused	#1472
 2/c109	refused	#1564 inline method giving a context function checks or summons in its body
-2/c112	accepted	#1465
 2/c164	accepted	#1457
 2/c186	refused	#1564 inline method giving a context function checks or summons in its body
 2/c245	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
@@ -45,7 +44,6 @@
 3/c119	accepted	#1457
 3/c147	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
 3/c178	accepted	#1457
-3/c196	accepted	#1465
 3/c231	accepted	#1457
 3/c265	refused	#1565 imported extension beside an outer one with a using clause
 3/c290	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
