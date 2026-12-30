@@ -1951,6 +1951,16 @@ pub const PROGRAMS: &[Program] = &[
         "a type whose right side takes names from a wildcard import of its companion",
     ),
     program(
+        "lazyconstants",
+        "lazyconstants",
+        "lazy values and givens of a constant type are not evaluated with their object",
+    ),
+    program(
+        "unusedmatchtypes",
+        "unusedmatchtypes",
+        "an endless match type as an argument that an alias or match type does not use",
+    ),
+    program(
         "laterclassaliases",
         "laterclassaliases",
         "an overload and a member found by type members of classes defined later (#1621)",

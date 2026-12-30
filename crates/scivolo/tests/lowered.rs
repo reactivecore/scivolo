@@ -120,6 +120,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("polyfunctiongivens", "polyfunctiongivens"),
     ("objectparents", "objectparents"),
     ("companionwildcards", "companionwildcards"),
+    ("lazyconstants", "lazyconstants"),
+    ("unusedmatchtypes", "unusedmatchtypes"),
     ("laterclassaliases", "laterclassaliases"),
     ("laterexpectedtypes", "laterexpectedtypes"),
     ("objectboundviews", "objectboundviews"),

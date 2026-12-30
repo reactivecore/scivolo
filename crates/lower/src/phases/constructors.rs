@@ -11,10 +11,12 @@ use super::getters::{is_const_final, is_param_accessor, is_setter};
 use super::initializers::constructor_params;
 use super::memoize::bottom;
 use super::param_forwarding::is_forwarder;
+use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
 use tasty::SymbolId;
+use tasty::tags::LAZY;
 use typer::tpd::{TNodeId, Tree};
 
 pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
@@ -40,7 +42,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     for stat in stats {
         let sym = l.tpd.sym(stat);
         super::uninitialized_defs::drop_wildcard(l, stat, class);
-        let const_getter = sym.filter(|&s| is_const_final(l, s));
+        let const_getter = sym.filter(|&s| !has(l.u, s, LAZY) && is_const_final(l, s));
         match *l.tpd.tree(stat) {
             Tree::Import { .. } => {}
             Tree::DefDef { name, paramss, tpt, rhs }
