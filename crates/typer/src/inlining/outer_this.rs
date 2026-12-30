@@ -65,7 +65,7 @@ impl Expansion<'_, '_> {
         let mut sorted = outers.to_vec();
         sorted.sort_by_key(|&c| std::cmp::Reverse(self.nesting_level(c)));
         let point = Span::at(self.i.tpd.span(self.call).point());
-        let at = usize::from(last.is_some());
+        let at = self.opaque_refs.len() + usize::from(last.is_some());
         let mut last = last.map(|p| (cls, p, self.nesting_level(cls)));
         let mut out = Vec::new();
         for c in sorted {

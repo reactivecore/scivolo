@@ -28,6 +28,14 @@ class Scope(val offset: Int) {
   def int(p: Pos): Int = p
 }
 
+object ordered {
+  println("ordered")
+  opaque type Pos = Int
+  trait Factory { def base: Pos = 1; inline def plus(p: Pos): Pos = p + base }
+  object Pos extends Factory { println("Pos") }
+  def five: Pos = 5
+}
+
 object opaqueclassinlines {
   def main(args: Array[String]): Unit = {
     println(refined.Pos.viaThis)
@@ -41,5 +49,6 @@ object opaqueclassinlines {
     val scope = new Scope(2)
     val inner = new scope.C(4)
     println(scope.int(inner.one) + scope.int(scope.three))
+    println(ordered.Pos.plus(ordered.five))
   }
 }

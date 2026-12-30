@@ -37,7 +37,7 @@ impl Expansion<'_, '_> {
     }
 
     /// The classes and proxies of the `this`es the call needs, innermost first, their bindings
-    /// put first: none if local, a static object's without opaque types or called inside its
+    /// put after the `$proxyN` of the arguments: none if local, a static object's without opaque types or called inside its
     /// class, nor for its class if the body does not refer to its `this` and the prefix is idempotent.
     pub fn bind_this(
         &mut self,
@@ -91,7 +91,8 @@ impl Expansion<'_, '_> {
         Ok(proxies)
     }
 
-    /// The proxy of the `this` of class `cls` for call prefix `q` of type `qt`, bound first.
+    /// The proxy of the `this` of class `cls` for call prefix `q` of type `qt`, bound after
+    /// the `$proxyN` of the arguments.
     fn bind_class_this(&mut self, cls: SymbolId, q: TNodeId, qt: TypeId) -> Result<SymbolId, Unsupported> {
         let stable = match *self.i.u.ty(qt) {
             Type::Sym(..) => crate::typer::stability::is_stable_path(self.i.u, qt),
@@ -127,7 +128,7 @@ impl Expansion<'_, '_> {
                 (rhs, Span::at(self.i.tpd.span(rhs).start()))
             }
         };
-        self.bind_proxy(proxy, rhs, tpt_span, 0);
+        self.bind_proxy(proxy, rhs, tpt_span, self.opaque_refs.len());
         Ok(proxy)
     }
 }
