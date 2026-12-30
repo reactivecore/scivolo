@@ -71,8 +71,13 @@ object Functions {
     def p(f: (Int, String) => Int): String = "conversion " + f(1, "xx")
   }
   given Conversion[C, V] = _ => V()
+  class S { def r(b: Boolean): String = "member" }
+  class T { def r(f: Int => Any): String = "conversion " + f(1) }
+  given Conversion[S, T] = _ => T()
+  def count[A](a: A*): Int = a.length
   def plus(a: Int, b: String): Int = a + b.length
   def run() = {
+    println(S().r(count(_))); println(S().r(x => List(x, x)))
     println(E().at("abc", s => s.length)); println(C().m((a, b) => a.length)); println(C().p(plus _))
   }
 }

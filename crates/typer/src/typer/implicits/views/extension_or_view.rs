@@ -27,9 +27,9 @@ impl Typer<'_> {
     /// a given of a `using` clause is missing or ambiguous, an inner scope imports another
     /// extension method `name` than an outer one defines, or the call does not conform to expected
     /// type `pt` (`val f: Int => String = c.name`), through a given extension method or an implicit
-    /// conversion of `qual` instead (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the overloaded
-    /// `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a class
-    /// with `should(right: String)`. A single extension method that takes `qual` is called, also
+    /// conversion of `qual` instead (dotty's `tryExtensionOrConversion`), as `"a" should "b"` for the
+    /// overloaded `extension [T](t: T) def should(m: Matcher[T])` and a conversion of `String` to a
+    /// class with `should(right: String)`. A single extension method that takes `qual` is called, also
     /// where its other arguments do not fit, as dotty commits to `name(qual)`. The arguments the
     /// failed extension call typed are kept with their variables' instances, or typed again where
     /// that cannot be (`CallTrial::undo`, dotty's `FunProto.typedArgs`). Without such a

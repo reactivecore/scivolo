@@ -57,7 +57,8 @@ impl Typer<'_> {
     }
 
     /// Whether `body` applies a callee, not as an infix operation, to arguments among which every
-    /// parameter is (dotty's `calleeType` may then give their types).
+    /// parameter is exactly once, as `f(x, 1)` or `f(x*)`, not `f(x, x)` (dotty's `calleeType` with
+    /// `paramIndices` may then give their types).
     pub fn may_infer_from_callee(&self, params: &[NodeId], body: NodeId) -> bool {
         if self.splices.contains_key(&body) {
             return true;
@@ -73,13 +74,14 @@ impl Typer<'_> {
         let args = self.ast.items(args);
         params.iter().all(|&p| {
             let Tree::ValDef { name, .. } = *self.ast.tree(p) else { return true };
-            args.iter().any(|&a| {
+            let refers = |&&a: &&NodeId| {
                 let a = match *self.ast.tree(a) {
-                    Tree::Typed { expr, .. } => expr,
+                    Tree::Typed { expr, .. } if self.is_sequence_arg(a) => expr,
                     _ => a,
                 };
                 matches!(*self.ast.tree(a), Tree::Ident { name: n } if n == name)
-            })
+            };
+            args.iter().filter(refers).count() == 1
         })
     }
 }

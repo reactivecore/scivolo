@@ -70,7 +70,8 @@ impl Typer<'_> {
     /// is not typed yet and `start_keeping_unadapted` keeps the arguments of `proto`, records `a`
     /// typed before its adaptation, also for a by-name parameter; a method not applied yet stays
     /// one, as `ident` of `a.f(ident)`, which fits `Int => Int` in a view's `f` after `f(b: Boolean)`,
-    /// but one with a leading implicit clause is not recorded.
+    /// but one with a leading implicit clause is not recorded, nor is a function literal that does
+    /// not fit `formal`, which dotty adapts as it types it (`typedFunctionValue`).
     pub fn trial_arg_against(
         &mut self,
         proto: usize,
@@ -121,6 +122,11 @@ impl Typer<'_> {
             if erred && clean && value == a {
                 self.note_lacks_implicit(proto, a);
             }
+        }
+
+        if erred && matches!(self.ast.tree(value), Tree::Function { .. } | Tree::Match { selector: None, .. })
+        {
+            captured = None;
         }
 
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
