@@ -41,15 +41,21 @@ impl Constraint {
             || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(u, b, w))
     }
 
-    /// Joins `lo`, the lower bound of `v`, with the variables below `v`, the newest first, as `String | ?A` of `?C` for
-    /// `m(Cat(), co("a"))` with `def m[A <: An, C >: A](a: A, c: Co[C])`, but for those that stand for
-    /// the value of a parameter, whose bounds `v` has too (dotty's `fullLowerBound`).
+    /// Joins `lo`, the lower bound of `v`, with the variables below `v`, the newest first, as
+    /// `String | ?A` of `?C` for `m(Cat(), co("a"))` with `def m[A <: An, C >: A](a: A, c: Co[C])`,
+    /// but for those that stand for the value of a parameter, whose bounds `v` has too. One made in
+    /// an inner scope, as the `?A` of `x => List(x)`, whose bounds refer to `x`, is replaced by one
+    /// without (dotty's `fullLowerBound` and `atLevel`).
     pub fn full_lower_bound(&mut self, u: &mut Universe, v: VarId, lo: TypeId) -> TypeId {
         let others =
             self.pending_from(0).filter(|&w| w != v && !self.is_dependent(w) && self.is_less(u, w, v));
         let below: Vec<VarId> = others.collect();
+        let at = self.vars[v.0 as usize].at;
         below.into_iter().rev().fold(lo, |lo, w| {
-            let var = u.intern_type(Type::Var(w));
+            let mut var = u.intern_type(Type::Var(w));
+            if self.vars[w.0 as usize].at.nesting > at.nesting && self.leveled(u, var, at) {
+                var = self.instance(w).unwrap_or(var);
+            }
             u.lub_in(lo, var, self)
         })
     }
