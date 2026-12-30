@@ -64,7 +64,7 @@ impl Typer<'_> {
     }
 
     /// Adds the names of the members of package or class `site` to `names`; `None` for members
-    /// of the JDK the universe may not know, or of a self type or export clause.
+    /// of the JDK the universe may not know, or of an export clause.
     pub fn member_names(&mut self, site: SymbolId, names: &mut Vec<String>) -> Option<()> {
         let full = self.u.full_name(site);
         if self.u.symbol(site).kind == Kind::Package {
@@ -83,12 +83,19 @@ impl Typer<'_> {
             }
             return Some(());
         }
-        self.known_bases(site)?.into_iter().try_for_each(|base| self.decl_names(base, names))
+        self.known_own_bases(site)?.into_iter().try_for_each(|base| self.decl_names(base, names))
+    }
+
+    /// Lists the base classes of class `site` as `known_own_bases` does; `None` also if one has a
+    /// self type, whose members `site` may have besides.
+    pub fn known_bases(&mut self, site: SymbolId) -> Option<Vec<SymbolId>> {
+        let bases = self.known_own_bases(site)?;
+        (!bases.iter().any(|&b| self.declares_self_type(b))).then_some(bases)
     }
 
     /// The linearization of class `site`, completed, JDK classes as their class files declare
-    /// them; `None` if the universe may not know its members.
-    pub fn known_bases(&mut self, site: SymbolId) -> Option<Vec<SymbolId>> {
+    /// them; `None` if the universe may not know the members they declare.
+    pub fn known_own_bases(&mut self, site: SymbolId) -> Option<Vec<SymbolId>> {
         self.complete(site);
         let bases = self.u.linearization(site);
         for &base in &bases {
@@ -99,7 +106,7 @@ impl Typer<'_> {
                 crate::protected_access::in_jdk_package(self.u, base) || self.u.is_from_jdk_jars(base);
             let jdk =
                 jdk_class && is_jdk(&full) && !KNOWN_JAVA.contains(&&*full) && !self.u.is_jdk_viewed(base);
-            if unknown_parent || jdk || self.has_undeclared_members(base) {
+            if unknown_parent || jdk || self.has_exports(base) {
                 return None;
             }
         }

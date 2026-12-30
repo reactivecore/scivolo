@@ -130,6 +130,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("contexttuples", "contexttuples"),
     ("polyopenbounds", "polyopenbounds"),
     ("polycontextfunctions", "polycontextfunctions"),
+    ("checkedunknownnames", "checkedunknownnames"),
 ];
 
 #[test]

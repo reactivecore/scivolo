@@ -3,7 +3,6 @@
 //! The code of `scala.compiletime.testing.typeChecks` parsed and typed in the context of the
 //! call (dotty's `Inlines.Intrinsics.compileForErrors`).
 
-use super::did_you_mean::JDK_ROOTS;
 use super::implicits::OUTSIDE_BOUNDS;
 use super::{Pt, Recorded, Typer};
 use crate::ctx::{Ctx, Mode};
@@ -123,24 +122,15 @@ impl Typer<'_> {
     }
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
-    /// pattern, if no binding of all levels of `ctx` and no root package of the JDK has its name;
+    /// pattern, if no binding of all levels of `ctx` and no root package of the JDK has its name
+    /// (`may_be_bound`);
     /// `None` otherwise. Without dotty's hint of a close name.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
         }
         let text = self.text(name.name).to_owned();
-        let b = self.bindings(ctx)?;
-        let names: Vec<&str> = b
-            .found
-            .iter()
-            .map(|(n, ..)| n)
-            .chain(&b.left_out)
-            .chain(&b.unknown)
-            .map(String::as_str)
-            .chain(JDK_ROOTS)
-            .collect();
-        if names.iter().any(|&n| n == text || n.trim_end_matches('$') == text) {
+        if self.may_be_bound(&text, false, ctx) {
             return None;
         }
         Some(self.error(id, super::errors::not_found(&text, name.is_type, "")))

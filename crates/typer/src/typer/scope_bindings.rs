@@ -10,12 +10,15 @@ use names::nme;
 use tasty::tags::{PRIVATE, SYNTHETIC};
 use tasty::{Kind, SymbolId, TypeId};
 
-/// The bindings in scope with their prefixes, the names left out of them, and names that may be
-/// bound in ways not known.
+/// The bindings in scope with their prefixes, those an import renames under their imported names, the
+/// names left out of them, the names of members an import does not make visible, and names that may
+/// be bound in ways not known.
 #[derive(Default)]
 pub struct Bindings {
     pub found: Vec<(String, SymbolId, Option<TypeId>)>,
+    pub renamed: Vec<(String, SymbolId, Option<TypeId>)>,
     pub left_out: Vec<String>,
+    pub hidden: Vec<String>,
     pub unknown: Vec<String>,
 }
 
@@ -80,14 +83,17 @@ impl Typer<'_> {
                 b.found.push((n.clone(), s, p));
             }
             for (_, rename) in selectors.iter().filter(|(name, _)| *name == n) {
-                if rename != nme::WILDCARD {
+                if *rename == n {
                     b.found.push((n.clone(), s, p));
-                    b.left_out.extend((*rename != n).then(|| rename.clone()));
+                    bound = true;
+                } else if rename != nme::WILDCARD {
+                    b.renamed.push((n.clone(), s, p));
+                    b.left_out.push(rename.clone());
                     bound = true;
                 }
             }
             if !bound {
-                b.left_out.push(n);
+                b.hidden.push(n);
             }
         }
         Some(())
@@ -100,7 +106,7 @@ impl Typer<'_> {
         let package = self.u.symbol(site).kind == Kind::Package;
         let owners = match package {
             true => vec![site],
-            false => self.known_bases(site)?,
+            false => self.known_own_bases(site)?,
         };
         if package {
             let full = self.u.full_name(site);

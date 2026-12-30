@@ -1992,4 +1992,9 @@ pub const PROGRAMS: &[Program] = &[
         "polycontextfunctions",
         "polymorphic functions with context parameters (#1596)",
     ),
+    program(
+        "checkedunknownnames",
+        "checkedunknownnames",
+        "typeChecks of unbound names beside self types and renaming imports (#1553)",
+    ),
 ];
