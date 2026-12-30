@@ -396,6 +396,14 @@ impl TypeVars for Constraint {
         (e.lo, e.hi)
     }
 
+    fn type_bound_above(&self, u: &Universe, v: VarId) -> Vec<TypeId> {
+        self.upper_types(u, v)
+    }
+
+    fn is_ordered_below(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.is_less(u, v, w)
+    }
+
     fn declared_hi(&self, v: VarId) -> TypeId {
         self.declared_upper(v).unwrap_or(ANY)
     }

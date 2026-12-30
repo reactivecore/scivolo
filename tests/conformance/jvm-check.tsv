@@ -362,6 +362,7 @@ jvm/namedvarargs	same
 jvm/nativemethods	same		
 jvm/nestedaliases	same		
 jvm/nestedanonouter	same		
+jvm/nestedboundedcalls	same		
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
 jvm/nestedintersections	same		

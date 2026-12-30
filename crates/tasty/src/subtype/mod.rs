@@ -69,6 +69,15 @@ pub trait TypeVars {
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool;
     /// The lower and upper bound of `v`.
     fn bounds(&self, v: VarId) -> (TypeId, TypeId);
+    /// Gives the upper bound of `v` without the variables that are ordered above it (dotty's
+    /// `bounds` of a `TypeParamRef`).
+    fn type_bound_above(&self, _u: &Universe, v: VarId) -> Vec<TypeId> {
+        vec![self.bounds(v).1]
+    }
+    /// Tells whether `v` is ordered below `w`, also through other variables (dotty's `isLess`).
+    fn is_ordered_below(&self, _u: &Universe, _v: VarId, _w: VarId) -> bool {
+        false
+    }
     /// Gives the upper bound of the type parameter `v` was made for, without what the constraint
     /// added since (dotty's `ParamRef.underlying`), as `Any` for the `A` of `def f[A](x: A)`.
     fn declared_hi(&self, v: VarId) -> TypeId {

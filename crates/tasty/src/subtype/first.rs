@@ -148,7 +148,12 @@ impl Cmp<'_> {
     /// constraining it unless `b` was reached through a lower bound on the right (dotty's
     /// `compareTypeParamRef` on the left).
     fn var_below(&mut self, a: TypeId, v: VarId, b: TypeId) -> bool {
-        let (_, hi) = self.vars.bounds(v);
+        if let Some(w) = self.open_var(b)
+            && self.vars.is_ordered_below(self.u, v, w)
+        {
+            return true;
+        }
+        let hi = self.upper_type(v);
         if self.recur_frozen(hi, b) {
             return true;
         }
@@ -156,6 +161,22 @@ impl Cmp<'_> {
             false => self.third_try(a, b),
             true => self.vars.add_upper(self.u, v, b),
         }
+    }
+
+    /// Gives the upper bound of variable `v` without the variables ordered above it (dotty's
+    /// `bounds(v).hi`).
+    pub fn upper_type(&mut self, v: VarId) -> TypeId {
+        let types = self.vars.type_bound_above(self.u, v);
+        types.into_iter().reduce(|x, y| self.u.intern_type(Type::And(x, y))).unwrap_or(crate::ANY)
+    }
+
+    /// Finds the variable without instance that `t` is, also as the instance of others.
+    fn open_var(&self, t: TypeId) -> Option<VarId> {
+        let mut v = self.u.var(t)?;
+        while let Some(instance) = self.vars.instance(v) {
+            v = self.u.var(instance)?;
+        }
+        Some(v)
     }
 
     /// `a <: b` for a named type `b` that is not an alias of a supertype of `a`.

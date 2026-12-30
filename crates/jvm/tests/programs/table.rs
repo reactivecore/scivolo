@@ -2120,6 +2120,11 @@ pub const PROGRAMS: &[Program] = &[
         "environmentchains",
         "generic call chains with types open until a member is selected",
     ),
+    program(
+        "nestedboundedcalls",
+        "nestedboundedcalls",
+        "deeply nested calls whose type parameters bound each other",
+    ),
     program("nestedaliases", "nestedaliases", "nested generic calls on values of aliased type lambdas"),
     program(
         "reordereddependents",

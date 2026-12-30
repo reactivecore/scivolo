@@ -63,6 +63,32 @@ impl Constraint {
         parts.into_iter().reduce(|a, b| u.intern_type(Type::And(a, b))).unwrap_or(ANY)
     }
 
+    /// Finds the operands of the upper bound of `v` that are types: no variables above it, nor a
+    /// union with `v`, the instance of one that was, as `?A | Int` for `?A`; `Any` if none is left
+    /// (dotty's `nonParamBounds`, and `validBoundFor` when it replaces a variable).
+    pub fn upper_types(&self, u: &Universe, v: VarId) -> Vec<TypeId> {
+        let is_type = |&p: &TypeId| match u.var(p).and_then(|w| self.settled_var(u, w)) {
+            Some(w) => self.is_declared_upper_var(u, v, w),
+            None => {
+                let instance = u.var(p).and_then(|w| self.settled_instance(u, w));
+                instance.is_none_or(|t| !self.open_parts(u, t, true).contains(&v))
+            }
+        };
+        let types: Vec<TypeId> = u.operands(self.bounds(v).1, false).into_iter().filter(is_type).collect();
+        if types.is_empty() { vec![ANY] } else { types }
+    }
+
+    /// Finds the type that is no variable that `v` stands for as the instance of others.
+    fn settled_instance(&self, u: &Universe, mut v: VarId) -> Option<TypeId> {
+        loop {
+            let instance = self.instance(v)?;
+            match u.var(instance) {
+                Some(w) => v = w,
+                None => return Some(instance),
+            }
+        }
+    }
+
     /// Finds the variables without instance among the operands of `t`, a union if `union` else an
     /// intersection, those that are the instance of another included.
     pub fn open_parts(&self, u: &Universe, t: TypeId, union: bool) -> Vec<VarId> {
@@ -97,6 +123,11 @@ impl Constraint {
         (vars, rest.into_iter().reduce(|a, b| u.lub(a, b)).unwrap_or(NOTHING))
     }
 
+    /// Checks whether `w` is an operand of the lower bound of `v` as a declared bound already.
+    fn has_declared_lower_var(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.is_declared_lower_var(u, v, w) && self.open_parts(u, self.bounds(v).0, true).contains(&w)
+    }
+
     /// Adds variable `w`, a declared lower bound of a variable of upper bound `hi`, as a declared
     /// lower bound to the variables without instance among the parts of `hi`, and the other parts
     /// as upper bounds to `w` (dotty's `addOneBound`, which compares `w` as a type); false if
@@ -105,6 +136,7 @@ impl Constraint {
         let lo = u.intern_type(Type::Var(w));
         u.operands(hi, false).into_iter().all(|part| match u.var(part) {
             Some(above) if above == w => true,
+            Some(above) if self.has_declared_lower_var(u, above, w) => true,
             Some(above) if self.is_open_var(u, part) => self.add_declared_lower_var(u, above, w),
             _ => self.satisfiable(u, lo, part),
         })

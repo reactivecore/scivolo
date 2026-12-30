@@ -85,7 +85,11 @@ impl TypeOps<'_> {
         out
     }
 
+    /// Adds the variances of the type variables in `t`, which occurs at variance `v`, to `out`; an
+    /// applied variable with an instance counts as that, so `?B` of `?F[?B]` for `?F := List` is
+    /// covariant.
     fn collect_variances(&mut self, t: TypeId, v: i8, out: &mut FxHashMap<u32, i8>) {
+        let t = self.zonk(t);
         let Some(var) = self.u.var(t) else {
             let parts = self.u.parts_at(t, v);
             return parts.into_iter().for_each(|(x, v)| self.collect_variances(x, v, out));
