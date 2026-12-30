@@ -89,13 +89,15 @@ impl Typer<'_> {
     /// written order, each instance walked next; those to be instantiated from above only for the
     /// variance they occur at are left to `walk.above`, as another occurrence may decide otherwise:
     /// `R` of `(R, B)` in `Fun[R1, (R, B)]` with `R1 <: R` for `class Fun[-R, +A]`. An alias counts as
-    /// what it stands for, unless `walk.aliases` (dotty's `IsFullyDefinedAccumulator.apply`).
+    /// what it stands for, unless `walk.aliases` or it is applied to arguments and stands for a match
+    /// type, as `Elem[C]` (dotty's `IsFullyDefinedAccumulator.apply`).
     fn define_parts(&mut self, t: TypeId, variance: i8, walk: &mut Walk) -> Result<(), Refusal> {
         if !self.u.has_var(t) {
             return Ok(());
         }
         let t = self.zonk(t);
-        let t = if walk.aliases { t } else { self.u.dealias(t) };
+        let match_alias = self.u.applied(t).is_some() && self.u.underlying_match(t).is_some();
+        let t = if walk.aliases || match_alias { t } else { self.u.dealias(t) };
         let Some(v) = self.u.var(t) else {
             for (part, variance) in self.u.parts_at(t, variance) {
                 self.define_parts(part, variance, walk)?;

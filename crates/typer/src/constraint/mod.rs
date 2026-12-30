@@ -19,6 +19,7 @@ mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
+use declared_bounds::PassedBound;
 use levels::At;
 pub use levels::Site;
 use state::{Change, States};
@@ -73,6 +74,9 @@ pub struct Constraint {
     declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The earlier variables that are declared upper bounds of a variable.
     declared_upper_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The variables that bound a variable from above because they are declared upper bounds of
+    /// another one, instantiated since, that was above it.
+    passed_upper_vars: rustc_hash::FxHashMap<u32, Vec<PassedBound>>,
     /// The variables `above_at` made above a variable.
     avoided_above: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
@@ -233,7 +237,10 @@ impl Constraint {
     ) -> bool {
         let mark = self.mark();
         let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(u, v, w));
-        let propagated = ordered.is_none_or(|w| self.propagated(u, w, t, lower));
+        let propagated = ordered.is_none_or(|w| match lower {
+            true => self.pass_lower(u, v, w, t),
+            false => self.propagated(u, w, t, false),
+        });
         let ok = propagated && self.narrow(u, v, lo, hi, checked);
         if !ok {
             self.rollback(mark);

@@ -152,6 +152,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("objectboundviews", "objectboundviews"),
     ("pathcandidates", "pathcandidates"),
     ("aliasedmembers", "aliasedmembers"),
+    ("environmentchains", "environmentchains"),
     ("nestedaliases", "nestedaliases"),
     ("reordereddependents", "reordereddependents"),
     ("boundpatterns", "boundpatterns"),

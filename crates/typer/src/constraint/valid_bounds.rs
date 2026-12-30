@@ -54,6 +54,7 @@ impl Constraint {
                     false => rest,
                 };
                 self.set(w, lo, hi);
+                self.pass_upper_vars(w, v);
             }
         }
     }

@@ -6,6 +6,12 @@
 use super::Constraint;
 use tasty::{NOTHING, Type, TypeId, TypeVars, Universe, VarId};
 
+/// Variable `bound`, a declared upper bound of `through`, as the bound of a variable below it.
+pub struct PassedBound {
+    bound: VarId,
+    through: VarId,
+}
+
 impl Constraint {
     /// Adds `lo` as the declared lower bound of `v`, whose declared upper bound is set, unchecked
     /// against it and not passed on to the variables above `v`: as `A >: L <: U` for parameters `L`
@@ -46,9 +52,29 @@ impl Constraint {
     /// a declared bound as `X0 >: T` of `getClass` on `x: T`); false if unsatisfiable.
     pub fn add_declared_lower_var(&mut self, u: &mut Universe, v: VarId, w: VarId) -> bool {
         let lo = u.intern_type(Type::Var(w));
-        let added = self.add_lower(u, v, lo);
-        if added {
-            self.declared_lower_vars.entry(v.0).or_default().push(w);
+        self.declaring_lower(v, &[w], |c| c.add_lower(u, v, lo))
+    }
+
+    /// Passes `lo`, the lower bound of `v`, on to variable `w` above it, its variables that are
+    /// declared bounds of `v` as such bounds: `Q` to `B` for `[A >: Q]` and `A <: B` (dotty's
+    /// `addBoundTransitively`, which adds the bound to `B` as a type); false if unsatisfiable.
+    pub fn pass_lower(&mut self, u: &mut Universe, v: VarId, w: VarId, lo: TypeId) -> bool {
+        let (declared, _) = self.split_declared(u, v, lo);
+        self.declaring_lower(w, &declared, |c| c.propagated(u, w, lo, true))
+    }
+
+    /// Runs `add`, which adds a lower bound to `v`, with `vars` counting as declared lower bounds of
+    /// `v`; they count no longer if it fails.
+    fn declaring_lower(&mut self, v: VarId, vars: &[VarId], add: impl FnOnce(&mut Self) -> bool) -> bool {
+        if vars.is_empty() {
+            return add(self);
+        }
+        let declared = self.declared_lower_vars.entry(v.0).or_default();
+        let before = declared.clone();
+        declared.extend(vars);
+        let added = add(self);
+        if !added {
+            self.declared_lower_vars.insert(v.0, before);
         }
         added
     }
@@ -69,9 +95,28 @@ impl Constraint {
         }
     }
 
-    /// Whether `w` bounds `v` from above as `declare_upper_vars` recorded it.
+    /// Records the declared upper bounds of `through` that are variables as such bounds of `v`, which
+    /// is below it, while `through` is instantiated: `Q` of `R1` for `R1 <: G` and `[G <: Q]` (dotty's
+    /// `addBoundTransitively`, which copies the bound and keeps it a type).
+    pub fn pass_upper_vars(&mut self, v: VarId, through: VarId) {
+        let declared = self.declared_upper_vars.get(&through.0).into_iter().flatten().copied();
+        let earlier = self.passed_upper_vars.get(&through.0).into_iter().flatten();
+        let earlier = earlier.filter(|p| self.instance(p.through).is_some()).map(|p| p.bound);
+        let passed: Vec<PassedBound> =
+            declared.chain(earlier).map(|bound| PassedBound { bound, through }).collect();
+        if !passed.is_empty() {
+            self.passed_upper_vars.entry(v.0).or_default().extend(passed);
+        }
+    }
+
+    /// Whether `w` bounds `v` from above as `declare_upper_vars` recorded it, or a variable that was
+    /// above `v`.
     pub fn is_declared_upper_var(&self, u: &Universe, v: VarId, w: VarId) -> bool {
         self.stands_for_one(u, self.declared_upper_vars.get(&v.0), w)
+            || self.passed_upper_vars.get(&v.0).into_iter().flatten().any(|p| {
+                self.instance(p.through).is_some()
+                    && (p.bound == w || self.settled_var(u, p.bound) == Some(w))
+            })
     }
 
     /// Whether `w` is one of `declared` or the variable one of them is instantiated to.

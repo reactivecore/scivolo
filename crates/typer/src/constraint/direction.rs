@@ -113,7 +113,7 @@ impl Constraint {
     pub fn direction(&mut self, u: &mut Universe, v: VarId) -> i8 {
         let (lo, hi) = self.bounds(v);
         let (declared_lo, declared_hi) = self.declared.get(v.0 as usize).copied().unwrap_or((NOTHING, ANY));
-        let lo = if u.has_var(declared_lo) { self.full_lower_bound(u, v, lo) } else { lo };
+        let lo = self.full_lower_bound(u, v, lo);
         let below = !u.is_subtype_frozen_in(lo, declared_lo, self);
         let above = !u.is_subtype_frozen_in(declared_hi, hi, self);
         above as i8 - below as i8

@@ -2115,6 +2115,11 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedmembers",
         "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
     ),
+    program(
+        "environmentchains",
+        "environmentchains",
+        "generic call chains with types open until a member is selected",
+    ),
     program("nestedaliases", "nestedaliases", "nested generic calls on values of aliased type lambdas"),
     program(
         "reordereddependents",
