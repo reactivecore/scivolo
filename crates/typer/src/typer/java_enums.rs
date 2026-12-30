@@ -47,7 +47,8 @@ impl Typer<'_> {
         }
         let own = self.class_members(c, nme::ORDINAL).into_iter().find(|&m| {
             let owner = self.u.symbol(m).owner.map(|o| self.u.full_name(o));
-            !self.u.symbol(m).flags.has(tasty::tags::SYNTHETIC)
+            !self.u.is_type_symbol(m)
+                && !self.u.symbol(m).flags.has(tasty::tags::SYNTHETIC)
                 && owner.as_deref() != Some("scala.reflect.Enum")
                 && owner.as_deref() != Some("java.lang.Enum")
                 && self.is_concrete(m)
