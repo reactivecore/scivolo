@@ -228,6 +228,7 @@ jvm/inlinefunctionresults	differ	inlinefunctionresults$.class	line numbers after
 jvm/inlinegivens	same		
 jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
+jvm/inlinememberbounds	same		
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
 jvm/inlinequotepatterns	differ	Macros$.class	numbers in the names of the givens of type variables in a pickled quote pattern inlined twice (case 1)

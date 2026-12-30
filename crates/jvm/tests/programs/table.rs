@@ -327,6 +327,11 @@ pub const PROGRAMS: &[Program] = &[
     program("frames", "Frames", "frames run on the JVM"),
     program("classes", "Classes", "classes run on the JVM"),
     program("traits", "Traits", "traits run on the JVM"),
+    program(
+        "inlinememberbounds",
+        "inlinememberbounds",
+        "type members of an inline call's argument by their bounds",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

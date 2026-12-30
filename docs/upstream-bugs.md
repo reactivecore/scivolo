@@ -4338,3 +4338,32 @@ the release binaries, run from the repository root:
      - **Evidence**: an undeclared type variable in a class file. No upstream report searched.
      - **Checked**: 2026-12-30, reproduces on the JVM.
      - **scivolo**: no — `T`.
+
+226. **The type of an `if` over two calls with a dependent result refers to itself**, and the general
+     given is taken for it.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Branches.scala`.
+
+       ```scala
+       // Branches.scala
+       trait Name[T] { def n: String }
+       trait Low { given low: [T] => Name[T] = new Name[T] { def n = "other" } }
+       object Name extends Low { given int: Name[Int] = new Name[Int] { def n = "Int" } }
+       class S { type St; def get: St = null.asInstanceOf[St] }
+       type W[T] = S { type St = T }
+       def of[T](t: T): W[T] = new S { type St = T; override def get: T = t }
+       def open(s: S): s.St = s.get
+       def name[T](t: T)(using n: Name[T]): String = n.n
+       @main def run(): Unit =
+         println(name(if true then open(of(1)) else open(of(1))))
+         println(name(if true then open(of[Int](1)) else open(of(1))))
+       ```
+
+     - **Expected**: `Int`, `Int`; both branches have the type `Int`.
+     - **Observed**: `other`, `Int`. It is `Int` twice if the first branch is `open(of[Int](1))`, or if the
+       result type of `of` is written `S { type St = T }` instead of its alias. `two(open(of(1)),
+       open(of(1)))` with `def two[T](a: T, b: T): T = a` is refused with `Recursion limit exceeded`.
+     - **Evidence**: a wrong given without an error, which depends on whether an alias is written. The
+       printers `typr` and `constr` show the type variable `T` of the second `of` instantiated to
+       `Int | (?2 : W[T])#St`: a type defined by itself. No upstream report searched.
+     - **Checked**: 2026-12-31, reproduces on the JVM.
+     - **scivolo**: no — `Int`, `Int`, and `two` compiles.

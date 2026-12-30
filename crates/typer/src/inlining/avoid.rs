@@ -3,6 +3,7 @@
 //! Types of inlined trees widened to avoid their bindings (dotty's `TypeOps.avoid`).
 
 use super::Inlining;
+use super::avoid_members::members_by_bounds;
 use super::opaque_paths::{is_opaque_path, only_opaque_paths};
 use tasty::tags::INLINEPROXY;
 use tasty::{SymbolId, Type, TypeId};
@@ -15,6 +16,11 @@ impl Inlining<'_> {
                 && let Some(alias) = self.proxy_alias(pre, s, locals)
             {
                 tpe = alias;
+                continue;
+            }
+            let bounded = members_by_bounds(self.u, tpe, locals);
+            if bounded != tpe {
+                tpe = bounded;
                 continue;
             }
             let widened = self.u.widen_once(tpe).unwrap_or(tpe);
@@ -167,8 +173,8 @@ impl Inlining<'_> {
     }
 }
 
-/// The type of value reference `t`, a by-name result as its result; `None` if it has none.
-fn widened_value(u: &mut tasty::Universe, t: TypeId) -> Option<TypeId> {
+/// Finds the type of value reference `t`, a by-name result as its result; `None` if it has none.
+pub fn widened_value(u: &mut tasty::Universe, t: TypeId) -> Option<TypeId> {
     let w = u.widen_once(t).filter(|&w| w != t)?;
     Some(u.by_name(w).unwrap_or(w))
 }
