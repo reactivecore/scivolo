@@ -155,6 +155,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("environmentchains", "environmentchains"),
     ("nestedboundedcalls", "nestedboundedcalls"),
     ("nestedaliases", "nestedaliases"),
+    ("blockarguments", "blockarguments"),
+    ("opaquenews", "opaquenews"),
     ("assignmentcalls", "assignmentcalls"),
     ("unionpathmembers", "unionpathmembers"),
     ("reordereddependents", "reordereddependents"),

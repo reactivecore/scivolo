@@ -47,6 +47,7 @@ jvm/avoidparambound	same
 jvm/backquotedbinds	same		
 jvm/bareuniversals	same		
 jvm/basetypes	scalac failed		several programs
+jvm/blockarguments	same		
 jvm/blockargviews	same		
 jvm/blockcaseclasses	same		
 jvm/blocksams	same		
@@ -407,6 +408,7 @@ jvm/opaqueequality	scalac failed		compiles against its lib
 jvm/opaquegivens	same		
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
+jvm/opaquenews	same		
 jvm/opaqueparams	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathmembers	same		
