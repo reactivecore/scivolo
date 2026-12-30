@@ -26,6 +26,15 @@ class T
 object T:
   extension (x: T) def as[B](using n: N[B])(using d: D): String = "as"
 
+class Box[+X]
+class Of[X](val n: String)
+object Of:
+  given any: [X] => Of[Seq[X]] = Of("seq")
+  given list: [X] => Of[List[X]] = Of("list")
+object Boxes:
+  extension [X](b: Box[X]) def of(using o: Of[X]): String = o.n
+given Boxes.type = Boxes
+
 class A1
 object Outer:
   implicit def c1(x: A1): M = M("implicit def")
@@ -42,6 +51,7 @@ object Outer:
   println(both)
   println(A().both((x, y) => x * y))
   println(Outer.Inner.run)
+  println(Box[List[Int]]().of)
   // Type arguments decide between the givens of the type parameters in scope.
   println(typeApplied[Int, String])
 

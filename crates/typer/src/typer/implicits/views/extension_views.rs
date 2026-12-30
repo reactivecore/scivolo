@@ -17,7 +17,7 @@ use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use crate::typer::dependent_params::mentions_params;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{Binder, Binding, SymbolId, Type, TypeId};
+use tasty::{Binder, Binding, SymbolId, Type, TypeId, VarId};
 
 /// The refusal of an implicit method whose result would hold the extension method.
 const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit method");
@@ -143,6 +143,7 @@ impl ViewSearch<'_> {
     /// takes the tree as its receiver; `Err` says why not (dotty's `tryApplyingExtensionMethod`).
     fn receiver_fits(&self, t: &mut Typer<'_>, container: TNodeId, method: SymbolId) -> Result<(), Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
+        let made_from = t.constraint.count();
         let select = t.build().select(container, method, at);
         let mut select = t.with_type_vars(select)?;
         let mut info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
@@ -167,7 +168,9 @@ impl ViewSearch<'_> {
         let from = t.zonk(from);
         let from = t.u.normalized(from);
         if receiver_takes(t, receiver, from) {
-            return self.using_args_exist(t, (binder, result), method);
+            let of_receiver =
+                t.open_vars(receiver).into_iter().filter(|v| v.0 as usize >= made_from).collect();
+            return self.using_args_exist(t, (binder, result), method, of_receiver);
         }
         Err(OTHER_TYPE)
     }
@@ -218,12 +221,14 @@ impl ViewSearch<'_> {
     /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
     /// `given Ops[List]`, unless the call passes them or type arguments; a parameter whose type
     /// mentions a value parameter of `method` is not checked, nor may one be missing if `method` has
-    /// default arguments. One of an open type is ambiguous where several givens fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
+    /// default arguments. The type variables `of_receiver`, in the receiver's type, are instantiated
+    /// first, as `T` of `extension [T](x: Expr[T]) def value(using FromExpr[T])`. One of an open type is ambiguous where several givens fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
     fn using_args_exist(
         &self,
         t: &mut Typer<'_>,
         (binder, result): (Binder, TypeId),
         method: SymbolId,
+        of_receiver: Vec<VarId>,
     ) -> Result<(), Refusal> {
         let unchecked = match self.goal {
             Goal::Call(_, proto) => t.protos[proto].using,
@@ -236,6 +241,7 @@ impl ViewSearch<'_> {
         let result = if t.u.poly(result).is_some() { t.poly_instance(result, method, false) } else { result };
         let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
         let (inner, formals) = (clause.binder, clause.param_types());
+        t.instantiate_vars_in(&of_receiver, &formals)?;
         let at = t.tpd.span(self.tree).start_pos();
         for formal in formals {
             let dependent =
