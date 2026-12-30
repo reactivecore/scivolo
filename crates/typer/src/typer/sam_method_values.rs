@@ -20,7 +20,9 @@ impl Typer<'_> {
         }
 
         let outside = Refusal::gap("method value of a single abstract method type");
-        let Some(sam) = self.sam_type(function).map_err(|_| outside)? else { return Ok((false, None)) };
+        let Some(sam) = self.sam_type(function).map_err(|_| outside)?.filter(|sam| sam.fits) else {
+            return Ok((false, None));
+        };
         let dealiased = self.u.dealias(pt);
         let (unrefined, _) = self.u.without_refinements(dealiased);
         let class = self.u.class_symbol(unrefined).filter(|&c| !self.is_functional_interface(c));

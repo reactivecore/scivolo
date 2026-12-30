@@ -122,6 +122,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("companionwildcards", "companionwildcards"),
     ("lazyconstants", "lazyconstants"),
     ("unusedmatchtypes", "unusedmatchtypes"),
+    ("refinedsams", "refinedsams"),
     ("laterclassaliases", "laterclassaliases"),
     ("laterexpectedtypes", "laterexpectedtypes"),
     ("objectboundviews", "objectboundviews"),

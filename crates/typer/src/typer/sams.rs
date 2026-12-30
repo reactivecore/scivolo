@@ -11,12 +11,14 @@ use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 const OUTSIDE: Refusal = Refusal::gap("single abstract method type outside the subset");
 
 /// A single abstract method type: the method's parameter and result types, the base type of its
-/// class that a function value implementing it gets (dotty's `samParent`), and the method with
-/// the binder and names of its parameters.
+/// class that a function value implementing it gets (dotty's `samParent`), whether that conforms
+/// to the type, unlike `S` to `S { def u: Int }`, and the method with the binder and names of its
+/// parameters. Without that, dotty's `SAMType` still gives the method, its types as declared.
 pub struct Sam {
     pub params: Vec<TypeId>,
     pub result: TypeId,
     pub parent: TypeId,
+    pub fits: bool,
     pub clause: SamClause,
 }
 
@@ -40,7 +42,7 @@ impl Typer<'_> {
     /// single abstract method type outside the subset: with type variables unless `open`.
     pub fn sam_parts(&mut self, t: TypeId, n: usize, open: bool) -> Result<Option<Sam>, Refusal> {
         let t = self.zonk(t);
-        let Some(sam) = self.sam_shape(t, n)? else { return Ok(None) };
+        let Some(sam) = self.sam_shape(t, n)?.filter(|sam| sam.fits) else { return Ok(None) };
         if !open && !self.is_fully_defined(t) && !self.is_partial_function(t) {
             return Err(OUTSIDE);
         }
@@ -56,10 +58,15 @@ impl Typer<'_> {
     /// `sam_shape` of a method of any number of parameters.
     pub fn sam_type(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
         let Some(base) = self.sam_base(t)? else { return Ok(None) };
-        let Some(parent) = self.refined_sam_parent(&base) else { return Ok(None) };
+        let (parent, fits) = self.refined_sam_parent(&base);
         let method = base.method;
-        let info = self.u.member_info(parent, method);
-        let info = self.u.with_refined_aliases(info, parent);
+        let info = match fits {
+            true => {
+                let info = self.u.member_info(parent, method);
+                self.u.with_refined_aliases(info, parent)
+            }
+            false => self.u.info(method),
+        };
         let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
             return Ok(None);
         };
@@ -67,7 +74,7 @@ impl Typer<'_> {
             return Ok(None);
         }
         let (names, params) = params.iter().cloned().unzip();
-        Ok(Some(Sam { params, result, parent, clause: (binder, names, method) }))
+        Ok(Some(Sam { params, result, parent, fits, clause: (binder, names, method) }))
     }
 
     /// Finds the single abstract method of `t`, a class type maybe refined by terms, and `t`'s

@@ -1961,6 +1961,11 @@ pub const PROGRAMS: &[Program] = &[
         "an endless match type as an argument that an alias or match type does not use",
     ),
     program(
+        "refinedsams",
+        "refinedsams",
+        "functions against single abstract method types refined by types, defined later or with type variables",
+    ),
+    program(
         "laterclassaliases",
         "laterclassaliases",
         "an overload and a member found by type members of classes defined later (#1621)",

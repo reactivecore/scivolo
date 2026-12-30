@@ -5,7 +5,7 @@
 
 use super::Typer;
 use super::sams::SamBase;
-use tasty::{Binding, SymbolId, Type, TypeId, Universe};
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Determines the declared parameter and result types of the single abstract method of `t`,
@@ -13,25 +13,18 @@ impl Typer<'_> {
     /// class lacks, as `Function0[Int]{ def foo(): Int }`: dotty's `SAMType` takes them as seen
     /// from the `NoType` its `samParent` gives, `R` for the result of `() => 42`.
     pub fn unrelated_sam_parts(&mut self, t: TypeId, n: usize) -> Option<(Vec<TypeId>, TypeId)> {
-        let base = self.sam_base(t).ok()??;
-        if self.refined_sam_parent(&base).is_some() {
-            return None;
-        }
-        let info = self.u.info(base.method);
-        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else { return None };
-        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
-            return None;
-        }
-        Some((params.iter().map(|&(_, p)| p).collect(), result))
+        let sam = self.sam_shape(t, n).ok()?.filter(|sam| !sam.fits)?;
+        Some((sam.params, sam.result))
     }
 
-    /// Determines the type a function value of the refined type `base` describes gets: its parent
-    /// with the alias refinements; `None` where that lacks a refinement, as `u` of
-    /// `S { def u: Int }` (dotty's `samParent`).
-    pub fn refined_sam_parent(&mut self, base: &SamBase) -> Option<TypeId> {
+    /// Determines the type a function value of the refined type `base` describes gets, its parent
+    /// with the alias refinements, and whether that conforms to the type, constraining type
+    /// variables; it does not where it lacks a refinement, as `u` of `S { def u: Int }` (dotty's
+    /// `samParent`).
+    pub fn refined_sam_parent(&mut self, base: &SamBase) -> (TypeId, bool) {
         let &SamBase { dealiased, unrefined, parent, .. } = base;
         let parent = self.with_alias_refinements(parent, dealiased, unrefined);
-        (unrefined == dealiased || self.u.is_subtype(parent, dealiased)).then_some(parent)
+        (parent, unrefined == dealiased || self.conforms(parent, dealiased))
     }
 
     /// Adds to `parent`, the base type of a single abstract method's class, the aliases among the

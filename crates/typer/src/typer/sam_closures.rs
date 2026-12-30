@@ -98,7 +98,7 @@ impl Typer<'_> {
         if !self.function_params(pt).is_empty() || self.function_parts(pt, 0).is_some() {
             return None;
         }
-        let sam = self.sam_shape(pt, n).ok()??;
+        let sam = self.sam_shape(pt, n).ok()?.filter(|sam| sam.fits)?;
         let mut parts = sam.params;
         parts.push(sam.result);
         let fun = self.function_of(parts).ok()?;
