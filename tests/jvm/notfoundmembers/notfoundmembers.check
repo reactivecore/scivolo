@@ -1,0 +1,10 @@
+Nope Outer.this.C
+Nope Outer.this.T
+Nope (Outer.this.C, Outer.this.F)
+Nope Outer.this.O.E
+Two Outer.this.C and List[Outer.this.C].
+Nope Outer.this.C => Outer.this.F
+Nope Inner.this.D
+Nope Outer.this.C
+Nope Sub.this.C
+Two Generic.this.H and X.

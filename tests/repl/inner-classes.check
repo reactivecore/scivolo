@@ -1,0 +1,68 @@
+scala> class P(val n: Int) { class In { def q: Int = n }; class Two(val i: Int) { def this(s: String) = this(s.length); def r: Int = n + i }; trait Tr { def t: Int = n * 100 }; case class CC(x: Int); private class Hid; class Ge[A](val a: A) { override def toString = "g"; class Deep { def d: String = a.toString + n } } }
+// defined class P
+
+scala> val p = new P(1) { override def toString = "p" }
+val p: P = p
+
+scala> new p.In().q
+val res0: Int = 1
+
+scala> new p.In().q + new p.In().q
+val res1: Int = 2
+
+scala> val o = new P(2) { override def toString = "o" }
+val o: P = o
+
+scala> new o.In().q
+val res2: Int = 2
+
+scala> new o.Two(5).r
+val res3: Int = 7
+
+scala> new o.Two("abc").r
+val res4: Int = 5
+
+scala> class Q extends p.In { override def q: Int = super.q + 40 }
+// defined class Q
+
+scala> new Q().q
+val res5: Int = 41
+
+scala> object T extends o.Tr
+// defined object T
+
+scala> T.t
+val res6: Int = 200
+
+scala> (new o.Two("ab") with o.Tr).t
+val res7: Int = 200
+
+scala> o.CC(3)
+val res8: o.CC = CC(3)
+
+scala> new o.CC(4)
+val res9: o.CC = CC(4)
+
+scala> (o.CC(3): Any) match { case o.CC(x) => x; case _ => -1 }
+val res10: Int = 3
+
+scala> (o.CC(3): Any) match { case p.CC(x) => x; case _ => -1 }
+val res11: Int = -1
+
+scala> val g = new p.Ge("s")
+val g: p.Ge[String] = g
+
+scala> new g.Deep().d
+val res12: String = "s1"
+
+scala> object Ob { class In2 { def z = 8 }; object Sub { class In3 { def y = 9 } } }
+// defined object Ob
+
+scala> new Ob.In2().z + new Ob.Sub.In3().y
+val res13: Int = 17
+
+scala> def mk(x: P) = new x.In()
+def mk(x: P): x.In
+
+scala> mk(new P(12)).q
+val res14: Int = 12

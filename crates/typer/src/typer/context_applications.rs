@@ -5,11 +5,13 @@
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::TypeId;
+use names::nme;
+use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
     /// `tree`, a value of a context function type, applied to the implicit arguments of its
-    /// `apply` for `pt`; `None` if it is no such value.
+    /// `apply` for `pt`, inside a context closure `(using x: A) => tree.apply(x)` if `pt` is a
+    /// context function type itself; `None` if it is no such value.
     pub fn context_function_applied(
         &mut self,
         tree: TNodeId,
@@ -22,6 +24,7 @@ impl Typer<'_> {
             || ctx.mode.is(Mode::ASSIGNMENT_LHS.with(Mode::SINGLETON_REF))
             || type_tree
             || self.is_closure_tree(tree)
+            || self.is_repl_show(ctx.owner)
         {
             return None;
         }
@@ -30,6 +33,13 @@ impl Typer<'_> {
             return None;
         }
         let tree = self.inlined_transparent(tree, Pt::Any, ctx).unwrap_or(tree);
+        if let Pt::Type(p) = pt
+            && !ctx.after_typer
+            && self.is_context_function_type(p)
+        {
+            let (apply, _) = self.apply_selection(tree);
+            return Some(Ok(self.typed(apply, pt, ctx)));
+        }
         let span = self.tpd.span(tree);
         let receiver_call = self.is_extension_receiver_call(tree);
         if receiver_call {
@@ -44,6 +54,13 @@ impl Typer<'_> {
             self.tpd.get_mut(t).span = span;
         }
         Some(applied)
+    }
+
+    /// Whether `s` is the method whose result the REPL prints for a value `x`, `def x$show = x`.
+    fn is_repl_show(&self, s: SymbolId) -> bool {
+        let sym = self.u.symbol(s);
+        sym.name.ends_with(nme::REPL_SHOW_SUFFIX)
+            && sym.owner.is_some_and(|o| self.u.symbol(o).name.starts_with(nme::REPL_SESSION_LINE))
     }
 
     /// Whether a value of type `t` is one of a context function type, an alias of it dealiased.

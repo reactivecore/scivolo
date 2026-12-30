@@ -2035,4 +2035,41 @@ pub const PROGRAMS: &[Program] = &[
         "repeateddependents",
         "dependent result types of methods with repeated parameters (#1628)",
     ),
+    program(
+        "notfoundmembers",
+        "notfoundmembers",
+        "`implicitNotFound` texts that name classes and types of a class (#1512)",
+    ),
+    program("contextdefaults", "contextdefaults", "default arguments of context function types (#1584)"),
+    program(
+        "inlinefunctionargs",
+        "inlinefunctionargs",
+        "functions, methods and blocks as arguments of transparent inline methods (#1597)",
+    ),
+    program("throwsresults", "throwsresults", "values inferred from calls with a throws result (#1583)"),
+    program(
+        "contexttuples",
+        "contexttuples",
+        "context functions as elements of tuples and arguments of nested generic calls (#1631)",
+    ),
+    program(
+        "polyopenbounds",
+        "polyopenbounds",
+        "polymorphic function literals for parameters with open bounds (#1595)",
+    ),
+    program(
+        "polycontextfunctions",
+        "polycontextfunctions",
+        "polymorphic functions with context parameters (#1596)",
+    ),
+    program(
+        "checkedunknownnames",
+        "checkedunknownnames",
+        "typeChecks of unbound names beside self types and renaming imports (#1553)",
+    ),
+    program(
+        "inlinefunctionresults",
+        "inlinefunctionresults",
+        "inline methods whose function result is applied at the call (#1608, #1564)",
+    ),
 ];

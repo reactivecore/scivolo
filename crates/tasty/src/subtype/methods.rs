@@ -40,7 +40,8 @@ impl Cmp<'_> {
             return false;
         }
         self.compared_methods.push(m.binder);
-        let below = self.recur_fresh(m.results[0], m.results[1]);
+        let [r1, r2] = self.params_as_skolems(&m);
+        let below = self.recur_fresh(r1, r2);
         self.compared_methods.pop();
         below
     }

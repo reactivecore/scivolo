@@ -1,0 +1,25 @@
+scala> :silent
+
+scala> val f: Int ?=> Int = summon[Int] + 5; val g = (x: Int) ?=> x * 2; val c: Int ?=> Int = 5
+
+scala> :silent
+
+scala> f(using 3) + c(using 1)
+val res0: Int = 13
+
+scala> val (h, i) = (f(using 1), 2)
+val h: Int = 6
+val i: Int = 2
+
+scala> f(using 4) + { given Int = 5; g }
+val res1: Int = 19
+
+scala> f
+-- [E172] Type Error: ----------------------------------------------------------
+1 |f
+  | ^
+  | No given instance of type Int was found for parameter of (Int) ?=> Int
+1 error found
+
+scala> val l = List(1).map(n => f(using n))
+val l: List[Int] = List(6)

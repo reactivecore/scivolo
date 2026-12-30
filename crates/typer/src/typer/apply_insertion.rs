@@ -52,6 +52,7 @@ impl Typer<'_> {
         }
         let f = self.inlined_transparent(f, Pt::Any, ctx).unwrap_or(f);
         let f = self.scala2_macro_call(f).unwrap_or(f);
+        self.record_inline_call(f, ctx);
         let tpe = self.widen_if_unstable(self.tpd.tpe(f));
         if let Some(apply) = self.poly_apply(f, tpe, self.tpd.span(f).to_synthetic()) {
             return Ok(apply);
@@ -167,7 +168,7 @@ impl Typer<'_> {
     }
 
     /// Makes the untyped selection `f.apply` and its name.
-    fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
+    pub fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
         let name = TName { name: self.name(nme::APPLY), is_type: false };
         let span = self.tpd.span(f);
         let qualifier = self.spliced(f);

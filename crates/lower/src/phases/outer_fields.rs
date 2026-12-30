@@ -30,6 +30,7 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId, outer: SymbolId) {
     let ctor = l.tpd.sym(constr).expect("a constructor's symbol");
     let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
     l.u.set_info(param, tpe);
+    super::outer_ctors::keep_type(l, ctor);
     super::leading_params::add_params(l, constr, ctor, &[param]);
     if l.backend == crate::Backend::Js {
         super::leading_params::place_params(l, constr, &[syntax::ast::Span::NONE]);

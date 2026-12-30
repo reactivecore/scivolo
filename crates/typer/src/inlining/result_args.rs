@@ -3,7 +3,8 @@
 use super::{Inlining, Unsupported};
 use crate::protected_access::is_jdk;
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Kind, SymbolId, Type, TypeId, Universe};
+use crate::typer::dependent_params::applied_result;
+use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe};
 
 impl Inlining<'_> {
     /// Retypes the arguments of application `t`, the right-hand side of definition or assignment `t`
@@ -23,18 +24,21 @@ impl Inlining<'_> {
     /// - an argument whose type does not conform to its parameter's (or element type) is dotty's
     ///   E007, as `Apply(Select.unique(a, "foo"), List(stringTerm))` for `def foo(x: Int)`.
     ///
-    /// By-name parameters, ones whose types depend on others, `Object` ones of JDK methods and
+    /// By-name parameters, ones whose types depend on other clauses, `Object` ones of JDK methods and
     /// arguments that conform with opaque types seen as their right-hand sides are not checked.
     /// Refused where a polymorphic argument stays a method.
     fn check_macro_args(&mut self, t: TNodeId) -> Result<(), Unsupported> {
         let T::Apply { fun, args } = *self.tpd.tree(t) else { return Ok(()) };
         let info = self.u.widen(self.tpd.tpe(fun));
         let Some(method) = self.u.method(info) else { return Ok(()) };
-        let params: Vec<TypeId> = method.params.iter().map(|&(_, p)| p).collect();
-        let items = self.tpd.items(args);
+        let (binder, params) = (method.binder, method.params.to_vec());
+        let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
+        let clause = (binder, names.as_slice());
+        let items = self.tpd.items(args).to_vec();
         if params.len() != items.len() {
             return Ok(());
         }
+        let params = self.applied_formals(&params, clause, self.tpd.sym(fun), &items);
 
         let last = items.last().copied();
         let repeated = params.last().and_then(|&p| self.repeated_param_elem(p));
@@ -116,6 +120,20 @@ impl Inlining<'_> {
             T::Assign { rhs, .. } => *rhs = converted,
             _ => {}
         }
+    }
+
+    /// Determines the types of parameters `params` of clause `clause` of method `method` for
+    /// arguments `args`: a reference to a parameter, as in `(o: Dep, x: o.T)`, becomes the
+    /// argument's type.
+    fn applied_formals(
+        &mut self,
+        params: &[(NameId, TypeId)],
+        clause: (Binder, &[NameId]),
+        method: Option<SymbolId>,
+        args: &[TNodeId],
+    ) -> Vec<TypeId> {
+        let types: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
+        params.iter().map(|&(_, p)| applied_result(self.u, p, clause, method, &types)).collect()
     }
 
     /// Gives the element type of repeated parameter type `p`, by-name or not.

@@ -5,7 +5,7 @@ use super::{Compiled, RESETTING, Session};
 use crate::commands::{self, Command};
 use crate::input::{self, Input};
 use crate::report;
-use crate::show_methods::SUFFIX;
+use names::nme::REPL_SHOW_SUFFIX;
 use tasty::tags::{FIELDaccessor, MUTABLE};
 use tasty::{Kind, SymbolId, Type};
 use typer::Typed;
@@ -103,7 +103,7 @@ impl Session {
     /// Whether `sym` is a show method or a variable's setter.
     fn generated(&self, sym: SymbolId) -> bool {
         let s = self.u.symbol(sym);
-        s.name.ends_with(SUFFIX)
+        s.name.ends_with(REPL_SHOW_SUFFIX)
             || (s.kind == Kind::Def && s.flags.has(FIELDaccessor) && s.flags.has(MUTABLE))
     }
 }

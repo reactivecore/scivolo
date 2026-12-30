@@ -4,20 +4,17 @@
 //! Function types `A => B` and `A ?=> B` (dotty's `typedFunctionType`) and the parts of function
 //! types.
 
-use super::context_functions::MAX_NESTING;
-use super::dependent_params::mentions_params;
-use super::type_ops::{CONTEXT_FUNCTION, FUNCTION, TypeOps};
+use super::type_ops::{FUNCTION, TypeOps};
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::tree::ModsId;
 use syntax::ast::{List, NodeId};
 use tasty::{Type, TypeId};
 
 /// The parameter and result types of a function type.
-type Parts = (Vec<TypeId>, TypeId);
+pub type Parts = (Vec<TypeId>, TypeId);
 
 impl Typer<'_> {
     /// The class `scala.FunctionN` of `n` parameters.
@@ -152,38 +149,6 @@ impl TypeOps<'_> {
     /// zonked and dealiased.
     pub fn function_parts(&mut self, t: TypeId, n: usize) -> Option<Parts> {
         self.applied_function(t, FUNCTION).filter(|(params, _)| params.len() == n)
-    }
-
-    /// Splits `t` into its parameter and result types if it is a `ContextFunctionN`, possibly
-    /// refined by an `apply` whose result does not refer to its parameters (dotty's
-    /// `dropDependentRefinement`).
-    pub fn context_function_parts(&mut self, t: TypeId) -> Option<Parts> {
-        let z = self.zonk(t);
-        let d = self.u.dealias(z);
-        if let Type::Refined(parent, name, info) = *self.u.ty(d)
-            && self.u.name(name) == nme::APPLY
-            && let Type::Method { binder, result, .. } = *self.u.ty(info)
-            && !mentions_params(self.u, result, binder, None)
-        {
-            return self.applied_function(parent, CONTEXT_FUNCTION);
-        }
-        self.applied_function(t, CONTEXT_FUNCTION)
-    }
-
-    /// `t` with context function types replaced by their results, repeatedly (dotty's
-    /// `normalize` of a value type).
-    pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
-        for _ in 0..MAX_NESTING {
-            let class = self.u.class_symbol(t).map(|c| self.u.symbol(c));
-            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION)) {
-                break;
-            }
-            match self.context_function_parts(t) {
-                Some((_, result)) => t = result,
-                None => break,
-            }
-        }
-        t
     }
 
     /// Checks whether `t` has a part left open by an expected type (dotty's `WildcardType`).

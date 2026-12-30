@@ -25,12 +25,15 @@ impl Typer<'_> {
         let near = |n: &str| close(&units, n) || close(&units, n.trim_end_matches('$'));
         let b = self.bindings(ctx)?;
         let all = self.candidates(ctx, &near)?;
-        let placed = |n: &String| b.found.iter().any(|(f, ..)| f == n) || b.left_out.contains(n);
+        let placed = |n: &String| {
+            let mut bound = b.found.iter().chain(&b.renamed);
+            bound.any(|(f, ..)| f == n) || b.left_out.contains(n) || b.hidden.contains(n)
+        };
         let unplaced = all.iter().filter(|n| !placed(n));
         let mut doubtful: Vec<String> =
             b.unknown.iter().filter(|n| near(n)).chain(unplaced).cloned().collect();
         let (mut wrong, mut module) = (false, false);
-        for &(ref name, sym, _) in &b.found {
+        for &(ref name, sym, _) in b.found.iter().chain(&b.renamed) {
             let shown = if self.u.is_module_class(sym) { name.trim_end_matches('$') } else { name.as_str() };
             if shown == missing && self.kind_ok(sym, !is_type, false)? {
                 wrong = true;
@@ -41,8 +44,9 @@ impl Typer<'_> {
             let maybe_module = is_type && !module && doubtful.iter().any(|n| n == missing);
             return (!maybe_module).then(|| errors::wrong_kind(missing, is_type, module));
         }
+        let hidden = b.renamed.iter().any(|(n, ..)| n == missing);
         let mut found = Vec::new();
-        for (name, sym, site) in b.found {
+        for (name, sym, site) in b.found.into_iter().chain(b.renamed) {
             if !near(&name) {
                 continue;
             }
@@ -50,6 +54,7 @@ impl Typer<'_> {
                 Some(false) => {}
                 Some(true) if close(&units, &name) => {
                     match distance(&units, &name.encode_utf16().collect::<Vec<_>>()) {
+                        0 if hidden => return Some(errors::not_found(missing, is_type, "")),
                         0 => return None,
                         d => found.push((d, name, sym, site)),
                     }

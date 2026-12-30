@@ -200,8 +200,8 @@ impl Typer<'_> {
                 Some(if !empty || self.u.is_subtype(ft, pt) { ft } else { rt })
             }
             Type::ByName(r) => self.proto_normalized((r, meth), pt, true, depth),
-            _ => match self.context_function_parts(t) {
-                Some((_, result)) if follow => self.proto_normalized((result, meth), pt, true, depth),
+            _ => match self.context_function_result(t) {
+                Some(result) if follow => self.proto_normalized((result, meth), pt, true, depth),
                 _ => Some(t),
             },
         }

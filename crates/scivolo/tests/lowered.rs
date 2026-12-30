@@ -137,6 +137,15 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("opaqueclassinlines", "opaqueclassinlines"),
     ("usingresults", "usingresults"),
     ("repeateddependents", "repeateddependents"),
+    ("notfoundmembers", "notfoundmembers"),
+    ("contextdefaults", "contextdefaults"),
+    ("inlinefunctionargs", "inlinefunctionargs"),
+    ("throwsresults", "throwsresults"),
+    ("contexttuples", "contexttuples"),
+    ("polyopenbounds", "polyopenbounds"),
+    ("polycontextfunctions", "polycontextfunctions"),
+    ("checkedunknownnames", "checkedunknownnames"),
+    ("inlinefunctionresults", "inlinefunctionresults"),
 ];
 
 #[test]

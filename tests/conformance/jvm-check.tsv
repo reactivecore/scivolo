@@ -75,6 +75,7 @@ jvm/catchbinds	same
 jvm/catchnestedbinds	scalac failed		upstream bug 59 (case 3)
 jvm/charalternatives	same		
 jvm/checkedscopes	differ	checkedscopes$package$.class	the hint of a message and an unused lazy given of an inline body (cosmetic)
+jvm/checkedunknownnames	same		
 jvm/classbeforetrait	same		
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
@@ -91,9 +92,11 @@ jvm/concat	same
 jvm/constructortries	same		
 jvm/constructorvariances	same		
 jvm/constvaluebounds	same		
+jvm/contextdefaults	differ	contextdefaults$T1.class	name of a context function's parameter in the local variable table (cosmetic)
 jvm/contextfunctiontags	same		
 jvm/contextnamedargs	same		
 jvm/contextoverloads	differ	Base.class Both.class Exporting$.class Ints.class Strings.class	names of context parameters in the static methods of traits, mixin forwarders of `throws` methods, order of exported forwarders (cosmetic)
+jvm/contexttuples	same		
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
@@ -197,6 +200,8 @@ jvm/inlinedmacroerrors	same
 jvm/inlinedsingletons	same		
 jvm/inlinedtraitsuper	scalac failed		compiles against its lib
 jvm/inlineequality	same		
+jvm/inlinefunctionargs	same		
+jvm/inlinefunctionresults	differ	inlinefunctionresults$.class	line numbers after inline calls (cosmetic, #1145)
 jvm/inlinegivens	same		
 jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
@@ -354,6 +359,7 @@ jvm/nestedsuperargs	differ	nestedsuperargs$.class nestedsuperargs$K$2.class nest
 jvm/nestedvalueclasses	same		
 jvm/newtypegivens	same		
 jvm/nextclauseoverloads	same		
+jvm/notfoundmembers	same		
 jvm/notgivenfunctions	same		
 jvm/notgivenmirrors	same		
 jvm/notgivensingletons	same		
@@ -423,9 +429,11 @@ jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
+jvm/polycontextfunctions	same		
 jvm/polyfunctiongivens	same		
 jvm/polyinlineaccessors	same		
 jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
+jvm/polyopenbounds	differ	polyopenbounds$.class	erased result of the method of a polymorphic function (cosmetic)
 jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
@@ -585,6 +593,7 @@ jvm/thisintersectionvalues	same
 jvm/thissingletontests	same		
 jvm/thistrees	same		
 jvm/threadinfos	same		
+jvm/throwsresults	same		
 jvm/topunionpatterns	same		
 jvm/traitarglambdas	same		
 jvm/traitjavafields	same		

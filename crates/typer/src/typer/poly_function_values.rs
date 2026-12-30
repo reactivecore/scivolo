@@ -97,6 +97,7 @@ impl Typer<'_> {
         let Some(poly) = self.u.poly(info) else { return Ok(Pt::Any) };
         let (binder, result, params) = (poly.binder, poly.result, poly.params.to_vec());
         let Some(method) = self.u.method(result) else { return Ok(Pt::Any) };
+        let contextual = method.contextual;
         let (mb, restpe, formals) = (method.binder, method.result, method.params.to_vec());
         if params.len() != tparams.len() || formals.len() != n {
             return Err(Refusal::gap("polymorphic function value of other arities than its expected type"));
@@ -110,7 +111,8 @@ impl Typer<'_> {
         let mut fun_args: Vec<TypeId> =
             formals.into_iter().map(|(_, p)| self.u.subst(p, binder, &names, &args)).collect();
         fun_args.push(self.u.subst(restpe, binder, &names, &args));
-        let Some(class) = self.function_class(n) else {
+        let class = if contextual { self.context_function_class(n) } else { self.function_class(n) };
+        let Some(class) = class else {
             return Err(Refusal::gap("function of that many parameters"));
         };
         Ok(Pt::Type(self.u.intern_applied(class, &fun_args)))

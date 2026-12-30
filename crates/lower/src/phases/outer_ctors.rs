@@ -29,6 +29,7 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId) {
         }
         let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
         l.u.set_info(param, tpe);
+        keep_type(l, ctor);
         add_params(l, def, ctor, &[param]);
         if l.backend == crate::Backend::Js {
             super::leading_params::place_params(l, def, &[syntax::ast::Span::NONE]);
@@ -36,6 +37,20 @@ pub fn declare(l: &mut Lower, td: TNodeId, class: SymbolId) {
         for t in terms(l, def, false) {
             pass(l, t, class, param);
         }
+    }
+}
+
+/// Keeps the type constructor `ctor` has before it gets the parameter `$outer`.
+pub fn keep_type(l: &mut Lower, ctor: SymbolId) {
+    let before = l.u.info(ctor);
+    l.outers.ctors_before.entry(ctor).or_insert(before);
+}
+
+/// Gives the constructors with a parameter `$outer` the types they had without it, those of
+/// libraries included, which typing later units and lowering them needs.
+pub fn restore(l: &mut Lower) {
+    for (ctor, before) in std::mem::take(&mut l.outers.ctors_before) {
+        l.u.set_info(ctor, before);
     }
 }
 
