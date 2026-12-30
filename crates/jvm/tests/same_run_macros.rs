@@ -644,6 +644,55 @@ object O:
     assert_eq!(String::from_utf8_lossy(&run.stdout), "1\n2.0\n");
 }
 
+/// Macros applying methods whose parameter types name an earlier parameter, `(o: Dep, x: o.T)`,
+/// check and convert the arguments against the type of the earlier argument, as in dotty (#1525).
+#[test]
+fn arguments_of_dependent_parameter_types_in_an_expansion_compile() {
+    let mac = "import scala.quoted.*
+trait Dep { type T; def mk: T }
+object DInt extends Dep { type T = Int; def mk = 5 }
+class DStr extends Dep { type T = String; def mk = \"str\" }
+class DLong extends Dep { type T = Long; def mk = 7L }
+object Ov {
+  def dep(o: Dep, x: o.T): String = s\"dep $x\"
+  def three(o: Dep, x: o.T, y: o.T): String = s\"three $x $y\"
+  def repeated(o: Dep, xs: o.T*): String = xs.mkString(\"repeated \", \" \", \"\")
+  def curried(o: Dep)(x: o.T, y: List[o.T]): String = s\"curried $x $y\"
+}
+object Mac {
+  private def call(using Quotes)(name: String, args: quotes.reflect.Term*): Expr[String] = {
+    import quotes.reflect.*
+    Apply(Select.unique('{ Ov }.asTerm, name), args.toList).asExprOf[String]
+  }
+  inline def constant: String = ${ constantImpl }
+  def constantImpl(using Quotes): Expr[String] = { import quotes.reflect.*; call(\"dep\", '{ DInt }.asTerm, '{ 3 }.asTerm) }
+  inline def converted: String = ${ convertedImpl }
+  def convertedImpl(using Quotes): Expr[String] = { import quotes.reflect.*; call(\"dep\", '{ new DLong }.asTerm, '{ 3 }.asTerm) }
+  inline def several: String = ${ severalImpl }
+  def severalImpl(using Quotes): Expr[String] = { import quotes.reflect.*; call(\"three\", '{ DInt }.asTerm, '{ 3 }.asTerm, '{ DInt.mk }.asTerm) }
+  inline def vararg: String = ${ varargImpl }
+  def varargImpl(using Quotes): Expr[String] = { import quotes.reflect.*; call(\"repeated\", '{ DInt }.asTerm, '{ 3 }.asTerm) }
+  inline def path(d: Dep): String = ${ pathImpl('d) }
+  def pathImpl(d: Expr[Dep])(using Quotes): Expr[String] = { import quotes.reflect.*; call(\"dep\", d.asTerm, Select.unique(d.asTerm, \"mk\")) }
+  inline def clauses: String = ${ clausesImpl }
+  def clausesImpl(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val first = Apply(Select.unique('{ Ov }.asTerm, \"curried\"), List('{ DInt }.asTerm))
+    Apply(first, List('{ 3 }.asTerm, '{ List(4) }.asTerm)).asExprOf[String]
+  }
+}
+";
+    let code = "object Use {
+  def main(args: Array[String]): Unit = {
+    val s = new DStr
+    List(Mac.constant, Mac.converted, Mac.several, Mac.vararg, Mac.path(s), Mac.path(DInt), Mac.clauses).foreach(println)
+  }
+}
+";
+    let expected = "dep 3\ndep 3\nthree 3 5\nrepeated 3\ndep str\ndep 5\ncurried 3 List(4)\n";
+    compiles_and_prints("samerunmacro-dependentargs", &[("Mac.scala", mac), ("Use.scala", code)], expected);
+}
+
 /// Polymorphic arguments of a macro's application without type arguments, as quicklens's
 /// `copy$default$2` of a generic case class or tuple, are applied to inferred ones in transparent
 /// and plain inline calls, and the program runs, as in dotty (#875).
