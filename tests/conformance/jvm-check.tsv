@@ -369,6 +369,7 @@ jvm/objects	same
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
+jvm/opaqueclassinlines	same		
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
 jvm/opaqueequality	scalac failed		compiles against its lib

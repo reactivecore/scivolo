@@ -126,6 +126,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("aliasedmembers", "aliasedmembers"),
     ("classparentcycles", "classparentcycles"),
     ("boundedmembers", "boundedmembers"),
+    ("opaqueclassinlines", "opaqueclassinlines"),
 ];
 
 #[test]

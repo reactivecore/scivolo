@@ -1980,4 +1980,9 @@ pub const PROGRAMS: &[Program] = &[
         "boundedmembers",
         "members of abstract and opaque types found through their bounds as seen from their prefix (#1601, #1521)",
     ),
+    program(
+        "opaqueclassinlines",
+        "opaqueclassinlines",
+        "inline methods of classes and traits inside an object or a class with opaque types (#1491)",
+    ),
 ];
