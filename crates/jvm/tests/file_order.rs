@@ -418,3 +418,23 @@ fn compiled_and_run(root: &Path, out: &Path, files: &[PathBuf]) -> Option<String
     assert!(run.status.success(), "{files:?}: {}", String::from_utf8_lossy(&run.stderr));
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
 }
+
+const EXPORTED: &str = "package exported
+class Service { type T = Int; type L[A] = List[A]; def go: Int = 1; def all: L[T] = List(2) }
+class Wrapper { private val service: Service = Service(); export service.* }
+";
+
+const EXPORTING: &str = "package exported
+object Inner { class Sub extends Wrapper }
+";
+
+const EXPORT_USES: &str = "object Main {
+  def main(args: Array[String]): Unit = { val s = new exported.Inner.Sub; println(s.go + s.all.head) }
+}
+";
+
+#[test]
+fn an_export_through_a_private_value_forwards_the_types_of_a_class_in_a_later_file() {
+    let files = [("Exporting.scala", EXPORTING), ("Uses.scala", EXPORT_USES), ("Exported.scala", EXPORTED)];
+    prints_in_orders("export_order", &files, THREE_FILES, "3\n");
+}

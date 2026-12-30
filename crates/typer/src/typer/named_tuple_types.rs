@@ -38,8 +38,11 @@ impl Typer<'_> {
         }
     }
 
-    /// The upper bound of abstract type `t`, `None` if `t` is none or its own bound.
+    /// The upper bound of abstract type `t`, applied or not, `None` if `t` is none or its own bound.
     fn abstract_upper_bound(&mut self, t: TypeId) -> Option<TypeId> {
+        if self.u.applied(t).is_some() {
+            return self.abstract_applied_upper(t).filter(|&hi| hi != t);
+        }
         let (pre, s) = self.u.sym_ref(t)?;
         if !self.u.is_type_symbol(s) || self.u.symbol(s).kind == tasty::Kind::Class {
             return None;
@@ -99,7 +102,7 @@ impl Typer<'_> {
             return Some(parts);
         }
         match *self.u.ty(t) {
-            Type::Sym(..) => {
+            Type::Sym(..) | Type::Applied(..) => {
                 let hi = self.abstract_upper_bound(t)?;
                 self.derived_named_tuple_parts(hi)
             }

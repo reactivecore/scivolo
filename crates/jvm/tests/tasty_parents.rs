@@ -111,6 +111,16 @@ fn members_inherited_through_an_object_the_unit_recompiles_are_found_before_its_
 }
 
 #[test]
+fn a_class_inherits_a_recompiled_class_through_a_tasty_trait() {
+    runs_against_tasty("recompiledparent", "recompiledparent");
+}
+
+#[test]
+fn unions_of_opaque_types_read_from_tasty_have_the_classes_of_their_bounds() {
+    runs_against_tasty("opaquevaluejoins", "opaquevaluejoins");
+}
+
+#[test]
 fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
     runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
 }

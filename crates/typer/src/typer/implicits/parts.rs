@@ -62,7 +62,8 @@ impl Parts {
     }
 
     /// Adds the parts of reference `tpe` through `prefix` as `collect` does: its class, the type
-    /// of a term, the bounds of a type parameter, a match alias's right-hand side, an anchor.
+    /// of a term, the bounds of a type parameter, a match alias's right-hand side, an anchor and
+    /// the bounds of an abstract or opaque one.
     fn collect_reference(&mut self, ty: &mut TypeOps<'_>, tpe: TypeId, prefix: Option<TypeId>) {
         let Some(sym) = ty.referenced(tpe) else {
             return self.collect_refinement_member(ty, tpe);
@@ -71,6 +72,8 @@ impl Parts {
             return;
         }
         let match_alias = is_match_alias(ty.u, sym);
+        let anchor = match_alias || ty.u.alias_of(sym).is_none();
+        let abstract_type = ty.u.symbol(sym).kind == Kind::Type && anchor;
         let class = match ty.u.symbol(sym).is_term() {
             true => {
                 let widened = ty.u.widen(tpe);
@@ -79,7 +82,7 @@ impl Parts {
                 }
                 None
             }
-            false if match_alias => None,
+            false if abstract_type => None,
             false => ty.u.class_symbol(tpe).map(|c| (c, prefix.filter(|_| c == sym))),
         };
         if let Some(c) = class.filter(|&(c, _)| !is_excluded(ty.u, c))
@@ -92,9 +95,12 @@ impl Parts {
             let info = ty.u.info(sym);
             self.collect(ty, info);
         }
-        let anchor = match_alias || ty.u.alias_of(sym).is_none();
-        if ty.u.symbol(sym).kind == Kind::Type && anchor && !self.anchors.contains(&(sym, prefix)) {
+        if abstract_type && !self.anchors.contains(&(sym, prefix)) {
             self.anchors.push((sym, prefix));
+        }
+        if abstract_type && !match_alias {
+            let bounds = ty.u.opaque_upper(tpe).unwrap_or_else(|| ty.u.named_info(prefix, sym));
+            self.collect(ty, bounds);
         }
         if let Some(p) = prefix.filter(|_| !param && anchor) {
             self.collect(ty, p);

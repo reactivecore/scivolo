@@ -2005,4 +2005,34 @@ pub const PROGRAMS: &[Program] = &[
         "pathcandidates",
         "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
+    program(
+        "aliasedmembers",
+        "aliasedmembers",
+        "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
+    ),
+    program(
+        "classparentcycles",
+        "classparentcycles",
+        "class parents that name an object or value whose type needs the class (#1641, #1630)",
+    ),
+    program(
+        "boundedmembers",
+        "boundedmembers",
+        "members of abstract and opaque types found through their bounds as seen from their prefix (#1601, #1521)",
+    ),
+    program(
+        "opaqueclassinlines",
+        "opaqueclassinlines",
+        "inline methods of classes and traits inside an object or a class with opaque types (#1491)",
+    ),
+    program(
+        "usingresults",
+        "usingresults",
+        "a value applied after the `using` arguments of the call that gives it (#1632)",
+    ),
+    program(
+        "repeateddependents",
+        "repeateddependents",
+        "dependent result types of methods with repeated parameters (#1628)",
+    ),
 ];

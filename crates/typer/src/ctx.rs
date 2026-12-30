@@ -46,8 +46,9 @@ impl Mode {
     /// An implicit search that synthesizes no outermost argument (dotty's `inferImplicit`, not
     /// `inferImplicitArg`).
     pub const NO_SYNTHESIS: Mode = Mode(16384);
-    /// The parent types of a class being completed.
-    pub const PARENT_TYPE: Mode = Mode(32768);
+    /// The parent types of a class or the written type of a definition being completed, whose
+    /// classes without type parameters stay uncompleted.
+    pub const PENDING_CLASSES: Mode = Mode(32768);
     /// The reference of a singleton type, where a context function value stays unapplied
     /// (dotty's `SingletonTypeProto`).
     pub const SINGLETON_REF: Mode = Mode(65536);

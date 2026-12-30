@@ -71,6 +71,9 @@ impl Typer<'_> {
         let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
         let f = match typed.and_then(|f| self.with_using_args(f, using, Pt::Fun(proto), fun_ctx)) {
             Ok(g) if g != f => {
+                if let Err(what) = self.interpolate_zonked(g, Pt::Fun(proto), self.locked_vars) {
+                    return self.unsupported(id, what);
+                }
                 let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
                 let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
                 applied.and_then(|h| self.with_all_type_vars(h))
@@ -189,12 +192,14 @@ impl Typer<'_> {
         };
         let (outer, lifted) =
             if aligned.is_some() { (Vec::new(), [outer, lifted].concat()) } else { (outer, lifted) };
-        let plain = lifted.is_empty() && repeated.is_none();
+        let fixed_only =
+            repeated.is_none() || !self.mentions_params_after(result, (binder, &names), (params.len(), meth));
+        let plain = lifted.is_empty() && fixed_only;
         let lifted_result = (!lifted.is_empty()).then(|| self.lifted_result(f, meth));
         let result = match lifted_result {
             None => result,
             Some(Some(r)) => r,
-            Some(None) if dependent && repeated.is_none() => result,
+            Some(None) if dependent => result,
             Some(None) => return self.unsupported(id, "dependent result type"),
         };
         let ctx = self.nullable_in_arg_ctx(f, ctx);
@@ -227,14 +232,21 @@ impl Typer<'_> {
                 let lifted = self.lifted_dependent_result(f, meth, &typed_args);
                 lifted.filter(|&(r, _)| self.u.method(r).is_none())
             }
-            true => self
-                .dependent_result(result, (binder, &params), meth, &typed_args)
-                .filter(|_| plain)
-                .or_else(|| {
-                    let known = if aligned.is_none() { &typed_args[..] } else { &[] };
-                    let untold = self.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
+            true => {
+                let fixed = &typed_args[..typed_args.len().min(params.len())];
+                let known = if aligned.is_none() { &typed_args[..] } else { &[] };
+                let by_args = |t: &mut Self| {
+                    t.dependent_result(result, (binder, &params), meth, fixed).filter(|_| plain)
+                };
+                let untold = |t: &mut Self| {
+                    let untold = t.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
                     Some((untold, Vec::new()))
-                }),
+                };
+                match repeated {
+                    None => by_args(self).or_else(|| untold(self)),
+                    Some(_) => untold(self).or_else(|| by_args(self)),
+                }
+            }
             false => Some((result, Vec::new())),
         };
         let Some((result, singletons)) = result else { return self.unsupported(id, "dependent result type") };

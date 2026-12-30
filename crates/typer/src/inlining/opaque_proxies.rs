@@ -15,10 +15,11 @@ impl Expansion<'_, '_> {
     /// The object with opaque types enclosing method `meth` whose `this` body `body` refers to,
     /// with the proxy of that `this`, its bindings put after the `$proxyN` of the arguments:
     /// `$proxyN`, the object cast to its type refined by the aliases, and `C$_this`, that proxy,
-    /// for a call outside it also those of the static objects between it and `meth`;
-    /// for a class whose `this` is among the proxies `this`, that proxy bound to a `$proxyN`; for
-    /// a call through the `C$_this` of an enclosing expansion, a `$proxyN` of that `C$_this`, or of
-    /// the object with opaque types it is selected from, with the proxies of the objects between.
+    /// for a call outside it also those of the static objects between it and `meth`, after the
+    /// proxies `this` of the classes in it; for a class whose `this` is among the proxies `this`,
+    /// that proxy bound to a `$proxyN`; for a call of an object's method through the `C$_this` of
+    /// an enclosing expansion, a `$proxyN` of that `C$_this`, or of the object with opaque types it
+    /// is selected from, with the proxies of the objects between.
     pub fn bind_opaque_this(
         &mut self,
         (fun, meth): (TNodeId, SymbolId),
@@ -27,7 +28,7 @@ impl Expansion<'_, '_> {
     ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let mut owner = self.i.u.symbol(meth).owner;
         let module = loop {
-            let Some(o) = owner else { return self.open_prefix_opaques(this).map(|()| Vec::new()) };
+            let Some(o) = owner else { return self.bind_tasty_objects(meth, body, this) };
             if self.i.u.has_opaques(o) {
                 break o;
             }
@@ -40,7 +41,9 @@ impl Expansion<'_, '_> {
         }
         let refused = self.err("inline method of an object with opaque types");
         let class_proxy = this.iter().find(|&&(c, _)| c == module);
-        let enclosing = self.enclosing_this_proxy(fun);
+        let cls = self.i.u.symbol(meth).owner.ok_or(refused)?;
+        let of_object = self.i.u.is_static_owner(cls) || cls == module;
+        let enclosing = self.enclosing_this_proxy(fun).filter(|_| of_object);
         let inside =
             std::iter::successors(Some(self.owner), |&o| self.i.u.symbol(o).owner).any(|o| o == module);
         if self.i.u.sees_opaques(module) && (inside || class_proxy.is_some() || enclosing.is_some()) {
@@ -55,14 +58,30 @@ impl Expansion<'_, '_> {
         if inside && self.prefix_is_this_of(fun, meth, module) {
             return Ok(Vec::new());
         }
-        if !self.i.u.is_static_owner(module) || !this.is_empty() {
+        if !self.i.u.is_static_owner(module) {
             return Err(refused);
         }
+        self.open_prefix_opaques(this)?;
         if inside {
-            return self.bind_inner_opaque_this((module, meth), body);
+            return self.bind_inner_opaque_this((module, meth), body, this.len());
         }
-        let cls = self.i.u.symbol(meth).owner.ok_or(refused)?;
-        self.bind_seen_static_objects(cls, body, 0)
+        self.bind_seen_static_objects(cls, body, this.len())
+    }
+
+    /// Opens the paths of the proxies `this` (`open_prefix_opaques`) and binds, after them, those of
+    /// the static objects with opaque types read from TASTy around the class of method `meth`, as
+    /// `refined$_this` for `c.one` of `object refined { opaque type Pos = Int; class C { … } }`.
+    fn bind_tasty_objects(
+        &mut self,
+        meth: SymbolId,
+        body: TNodeId,
+        this: &[(SymbolId, SymbolId)],
+    ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
+        self.open_prefix_opaques(this)?;
+        match self.i.u.symbol(meth).owner.filter(|&c| !self.i.u.is_static_owner(c)) {
+            Some(cls) => self.bind_seen_static_objects(cls, body, this.len()),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// The type of the `C$_this` of an enclosing expansion that call reference `fun` goes through.
@@ -112,10 +131,14 @@ impl Expansion<'_, '_> {
     }
 
     /// Rebinds `proxy`, the proxy of the `this` of a class with opaque types bound to a path, to
-    /// the `$proxyN` of that path, one enclosing `meth` if given (dotty's `accountForOpaques`).
+    /// the `$proxyN` of that path, one enclosing `meth` if given; one bound to a `this` stays
+    /// (dotty's `accountForOpaques`).
     fn open_class_this(&mut self, meth: Option<SymbolId>, proxy: SymbolId) -> Result<(), Unsupported> {
         let refused = self.err("inline method of a class with opaque types through a prefix that is no path");
         let path = self.i.u.info(proxy);
+        if self.i.u.this_of(path).is_some() {
+            return Ok(());
+        }
         if !self.i.u.sym_of(path).is_some_and(|s| self.i.u.symbol(s).kind.is_term()) {
             return Err(refused);
         }

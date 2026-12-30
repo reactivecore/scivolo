@@ -131,6 +131,12 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("laterexpectedtypes", "laterexpectedtypes"),
     ("objectboundviews", "objectboundviews"),
     ("pathcandidates", "pathcandidates"),
+    ("aliasedmembers", "aliasedmembers"),
+    ("classparentcycles", "classparentcycles"),
+    ("boundedmembers", "boundedmembers"),
+    ("opaqueclassinlines", "opaqueclassinlines"),
+    ("usingresults", "usingresults"),
+    ("repeateddependents", "repeateddependents"),
 ];
 
 #[test]

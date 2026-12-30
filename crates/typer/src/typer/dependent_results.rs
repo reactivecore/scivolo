@@ -54,6 +54,20 @@ impl Typer<'_> {
         mentions_clause_params(self.u, t, clause, method)
     }
 
+    /// Tells whether `t` refers to a parameter of the clause of binder `binder` and parameter names
+    /// `names` of method `method` from index `from`, also in an annotation, as to `xs` in the result of
+    /// `def f(s: S, xs: Int*): xs.type`.
+    pub fn mentions_params_after(
+        &mut self,
+        t: TypeId,
+        (binder, names): (Binder, &[NameId]),
+        (from, method): (usize, Option<SymbolId>),
+    ) -> bool {
+        self.u.any_mapped_part(t, &mut |u, part| {
+            clause_param(u, part, (binder, names), method).is_some_and(|i| i >= from)
+        })
+    }
+
     /// Whether one of `formals` of the clause `clause` of method `method` refers to an earlier
     /// parameter of the clause; `Err` for a formal outside the subset: by-name inside, referring
     /// to a parameter of another clause but those `applied`, or to its own clause unless the

@@ -31,9 +31,10 @@ impl Typer<'_> {
         let no_views = ctx.mode.is(Mode::NO_VIEWS);
         let candidate = ctx.mode.is(Mode::CANDIDATE);
         let span = self.tpd.span(tree);
-        let parent = ctx.mode.is(Mode::PARENT_TYPE);
+        let keeps_pending = ctx.mode.is(Mode::PENDING_CLASSES);
         let type_member = self.u.sym_of(tpe).is_some_and(|s| {
-            self.u.is_type_symbol(s) && (!self.u.is_class(s) || parent && self.is_pending_plain_class(s))
+            self.u.is_type_symbol(s)
+                && (!self.u.is_class(s) || keeps_pending && self.is_pending_plain_class(s))
         });
         let info = if type_member { None } else { self.method_info(tpe) };
         let method = info.or(Some(tpe)).map(|i| *self.u.ty(i));
