@@ -185,6 +185,7 @@ mod kept_trees;
 mod late_views;
 mod legal_paths;
 mod lift;
+mod lift_assigned;
 mod linter;
 mod literals;
 mod local_class_tests;
