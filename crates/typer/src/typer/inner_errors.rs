@@ -8,7 +8,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, Tree};
 use syntax::diag::{Diagnostic, ErrorMessageId, Level};
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 
 /// The error type dotty gives an erroneous tree.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -70,22 +70,27 @@ impl Typer<'_> {
         }
     }
 
-    /// Tells whether one of `args` is a named function value with an error inside, also in its
-    /// parameters or its whole body, as `x = _.length` for an `Int => Int`, so that dotty converts
-    /// no qualifier for the call: the argument is the `NamedArg` there (`FunProto.hasInnerErrors`).
+    /// Tells whether one of `args` is a named function value or case lambda with an error inside,
+    /// also in its parameters or its whole body, as `x = _.length` for an `Int => Int`, so that
+    /// dotty converts no qualifier for the call: the argument is the `NamedArg` there
+    /// (`FunProto.hasInnerErrors`).
     pub fn named_function_errs(&self, args: &[NodeId]) -> bool {
         args.iter().any(|&a| {
             let Tree::NamedArg { arg, .. } = *self.ast.tree(a) else { return false };
             let at = self.ast.span(arg);
-            let whole = |d: &Diagnostic| (d.start, d.end) == (at.start(), at.end());
-            matches!(self.ast.tree(arg), Tree::Function { .. })
+            let whole = |d: &Diagnostic| {
+                let mismatch = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::TypeMismatch);
+                mismatch && (d.start, d.end) == (at.start(), at.end())
+            };
+            matches!(self.ast.tree(arg), Tree::Function { .. } | Tree::Match { selector: None, .. })
                 && self.has_error_in(at)
                 && !self.diags.items.iter().any(|d| d.level == Level::Error && whole(d))
         })
     }
 
     /// Determines the error type dotty gives `t`; `None` for one it gives another type. That of a
-    /// conditional, match or `try` is that of its branches joined (`joined_error_type`).
+    /// cast to an erroneous type is that of the type; that of a conditional, match or `try` that of
+    /// its branches joined (`joined_error_type`).
     fn error_type(&mut self, t: TNodeId) -> Option<ErrorType> {
         if self.is_error_leaf(t) {
             let at = self.tpd.span(t);
@@ -107,7 +112,12 @@ impl Typer<'_> {
                     |t: &mut Self| args.into_iter().find_map(|a| t.error_type(a)).map(unspecified);
                 self.error_type(fun).or_else(|| from_args(self))
             }
-            T::TypeApply { fun, .. } => self.error_type(fun),
+            T::TypeApply { fun, args } => {
+                let args = self.tpd.items(args).to_vec();
+                let cast = *self.u.ty(self.tpd.tpe(t)) == Type::Error;
+                self.error_type(fun)
+                    .or_else(|| args.into_iter().filter(|_| cast).find_map(|a| self.error_type(a)))
+            }
             T::Select { qualifier, .. } => self.error_type(qualifier).map(unspecified),
             T::NamedArg { arg, .. } => self.error_type(arg),
             T::If { thenp, elsep, .. } => self.joined_error_type(&[thenp, elsep]),

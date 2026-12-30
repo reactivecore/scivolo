@@ -46,4 +46,5 @@ val w = new W
   println(typeCheckErrors("""w.i(w.i(w.i("s"))(zz))""").map(_.column))
   println(typeCheckErrors("""w.i(w.t(w.i("s"), 1))""").map(_.column))
   println(typeCheckErrors("""w.i((1, zz))""").map(_.column))
+  println(typeCheckErrors("""w.i(1.asInstanceOf[ZZ])""").map(_.column))
 }

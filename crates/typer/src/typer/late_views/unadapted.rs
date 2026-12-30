@@ -115,27 +115,9 @@ impl Typer<'_> {
         self.late_views.capture = Some(value);
         let arg = self.arg_against(a, None, formal, ctx);
         self.late_views.capture = None;
-        let mut captured = self.late_views.captured.take();
         let overloaded = self.late_views.is_overloaded(a);
         let erred = before.state.reports.failed(self);
-        if captured.as_ref().is_some_and(|c| self.takes_implicits_first(c.tree)) {
-            let clean = captured.as_ref().is_some_and(|c| c.mark.reports_nothing_since(&before));
-            if erred && clean && value == a {
-                self.note_lacks_implicit(proto, a);
-            }
-            if erred {
-                captured = None;
-            }
-        }
-
-        if erred && matches!(self.ast.tree(value), Tree::Function { .. } | Tree::Match { selector: None, .. })
-        {
-            captured = None;
-        }
-
-        if value != a {
-            captured = (!erred).then(|| self.captured_value(value, arg));
-        }
+        let captured = self.kept_capture((proto, a), (value, arg), &before);
 
         let unerred = captured.as_ref().is_some_and(|c| c.mark.only_warns_since(&before, self));
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
@@ -154,6 +136,36 @@ impl Typer<'_> {
             _ => u.broken = true,
         }
         arg
+    }
+
+    /// Gives the record of argument `a` of `proto`, typed as `arg` since `before`, with the value
+    /// `value`, if dotty keeps it: that of a named argument as adapted; none if a function value,
+    /// a named argument or an argument that takes implicits first failed, the latter recorded
+    /// where it failed for these only.
+    fn kept_capture(
+        &mut self,
+        (proto, a): (usize, NodeId),
+        (value, arg): (NodeId, TNodeId),
+        before: &CallMark,
+    ) -> Option<Captured> {
+        let captured = self.late_views.captured.take();
+        let erred = before.state.reports.failed(self);
+        if value != a {
+            return (!erred).then(|| self.captured_value(value, arg));
+        }
+        if !erred {
+            return captured;
+        }
+
+        let captured = captured?;
+        if self.takes_implicits_first(captured.tree) {
+            if captured.mark.reports_nothing_since(before) {
+                self.note_lacks_implicit(proto, a);
+            }
+            return None;
+        }
+        let function = matches!(self.ast.tree(a), Tree::Function { .. } | Tree::Match { selector: None, .. });
+        (!function).then_some(captured)
     }
 
     /// Records `value`, the value of a named argument typed as `named`, as adapted, which dotty

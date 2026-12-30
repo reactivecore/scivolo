@@ -4,12 +4,12 @@
 //! The errors of the arguments of a failed call that dotty reports twice.
 
 use super::Typer;
-use super::overloads::unknown_param_function;
+use super::overloads::{unblocked_all, unknown_param_function};
 use super::param_origins::CallParam;
 use super::retyped_mismatches::ArgErrors;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Ast, NodeId, Span, TName, Tree};
-use syntax::diag::{Diagnostic, Level};
+use syntax::diag::{Diagnostic, ErrorMessageId, Level};
 use tasty::{ANY, NameId, SymbolId, TypeId};
 
 /// The arguments of a call, typed.
@@ -71,14 +71,26 @@ impl Typer<'_> {
     /// Tells whether a function value or case lambda among `args`, the positional
     /// arguments of a call of `callee`, typed as `typed`, has an error inside its body, as
     /// `x => x.length + 1` for an `Int => Int`, so that dotty converts no qualifier for the call
-    /// (`FunProto.hasErrorArg`); not as `x => x.length`, whose whole body is erroneous.
+    /// (`FunProto.hasErrorArg`); not as `x => x.length`, whose whole body is erroneous; so has
+    /// a case lambda whose parameter gets no type.
     pub fn function_errs_inside(&mut self, args: &[NodeId], callee: TNodeId, typed: &TypedArgs) -> bool {
         let Some(method) = self.tpd.sym(self.tpd.meth_part(callee)) else { return false };
         args.iter().zip(typed.args).enumerate().any(|(i, (&a, &arg))| {
+            if matches!(self.ast.tree(unblocked_all(self.ast, a)), Tree::Match { selector: None, .. }) {
+                return self.lacks_param_type_in(self.ast.span(a));
+            }
             let function = matches!(self.ast.tree(a), Tree::Function { .. });
             (function || unknown_param_function(self, a).is_some())
                 && typed.param(method, i).is_some_and(|p| self.arg_errors(arg, p) == ArgErrors::Inner)
         })
+    }
+
+    /// Tells whether an error of a parameter without a type was reported inside `at`.
+    fn lacks_param_type_in(&self, at: Span) -> bool {
+        let missing = |d: &Diagnostic| {
+            d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::AnonymousFunctionMissingParamType)
+        };
+        self.diags.items.iter().any(|d| missing(d) && d.start >= at.start() && d.end <= at.end())
     }
 
     /// Tells whether the errors of the functions with a parameter without a type among `args`,
@@ -144,24 +156,6 @@ impl Typer<'_> {
             kept.push(typed.filter(|_| !erroneous));
         }
         kept
-    }
-
-    /// Refuses the list of errors of the code of `typeChecks` if `f`, the function of a call, is
-    /// selected from a call with an error inside that leaves a type argument `Nothing`, as the
-    /// second `map` of `List("a").map(_.foo).map(_.bar)`: dotty takes the elements for `Any`.
-    pub fn check_selected_from_error(&mut self, f: TNodeId) {
-        if self.checked_code.is_none() || !self.diags.has_errors() {
-            return;
-        }
-        let T::Select { qualifier, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return };
-        let Some(tpe) = self.tpd.get(qualifier).tpe.filter(|_| self.has_error_in(self.tpd.span(qualifier)))
-        else {
-            return;
-        };
-        let tpe = self.zonk(tpe);
-        if self.u.any_part_mut(tpe, &mut |u, part| u.is_nothing(part)) {
-            self.unlisted_messages();
-        }
     }
 
     /// Determines the place of argument `a`, of the value of a named one.

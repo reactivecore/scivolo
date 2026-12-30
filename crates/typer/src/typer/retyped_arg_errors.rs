@@ -57,4 +57,22 @@ impl Typer<'_> {
         }
         typed
     }
+
+    /// Refuses the list of errors of the code of `typeChecks` if `f`, the function of a call, is
+    /// selected from a call with an error inside that leaves a type argument `Nothing`, as the
+    /// second `map` of `List("a").map(_.foo).map(_.bar)`: dotty takes the elements for `Any`.
+    pub fn check_selected_from_error(&mut self, f: TNodeId) {
+        if self.checked_code.is_none() || !self.diags.has_errors() {
+            return;
+        }
+        let T::Select { qualifier, .. } = *self.tpd.tree(self.tpd.meth_part(f)) else { return };
+        let Some(tpe) = self.tpd.get(qualifier).tpe.filter(|_| self.has_error_in(self.tpd.span(qualifier)))
+        else {
+            return;
+        };
+        let tpe = self.zonk(tpe);
+        if self.u.any_part_mut(tpe, &mut |u, part| u.is_nothing(part)) {
+            self.unlisted_messages();
+        }
+    }
 }

@@ -41,7 +41,7 @@ pub use mapped::{leading_implicit, undefaulted_alternative};
 pub use named::formal_of_arg;
 pub use normalized::normalized_compatible;
 pub use pretyped::untyped_arg_type;
-pub use shapes::unknown_param_function;
+pub use shapes::{unblocked_all, unknown_param_function};
 pub use term_member::has_member;
 pub use tupled_args::formal_takes_tuple;
 
