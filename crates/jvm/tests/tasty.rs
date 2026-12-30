@@ -819,6 +819,14 @@ fn polymorphic_context_functions_fit_dotty_s() {
     fits_dotty("polycontexts");
 }
 
+/// tests/jvm/tastylib/opaquebounds/use.scala matches on opaque types of lib.scala by the bounds seen
+/// from their prefixes, passes a union of them, and inlines methods of an object beside one that
+/// call each other, each file compiled by us or by `scalac` 3.9.0 (#1660, #1665, #1666).
+#[test]
+fn bounds_of_opaque_types_of_libraries_fit_dotty_s() {
+    fits_dotty("opaquebounds");
+}
+
 /// Runs use.scala against lib.scala, both of tests/jvm/tastylib/`dir`: ours against ours, dotty's
 /// `dotty-use.jar` against ours and ours against dotty's `dotty-lib.jar`; each prints `use.check`, which
 /// it gives.

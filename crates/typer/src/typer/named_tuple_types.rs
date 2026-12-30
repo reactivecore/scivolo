@@ -17,24 +17,29 @@ impl Typer<'_> {
     /// (dotty's `isNamedTupleType`).
     pub fn is_named_tuple_type(&mut self, t: TypeId) -> bool {
         let widened = self.u.widen(t);
-        self.named_tuple_names(widened).is_some()
+        self.derived_named_tuple_args(widened).is_some()
     }
 
-    /// The names type of named tuple `t` as dotty's `defn.NamedTuple.unapply` takes it apart.
-    fn named_tuple_names(&mut self, t: TypeId) -> Option<TypeId> {
-        if let Some((names, _)) = self.named_tuple_args(t) {
-            return Some(names);
+    /// The names and values types of named tuple `t`, of an abstract type its upper bound's, of an
+    /// intersection those of the sides that have them, of a union those of both sides, of the same
+    /// names, the values joined likewise (dotty's `defn.NamedTuple.unapply`).
+    fn derived_named_tuple_args(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {
+        if let Some(args) = self.named_tuple_args(t) {
+            return Some(args);
         }
         match *self.u.ty(t) {
-            Type::Or(a, b, _) => {
-                let left = self.named_tuple_names(a)?;
-                (self.named_tuple_names(b)? == left).then_some(left)
+            Type::Or(a, b, soft) => {
+                let (names, left) = self.derived_named_tuple_args(a)?;
+                let (other, right) = self.derived_named_tuple_args(b)?;
+                (other == names).then(|| (names, self.u.intern_type(Type::Or(left, right, soft))))
             }
-            Type::And(a, b) => match (self.named_tuple_names(a), self.named_tuple_names(b)) {
-                (Some(left), Some(right)) => (left == right).then_some(left),
+            Type::And(a, b) => match (self.derived_named_tuple_args(a), self.derived_named_tuple_args(b)) {
+                (Some((names, left)), Some((other, right))) => {
+                    (names == other).then(|| (names, self.u.intern_type(Type::And(left, right))))
+                }
                 (left, right) => left.or(right),
             },
-            _ => self.abstract_upper_bound(t).and_then(|hi| self.named_tuple_names(hi)),
+            _ => self.abstract_upper_bound(t).and_then(|hi| self.derived_named_tuple_args(hi)),
         }
     }
 
@@ -48,6 +53,9 @@ impl Typer<'_> {
             return None;
         }
         self.complete(s);
+        if let Some(hi) = self.u.opaque_upper(t) {
+            return Some(hi);
+        }
         let hi = match pre.and_then(|p| self.u.arg_for_param(p, s)) {
             Some(arg) => self.u.bounds(arg).map_or(arg, |(_, hi)| hi),
             None => crate::sealed::upper_bound(self.u, s),
@@ -55,10 +63,11 @@ impl Typer<'_> {
         (hi != t).then_some(hi)
     }
 
-    /// The values tuple of `t` widened if it is a named tuple (dotty's `stripNamedTuple`).
+    /// The values tuple of `t` widened if it is a named tuple or an abstract type, intersection or
+    /// union of them (dotty's `stripNamedTuple`).
     pub fn stripped_named_tuple(&mut self, t: TypeId) -> Option<TypeId> {
         let widened = self.u.widen(t);
-        self.named_tuple_args(widened).map(|(_, values)| values)
+        self.derived_named_tuple_args(widened).map(|(_, values)| values)
     }
 
     /// The values tuple of `t` widened if that is a named tuple, else `t`.

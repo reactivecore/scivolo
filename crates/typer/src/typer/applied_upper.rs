@@ -84,7 +84,8 @@ impl Typer<'_> {
     /// - `p.F` that a refinement of `p`'s type declares or bounds, as `t.F[Int]` for
     ///   `t: T { type F[x] <: List[x] }`: `Universe::expand_upper`'s bound;
     /// - `F[args]` whose declared bound is no type lambda: `Universe::expand_upper`'s bound, as
-    ///   `List[Int]` of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`.
+    ///   `List[Int]` of `u.Y[Int]` for `u: U[List]` and `trait U[X <: AnyKind] { type Y <: X }`;
+    /// - an opaque type read from TASTy: its bound as seen from its prefix.
     pub fn abstract_applied_upper(&mut self, t: TypeId) -> Option<TypeId> {
         let (tycon, args) = self.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))?;
         let Some(s) = self.u.referenced(tycon) else { return self.u.expand_upper(tycon, &args) };
@@ -92,6 +93,9 @@ impl Typer<'_> {
             return None;
         }
         self.complete(s);
+        if let Some(hi) = self.u.opaque_upper(t) {
+            return Some(hi);
+        }
         self.complete_overriders(tycon);
         let prefix = match *self.u.ty(tycon) {
             Type::Sym(p, _) => p,

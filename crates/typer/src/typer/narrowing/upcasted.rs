@@ -40,8 +40,8 @@ fn gadt_bounds_upcast(t: &mut Typer, pat: TypeId, scrut: TypeId) -> bool {
     }
 }
 
-/// Constrains `pat` by the super type of `scrut`, an abstract type's upper bound or a
-/// singleton's underlying type (dotty's `trySuperType`).
+/// Constrains `pat` by the super type of `scrut`, an abstract type's upper bound, applied as
+/// `scrut` is, or a singleton's underlying type (dotty's `trySuperType`).
 fn super_type_upcast(t: &mut Typer, pat: TypeId, scrut: TypeId) -> bool {
     let ty = *t.u.ty(scrut);
     let upcast = match ty {
@@ -57,6 +57,7 @@ fn super_type_upcast(t: &mut Typer, pat: TypeId, scrut: TypeId) -> bool {
         {
             Some(t.u.widen(scrut))
         }
+        Type::Sym(..) | Type::TypeRef(..) if let Some(hi) = t.u.opaque_upper(scrut) => Some(hi),
         Type::Sym(..) | Type::TypeRef(..) => {
             let s = t.u.sym_of(scrut).or_else(|| t.u.resolve_ref(scrut));
             s.and_then(|s| {
@@ -64,6 +65,7 @@ fn super_type_upcast(t: &mut Typer, pat: TypeId, scrut: TypeId) -> bool {
                 t.u.bounds(info).map(|(_, hi)| hi)
             })
         }
+        Type::Applied(..) => t.abstract_applied_upper(scrut),
         _ => None,
     };
     match upcast.filter(|&u| u != scrut) {

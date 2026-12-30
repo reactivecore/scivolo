@@ -73,16 +73,30 @@ impl Typer<'_> {
             self.unsupported(rhs, "opaque alias of a type constructor");
             return error;
         }
-        if !self.u.is_subtype(lo, alias) || !self.u.is_subtype(alias, hi) {
-            let this = self.u.intern_type(Type::Sym(None, sym));
-            if lambda || self.u.any_part(hi, &mut |u, x| x == this || u.sym_of(x) == Some(sym)) {
-                self.unsupported(rhs, "opaque alias outside its bounds");
-                return error;
-            }
-            self.report_opaque_outside_bounds(sym, self.ast.span(rhs), alias, (lo, hi));
-        }
         self.u.set_opaque_alias(sym, alias);
         self.u.intern_type(Type::Bounds(lo, hi))
+    }
+
+    /// Reports opaque type `sym` with right-hand side `rhs` if its alias does not lie within its
+    /// bounds as its owner sees them, where the opaque types beside it are their aliases, as for
+    /// `opaque type T <: U = Int; opaque type U = Int` (dotty's `checkGoodBounds` in `PostTyper`).
+    fn check_opaque_alias(&mut self, sym: SymbolId, rhs: NodeId) {
+        let info = self.u.info(sym);
+        let (Some(alias), Some((lo, hi))) = (self.u.opaque_alias(sym), self.u.bounds(info)) else { return };
+        let outer = self.u.set_comparison_owner(Some(sym));
+        let within = self.completing_types(|t| t.u.is_subtype(lo, alias) && t.u.is_subtype(alias, hi));
+        self.u.set_comparison_owner(outer);
+        if within {
+            return;
+        }
+
+        let this = self.u.intern_type(Type::Sym(None, sym));
+        let recursive = self.u.any_part(hi, &mut |u, x| x == this || u.sym_of(x) == Some(sym));
+        if recursive || self.u.lambda(alias).is_some() {
+            self.unsupported(rhs, "opaque alias outside its bounds");
+            return;
+        }
+        self.report_opaque_outside_bounds(sym, self.ast.span(rhs), alias, (lo, hi));
     }
 
     /// The bounds of the opaque type lambda `alias` of parameters `tparams` and body `body`:
@@ -111,6 +125,7 @@ impl Typer<'_> {
         let sym = self.syms.by_tree.get(&id).copied();
         if let Some(s) = sym {
             self.complete(s);
+            self.check_opaque_alias(s, rhs);
             let def = self.u.symbol(s);
             if def.kind == Kind::Type && def.owner.is_some_and(|o| !self.u.is_type_symbol(o)) {
                 self.check_good_bounds(s, self.ast.span(id).focus());

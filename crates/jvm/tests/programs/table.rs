@@ -2010,6 +2010,17 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedmembers",
         "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
     ),
+    program("nestedaliases", "nestedaliases", "nested generic calls on values of aliased type lambdas"),
+    program(
+        "reordereddependents",
+        "reordereddependents",
+        "reordered named arguments of a call whose dependent result is a further clause",
+    ),
+    program(
+        "boundpatterns",
+        "boundpatterns",
+        "patterns on abstract and opaque types that take their element types from the bounds",
+    ),
     program("unionsignatures", "unionsignatures", "signatures of methods taking unions of opaque types"),
     program(
         "classparentcycles",
