@@ -16,6 +16,8 @@ def q(s: S): In[s.St] = In()
 def ql(s: S): In[List[s.St]] = In()
 def get(s: S): s.St = s.get
 def id[T](t: T): T = t
+class V[T](val v: T)
+def vm[T](v: V[T])(using n: N[T]): String = n.n
 def d(s: S)(using n: N[s.St]): String = n.n
 def g[T](i: In[T])(using n: N[T]): String = n.n
 def nm[T](t: T)(using n: N[T]): String = n.n
@@ -37,5 +39,9 @@ def qk[O](s: K[O]): In[s.St] = In()
   println(g(x))
   val y = if b then get(if b then of(1) else of(2)) else get(of(1))
   println(nm(y))
+  val v = V(get(if b then of(1) else of(1)))
+  println(vm(v))
+  val vl = V(List(get(if b then of(new An) else of(new Cat))))
+  println(vm(vl))
   val z = qk(if b then oy(1, 1) else oy(1, 1))
   println(g(z))

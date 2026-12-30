@@ -1138,15 +1138,14 @@ fn parent_refinements_of_tracked_parameters_become_members() {
 }
 
 #[test]
-fn type_members_parameters_refine_as_aliases_are_refused() {
+fn type_members_parameters_refine_as_aliases_are_typed() {
     let flagged = &["-source", "future", "-language:experimental.modularity"];
-    let refused = Err("unsupported type member a parameter refines as an alias".to_owned());
     for sig in ["T: TC[S] as tc](x: S, y: tc.Self)", "T: TC[S]](x: S, y: T.Self)"] {
         let Some(mut u) = universe() else { return };
         let text = format!("trait TC[T]:\n  type Self\ndef f[S, {sig} = ()\n");
         assert_eq!(
             type_unit_with(&mut u, &mut Units::default(), ("t.scala", &text), flagged),
-            refused,
+            Ok(()),
             "{text}"
         );
     }
