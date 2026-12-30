@@ -19,11 +19,11 @@ object Types {
   def member(): Int = (new B(5)).i
 }
 
-@main def Main(): Unit =
-  println(Types.a().getClass.getName)
-  println(Types.b().getClass.getName)
-  println(Types.c().getClass.getName)
-  println(Types.d().getClass.getName)
-  println(Types.anonymous().getClass.getSuperclass.getName)
-  println(Types.either().getClass.getName)
+@main def opaquenews(): Unit =
+  println(Types.a().getClass.getSimpleName)
+  println(Types.b().getClass.getSimpleName)
+  println(Types.c().getClass.getSimpleName)
+  println(Types.d().getClass.getSimpleName)
+  println(Types.anonymous().getClass.getSuperclass.getSimpleName)
+  println(Types.either().getClass.getSimpleName)
   println(Types.member())

@@ -14,7 +14,7 @@ def refined[T](t: T): S { type St = T } = new S { type St = T }
 def member(s: S): In[s.St] = In()
 def name[T](i: In[T])(using n: N[T]): String = n.n
 
-@main def Main(): Unit =
+@main def blockarguments(): Unit =
   println(name(member({ val z = List(1); refined(z) })))
   println(name(member({ val z = 1; refined(z) })))
   println(name(member({ val z = 1; aliased(z) })))
