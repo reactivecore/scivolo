@@ -124,6 +124,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("objectboundviews", "objectboundviews"),
     ("pathcandidates", "pathcandidates"),
     ("notfoundmembers", "notfoundmembers"),
+    ("contextdefaults", "contextdefaults"),
 ];
 
 #[test]

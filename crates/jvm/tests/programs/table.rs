@@ -1970,4 +1970,5 @@ pub const PROGRAMS: &[Program] = &[
         "notfoundmembers",
         "`implicitNotFound` texts that name classes and types of a class (#1512)",
     ),
+    program("contextdefaults", "contextdefaults", "default arguments of context function types (#1584)"),
 ];

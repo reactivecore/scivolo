@@ -167,7 +167,7 @@ impl Typer<'_> {
     }
 
     /// Makes the untyped selection `f.apply` and its name.
-    fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
+    pub fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
         let name = TName { name: self.name(nme::APPLY), is_type: false };
         let span = self.tpd.span(f);
         let qualifier = self.spliced(f);
