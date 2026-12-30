@@ -179,10 +179,11 @@ impl Constraint {
         true
     }
 
-    /// Whether `s`, other than a type parameter, is defined since `at`, or its owner is, in a method
-    /// or value; a lifted value only if its scope is nested more deeply than `at`.
+    /// Whether `s`, other than a type parameter of no method, is defined since `at`, or its owner is,
+    /// in a method or value; a lifted value only if its scope is nested more deeply than `at`.
     pub fn is_local_since(&self, u: &Universe, s: SymbolId, at: At) -> bool {
-        if u.symbol(s).kind == Kind::TypeParam {
+        let owner = u.symbol(s).owner;
+        if u.symbol(s).kind == Kind::TypeParam && owner.is_none_or(|o| u.symbol(o).kind != Kind::Def) {
             return false;
         }
         let mut s = s;

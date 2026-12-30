@@ -128,6 +128,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("inlinefunctionargs", "inlinefunctionargs"),
     ("throwsresults", "throwsresults"),
     ("contexttuples", "contexttuples"),
+    ("polyopenbounds", "polyopenbounds"),
 ];
 
 #[test]

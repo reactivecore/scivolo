@@ -138,7 +138,7 @@ impl Constraint {
                 _ if v > 0 => self.widened(u, t, at, v),
                 _ => None,
             },
-            Type::Sym(None, s) if u.symbol(s).kind == Kind::Type => {
+            Type::Sym(None, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
                 let info = u.info(s);
                 let info = u.lambda_bounds(info);
                 match *u.ty(info) {

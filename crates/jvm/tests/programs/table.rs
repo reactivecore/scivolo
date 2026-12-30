@@ -1982,4 +1982,9 @@ pub const PROGRAMS: &[Program] = &[
         "contexttuples",
         "context functions as elements of tuples and arguments of nested generic calls (#1631)",
     ),
+    program(
+        "polyopenbounds",
+        "polyopenbounds",
+        "polymorphic function literals for parameters with open bounds (#1595)",
+    ),
 ];
