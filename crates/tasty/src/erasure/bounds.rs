@@ -97,7 +97,7 @@ impl Universe {
             if matches!(s.kind, Kind::Class | Kind::Package) {
                 parts.push(std::mem::replace(&mut part, s.name.clone()));
             } else {
-                part.insert_str(0, "_$");
+                part.insert_str(0, names::name_kinds::TERM_FILLER);
             }
             owner = self.owner_before_lifting(o);
         }

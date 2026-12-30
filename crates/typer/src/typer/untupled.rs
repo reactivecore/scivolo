@@ -66,7 +66,7 @@ impl Typer<'_> {
                 self.ast
                     .exists_subtree(body, &|a, t| matches!(*a.tree(t), Tree::Ident { name: n } if n == name))
             };
-            if text == nme::WILDCARD || (text.starts_with("_$") && !used()) {
+            if text == nme::WILDCARD || (text.starts_with(names::name_kinds::WILDCARD_PARAM) && !used()) {
                 continue;
             }
             let q_span = self.ast.span(q);

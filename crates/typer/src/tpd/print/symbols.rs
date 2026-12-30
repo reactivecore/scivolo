@@ -3,12 +3,10 @@
 //! Symbols as `scripts/typer-oracle` prints them: full names, and methods' erased signatures.
 
 use crate::signatures::params_sig;
+use names::name_kinds::{CONTEXT_BOUND_PARAM, TERM_FILLER, WILDCARD_PARAM};
 use names::nme;
 use syntax::ast::print::quote;
 use tasty::{Kind, SymbolId, Universe};
-
-/// What stands for a term owner in the full name of a definition in it.
-pub const TERM_OWNER: &str = "_$";
 
 /// dotty's `fullName`: owners joined by `.`, each term owner between `s` and its enclosing class
 /// as a `_$` before the name, the root and the empty package left out; the module class of `<:<`
@@ -39,12 +37,13 @@ fn push_full_name(u: &Universe, s: SymbolId, out: &mut String) {
 
     let start = out.len();
     let fillers = push_enclosing_name(u, u.symbol(s).owner, out);
-    let derived = ["evidence$", "_$"].iter().any(|k| name.strip_prefix(k).is_some_and(digits));
+    let derived =
+        [CONTEXT_BOUND_PARAM, WILDCARD_PARAM].iter().any(|k| name.strip_prefix(k).is_some_and(digits));
     if derived && out[start..].contains(['<', '>']) {
         let prefix = out.split_off(start).replace(['<', '>'], "$");
         out.push_str(&prefix);
     }
-    (0..fillers).for_each(|_| out.push_str(TERM_OWNER));
+    (0..fillers).for_each(|_| out.push_str(TERM_FILLER));
     out.push_str(name);
 }
 
@@ -69,7 +68,7 @@ fn push_enclosing_name(u: &Universe, owner: Option<SymbolId>, out: &mut String) 
 pub fn full_name_prefix(u: &Universe, owner: SymbolId) -> String {
     let mut out = String::new();
     let fillers = push_enclosing_name(u, Some(owner), &mut out);
-    out + &TERM_OWNER.repeat(fillers)
+    out + &TERM_FILLER.repeat(fillers)
 }
 
 /// `s` quoted, a method with its signature, as in `"scala.Predef$.println#(java.lang.Object)"`.

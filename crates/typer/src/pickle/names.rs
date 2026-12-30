@@ -141,7 +141,7 @@ fn text_kind_name(names: &Names, name: &str, kind: NameKind) -> Option<Name> {
 /// The name of a lambda's or method type's parameter `name`, a wildcard's `_$N` a unique name
 /// (dotty's `WildcardParamName`).
 pub fn param_name(names: &Names, name: &str) -> Name {
-    match name.strip_prefix("_$").is_some_and(|n| n.parse::<u32>().is_ok()) {
+    match name.strip_prefix(names::name_kinds::WILDCARD_PARAM).is_some_and(|n| n.parse::<u32>().is_ok()) {
         true => derived_name(names, name).unwrap_or_else(|| Name::utf8(name)),
         false => Name::utf8(name),
     }
@@ -171,7 +171,7 @@ pub fn expanded_prefix_name(u: &Universe, s: SymbolId) -> Name {
     let mut name = tasty::module_name(&sym.name).unwrap_or(&sym.name).to_owned();
     let mut owner = sym.owner;
     while let Some(o) = owner.filter(|&o| u.symbol(o).kind.is_term()) {
-        name.insert_str(0, "_$");
+        name.insert_str(0, names::name_kinds::TERM_FILLER);
         owner = u.symbol(o).owner;
     }
     let last = Box::new(Name::utf8(&name));

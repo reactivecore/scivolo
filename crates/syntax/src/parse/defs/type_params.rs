@@ -33,7 +33,7 @@ impl Parser<'_> {
         let point = self.name_start();
         let name = if owner.accepts_wildcard() && self.tok() == Token::Uscore {
             self.next();
-            TName { name: self.fresh_name("_$"), is_type: true }
+            TName { name: self.fresh_name(names::name_kinds::WILDCARD_PARAM), is_type: true }
         } else {
             TName { is_type: true, ..self.ident() }
         };

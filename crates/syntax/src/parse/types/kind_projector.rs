@@ -66,7 +66,7 @@ impl Parser<'_> {
                 if !placeholder {
                     return t;
                 }
-                let fresh = self.fresh_name("_$");
+                let fresh = self.fresh_name(names::name_kinds::WILDCARD_PARAM);
                 let text = self.s.names.text(fresh).to_string();
                 tparams.push(self.kind_projector_type_def(&text));
                 self.ast.node(Tree::Ident { name: TName { name: fresh, is_type: true } })

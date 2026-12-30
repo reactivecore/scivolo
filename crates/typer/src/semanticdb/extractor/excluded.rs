@@ -3,6 +3,7 @@
 //   compiler/src/dotty/tools/dotc/semanticdb/Scala3.scala
 
 use crate::semanticdb::is_global;
+use names::name_kinds::{CONTEXT_BOUND_PARAM, CONTEXT_FUNCTION_PARAM, WILDCARD_PARAM};
 use names::nme;
 use tasty::tags::{GIVEN, IMPLICIT, SYNTHETIC};
 use tasty::{Flags, Kind, NameKind, SymbolId, Type, TypeId, Universe};
@@ -36,7 +37,7 @@ pub fn excluded_def_or_use(u: &Universe, sym: SymbolId) -> bool {
 /// module value, or a symbol named only by a number (dotty's `excludeSymbol`, `excludeQual`).
 pub fn excluded_symbol(u: &Universe, sym: SymbolId) -> bool {
     let s = u.symbol(sym);
-    let wildcard = s.name == nme::WILDCARD || s.name_kind.separator() == Some(WILDCARD_PARAM_SEPARATOR);
+    let wildcard = s.name == nme::WILDCARD || s.name_kind.separator() == Some(WILDCARD_PARAM);
     wildcard || excluded_qualifier(u, sym)
 }
 
@@ -69,10 +70,7 @@ fn is_empty_numbered(u: &Universe, sym: SymbolId) -> bool {
 }
 
 /// The separators of the unique names of wildcard, context bound and context function parameters.
-const NAMED_PARAM_SEPARATORS: [&str; 3] = [WILDCARD_PARAM_SEPARATOR, "evidence$", "contextual$"];
-
-/// The separator of the unique names of the parameters of `_ + _` (dotty's `WildcardParamName`).
-const WILDCARD_PARAM_SEPARATOR: &str = "_$";
+const NAMED_PARAM_SEPARATORS: [&str; 3] = [WILDCARD_PARAM, CONTEXT_BOUND_PARAM, CONTEXT_FUNCTION_PARAM];
 
 /// Determines whether `sym` is the method that converts to an implicit class of the same name:
 /// an implicit method of one non-implicit parameter whose result is that class (dotty's

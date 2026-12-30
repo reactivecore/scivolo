@@ -49,6 +49,8 @@ pub const UNIQUE_INLINE: &str = "$i";
 /// The prefix of dotty's `WildcardParamName` `_$N`, the name of a wildcard parameter or `val _`.
 pub const WILDCARD_PARAM: &str = "_$";
 
+/// The prefix of dotty's `ContextBoundParamName` `evidence$N`, a context bound's parameter.
+pub const CONTEXT_BOUND_PARAM: &str = "evidence$";
 /// The separator of dotty's `UniqueName`, a local lifted out of an expression: `fileIndex$1`.
 pub const UNIQUE: &str = "$";
 /// The separator of dotty's `ContextFunctionParamName`, a context closure's parameter.

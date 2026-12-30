@@ -268,7 +268,7 @@ impl Universe {
         let mut name = module_name(&sym.name).unwrap_or(&sym.name).to_owned();
         let mut owner = sym.owner;
         while let Some(o) = owner.filter(|&o| self.symbol(o).kind.is_term()) {
-            name.insert_str(0, "_$");
+            name.insert_str(0, names::name_kinds::TERM_FILLER);
             owner = self.symbol(o).owner;
         }
         match owner {

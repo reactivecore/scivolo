@@ -56,7 +56,7 @@ impl Parser<'_> {
     pub fn binding_name(&mut self) -> TName {
         if self.tok() == Token::Uscore {
             self.next();
-            TName { name: self.fresh_name("_$"), is_type: false }
+            TName { name: self.fresh_name(names::name_kinds::WILDCARD_PARAM), is_type: false }
         } else {
             self.ident()
         }
