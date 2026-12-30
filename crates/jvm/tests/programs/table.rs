@@ -1965,4 +1965,9 @@ pub const PROGRAMS: &[Program] = &[
         "pathcandidates",
         "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
+    program(
+        "aliasedmembers",
+        "aliasedmembers",
+        "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
+    ),
 ];

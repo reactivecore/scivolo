@@ -64,11 +64,17 @@ impl Universe {
     }
 
     /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol;
-    /// of a package whose own member of that name has the other kind, its package objects'.
+    /// of a package whose own member of that name has the other kind, its package objects'; one
+    /// typing knows before one lowering entered, as object `s` of trait `T` for `d.s` of
+    /// `object d extends T`, whose class gets a lazy value `s`.
     fn member_in(&mut self, owner: SymbolId, name: NameId, ty: bool) -> Option<SymbolId> {
         let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
+        let typed = move |u: &Self, s: SymbolId| wanted(u, s) && !u.phases.transformed.contains(&s);
         let found = match self.symbol(owner).kind {
-            Kind::Class => self.member_where(owner, name, wanted),
+            Kind::Class => match self.member_where(owner, name, typed) {
+                found if found.is_empty() => self.member_where(owner, name, wanted),
+                found => found,
+            },
             _ => self.decl(owner, name).ok()?,
         };
         found.into_iter().find(|&s| wanted(self, s)).or_else(|| self.package_object_member(owner, name, ty))
