@@ -5,9 +5,11 @@ object Name {
   given list: [A: Name] => Name[List[A]] = Name(s"List[${summon[Name[A]].text}]")
 }
 class Cell[A](val a: A)
+trait Lists { def lists: Option[List[Int]] }
+class Overriding extends Lists { def lists: Option[List[? <: Int]] = Some(List(3)) }
 
 /** Wildcards within type arguments, which only conform once captured, so not to a type argument:
-  * the givens and overloads this selects. */
+  * the givens and overloads this selects; the types of overriding members do conform. */
 object wildcardarguments {
   def nested(x: List[Cell[Cell[Int]]]): String = "Cell[Int]"
   def nested(x: Any): String = "Any"
@@ -26,5 +28,6 @@ object wildcardarguments {
     println(function(open))
     val cell: Cell[? <: Int] = Cell(1)
     println(direct(cell))
+    println((new Overriding: Lists).lists)
   }
 }

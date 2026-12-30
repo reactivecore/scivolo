@@ -32,7 +32,7 @@ impl Cmp<'_> {
                     }
                     _ => (None, None),
                 };
-                let captures = tparams.get(i).is_some() && self.u.checks_bounds_or_self_type();
+                let captures = tparams.get(i).is_some() && self.u.captures_wildcards();
                 self.left_root = Some(args1[i]);
                 if uncaptured
                     && !captures
