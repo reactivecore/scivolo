@@ -8267,15 +8267,15 @@ fn function_values_of_another_kind_than_the_abstract_method() {
     ]);
 }
 
-/// Failed assignments nested in each other's arguments are each typed once: 2^20 times if each
-/// argument was typed twice.
+/// Failed assignments nested in each other's arguments are each typed once, the innermost
+/// reported first: 2^20 times if each argument was typed twice.
 #[test]
 fn nested_failed_operator_assignments_are_typed_once() {
     const DEPTH: usize = 20;
     let (open, close) = ("{ x += ".repeat(DEPTH), "; 1 }".repeat(DEPTH));
     let source = format!("object O {{ var x = 1; def f() = {open}foo{close} }}\n");
-    let mut errors: Vec<_> = source.match_indices("+=").map(|(i, _)| (8, &source[i..])).collect();
-    errors.push((6, &source[source.find("foo").expect("foo")..]));
+    let mut errors: Vec<_> = source.rmatch_indices("+=").map(|(i, _)| (8, &source[i..])).collect();
+    errors.insert(1, (6, &source[source.find("foo").expect("foo")..]));
     check_codes(&[(&source, &errors)]);
 }
 
