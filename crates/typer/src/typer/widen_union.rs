@@ -140,29 +140,10 @@ impl TypeOps<'_> {
     }
 
     /// The join of union `t`, a type variable among its parts taken as its upper bound, as `A` of
-    /// `String | A` for `A <: An`; an error where it is not known, or intersects a function class
-    /// and `t` refers to type variables.
+    /// `String | A` for `A <: An`; an error where it is not known.
     fn join(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         let bounded = self.with_bounds_of_parts(t);
-        let joined = self.u.join(bounded).ok_or(Refusal::gap("union widening"))?;
-        if !matches!(self.u.ty(joined), Type::And(..)) || !self.u.has_var(t) {
-            return Ok(joined);
-        }
-        let mut parts = vec![joined];
-        while let Some(p) = parts.pop() {
-            let tycon = match *self.u.ty(p) {
-                Type::And(a, b) => {
-                    parts.extend([a, b]);
-                    continue;
-                }
-                Type::Applied(tycon, _) => tycon,
-                _ => continue,
-            };
-            if self.u.class_symbol(tycon).is_some_and(|c| self.u.full_name(c).starts_with("scala.Function")) {
-                return Err(Refusal::gap("union widening to a function class"));
-            }
-        }
-        Ok(joined)
+        self.u.join(bounded).ok_or(Refusal::gap("union widening"))
     }
 
     /// Replaces each part of soft union `t` that is a type variable by its upper bound.

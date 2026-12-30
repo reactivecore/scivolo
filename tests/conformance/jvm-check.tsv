@@ -272,6 +272,7 @@ jvm/jdkroots	same
 jvm/jdkstatics	same		
 jvm/joinedbranchmembers	differ	joinedbranchmembers$package$.class	a branch is unboxed after the `if`, not in it (cosmetic)
 jvm/joinedcallmembers	scalac failed		upstream bug 204 (case 3)
+jvm/joinedcollections	same		
 jvm/joineddependentcalls	same		
 jvm/joinedresultmembers	differ	joinedresultmembers$package$$anon$1.class joinedresultmembers$package$.class	numbers of local methods (cosmetic)
 jvm/jointmembers	same		

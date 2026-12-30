@@ -3,7 +3,6 @@
 //! Arguments aligned with the parameters typed, those left out given their defaults (dotty's
 //! `matchArgs`), where neither the function nor the arguments need lifting.
 
-use super::default_args::DEFAULT_ARGUMENT;
 use super::reordered_args::Aligned;
 use super::report::MISSING_ARGUMENT;
 use super::varargs::Varargs;
@@ -68,7 +67,7 @@ impl Typer<'_> {
             let arg = match *slot {
                 Some(a) => self.trial_arg_against(proto, (a, pre(a)), formal, ctx),
                 None => {
-                    let method = method.ok_or(DEFAULT_ARGUMENT)?;
+                    let method = method.ok_or(MISSING_ARGUMENT)?;
                     let defaulted = self.may_default(f, method, i);
                     if supplied && !defaulted {
                         typed.push(self.implicit_arg(formal, at, ctx, 0)?);

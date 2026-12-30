@@ -18,8 +18,9 @@ softness per type variable and refused every inferred union.
 - **Type variables:** a variable is hard once a hard union is added as its lower bound; it is
   instantiated with `Widen::Singletons` (unions hardened), else with `Widen::Unions`.
 - **Refusals:** a soft union whose join our `orDominator` cannot form (invariant arguments
-  needing bounds) and joins intersecting a function class (dotty leaves some of their
-  arguments unsimplified) stay unsupported.
+  needing bounds) stays unsupported.
+- **Function classes:** in a join with one, dotty leaves some arguments unsimplified, as
+  `Int & Nothing => Int` for our `Nothing => Int`; the types are equivalent.
 
 ## Consequences
 - Every match on `Type::Or` names the flag; constructions choose it explicitly.

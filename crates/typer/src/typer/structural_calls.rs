@@ -159,8 +159,11 @@ impl Typer<'_> {
         owner
     }
 
-    /// Refuses the structural methods no application rewrote.
+    /// Refuses the structural methods no application rewrote, unless an error was found.
     pub fn check_structural_calls(&mut self) {
+        if self.unsupported.is_some() || self.diags.error_count() > 0 {
+            return;
+        }
         let spans: Vec<Span> = self.dynamic.structural.iter().map(|&s| self.tpd.span(s)).collect();
         if let Some(&span) = spans.iter().min_by_key(|s| (s.start(), s.end())) {
             self.unsupported_at(span, "structural method applied through another tree");

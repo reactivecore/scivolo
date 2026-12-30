@@ -10,7 +10,9 @@ type Narrow = { def m(x: Int): String; def two(a: Int): Int; def cur(a: Int)(b: 
 given Conversion[Narrow, Wide] = _ => { println("converted"); Wide() }
 
 type Extended = { def e(x: Int): String }
-extension (r: Extended) def e(x: String): String = "extension " + x
+extension (r: Extended)
+  def e(x: String): String = "extension " + x
+  def e(x: String, y: String): String = "extension " + x + y
 
 class Rec(m: Map[String, Any]) extends Selectable:
   def selectDynamic(n: String): Any = m(n)
@@ -29,6 +31,6 @@ given Conversion[Point, Named] = _ => Named()
   println(List("x", "y").map(r.m(_)))
   println(r.m("a" + r.m(2)))
   val e: Extended = new { def e(x: Int) = "own " + x }
-  println(e.e("s") + e.e(4))
+  println(e.e("s") + e.e(4) + e.e("s", "t"))
   val p = Rec(Map("n" -> 1)).asInstanceOf[Point]
   println(p.f(1) + p.f("s") + p.n)

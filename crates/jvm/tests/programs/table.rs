@@ -1955,6 +1955,7 @@ pub const PROGRAMS: &[Program] = &[
         "polyfunctiongivens",
         "givens of polymorphic function types with open bounds (#1589)",
     ),
+    program("joinedcollections", "joinedcollections", "Joins of collections that are functions"),
     program(
         "jointmembers",
         "jointmembers",
