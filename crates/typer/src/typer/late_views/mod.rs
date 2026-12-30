@@ -151,6 +151,7 @@ impl Typer<'_> {
         let viewable = !std::mem::take(&mut self.late_views.function_errs);
         let retried = viewable.then(|| self.retried_selection(fun, call.fun_ctx)).flatten();
         if let Some(tree) = retried.and_then(|r| self.viewed_call(call, r)) {
+            self.forget_structural(fun);
             return tree;
         }
         self.note_failed(call, fun);

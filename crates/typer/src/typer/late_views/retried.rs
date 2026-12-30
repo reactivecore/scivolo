@@ -13,12 +13,13 @@ use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{SymbolId, Type, TypeId};
 
-/// A selection `qual.name` at `span` of members `syms` as seen from `prefix`, called with arguments
-/// in `ctx`.
+/// A selection `qual.name` at `span` of members `syms` as seen from `prefix`, or of a structural
+/// member of type `structural`, called with arguments in `ctx`.
 pub struct Retried {
     pub qual: TNodeId,
     pub prefix: TypeId,
     pub syms: Vec<SymbolId>,
+    pub structural: Option<TypeId>,
     pub name: String,
     pub span: Span,
     pub ctx: Ctx,
@@ -52,7 +53,9 @@ impl Typer<'_> {
         let members = self.type_members_in(prefix, &name, ctx);
         let syms: Vec<SymbolId> = members.into_iter().filter(|&s| !self.u.is_type_symbol(s)).collect();
         let span = self.tpd.span(select);
-        (!syms.is_empty()).then_some(Retried { qual, prefix, syms, name, span, ctx })
+        let structural = self.dynamic.structural.contains(&select).then(|| self.tpd.tpe(select));
+        let found = !syms.is_empty() || structural.is_some();
+        found.then_some(Retried { qual, prefix, syms, structural, name, span, ctx })
     }
 
     /// Gives the selection `f.apply` of value `f` if it has members `apply`.
@@ -60,7 +63,15 @@ impl Typer<'_> {
         let prefix = self.widen_if_unstable(self.tpd.tpe(f));
         let found = self.members_found(prefix, nme::APPLY, false)?;
         let span = self.tpd.span(f).to_synthetic();
-        Some(Retried { qual: f, prefix, syms: found.syms, name: nme::APPLY.to_owned(), span, ctx })
+        Some(Retried {
+            qual: f,
+            prefix,
+            syms: found.syms,
+            structural: None,
+            name: nme::APPLY.to_owned(),
+            span,
+            ctx,
+        })
     }
 
     /// Tells whether `f`, the function of a call, is a value, so called by its `apply`.

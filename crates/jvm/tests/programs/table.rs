@@ -342,6 +342,7 @@ pub const PROGRAMS: &[Program] = &[
         "catchnestedbinds",
         "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
     ),
+    program("structuralretries", "structuralretries", "Calls of structural methods that fail, retried on the qualifier converted"),
     program(
         "structuralvalueclass",
         "structuralvalueclass",

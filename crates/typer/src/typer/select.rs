@@ -136,7 +136,8 @@ impl Typer<'_> {
             if let Some(apply) = self.poly_function_select(id, qual, qual_tpe, name) {
                 return apply;
             }
-            if let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx) {
+            if !viewed && let Some(structural) = self.structural_select(id, (qual, qual_tpe), (name, pt), ctx)
+            {
                 return structural;
             }
             if let Some(proxy) = self.selected_proxy(id, (qual, qual_tpe), name, pt, ctx) {
@@ -214,7 +215,8 @@ impl Typer<'_> {
         let chosen = match pt {
             Pt::Fun(proto) if syms.len() > 1 && !viewed => {
                 let (syms, name_text, span) = (syms.clone(), text.clone(), self.ast.span(id));
-                let selection = Retried { qual, prefix: qual_tpe, syms, name: name_text, span, ctx };
+                let selection =
+                    Retried { qual, prefix: qual_tpe, syms, structural: None, name: name_text, span, ctx };
                 self.chosen_or_viewed((id, name), selection, proto)
             }
             _ => {
