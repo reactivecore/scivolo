@@ -127,6 +127,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("contextdefaults", "contextdefaults"),
     ("inlinefunctionargs", "inlinefunctionargs"),
     ("throwsresults", "throwsresults"),
+    ("contexttuples", "contexttuples"),
 ];
 
 #[test]

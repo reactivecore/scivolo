@@ -375,6 +375,7 @@ mod untold_results;
 mod untupled;
 mod valid_infix;
 mod var_explanations;
+mod var_uppers;
 mod varargs;
 mod variance_check;
 pub(crate) mod variance_ops;

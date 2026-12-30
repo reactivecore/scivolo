@@ -1977,4 +1977,9 @@ pub const PROGRAMS: &[Program] = &[
         "functions, methods and blocks as arguments of transparent inline methods (#1597)",
     ),
     program("throwsresults", "throwsresults", "values inferred from calls with a throws result (#1583)"),
+    program(
+        "contexttuples",
+        "contexttuples",
+        "context functions as elements of tuples and arguments of nested generic calls (#1631)",
+    ),
 ];

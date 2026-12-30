@@ -12,7 +12,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{TypeId, TypeVars};
+use tasty::TypeId;
 
 /// How many nested context function results or variable bounds are followed.
 pub const MAX_NESTING: u32 = 32;
@@ -115,18 +115,6 @@ impl Typer<'_> {
     /// Whether `t` is a context function type (dotty's `isContextFunctionType`).
     pub fn is_context_function_type(&mut self, t: TypeId) -> bool {
         !matches!(self.as_context_function(t), Ok(None))
-    }
-
-    /// `t`, or the upper bound of the uninstantiated type variable it is, transitively (dotty's
-    /// `underlyingApplied`, and `decomposeProtoFunction` for a `TypeParamRef`).
-    pub fn var_upper(&mut self, t: TypeId) -> TypeId {
-        let mut t = self.zonk(t);
-        for _ in 0..MAX_NESTING {
-            let Some(v) = self.u.var(t) else { break };
-            t = self.constraint.bounds(v).1;
-            t = self.zonk(t);
-        }
-        t
     }
 
     /// The context function type expected type `t` is, its alias completed, as `L.C` of
