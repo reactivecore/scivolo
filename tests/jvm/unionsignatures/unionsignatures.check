@@ -1,0 +1,7 @@
+a: java.lang.constant.ConstantDesc
+b: java.lang.constant.ConstantDesc
+c: P
+d: scala.collection.immutable.Iterable
+e: java.lang.constant.ConstantDesc
+f: java.lang.constant.ConstantDesc
+g: [Ljava.lang.constant.ConstantDesc;

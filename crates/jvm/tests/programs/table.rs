@@ -2010,6 +2010,7 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedmembers",
         "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
     ),
+    program("unionsignatures", "unionsignatures", "signatures of methods taking unions of opaque types"),
     program(
         "classparentcycles",
         "classparentcycles",

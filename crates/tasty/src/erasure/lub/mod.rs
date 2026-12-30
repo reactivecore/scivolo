@@ -63,7 +63,7 @@ impl UnionErasure {
         e
     }
 
-    /// The class of side `t` of a union, erased to class `name`: of the side `glb_side` picks of an
+    /// The class of side `t` of a union, seen through opaque types, erased to class `name`: of the side `glb_side` picks of an
     /// intersection, the common base of the sides of a union without a class, else the class
     /// named `name`.
     fn lub_class(&mut self, u: &mut Universe, t: TypeId, name: &str) -> Option<SymbolId> {
@@ -78,8 +78,10 @@ impl UnionErasure {
 
     fn lub_class_once(&mut self, u: &mut Universe, t: TypeId, name: &str) -> Option<SymbolId> {
         let mut widened = u.widen(t);
+        widened = u.dealias_opaque(widened);
         while let Type::And(x, y) = *u.ty(widened) {
-            widened = u.glb_side(x, y);
+            let picked = u.glb_side(x, y);
+            widened = u.dealias_opaque(picked);
         }
         let erases_to = |u: &mut Universe, c: SymbolId, name: &str| {
             let t = u.intern_type(Type::Sym(None, c));
@@ -93,11 +95,10 @@ impl UnionErasure {
             (None, Type::Or(x, y, _)) => match (side(u, x), side(u, y)) {
                 (Some(cx), Some(cy)) => u.common_base(cx, cy),
                 (cx, cy) => cx.or(cy),
-            }
-            .filter(|&c| erases_to(u, c, name)),
+            },
             (found, _) => found,
         };
-        found.or_else(|| {
+        found.filter(|&c| erases_to(u, c, name)).or_else(|| {
             let r = u.class_ref(name);
             u.class_symbol(r)
         })
