@@ -93,7 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
-| 214–223 | dotty | not reported | no |
+| 214–224 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4296,3 +4296,30 @@ the release binaries, run from the repository root:
      - **Evidence**: contradicts the specification of lazy values. No upstream report searched.
      - **Checked**: 2026-12-30, reproduces on the JVM.
      - **scivolo**: no — `computed`, `2` (3db7bd0dc).
+
+224. **Values of two opaque types of a value class lose the class in one list**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Lib.scala Main.scala`.
+
+       ```scala
+       // Lib.scala
+       package lib
+       class Meter(val i: Int) extends AnyVal { override def toString = "m" + i }
+       object O {
+         opaque type T = Meter
+         opaque type U = Meter
+         def t(i: Int): T = new Meter(i)
+         def u(i: Int): U = new Meter(i)
+       }
+
+       // Main.scala
+       object Main {
+         def main(args: Array[String]): Unit = println(List(lib.O.t(4), lib.O.u(1)).map(_.toString))
+       }
+       ```
+
+     - **Expected**: `List(m4, m1)`, as for `List(lib.O.t(4))`.
+     - **Observed**: `List(4, 1)`; the values are boxed as `Integer`, not as `Meter`. The same if
+       `Lib.scala` is compiled first.
+     - **Evidence**: a wrong value without an error. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `List(m4, m1)` (a572dedc7).
