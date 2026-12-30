@@ -972,6 +972,11 @@ def twice(c: Char): Int = (c: @switch) match
 class note extends annotation.StaticAnnotation
 enum E { case P, Q, R }
 def open(e: E) = (e: @note) match { case E.P | E.Q => 1 }
+sealed trait T
+case class A(i: Int) extends T
+def product(t: T, u: t.type & A) = u match
+  case A(i) => 1
+  case _ => 2
 ";
-    check(text, &["13:7 E030", "17:18 E029"]);
+    check(text, &["13:7 E030", "17:18 E029", "22:7 E121"]);
 }

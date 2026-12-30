@@ -62,6 +62,14 @@ impl Typer<'_> {
             {
                 return closure;
             }
+            if matches!(fits, Ok(false))
+                && let Pt::Type(p) = pt
+                && self.types().is_function_type(p)
+                && let Some(arity) = self.eta_arity(tree, pt)
+                && let Ok(closure) = self.eta_expansion(tree, pt, arity, ctx)
+            {
+                return closure;
+            }
             if candidate && matches!(fits, Ok(false)) {
                 self.unsupported_at(span, OTHER_TYPE);
                 return tree;

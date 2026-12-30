@@ -216,16 +216,21 @@ impl ViewSearch<'_> {
 
     /// Checks that implicit arguments exist for the using clause `result` after the receiver
     /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
-    /// `given Ops[List]`, unless the call passes them; a parameter whose type mentions a value
-    /// parameter of `method` is not checked, nor may one be missing if `method` has default arguments. One of an open type is ambiguous where several givens
-    /// fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
+    /// `given Ops[List]`, unless the call passes them or type arguments; a parameter whose type
+    /// mentions a value parameter of `method` is not checked, nor may one be missing if `method` has
+    /// default arguments. One of an open type is ambiguous where several givens fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
     fn using_args_exist(
         &self,
         t: &mut Typer<'_>,
         (binder, result): (Binder, TypeId),
         method: SymbolId,
     ) -> Result<(), Refusal> {
-        if matches!(self.goal, Goal::Call(_, proto) if t.protos[proto].using) {
+        let unchecked = match self.goal {
+            Goal::Call(_, proto) => t.protos[proto].using,
+            Goal::TypeApplied(_) => true,
+            _ => false,
+        };
+        if unchecked {
             return Ok(());
         }
         let result = if t.u.poly(result).is_some() { t.poly_instance(result, method, false) } else { result };

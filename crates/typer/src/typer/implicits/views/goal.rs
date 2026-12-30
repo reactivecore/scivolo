@@ -13,6 +13,8 @@ pub enum Goal<'a> {
     Conform(TypeId),
     /// A member to have, as `twice` for `"ab".twice`.
     Member(&'a str),
+    /// A member applied to type arguments, as `asExprOf[Int]`.
+    TypeApplied(&'a str),
     /// A member of which another member is selected, expected as given: `asJava` of
     /// `xs.asJava.get(0)` with `get`.
     Selected(&'a str, (Name, Pt)),
@@ -31,6 +33,7 @@ impl<'a> Goal<'a> {
         match pt {
             Pt::Fun(proto) => Goal::Call(name, proto),
             Pt::Type(t) => Goal::Typed(name, t),
+            Pt::PolyFun(_) => Goal::TypeApplied(name),
             _ => Goal::Member(name),
         }
     }
@@ -39,6 +42,7 @@ impl<'a> Goal<'a> {
     pub fn member(self) -> Option<&'a str> {
         match self {
             Goal::Member(name)
+            | Goal::TypeApplied(name)
             | Goal::Selected(name, _)
             | Goal::Call(name, _)
             | Goal::Typed(name, _)

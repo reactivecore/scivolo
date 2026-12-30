@@ -82,9 +82,21 @@ impl Typer<'_> {
         let extension = self.u.symbol(sym).flags.has(EXTENSION);
         let fun = (stable && !extension).then(|| self.tpd.tpe(fun));
         let stripped = self.stripped(self.tpd.tpe(pat));
+        let stripped = self.without_singletons(stripped);
         let tpe = self.erased_pattern_type(stripped, Type::Bounds(NOTHING, ANY));
         let args = self.tpd.items(patterns).to_vec().into_iter().map(|a| self.case_projection(a)).collect();
         Projected::Prod(Prod { tpe, fun, args })
+    }
+
+    /// Gives the intersection `t` without its singleton types, as `Int` for `x.type & Int`; another
+    /// type unchanged.
+    pub fn without_singletons(&mut self, mut t: TypeId) -> TypeId {
+        while let Type::And(a, b) = *self.u.ty(t)
+            && let Some(other) = [(a, b), (b, a)].into_iter().find(|&(s, _)| self.u.is_singleton(s))
+        {
+            t = self.dealiased(other.1);
+        }
+        t
     }
 
     /// Projects alternatives `trees` to the union of their types if each is a typed pattern or

@@ -14,7 +14,7 @@ impl Typer<'_> {
     /// The type tree of parameter `p` declared with `tpt`, or `callee`, its type from the callee,
     /// or from `formal`, its type in the expected function type `pt` (`@ErasedParam` kept only if
     /// `p` is an erased parameter of an eta-expansion), its variables instantiated,
-    /// those invariant in `pt` improved (`improve_invariant_vars`), a repeated `T*` as `Seq[T]`;
+    /// those invariant in `pt` improved (`fully_defined_formal`), a repeated `T*` as `Seq[T]`;
     /// `Ok(None)` if `p` has none, `Err` the refusal.
     pub fn closure_param_tpt(
         &mut self,
@@ -40,11 +40,8 @@ impl Typer<'_> {
         let synthetic_erased = flags.is(f::ERASED) && flags.is(f::SYNTHETIC);
         let formal = if synthetic_erased { formal } else { self.without_erased_param(formal) };
         let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
-        let fresh = self.constraint.count();
-        if let Pt::Type(pt) = pt {
-            self.improve_invariant_vars(formal, pt);
-        }
-        let formal = match self.fully_defined_before(formal, fresh) {
+        let pt = if let Pt::Type(pt) = pt { Some(pt) } else { None };
+        let formal = match self.fully_defined_formal(formal, pt) {
             Ok(t) if !self.has_proto_wildcard(t) => t,
             Ok(_) => return Err(self.unsupported(p, "parameter type left open by the expected type")),
             Err(what) => return Err(self.unsupported(p, what)),

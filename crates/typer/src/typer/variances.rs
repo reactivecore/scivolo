@@ -5,7 +5,7 @@
 
 use super::type_ops::TypeOps;
 use rustc_hash::FxHashMap;
-use tasty::{TypeId, TypeVars, VarId};
+use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, VarId};
 
 impl TypeOps<'_> {
     /// Determines the variance of each type variable of id `from` or later occurring in `t` or in
@@ -25,7 +25,7 @@ impl TypeOps<'_> {
         let mut work: Vec<u32> = out.keys().copied().collect();
         while let Some(var) = work.pop() {
             let v = out[&var];
-            let (lo, hi) = self.constraint.bounds(VarId(var));
+            let (lo, hi) = self.added_bounds(VarId(var));
             let mut found = FxHashMap::default();
             if v >= 0 {
                 if !self.constraint.is_dependent(VarId(var)) {
@@ -55,6 +55,33 @@ impl TypeOps<'_> {
         }
         out.retain(|&var, _| var as usize >= from);
         out
+    }
+
+    /// Gives the operands of the bounds of `v` that were added since its declaration, where the
+    /// variables occur: `?B` declared as `B >: List[A]` has none, as dotty keeps `A` of a declared
+    /// bound as the parameter it is, no type variable.
+    fn added_bounds(&mut self, v: VarId) -> (TypeId, TypeId) {
+        let (lo, hi) = self.constraint.bounds(v);
+        let declared = (self.constraint.declared_lower(v), self.constraint.declared_upper(v).unwrap_or(ANY));
+        (self.operands_without(lo, declared.0, true), self.operands_without(hi, declared.1, false))
+    }
+
+    /// Joins the operands of `bound`, a union if `or`, else an intersection, that are none of
+    /// `declared`; variables are kept.
+    fn operands_without(&mut self, bound: TypeId, declared: TypeId, or: bool) -> TypeId {
+        if !self.u.has_var(bound) || !self.u.has_var(declared) {
+            return bound;
+        }
+        let declared = self.zonk(declared);
+        let declared = self.u.operands(declared, or);
+        let bound = self.zonk(bound);
+        let parts = self.u.operands(bound, or).into_iter();
+        let added: Vec<TypeId> =
+            parts.filter(|p| self.u.var(*p).is_some() || !declared.contains(p)).collect();
+        let joined = added
+            .into_iter()
+            .reduce(|a, b| self.u.intern_type(if or { Type::Or(a, b, false) } else { Type::And(a, b) }));
+        joined.unwrap_or(if or { NOTHING } else { ANY })
     }
 
     /// For each type variable, the uninstantiated ones that bound it directly from below and

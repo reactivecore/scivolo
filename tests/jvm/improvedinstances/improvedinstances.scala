@@ -1,0 +1,38 @@
+trait Sh[A]:
+  def s: String
+trait Lo:
+  given lo: [A] => Sh[A] = new Sh[A] { def s = "other" }
+object Sh extends Lo:
+  given Sh[Nil.type] = new { def s = "Nil" }
+  given Sh[List[Nothing]] = new { def s = "List[Nothing]" }
+  given Sh[None.type] = new { def s = "None" }
+  given Sh[Option[Nothing]] = new { def s = "Option[Nothing]" }
+  given Sh[String | Option[Nothing]] = new { def s = "String | Option[Nothing]" }
+  given Sh[Some[Int]] = new { def s = "Some[Int]" }
+
+// The variables of a function argument's parameters, one below the other.
+def pair[A, B >: A](x: A, y: B)(f: ((A, B)) => B)(using s: Sh[A]): String = s.s
+def folded[A, B >: A](x: List[A], y: B)(f: ((A, B)) => B): B = x.foldLeft(y)((b, a) => f((a, b)))
+def taking[A, B >: A](x: A, y: B)(f: (A => B) => B): B = f(a => a)
+def declared[A, B >: List[A]](x: A, y: B)(f: A => B)(using s: Sh[A]): String = s.s
+def whole[A, B >: A](x: List[A], y: B)(f: List[A] => B): B = f(x)
+def same[A, B >: A](x: A, y: B)(f: B => B): B = f(y)
+def sameOf[A, B >: A](x: List[A], y: B)(f: B => B)(using s: Sh[B]): String = s.s
+def of[A](a: A)(using s: Sh[A]): String = s.s
+def constructor[F[+_], A, B >: A](f: F[A])(g: F[B] => B): (F[B], B) = (f, g(f))
+
+@main def improvedinstances(): Unit =
+  println(pair(Some(1), "a")(p => p._2))
+  println(folded(List(1, 2), "a")(p => p._1 * 2))
+  println(taking(Left("a"), Right(1))(k => k(Right(3))))
+  println(taking(None, Option(1))(k => k(Option(3))))
+  println(declared(Nil, List(1))(a => List(a)))
+  println(whole(List(List(List())), Vector())(p => p))
+  println(same(None, None)(x => Option.empty))
+  println(sameOf(List(None), None)(x => x))
+  println(constructor(List(Nil))(xs => xs.flatten))
+  println(constructor(List(Option.empty))(xs => Some(1)))
+  println(List(None, None).fold(None)((a, b) => a.orElse(b)))
+  println(List(Nil, Nil).fold(Nil)(_ ++ _))
+  println(of(List("a").fold(None)((a, b) => a)))
+  println(List("a").fold(None)((a, b) => Option.empty))

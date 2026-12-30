@@ -747,6 +747,12 @@ pub const PROGRAMS: &[Program] = &[
         "nestedmismatchviews",
         "extensions are tried after a mismatch inside an argument",
     ),
+    program("implicitmethodvalues", "implicitmethodvalues", "implicit methods as function values"),
+    program(
+        "improvedinstances",
+        "improvedinstances",
+        "instances of variables below others in a function argument",
+    ),
     program(
         "conversionsbesideextensions",
         "conversionsbesideextensions",

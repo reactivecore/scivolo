@@ -305,6 +305,12 @@ impl TypeVars for Constraint {
         }
         let lo = self.unapplied_nothing(u, lo);
         let lo = self.without_self(u, lo, v, true);
+        if u.has_var(lo) {
+            let widened = u.widen(lo);
+            if self.open_vars_in(u, widened).contains(&v) {
+                return false;
+            }
+        }
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);

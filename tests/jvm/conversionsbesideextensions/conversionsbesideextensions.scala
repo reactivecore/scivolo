@@ -22,6 +22,10 @@ object A:
     def run[B](using n: N[B])(f: Int => B): String = "extension"
     def both[B](using n: P[B])(f: Int => B): String = "extension"
 
+class T
+object T:
+  extension (x: T) def as[B](using n: N[B])(using d: D): String = "as"
+
 class A1
 object Outer:
   implicit def c1(x: A1): M = M("implicit def")
@@ -38,3 +42,7 @@ object Outer:
   println(both)
   println(A().both((x, y) => x * y))
   println(Outer.Inner.run)
+  // Type arguments decide between the givens of the type parameters in scope.
+  println(typeApplied[Int, String])
+
+def typeApplied[X, Y](using N[X], N[Y]): String = T().as[X] + T().as[Y]

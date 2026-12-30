@@ -3,6 +3,7 @@
 //! Types with all their type variables instantiated (dotty's `isFullyDefined`).
 
 use super::{Refusal, Typer};
+use rustc_hash::FxHashMap;
 use std::ops::Range;
 use tasty::{TypeId, TypeVars, VarId};
 
@@ -43,9 +44,12 @@ impl Typer<'_> {
         fails
     }
 
-    /// `fully_defined`, the variables made from the `fresh`th on left open.
-    pub fn fully_defined_before(&mut self, t: TypeId, fresh: usize) -> Result<TypeId, Refusal> {
-        self.fully_defined_within(t, IfBottom::Flip, 0..fresh)
+    /// Gives parameter type `t` of a function value expected as function type `pt` with the variables
+    /// in it instantiated, those that occur invariantly in `pt`, also by the bounds of others,
+    /// improved (`instantiate_improved`); a variable the improvement makes is left open.
+    pub fn fully_defined_formal(&mut self, t: TypeId, pt: Option<TypeId>) -> Result<TypeId, Refusal> {
+        let improved = pt.map(|pt| self.types().variances(pt, None, 0)).unwrap_or_default();
+        self.fully_defined_improved(t, IfBottom::Flip, 0..self.constraint.count(), improved)
     }
 
     /// `fully_defined`, the variables made before the `fresh`th left open.
@@ -59,13 +63,24 @@ impl Typer<'_> {
         bottom: IfBottom,
         vars: Range<usize>,
     ) -> Result<TypeId, Refusal> {
+        self.fully_defined_improved(t, bottom, vars, FxHashMap::default())
+    }
+
+    fn fully_defined_improved(
+        &mut self,
+        t: TypeId,
+        bottom: IfBottom,
+        vars: Range<usize>,
+        mut variances: FxHashMap<u32, i8>,
+    ) -> Result<TypeId, Refusal> {
         for _ in 0..MAX_ROUNDS {
             let t = self.zonk(t);
             if !self.has_open_var(t, &vars) {
                 return Ok(t);
             }
 
-            let mut walk = Walk { bottom, vars: vars.clone(), aliases: false, above: Vec::new() };
+            let vars = vars.clone();
+            let mut walk = Walk { bottom, vars, variances, aliases: false, above: Vec::new() };
             self.define_parts(t, 1, &mut walk)?;
             if walk.above.is_empty() && self.zonk(t) == t {
                 walk = Walk { bottom: bottom.for_aliases(), aliases: true, ..walk };
@@ -76,6 +91,7 @@ impl Typer<'_> {
                     self.instantiate_var_as(v, false, true)?;
                 }
             }
+            variances = walk.variances;
         }
         Err(Refusal::gap("type variables"))
     }
@@ -118,6 +134,10 @@ impl Typer<'_> {
                 return Ok(());
             }
         };
+        let invariant = walk.variances.get(&v.0) == Some(&0);
+        if from_below && invariant && self.instantiate_improved(v)? {
+            return Ok(());
+        }
         self.instantiate_var_as(v, from_below, true)?;
         self.define_parts(t, variance, walk)
     }
@@ -154,6 +174,9 @@ struct Walk {
     bottom: IfBottom,
     /// The variables to instantiate.
     vars: Range<usize>,
+    /// The variances of variables in the expected type of a function value whose parameters `t` is
+    /// for: an invariant one has an improved instance (dotty's `canImprove`).
+    variances: FxHashMap<u32, i8>,
     /// Whether aliases are walked as written, with the arguments they drop.
     aliases: bool,
     /// The variables to instantiate from above last (dotty's `toMaximize`).

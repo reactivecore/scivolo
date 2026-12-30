@@ -93,7 +93,7 @@ impl Constraint {
     }
 
     /// The variables without instance in `t`, an instance of another taken into account.
-    fn open_vars_in(&self, u: &mut Universe, t: TypeId) -> Vec<VarId> {
+    pub fn open_vars_in(&self, u: &mut Universe, t: TypeId) -> Vec<VarId> {
         if !u.has_var(t) {
             return Vec::new();
         }

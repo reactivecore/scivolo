@@ -1,0 +1,14 @@
+Some[Int]
+4
+Right(3)
+Some(3)
+Nil
+List(List(List()))
+None
+Option[Nothing]
+(List(List()),List())
+(List(None),Some(1))
+None
+List()
+String | Option[Nothing]
+None

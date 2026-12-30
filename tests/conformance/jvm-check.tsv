@@ -198,12 +198,14 @@ jvm/implicitclassapply	same
 jvm/implicitclauseargs	same		
 jvm/implicitctorusing	same		
 jvm/implicitfalsedeps	same		
+jvm/implicitmethodvalues	same		
 jvm/implicitoverrides	same		
 jvm/importcycles	same		
 jvm/importedaliases	same		
 jvm/importedimplicits	same		
 jvm/importedproxyterms	same		
 jvm/importpaths	same		
+jvm/improvedinstances	same		
 jvm/inapplicableextensions	same		
 jvm/infixuntupling	same		
 jvm/inheritedopaques	differ	Person$.class	line numbers of lazy givens with an inline call (#1145), an unused inline proxy of a mirror in them (cosmetic)

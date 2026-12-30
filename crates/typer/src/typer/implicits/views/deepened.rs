@@ -61,7 +61,7 @@ impl Deepened {
     pub fn deeper(mut self, t: &mut Typer<'_>, goal: Goal) -> Option<Deepened> {
         self.level += 1;
         let member = match goal {
-            Goal::Member(_) | Goal::Applied(..) | Goal::Conform(_) => return None,
+            Goal::Member(_) | Goal::TypeApplied(_) | Goal::Applied(..) | Goal::Conform(_) => return None,
             Goal::Typed(..) => return (self.level == 1).then_some(self),
             Goal::Selected(_, member) => (1, member),
             Goal::Call(_, proto) if self.level == 1 => {
@@ -102,7 +102,7 @@ impl Deepened {
     ) -> Option<bool> {
         match goal {
             _ if self.level == 0 => Some(true),
-            Goal::Member(_) | Goal::Applied(..) | Goal::Conform(_) => Some(true),
+            Goal::Member(_) | Goal::TypeApplied(_) | Goal::Applied(..) | Goal::Conform(_) => Some(true),
             Goal::Typed(name, pt) => self.any_member(t, q, (name, None), ctx, |t, m, tpe| {
                 let compatible =
                     |t: &mut Typer<'_>| normalized_compatible(t, (m, tpe), Pt::Type(pt), false, ctx).ok();

@@ -17,7 +17,7 @@ use projection::{Prod, Projected};
 use spaces::Spaces;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId, Phase};
-use tasty::{Type, TypeId};
+use tasty::TypeId;
 
 /// Builds dotty's `MatchCaseUnreachable` message.
 pub fn unreachable_case() -> Message {
@@ -84,12 +84,8 @@ impl Typer<'_> {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
         }
-        let mut target = selector_type(self, sel);
-        while let Type::And(a, b) = *self.u.ty(target)
-            && let Some(other) = [(a, b), (b, a)].into_iter().find(|&(s, _)| self.u.is_singleton(s))
-        {
-            target = self.dealiased(other.1);
-        }
+        let target = selector_type(self, sel);
+        let target = self.without_singletons(target);
         let widened = self.u.widen(sel_tpe);
         let widened = self.dealiased(widened);
         let nullable = self.is_nullable_selector(widened);
