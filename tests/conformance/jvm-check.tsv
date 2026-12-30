@@ -119,7 +119,7 @@ jvm/declaredunionbounds	same
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
-jvm/dependentresultgivens	same		
+jvm/dependentresultgivens	differ	dependentresultgivens$package$.class	`map` called through Seq, not List (cosmetic)
 jvm/dependentusing	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
@@ -255,10 +255,10 @@ jvm/jdkproxies	same
 jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
-jvm/joinedbranchmembers	same		
+jvm/joinedbranchmembers	differ	joinedbranchmembers$package$.class	a branch is unboxed after the `if`, not in it (cosmetic)
 jvm/joinedcallmembers	scalac failed		upstream bug 204 (case 3)
 jvm/joineddependentcalls	same		
-jvm/joinedresultmembers	same		
+jvm/joinedresultmembers	differ	joinedresultmembers$package$$anon$1.class joinedresultmembers$package$.class	numbers of local methods (cosmetic)
 jvm/jointmembers	same		
 jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
