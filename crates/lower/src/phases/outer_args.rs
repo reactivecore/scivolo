@@ -71,9 +71,9 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
     Ok(())
 }
 
-/// Gives constructor `ctor` of class `class` of a library or an earlier unit the leading parameter `$outer` of the type
-/// of `outer` unless it has it, and `class` its entry in `l.outers.instances` (dotty's
-/// `needsOuterAlways`).
+/// Gives constructor `ctor` of class `class` of a library or an earlier unit the leading parameter
+/// `$outer` of the type of `outer` unless it has it, and `class` its entry in `l.outers.instances`
+/// (dotty's `needsOuterAlways`).
 pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: SymbolId) {
     let tpe = type_ref(l.u, outer);
     let info = l.u.info(ctor);
