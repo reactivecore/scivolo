@@ -95,7 +95,7 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
 }
 
 /// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
-/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+/// it if its implicit argument is ambiguous.
 #[test]
 fn failing_extension_methods_do_not_give_way_to_conversions() {
     let program = |extensions: &str, a: &str| {
@@ -111,14 +111,9 @@ fn failing_extension_methods_do_not_give_way_to_conversions() {
     let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
                       extension (b: String) def go(s: String): String = s";
     let misfit = "extension (b: String) def go(i: Int): String = b";
-    let leading = "extension method with a using clause before its receiver";
     check(
-        &[
-            (&program(go, given), "ambiguous"),
-            (&program("", go), "ambiguous"),
-            (&program(overloaded, given), leading),
-        ],
-        &[&program(misfit, given)],
+        &[(&program(go, given), "ambiguous"), (&program("", go), "ambiguous")],
+        &[&program(misfit, given), &program(overloaded, given)],
     );
 }
 

@@ -74,7 +74,7 @@ impl Resolution {
     /// Finds the `apply` members of the value of `alt` of type `info`: those its class declares,
     /// else that of a polymorphic function type, `[x] => List[x] => Int`, or of a refinement,
     /// `{ def apply(i: Int): String }`, as a symbol without an owner, entered nowhere.
-    fn apply_members(self, t: &mut Typer, alt: SymbolId, info: TypeId) -> Vec<Apply> {
+    pub fn apply_members(self, t: &mut Typer, alt: SymbolId, info: TypeId) -> Vec<Apply> {
         let value = match *t.u.ty(info) {
             Type::Poly { .. } => params_approximated(t, info),
             Type::ByName(result) => result,

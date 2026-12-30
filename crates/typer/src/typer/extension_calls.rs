@@ -5,6 +5,7 @@
 //! `extMethodApply`): `qual.name` typed as `name(qual)` for an extension method `name` in scope.
 
 use super::find_ref::AMBIGUOUS_REFERENCE;
+use super::refusal_errors::AMBIGUOUS_NAME;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::symbols::Completion;
@@ -12,6 +13,11 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::tags::EXTENSION;
 use tasty::{Kind, SymbolId};
+
+/// The error of an extension method that an enclosing scope defines and an inner one imports from
+/// elsewhere.
+const AMBIGUOUS_EXTENSION: Refusal =
+    Refusal::error("extension method among other definitions").reported_as(AMBIGUOUS_NAME);
 
 /// `ctx` looking up extension methods only.
 pub fn extension_ctx(ctx: Ctx) -> Ctx {
@@ -41,8 +47,10 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let ctx = extension_ctx(ctx);
         let mut alts = Vec::new();
-        let Ok(Some(found)) = self.find_ref_with(&text, false, ctx, Some(&mut alts)) else {
-            return self.unsupported(id, "extension method among other definitions");
+        let found = match self.find_ref_with(&text, false, ctx, Some(&mut alts)) {
+            Ok(Some(found)) => found,
+            Err(AMBIGUOUS_REFERENCE) => return self.unsupported(id, AMBIGUOUS_EXTENSION),
+            _ => return self.unsupported(id, "extension method among other definitions"),
         };
         if self.is_error_found(&found) {
             return self.error_tree(self.ast.span(id));

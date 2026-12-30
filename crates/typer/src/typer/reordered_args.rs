@@ -11,9 +11,6 @@ use syntax::ast::{NodeId, Tree};
 /// The arguments of a call aligned with the parameters, `None` where one gets none.
 pub type Aligned = Vec<Option<NodeId>>;
 
-/// The refusal of a named argument no parameter takes where a view of the call's qualifier may.
-pub const UNMATCHED_VIEWED: &str = "named argument without a parameter, beside a view of the qualifier";
-
 /// Why the arguments of a call do not align with its parameters.
 pub enum Misaligned {
     /// A construct outside the subset, or an error reported where the refusal ends typing.

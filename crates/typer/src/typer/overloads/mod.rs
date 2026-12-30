@@ -8,6 +8,7 @@ mod applicability;
 mod apply_members;
 mod by_result;
 mod by_types;
+mod called_types;
 mod clause_params;
 mod compatible;
 mod errors;
@@ -38,13 +39,16 @@ pub use errors::method_text;
 pub use mapped::{leading_implicit, undefaulted_alternative};
 pub use named::formal_of_arg;
 pub use normalized::normalized_compatible;
+pub use pretyped::untyped_arg_type;
 pub use shapes::unknown_param_function;
 pub use term_member::has_member;
 pub use tupled_args::formal_takes_tuple;
 
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::refusal_errors::{AMBIGUOUS_OVERLOAD, NO_MATCHING_OVERLOAD as NO_MATCH};
+use crate::typer::refusal_errors::{
+    AMBIGUOUS_OVERLOAD, NO_EXPECTED_OVERLOAD, NO_MATCHING_OVERLOAD as NO_MATCH,
+};
 use crate::typer::{Pt, Refusal, Typer};
 use syntax::ast::{NodeId, Tree};
 use syntax::names::Name;
@@ -65,6 +69,10 @@ pub const NO_SIZE: Refusal = Refusal::error("no alternative with that many argum
 pub const AMBIGUOUS: Refusal = Refusal::dotty_error("ambiguous overload").reported_as(AMBIGUOUS_OVERLOAD);
 /// Why no alternative or several are chosen for a reference that is not applied.
 pub const OVERLOADED_REFERENCE: Refusal = Refusal::gap("overloaded reference");
+/// The error of a reference that is not applied, none of whose alternatives has the expected type,
+/// as `f` among `def f(x: Int)` and `def f(x: String)` where a `Boolean => Int` is expected.
+pub const NO_EXPECTED: Refusal =
+    Refusal::error("no alternative of the expected type").reported_as(NO_EXPECTED_OVERLOAD);
 /// Chooses the alternative an overloaded name denotes by what the context expects of it (dotty's
 /// `resolveOverloaded`). Applied to arguments, as `f(1)` with `def f(x: Int)` and
 /// `def f(x: Any)`, it takes the most specific alternative they apply to, by implicit conversions
@@ -131,7 +139,7 @@ impl Typer<'_> {
     }
 
     /// Chooses as `choose` does the alternative of `syms` that reference `id` denotes, by the
-    /// member selected of it if it is a qualifier.
+    /// member selected of it if it is a qualifier; notes a reference to several that is not applied.
     pub fn choose_reference(
         &mut self,
         id: NodeId,
@@ -140,6 +148,9 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<SymbolId, Unchosen> {
         let syms = self.without_clashing(syms.to_vec());
+        if syms.len() > 1 && !matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
+            self.late_views.note_overloaded(id);
+        }
         let member = self.selected_members.get(&id).copied();
         Resolution { prefix, pt, ctx, member, tupling: true }.choose(self, &syms)
     }

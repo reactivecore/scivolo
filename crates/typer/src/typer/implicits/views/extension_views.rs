@@ -138,8 +138,9 @@ impl ViewSearch<'_> {
         Err(OTHER_TYPE)
     }
 
-    /// Checks that extension method `method` of implicit value `container` takes the tree as its
-    /// receiver; `Err` says why not.
+    /// Checks that extension method `method` of implicit value `container`, applied to the implicit
+    /// arguments of the `using` clauses before its receiver, as in `extension (using U)(a: A)`,
+    /// takes the tree as its receiver; `Err` says why not (dotty's `tryApplyingExtensionMethod`).
     fn receiver_fits(&self, t: &mut Typer<'_>, container: TNodeId, method: SymbolId) -> Result<(), Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
         let select = t.build().select(container, method, at);
@@ -149,8 +150,12 @@ impl ViewSearch<'_> {
             select = t.with_type_vars(select)?;
             info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
         }
+        if t.u.method(info).is_some_and(|m| m.implicit) {
+            select = t.with_implicit_args(select, (at, at), self.ctx, 1)?;
+            info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
+        }
         let Some(Binding { params, implicit: false, binder, result, .. }) = t.u.method(info) else {
-            return Err(Refusal::gap("extension method with a using clause before its receiver"));
+            return Err(super::VALUE_EXTENSION);
         };
         let [(_, mut receiver)] = params[..] else {
             return Err(super::VALUE_EXTENSION);

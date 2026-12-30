@@ -123,6 +123,9 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("laterexpectedtypes", "laterexpectedtypes"),
     ("objectboundviews", "objectboundviews"),
     ("pathcandidates", "pathcandidates"),
+    ("retriedcalls", "Test"),
+    ("extensionfallbacks", "Test"),
+    ("repeatederrors", "Test"),
 ];
 
 #[test]

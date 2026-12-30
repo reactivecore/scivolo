@@ -9,31 +9,28 @@ use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
 
 /// The state before a call to the arguments of a prototype is typed (dotty's `TyperState` of
-/// `tryEither`).
+/// `tryEither`), and how many definition trees were entered then.
 pub struct CallTrial {
     mark: CallMark,
     proto: FunProto,
-    fresh: Vec<NodeId>,
+    entered: usize,
 }
 
-/// The arguments of a call typed while it was tried: the states around, the trees under them
-/// that typing defined nothing for, and whether constraints changed between them; an argument
-/// not kept is `None`, typed again by the call that follows.
+/// The arguments of a call typed while it was tried: the states around, how many definition trees
+/// were entered after them, and whether constraints changed between them; an argument not kept is
+/// `None`, typed again by the call that follows.
 pub struct TrialArgs {
     pub before: CallMark,
     pub after: CallMark,
     pub typed: Vec<Option<TNodeId>>,
-    pub fresh: Vec<NodeId>,
+    pub entered: usize,
     pub gaps: bool,
 }
 
 impl CallTrial {
     /// Records the state before the call to the arguments of `proto` is typed.
     pub fn start(t: &mut Typer<'_>, proto: usize) -> Self {
-        let p = &t.protos[proto];
-        let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
-        let fresh = t.undefined_trees(&args);
-        CallTrial { mark: CallMark::take(t), proto: t.protos[proto].clone(), fresh }
+        CallTrial { mark: CallMark::take(t), proto: t.protos[proto].clone(), entered: t.syms.entered() }
     }
 
     /// Like `start`, and keeps the arguments of `proto` typed if the call fails, provided typing
@@ -47,7 +44,12 @@ impl CallTrial {
 
     /// Tells whether typing the call reported an error or a refusal, or gave an erroneous `call`.
     pub fn failed(&self, t: &mut Typer<'_>, call: TNodeId) -> bool {
-        self.mark.state.reports.failed(t) || t.is_error(call)
+        self.reported(t) || t.is_error(call)
+    }
+
+    /// Tells whether an error or a refusal was reported.
+    pub fn reported(&self, t: &Typer<'_>) -> bool {
+        self.mark.state.reports.failed(t)
     }
 
     /// Tells whether typing the call was refused (`Trial::refused`), so is kept.
@@ -70,18 +72,20 @@ impl CallTrial {
     pub fn undo(self, t: &mut Typer<'_>, proto: usize) {
         let unadapted = t.late_views.unadapted.remove(&proto).and_then(|u| u.finished(&self.proto.args));
         let kept = t.late_views.trials.remove(&proto).flatten();
+        let trees: Vec<NodeId> =
+            self.proto.args.iter().chain(self.proto.dual.iter().flatten()).copied().collect();
         let args = unadapted.or(kept).filter(|a| a.before.is_same_but_constraint(&self.mark));
         let Some(args) = args.filter(|a| self.keeps_constraint(t, a)) else {
             self.mark.restore(t);
             t.protos[proto] = self.proto;
-            t.forget_definitions(self.fresh);
+            t.forget_definitions_since(&trees, self.entered);
             return;
         };
         let mut after = args.after;
         after.state.constraint = t.constraint.attempt();
         after.restore(t);
         t.protos[proto] = FunProto { typed: Some(args.typed), ..self.proto };
-        t.forget_definitions(args.fresh);
+        t.forget_definitions_since(&trees, args.entered);
         t.late_views.kept.insert(proto);
     }
 
@@ -122,22 +126,10 @@ impl Typer<'_> {
         let typed = f(self)?;
         let after = CallMark::take(self);
         if after.reports_nothing_since(&before) {
-            let p = &self.protos[proto];
-            let args: Vec<NodeId> = p.args.iter().chain(p.dual.iter().flatten()).copied().collect();
-            let fresh = self.undefined_trees(&args);
-            let args = TrialArgs { before, after, typed: typed.clone(), fresh, gaps: false };
+            let entered = self.syms.entered();
+            let args = TrialArgs { before, after, typed: typed.clone(), entered, gaps: false };
             self.late_views.trials.insert(proto, Some(args));
         }
         Ok(typed)
-    }
-
-    /// Gives the arguments of `proto` typed by a failed call to them and kept, `None` for one not
-    /// kept, if `args` are all of them (dotty's cached `FunProto.typedArgs`).
-    pub fn kept_typed_args(&self, proto: usize, args: &[NodeId]) -> Option<Vec<Option<TNodeId>>> {
-        let p = &self.protos[proto];
-        if !self.late_views.kept.contains(&proto) || args != p.args {
-            return None;
-        }
-        p.typed.clone()
     }
 }

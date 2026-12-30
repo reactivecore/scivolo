@@ -1,4 +1,5 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Qualifiers of a selection whose type is a type variable without instance.
 
@@ -41,5 +42,33 @@ impl Typer<'_> {
         let t = self.tpd.tpe(qual);
         let open = self.zonk(t);
         self.instantiated_selected(open) != open
+    }
+
+    /// Instantiates from below the first type variable with a lower bound in the type of `qual`,
+    /// the qualifier of a call that failed, as the `?A` of `K(1).m(f)` for `class K[A](x: A)`;
+    /// whether there was one (dotty's `couldInstantiateTypeVar` with `applied`).
+    pub fn instantiates_applied(&mut self, qual: TNodeId) -> bool {
+        let t = self.tpd.tpe(qual);
+        let t = self.u.widen(t);
+        self.instantiates_in(t)
+    }
+
+    /// Instantiates a type variable of `t` as `instantiates_applied` does.
+    fn instantiates_in(&mut self, t: TypeId) -> bool {
+        let t = self.zonk(t);
+        let t = self.u.dealias(t);
+        if self.u.var(t).is_some() {
+            return self.instantiated_selected(t) != t;
+        }
+        match *self.u.ty(t) {
+            Type::Applied(..) => {
+                let Some((tycon, args)) = self.u.applied(t) else { return false };
+                let args = args.to_vec();
+                self.instantiates_in(tycon) || args.into_iter().any(|a| self.instantiates_in(a))
+            }
+            Type::Refined(parent, ..) | Type::Annotated(parent, _) => self.instantiates_in(parent),
+            Type::And(a, b) | Type::Or(a, b, _) => self.instantiates_in(a) || self.instantiates_in(b),
+            _ => false,
+        }
     }
 }

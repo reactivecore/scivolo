@@ -1,39 +1,97 @@
-//! A view on the qualifier of a failed call found for its arguments typed again, where those the
-//! failed member kept typed find none.
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/typer/Applications.scala
+//   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
+//! The arguments of a failed call typed without expected types, for a view on its qualifier
+//! (dotty's `FunProto.typedArgs`).
 
 use super::super::super::Typer;
-use super::plain_args::is_retypable_arg;
-use super::qualifier::QualifierView;
+use super::super::super::overloads::{unknown_param_function, untyped_arg_type};
+use super::super::super::trial::Trial;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use syntax::ast::NodeId;
+use syntax::ast::{NodeId, Tree};
+use syntax::diag::{Diagnostic, Level};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Finds `qual` converted to have a member `name` that applies to `args`, all arguments of
-    /// `proto`, typed again without parameter types, if none defines a member: `1` kept as
-    /// `1L` for `def p(x: Long, y: Int)` in `a.p(1, "s")` is an `Int` for a view's
-    /// `def p(x: Int, y: String)`. A view found drops the kept arguments, so the viewed call types
-    /// them again (docs/upstream-bugs.md, 40).
-    pub fn converted_retyped(
-        &mut self,
-        qual: TNodeId,
-        name: &str,
-        (proto, args): (usize, &[NodeId]),
-        ctx: Ctx,
-    ) -> Option<QualifierView> {
-        if !args.iter().all(|&a| is_retypable_arg(self.ast, a)) {
-            return None;
+    /// Types the arguments of `proto` that are not typed yet without an expected type, keeps them
+    /// typed for the call that follows, and gives the types of all; a function with a parameter of
+    /// unknown type stays untyped, of type `FunctionN[Any, …, Nothing]`. `Err` if typing one
+    /// reports an error or a refusal, or gives one of an error type: in the code of `typeChecks`,
+    /// the errors of all but those the failed call typed up to their implicit arguments.
+    pub fn typed_alone(&mut self, proto: usize) -> Result<Vec<TypeId>, Vec<Diagnostic>> {
+        let (args, ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
+        let kept = self.protos[proto].typed.take().unwrap_or_else(|| vec![None; args.len()]);
+        let before = Trial::start(self);
+        let (mut typed, mut types, mut errors, mut erroneous) = (Vec::new(), Vec::new(), Vec::new(), false);
+        for (&a, kept) in args.iter().zip(kept) {
+            let reported = self.diags.items.len();
+            let (tree, tpe) = match kept {
+                Some(tree) => {
+                    let tpe = self.zonk(self.tpd.tpe(tree));
+                    (Some(tree), self.empty_method_result(tpe).unwrap_or(tpe))
+                }
+                None => match self.type_alone(a, ctx) {
+                    Some(alone) => alone,
+                    None => {
+                        erroneous = true;
+                        (None, self.u.intern_type(Type::Error))
+                    }
+                },
+            };
+            erroneous |= before.failed(self);
+            if erroneous && self.checked_code.is_none() {
+                break;
+            }
+            if !self.lacks_implicit(proto, a) {
+                let alone = self.diags.items[reported..].iter();
+                errors.extend(alone.filter(|d| d.level == Level::Error).cloned());
+            }
+            typed.push(tree);
+            types.push(tpe);
         }
-        let arg_ctx = self.protos[proto].ctx;
-        let (types, _) = self.forgetting_definitions(args, |t| {
-            t.speculatively(|t| {
-                let typed: Vec<TNodeId> = args.iter().map(|&a| t.unexpected_arg(a, arg_ctx)).collect();
-                typed.into_iter().map(|a| t.zonk(t.tpd.tpe(a))).collect::<Vec<_>>()
-            })
-        });
+        if erroneous {
+            return Err(errors);
+        }
+        self.protos[proto].typed = Some(typed);
+        self.keep_typed_args(proto);
+        Ok(types)
+    }
 
-        let converted = self.converted_for(qual, name, (proto, true), (&types, false), ctx)?;
-        self.drop_kept_args(proto);
-        Some(converted)
+    /// Types argument `a`, the value of a named one, without an expected type, and gives its tree
+    /// and type; no tree for a function with a parameter of unknown type, and, with an unknown
+    /// type, for a reference to several alternatives, as `f` of `x.m(f)`, that the failed call
+    /// typed; `None` for one of an error type or a function whose type is not known.
+    pub fn type_alone(&mut self, a: NodeId, ctx: Ctx) -> Option<(Option<TNodeId>, TypeId)> {
+        if unknown_param_function(self, a).is_some() {
+            return Some((None, untyped_arg_type(self, a, ctx).ok()?));
+        }
+        if self.late_views.is_overloaded(a) {
+            return Some((None, self.u.intern_type(Type::Wildcard(None))));
+        }
+        let value = match *self.ast.tree(a) {
+            Tree::NamedArg { arg, .. } => arg,
+            _ => a,
+        };
+        let tree = self.unexpected_arg(value, ctx);
+        let tpe = self.zonk(self.tpd.tpe(tree));
+        (!self.is_error(tree)).then_some((Some(tree), tpe))
+    }
+
+    /// Checks whether the call of `syms`, members of `prefix`, with the arguments of `proto` failed
+    /// by a function literal of another arity than the parameter's that has an error inside where
+    /// its parameters take an error type (`errs_inside`), so that no view is tried (dotty's
+    /// `FunProto.hasErrorArg`).
+    pub fn functions_err_inside(
+        &mut self,
+        (prefix, syms): (TypeId, &[SymbolId]),
+        proto: usize,
+        ctx: Ctx,
+    ) -> bool {
+        let args = self.protos[proto].args.clone();
+        let errs = args.iter().any(|&a| {
+            unknown_param_function(self, a).is_some_and(|f| super::inner_errors::errs_inside(self, f))
+        });
+        errs && self.excluded_by_shapes((prefix, syms), proto, ctx)
     }
 }

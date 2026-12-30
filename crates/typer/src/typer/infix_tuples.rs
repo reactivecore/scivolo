@@ -52,9 +52,7 @@ impl Typer<'_> {
         if self.feature_enabled(Features::NO_AUTO_TUPLING, names::nme::NO_AUTO_TUPLING, ctx) {
             return Ok(());
         }
-        if self.protos[proto].typed.is_some() {
-            return Err(Refusal::gap("auto-tupled arguments typed before tupling"));
-        }
+        self.drop_typed_args(proto);
         let written = |t: &Self, a: NodeId| t.ast.parens_span(a).unwrap_or_else(|| t.ast.span(a));
         let (first, last) = (written(self, args[0]), written(self, args[args.len() - 1]));
         let span = Span::synthetic(first.start(), last.end());
@@ -115,9 +113,7 @@ impl Typer<'_> {
 
     /// Replaces the arguments of `proto` by `elems`, the elements of its tuple.
     fn untuple(&mut self, proto: usize, elems: Vec<NodeId>) -> Result<(), Refusal> {
-        if self.protos[proto].typed.is_some() {
-            return Err(Refusal::gap("infix tuple argument typed before untupling"));
-        }
+        self.drop_typed_args(proto);
         let p = &mut self.protos[proto];
         p.args = elems;
         p.dual = None;

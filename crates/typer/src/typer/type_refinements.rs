@@ -21,7 +21,7 @@ impl Typer<'_> {
         if self.syms.pending_types.remove(&sym).is_some() {
             self.refinement_info(sym, r, ctx).map_err(|what| self.unsupported(r, what))?;
         }
-        self.syms.by_tree.insert(r, sym);
+        self.syms.enter_tree(r, sym);
         let tree = self.typed_type_def(r, Ctx { owner: sym, ..ctx });
         Ok((text, self.u.info(sym), tree))
     }

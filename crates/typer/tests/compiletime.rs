@@ -11,22 +11,7 @@ const PRELUDE: &str = "import scala.compiletime.*\ntrait Show[T] { def show(t: T
 
 const CASES: &[(&str, &str)] = &[
     (
-        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
-         object O { def g = testing.typeCheckErrors(\"List(1).map((x: Int) => sh(new Plain))\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
         "object O { def n(x: Int, y: Int) = x; def g = testing.typeCheckErrors(\"n(1, x = 2)\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
-        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
-         object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(if true then sh(new Plain) else 2)\") }",
-        "typeCheckErrors of code with errors it cannot list",
-    ),
-    (
-        "trait Sh[A]; class Plain; def sh[A](a: A)(using Sh[A]): Int = 1; \
-         object O { def m(x: Int) = x; def g = testing.typeCheckErrors(\"O.m(x = sh(new Plain))\") }",
         "typeCheckErrors of code with errors it cannot list",
     ),
     (
@@ -67,7 +52,7 @@ const CASES: &[(&str, &str)] = &[
          summonFrom { case given Label[Either[Int, Nothing]] => t.toOption } }; \
          object O { val fail1: Either[Int, String] = Left(1); \
          def g = testing.typeCheckErrors(\"val r: Either[Int, Int] = either(fail1 match { case Ok(s) => s })\") }",
-        "typeCheckErrors of code with errors it cannot list",
+        "extractor result type",
     ),
     (
         "object O { def g = testing.typeCheckErrors(\"val s: org.w3c.dom.Node = null; s.getNodeNam\") }",
@@ -1243,27 +1228,31 @@ fn type_check_errors_beside_implicits_of_alias_types() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// Code with an error of an argument, `x: Int`, and whether its messages are not listed: dotty
-/// lists the error twice, for a method on a qualifier that is not overloaded and an error not
-/// only inside the argument, or the error is inside a selection in the argument.
-const RETYPED_ARGS: &[(&str, bool)] = &[
-    ("q() + x.foo", true),
-    ("List(x.foo)", true),
-    ("O.q2(x.foo)", true),
-    ("x + x.foo", false),
-    ("q2(x.foo)", false),
-    ("println(x.foo)", false),
-    ("q() + (x.foo + 1)", true),
-    ("List[Int](x.foo)", false),
-    ("Some(x.foo)", true),
-    ("O.q2((x.foo: Short))", true),
-    ("O.q2(x.foo(1))", true),
-    ("O.q2(if true then x.foo else 1)", true),
-    ("O.q2(q())", false),
-    ("O.q2({ lazy val y = O.q2(\\\"s\\\"); y })", true),
-    ("List(1).foldLeft(x.foo)((a, y) => y.foo)", true),
-    ("List(1).map(y => y.foo)", true),
-    ("List(1).map((y: Int) => y.foo)", true),
+/// Code with an error of an argument, `x: Int`, and how many errors dotty lists: two for a method on
+/// a qualifier and an error not only inside the argument; `None` where the list is refused.
+const RETYPED_ARGS: &[(&str, Option<usize>)] = &[
+    ("q() + x.foo", Some(2)),
+    ("List(x.foo)", Some(2)),
+    ("O.q2(x.foo)", Some(2)),
+    ("x + x.foo", Some(1)),
+    ("q2(x.foo)", Some(1)),
+    ("println(x.foo)", Some(1)),
+    ("q() + (x.foo + 1)", None),
+    ("List[Int](x.foo)", Some(1)),
+    ("Some(x.foo)", Some(2)),
+    ("O.q2((x.foo: Short))", Some(2)),
+    ("O.q2(x.foo(1))", None),
+    ("O.q2(if true then x.foo else 1)", Some(2)),
+    ("O.q2(q())", Some(1)),
+    ("O.q2({ lazy val y = O.q2(\\\"s\\\"); y })", None),
+    ("List(1).foldLeft(x.foo)((a, y) => y.foo)", Some(2)),
+    ("List(1).map(y => y.foo)", Some(1)),
+    ("List(1).map((y: Int) => y.foo)", Some(2)),
+    ("List(1).map((y: Int) => sh(new Plain))", Some(2)),
+    ("O.q2(if true then sh(new Plain) else 2)", Some(2)),
+    ("O.q2(a = sh(new Plain))", Some(2)),
+    ("O.q2(a = x.foo)", Some(2)),
+    ("List(\\\"a\\\").map(_.foo).map(_.bar)", None),
 ];
 
 #[test]
@@ -1274,21 +1263,20 @@ fn type_check_errors_of_arguments_dotty_types_twice() {
         return;
     }
     let mut failures = Vec::new();
-    for &(code, twice) in RETYPED_ARGS {
+    for &(code, errors) in RETYPED_ARGS {
         let mut actual = [""; 2].map(String::from);
         for (i, intrinsic) in ["typeChecks", "typeCheckErrors"].iter().enumerate() {
             let mut u = Universe::open(&jars).expect("the library");
             let text = format!(
-                "object O {{ def q(): String = \"a\"; def q2(a: Int): Int = a; \
+                "trait Sh[A]; class Plain; object O {{ def q(): String = \"a\"; def q2(a: Int): Int = a; \
+                 def sh[A](a: A)(using Sh[A]): Int = 1; \
                  def a = scala.compiletime.testing.{intrinsic}(\"val x: Int = 1; {code}\") }}\n"
             );
             actual[i] = dump(&mut u, &SourceFile::new("case.scala", text.as_str()), &[], false, false);
         }
-        let listed = ["is not a member of Int", "Found:"].iter().any(|m| actual[1].contains(m));
-        if !actual[0].contains("#Boolean:\"false\"")
-            || actual[1].contains(UNLISTED) != twice
-            || listed == twice
-        {
+        let listed =
+            (!actual[1].contains(UNLISTED)).then(|| actual[1].matches("testing.Error$.apply").count());
+        if !actual[0].contains("#Boolean:\"false\"") || listed != errors {
             failures.push(format!("{code}: {}\n{}", actual[0], actual[1]));
         }
     }
@@ -1305,7 +1293,6 @@ const REFUSED_CODE: &[(&str, &str, &str)] = &[
     ("typeCheckErrors", "T1.x(w.x(1))", UNLISTED),
     ("typeCheckErrors", "w.s(w.js(1))", UNLISTED),
     ("typeCheckErrors", "w.f(w.f1(1))", UNLISTED),
-    ("typeCheckErrors", "w.g(x => w.f(1), w.i(\\\"s\\\"))", UNLISTED),
     ("typeCheckErrors", "w.i(bx.set(\\\"s\\\"))", UNLISTED),
     ("typeChecks", "k(p)", "outside bounds with type parameters"),
 ];

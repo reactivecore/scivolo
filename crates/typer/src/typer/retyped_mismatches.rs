@@ -19,14 +19,24 @@ const REQUIRED: &str = "\nRequired: ";
 pub enum ArgErrors {
     /// None but a mismatch of the argument's own value, which a second typing does not report.
     Own,
-    /// Mismatches the second typing reports again.
+    /// Errors the second typing reports again.
     Repeated,
     /// An error that keeps dotty from the second typing (`FunProto.hasInnerErrors`).
     Inner,
     /// Mismatches that may be of either kind.
     Unknown,
-    /// Other errors, whose place in the reports of a second typing is not known.
-    Other,
+}
+
+/// The error type dotty gives an erroneous tree.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ErrorType {
+    /// That of the error reported at the tree of this start and end.
+    Reported(u32, u32),
+    /// `UnspecifiedErrorType`, of a call with an erroneous argument or a selection from an
+    /// erroneous qualifier.
+    Unspecified,
+    /// Not known: the tree stands for a larger expression with an error in a part of it.
+    Unknown,
 }
 
 impl ArgErrors {
@@ -67,22 +77,25 @@ impl Typer<'_> {
             return ArgErrors::Own;
         }
         match self.has_inner_errors(arg, &retyped) {
-            true => ArgErrors::Inner,
-            false if retyped.is_empty() => ArgErrors::Other,
-            false if unknown || others => ArgErrors::Unknown,
-            false => ArgErrors::Repeated,
+            None => ArgErrors::Unknown,
+            Some(true) => ArgErrors::Inner,
+            Some(false) if unknown => ArgErrors::Unknown,
+            Some(false) => ArgErrors::Repeated,
         }
     }
 
     /// Collects the places of the errors reported at trees inside `arg`, with the required type
-    /// of a mismatch as shown.
+    /// of a mismatch as shown; a missing implicit argument is reported at the end of the tree.
     fn leaf_errors(&mut self, arg: TNodeId) -> Vec<(Span, Option<String>)> {
         let mut found = Vec::new();
         for t in self.tpd.subtrees(arg).into_iter().filter(|&t| self.is_error_leaf(t)) {
             let at = self.tpd.span(t);
             let error =
                 |d: &&Diagnostic| d.level == Level::Error && (d.start, d.end) == (at.start(), at.end());
-            let Some(d) = self.diags.items.iter().rfind(error) else { continue };
+            let Some(d) = self.diags.items.iter().rfind(error) else {
+                found.push((at, None));
+                continue;
+            };
             let mismatch = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::TypeMismatch);
             let required = d.message.split_once(REQUIRED).filter(|_| mismatch);
             found.push((at, required.map(|(_, r)| r.lines().next().unwrap_or_default().to_owned())));
@@ -98,52 +111,87 @@ impl Typer<'_> {
     }
 
     /// Tells whether an error inside `arg` keeps dotty from typing it again: an erroneous tree of
-    /// another span than `arg`'s, but for the mismatches at `retyped` and, in an erroneous `arg`,
-    /// erroneous calls, which have the same type (dotty's `hasInnerErrors`).
-    fn has_inner_errors(&mut self, arg: TNodeId, retyped: &[Span]) -> bool {
+    /// another span than `arg`'s and another error type, but for the mismatches at `retyped`
+    /// (dotty's `hasInnerErrors`); `None` if an error type is not known.
+    fn has_inner_errors(&mut self, arg: TNodeId, retyped: &[Span]) -> Option<bool> {
+        let span = self.tpd.span(arg);
         match *self.tpd.tree(arg) {
-            T::Typed { expr, .. } => return self.has_inner_errors(expr, retyped),
+            T::Typed { expr, .. } | T::NamedArg { arg: expr, .. } => {
+                return self.has_inner_errors(expr, retyped);
+            }
             T::Block { stats, expr } if matches!(self.tpd.tree(expr), T::Closure { .. }) => {
                 let bodies = self.closure_bodies(self.tpd.items(stats));
-                return bodies.into_iter().any(|b| self.has_inner_errors(b, retyped));
+                let inner = bodies.into_iter().map(|b| self.has_inner_errors(b, retyped));
+                return inner.collect::<Option<Vec<_>>>().map(|inner| inner.contains(&true));
+            }
+            T::Select { qualifier, .. } if same_span(self.tpd.span(qualifier), span) => {
+                return self.has_inner_errors(qualifier, retyped);
+            }
+            T::Apply { args, .. } => {
+                let adapted = self.tpd.items(args).iter().find(|&&a| same_span(self.tpd.span(a), span));
+                if let Some(&adapted) = adapted {
+                    return self.has_inner_errors(adapted, retyped);
+                }
             }
             _ => {}
         }
-        let span = self.tpd.span(arg);
-        let same_type = self.has_erroneous_value(arg);
-        self.tpd.subtrees(arg).into_iter().any(|t| {
+
+        let own = self.error_type(arg);
+        let mut inner = false;
+        for t in self.tpd.subtrees(arg) {
             let at = self.tpd.span(t);
-            if same_span(at, span) || self.tpd.get(t).tpe.is_none() || !self.is_error(t) {
-                return false;
+            if same_span(at, span) || self.is_error_leaf(t) && has_span(retyped, at) {
+                continue;
             }
-            match self.is_error_leaf(t) {
-                true => !has_span(retyped, at),
-                false => !same_type,
+            match self.error_type(t) {
+                Some(ErrorType::Unknown) => return None,
+                error => inner |= error.is_some() && error != own,
             }
-        })
+        }
+        match own {
+            Some(ErrorType::Unknown) => None,
+            _ => Some(inner),
+        }
     }
 
-    /// Whether dotty gives `t` the type of an erroneous call: a call with an erroneous argument or
-    /// function, or a tree whose value is one.
-    fn has_erroneous_value(&mut self, t: TNodeId) -> bool {
+    /// Determines the error type dotty gives `t`; `None` for one it gives another type. That of a
+    /// conditional or match is its first branch's, as an error type and a type join to the first.
+    fn error_type(&mut self, t: TNodeId) -> Option<ErrorType> {
         if self.is_error_leaf(t) {
-            return false;
+            let at = self.tpd.span(t);
+            return Some(match self.reports_at(at) {
+                true => ErrorType::Reported(at.start(), at.end()),
+                false => ErrorType::Unknown,
+            });
         }
-        if self.tpd.get(t).tpe.is_some() && self.is_error(t) {
-            return true;
-        }
-        let parts = match *self.tpd.tree(t) {
-            T::Apply { fun, args } => [&[fun], self.tpd.items(args)].concat(),
-            T::TypeApply { fun, .. } => vec![fun],
-            T::Select { qualifier, .. } => vec![qualifier],
-            T::NamedArg { arg, .. } => vec![arg],
-            T::If { thenp, elsep, .. } => vec![thenp, elsep],
-            T::Match { cases, .. } => self.tpd.items(cases).to_vec(),
-            T::CaseDef { body, .. } => vec![body],
-            T::Block { expr, .. } => vec![expr],
-            _ => Vec::new(),
+        let unspecified = |e: ErrorType| match e {
+            ErrorType::Unknown => e,
+            _ => ErrorType::Unspecified,
         };
-        parts.into_iter().any(|p| self.has_erroneous_value(p))
+        match *self.tpd.tree(t) {
+            T::Apply { fun, args } => {
+                let args = self.tpd.items(args).to_vec();
+                let from_args =
+                    |t: &mut Self| args.into_iter().find_map(|a| t.error_type(a)).map(unspecified);
+                self.error_type(fun).or_else(|| from_args(self))
+            }
+            T::TypeApply { fun, .. } => self.error_type(fun),
+            T::Select { qualifier, .. } => self.error_type(qualifier).map(unspecified),
+            T::NamedArg { arg, .. } => self.error_type(arg),
+            T::If { thenp, .. } => self.error_type(thenp),
+            T::Match { cases, .. } => self.tpd.items(cases).first().copied().and_then(|c| self.error_type(c)),
+            T::CaseDef { body, .. } => self.error_type(body),
+            T::Block { expr, .. } => self.error_type(expr),
+            _ => None,
+        }
+    }
+
+    /// Tells whether an error was reported at `at`, or a missing implicit argument at its end.
+    fn reports_at(&self, at: Span) -> bool {
+        self.diags.items.iter().any(|d| {
+            let implicit = d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::MissingImplicitArgument);
+            d.level == Level::Error && d.end == at.end() && (d.start == at.start() || implicit)
+        })
     }
 
     /// Whether `t` stands for the code an error was reported at (`error_tree`).
@@ -153,7 +201,7 @@ impl Typer<'_> {
 }
 
 /// Whether one of `spans` starts and ends where `at` does.
-pub fn has_span(spans: &[Span], at: Span) -> bool {
+fn has_span(spans: &[Span], at: Span) -> bool {
     spans.iter().any(|&s| same_span(s, at))
 }
 
