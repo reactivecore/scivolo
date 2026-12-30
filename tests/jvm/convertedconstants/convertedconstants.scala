@@ -67,6 +67,14 @@ object Percents {
   }
 }
 
+// A given of a constant type for a wider number.
+
+object Ones {
+  given one: 1 = 1
+}
+
+def wide(using x: Long): Long = x
+
 def show(xs: Any*): Unit = println(xs.map(x => s"$x:${x.getClass.getSimpleName}").mkString(" "))
 
 @main def convertedconstants(): Unit = {
@@ -80,4 +88,6 @@ def show(xs: Any*): Unit = println(xs.map(x => s"$x:${x.getClass.getSimpleName}"
   val whole: Percent = 5
   val fraction: Percent = 5.0
   println(s"$whole $fraction")
+  import Ones.given
+  println(wide)
 }
