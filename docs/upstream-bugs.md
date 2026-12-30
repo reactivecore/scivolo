@@ -4294,3 +4294,20 @@ the release binaries, run from the repository root:
      - **Evidence**: contradicts the specification of lazy values. No upstream report searched.
      - **Checked**: 2026-12-30, reproduces on the JVM.
      - **scivolo**: no — `computed`, `2` (3db7bd0dc).
+
+224. **The generic signature of a member names a type parameter by its `@targetName`**, which the class
+     signature does not declare.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Box.scala`.
+
+       ```scala
+       // Box.scala
+       import scala.annotation.targetName
+       class Box[@targetName("U") T](val x: T)
+       @main def run(): Unit = println(classOf[Box[?]].getMethod("x").getGenericReturnType)
+       ```
+
+     - **Expected**: `T`.
+     - **Observed**: `null`; the class declares `<T:…>`, the method returns `TU;`.
+     - **Evidence**: an undeclared type variable in a class file. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `T`.

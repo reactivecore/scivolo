@@ -4,7 +4,7 @@ import scala.annotation.targetName
 class Members(@targetName("v1") private val a: Int, @targetName("w1") var b: Int, @targetName("c1") c: Int) {
   def sum: Int = { b += 1; a + b + c }
 }
-case class Pair[@targetName("U") T](@targetName("x1") x: T, y: Int)
+case class Pair[T](@targetName("x1") x: T, y: Int)
 trait Named { def a: Int }
 class Renamed(@targetName("b") val a: Int, val b: Int) extends Named
 class Value(@targetName("v1") val a: Int) extends AnyVal { def twice: Int = a * 2 }
