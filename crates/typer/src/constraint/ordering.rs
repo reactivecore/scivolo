@@ -29,7 +29,7 @@ impl Constraint {
         while next < above.len() {
             let hi = self.bounds(above[next]).1;
             for w in self.open_parts(u, hi, false) {
-                if !above.contains(&w) && !self.is_declared_upper_var(above[next], w) {
+                if !above.contains(&w) && !self.is_declared_upper_var(u, above[next], w) {
                     above.push(w);
                 }
             }
@@ -38,7 +38,7 @@ impl Constraint {
 
         let below = self.open_parts(u, self.bounds(b).0, true);
         above[1..].contains(&b)
-            || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(b, w))
+            || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(u, b, w))
     }
 
     /// Joins `lo`, the lower bound of `v`, with the variables below `v`, as `String | ?A` of `?C` for
@@ -54,6 +54,15 @@ impl Constraint {
         })
     }
 
+    /// Determines the upper bound of `v` without the variables above it, `Any` if there is no other
+    /// part; a variable that is a declared bound stays (dotty's `nonParamBounds`).
+    pub fn type_above(&self, u: &mut Universe, v: VarId) -> TypeId {
+        let ordered = |p: &TypeId| u.var(*p).is_some_and(|w| !self.is_declared_upper_var(u, v, w));
+        let parts: Vec<TypeId> = u.operands(self.bounds(v).1, false);
+        let parts: Vec<TypeId> = parts.into_iter().filter(|p| !ordered(p)).collect();
+        parts.into_iter().reduce(|a, b| u.intern_type(Type::And(a, b))).unwrap_or(ANY)
+    }
+
     /// Finds the variables without instance among the operands of `t`, a union if `union` else an
     /// intersection, those that are the instance of another included.
     pub fn open_parts(&self, u: &Universe, t: TypeId, union: bool) -> Vec<VarId> {
@@ -61,19 +70,23 @@ impl Constraint {
     }
 
     /// Finds the variable without instance that `t` is, also as the instance of others.
-    fn unified(&self, u: &Universe, mut t: TypeId) -> Option<VarId> {
-        loop {
-            let v = u.var(t)?;
-            let Some(instance) = self.instance(v) else { return Some(v) };
-            t = instance;
+    fn unified(&self, u: &Universe, t: TypeId) -> Option<VarId> {
+        self.settled_var(u, u.var(t)?)
+    }
+
+    /// Finds the variable without instance that `v` is or stands for as the instance of others.
+    pub fn settled_var(&self, u: &Universe, mut v: VarId) -> Option<VarId> {
+        while let Some(instance) = self.instance(v) {
+            v = u.var(instance)?;
         }
+        Some(v)
     }
 
     /// Splits lower bound `lo` of `v` into the variables without instance `add_declared_lower_var`
     /// added and the union of its other parts, `Nothing` if there are none.
     pub fn split_declared(&self, u: &mut Universe, v: VarId, lo: TypeId) -> (Vec<VarId>, TypeId) {
         let declared = |c: &Self, u: &Universe, p| {
-            u.var(p).filter(|&w| c.is_open_var(u, p) && c.is_declared_lower_var(v, w))
+            u.var(p).filter(|&w| c.is_open_var(u, p) && c.is_declared_lower_var(u, v, w))
         };
         let parts = u.operands(lo, true);
         let vars: Vec<VarId> = parts.iter().filter_map(|&p| declared(self, u, p)).collect();

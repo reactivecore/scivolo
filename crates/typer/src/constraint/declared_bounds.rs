@@ -48,14 +48,14 @@ impl Constraint {
         let lo = u.intern_type(Type::Var(w));
         let added = self.add_lower(u, v, lo);
         if added {
-            self.declared_lower_vars.insert((v.0, w.0));
+            self.declared_lower_vars.entry(v.0).or_default().push(w);
         }
         added
     }
 
     /// Whether `w` bounds `v` from below as `add_declared_lower_var` added it, not by an ordering.
-    pub fn is_declared_lower_var(&self, v: VarId, w: VarId) -> bool {
-        self.declared_lower_vars.contains(&(v.0, w.0))
+    pub fn is_declared_lower_var(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.stands_for_one(u, self.declared_lower_vars.get(&v.0), w)
     }
 
     /// Records which variables among the operands of declared upper bound `hi` of `v` are none of
@@ -64,13 +64,18 @@ impl Constraint {
     pub fn declare_upper_vars(&mut self, u: &Universe, v: VarId, hi: TypeId, siblings: &[TypeId]) {
         for part in u.operands(hi, false) {
             if let Some(w) = u.var(part).filter(|_| !siblings.contains(&part)) {
-                self.declared_upper_vars.insert((v.0, w.0));
+                self.declared_upper_vars.entry(v.0).or_default().push(w);
             }
         }
     }
 
     /// Whether `w` bounds `v` from above as `declare_upper_vars` recorded it.
-    pub fn is_declared_upper_var(&self, v: VarId, w: VarId) -> bool {
-        self.declared_upper_vars.contains(&(v.0, w.0))
+    pub fn is_declared_upper_var(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.stands_for_one(u, self.declared_upper_vars.get(&v.0), w)
+    }
+
+    /// Whether `w` is one of `declared` or the variable one of them is instantiated to.
+    fn stands_for_one(&self, u: &Universe, declared: Option<&Vec<VarId>>, w: VarId) -> bool {
+        declared.into_iter().flatten().any(|&d| d == w || self.settled_var(u, d) == Some(w))
     }
 }

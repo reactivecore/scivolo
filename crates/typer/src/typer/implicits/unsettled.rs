@@ -82,7 +82,7 @@ fn is_singleton(ty: &mut TypeOps<'_>, lo: TypeId, hi: TypeId) -> bool {
 
 /// Dealiases `tpe` zonked and the aliases among its parts, also those of an alias's right-hand
 /// side.
-pub fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
+fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let tpe = ty.zonk(tpe);
     deep_dealiased(ty.u, tpe)
 }

@@ -2,10 +2,12 @@
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! Types with all their type variables instantiated (dotty's `isFullyDefined`).
 
-use super::implicits::dealiased_parts;
 use super::{Refusal, Typer};
 use std::ops::Range;
-use tasty::{Type, TypeId, TypeVars, VarId};
+use tasty::{TypeId, TypeVars, VarId};
+
+/// How often `fully_defined` starts again with the variables of the instances it made from above.
+const MAX_ROUNDS: u32 = 64;
 
 impl Typer<'_> {
     /// `t` with every type variable in it instantiated (dotty's `isFullyDefined` with
@@ -16,9 +18,8 @@ impl Typer<'_> {
         self.fully_defined_as(t, false)
     }
 
-    /// `fully_defined`, with dotty's `ForceDegree.all` if `bottom_ok` (`fullyDefinedType`): the
-    /// variables without a direction by the variance they occur at, those of an instance next, one with a
-    /// lower bound maximized where it occurs contravariantly, one without minimized where it
+    /// `fully_defined`, with dotty's `ForceDegree.all` if `bottom_ok` (`fullyDefinedType`): a variable
+    /// without a direction by the variance it occurs at, one without lower bound from below where it
     /// occurs covariantly, or invariantly without upper bound.
     pub fn fully_defined_as(&mut self, t: TypeId, bottom_ok: bool) -> Result<TypeId, Refusal> {
         let bottom = if bottom_ok { IfBottom::Ok } else { IfBottom::Flip };
@@ -58,72 +59,111 @@ impl Typer<'_> {
         bottom: IfBottom,
         vars: Range<usize>,
     ) -> Result<TypeId, Refusal> {
-        for _ in 0..64 {
+        for _ in 0..MAX_ROUNDS {
             let t = self.zonk(t);
-            let mut open = self.open_occurrences(t, 1, &vars);
-            if open.is_empty() {
+            if !self.has_open_var(t, &vars) {
                 return Ok(t);
             }
-            open.reverse();
-            while let Some((v, variance)) = open.pop() {
-                if self.constraint.instance(v).is_some() {
-                    continue;
+
+            let mut walk = Walk { bottom, vars: vars.clone(), aliases: false, above: Vec::new() };
+            self.define_parts(t, 1, &mut walk)?;
+            if walk.above.is_empty() && self.zonk(t) == t {
+                walk = Walk { bottom: bottom.for_aliases(), aliases: true, ..walk };
+                self.define_parts(t, 1, &mut walk)?;
+            }
+            for v in walk.above {
+                if self.constraint.instance(v).is_none() {
+                    self.instantiate_var_as(v, false, true)?;
                 }
-                let from_below = self.minimizes(v, variance, bottom)?;
-                self.instantiate_var_as(v, from_below, true)?;
-                let instance = self.u.intern_type(Type::Var(v));
-                let inner = self.zonk(instance);
-                open.extend(self.open_occurrences(inner, variance, &vars).into_iter().rev());
             }
         }
         Err(Refusal::gap("type variables"))
     }
 
-    /// Finds the variables of `vars` without instance in `t`, at variance `variance`, in written
-    /// order, each with the variance it occurs at: those of `t` dealiased, also a type member of a
-    /// value, as `?R` contravariant in `Spec[s.Out]` for `s: Suite { type Out = ?R }`, then those only
-    /// its aliases have (dotty's `IsFullyDefinedAccumulator`).
-    fn open_occurrences(&mut self, t: TypeId, variance: i8, vars: &Range<usize>) -> Vec<(VarId, i8)> {
-        if !self.u.has_var(t) {
-            return Vec::new();
-        }
-        let dealiased = dealiased_parts(&mut self.types(), t);
-        let mut found: Vec<(VarId, i8)> = Vec::new();
-        for t in [dealiased, t] {
-            let mut open = Vec::new();
-            self.u.for_each_part(t, &mut |u, part| {
-                if let Some(v) = u.var(part)
-                    && vars.contains(&(v.0 as usize))
-                    && !open.contains(&v)
-                    && found.iter().all(|&(w, _)| w != v)
-                {
-                    open.push(v);
-                }
-            });
-            if !open.is_empty() {
-                let variances = self.types().occurrence_variances(t);
-                let at = |v: VarId| variance * variances.get(&v.0).copied().unwrap_or(0);
-                found.extend(open.into_iter().map(|v| (v, at(v))));
-            }
-        }
-        found
+    /// Checks whether `t` has a variable of `vars` without instance.
+    fn has_open_var(&mut self, t: TypeId, vars: &Range<usize>) -> bool {
+        self.u.has_var(t) && self.open_vars(t).iter().any(|v| vars.contains(&(v.0 as usize)))
     }
 
-    /// Determines whether variable `v`, which occurs at `variance`, is instantiated from below;
-    /// `Err` where `bottom` lets a variable without lower bound fail (dotty's `instDecision`).
-    fn minimizes(&mut self, v: VarId, variance: i8, bottom: IfBottom) -> Result<bool, Refusal> {
-        let (lo, hi) = self.constraint.bounds(v);
-        let no_upper = self.types().is_top_of_some_kind(hi) && !self.constraint.is_java_object_bounded(v);
-        Ok(match (self.constraint.direction(self.u, v), self.constraint.has_lower_bound(v, lo)) {
-            (0, true) => variance >= 0,
-            (0, false) => match bottom {
-                IfBottom::Ok => variance > 0 || variance == 0 && no_upper,
+    /// Instantiates the variables without instance in `t`, which occurs at variance `variance`, in
+    /// written order, each instance walked next; those to be instantiated from above only for the
+    /// variance they occur at are left to `walk.above`, as another occurrence may decide otherwise:
+    /// `R` of `(R, B)` in `Fun[R1, (R, B)]` with `R1 <: R` for `class Fun[-R, +A]`. An alias counts as
+    /// what it stands for, unless `walk.aliases` (dotty's `IsFullyDefinedAccumulator.apply`).
+    fn define_parts(&mut self, t: TypeId, variance: i8, walk: &mut Walk) -> Result<(), Refusal> {
+        if !self.u.has_var(t) {
+            return Ok(());
+        }
+        let t = self.zonk(t);
+        let t = if walk.aliases { t } else { self.u.dealias(t) };
+        let Some(v) = self.u.var(t) else {
+            for (part, variance) in self.u.parts_at(t, variance) {
+                self.define_parts(part, variance, walk)?;
+            }
+            return Ok(());
+        };
+        if !walk.vars.contains(&(v.0 as usize)) || self.constraint.instance(v).is_some() {
+            return Ok(());
+        }
+
+        let from_below = match self.decision(v, variance, walk.bottom)? {
+            Decision::Below => true,
+            Decision::Above => false,
+            Decision::AboveLast => {
+                if !walk.above.contains(&v) {
+                    walk.above.push(v);
+                }
+                return Ok(());
+            }
+        };
+        self.instantiate_var_as(v, from_below, true)?;
+        self.define_parts(t, variance, walk)
+    }
+
+    /// Determines how variable `v`, which occurs at `variance`, is instantiated; `Err` where `bottom`
+    /// lets a variable without lower bound fail (dotty's `instDecision`).
+    fn decision(&mut self, v: VarId, variance: i8, bottom: IfBottom) -> Result<Decision, Refusal> {
+        let direction = self.constraint.direction(self.u, v);
+        if direction != 0 {
+            return Ok(if direction < 0 { Decision::Below } else { Decision::Above });
+        }
+        let below = if self.constraint.has_lower_bound(v, self.constraint.bounds(v).0) {
+            variance >= 0
+        } else {
+            match bottom {
+                IfBottom::Ok => variance > 0 || variance == 0 && !self.has_upper_bound(v),
                 IfBottom::Fail if variance >= 0 => return Err(BOTTOM),
                 IfBottom::Fail | IfBottom::Flip => false,
-            },
-            (direction, _) => direction < 0,
-        })
+            }
+        };
+        Ok(if below { Decision::Below } else { Decision::AboveLast })
     }
+
+    /// Checks whether `v` has an upper bound other than the variables above it (dotty's
+    /// `hasUpperBound`).
+    fn has_upper_bound(&mut self, v: VarId) -> bool {
+        let hi = self.constraint.type_above(self.u, v);
+        !self.types().is_top_of_some_kind(hi) || self.constraint.is_java_object_bounded(v)
+    }
+}
+
+/// The state of `define_parts`.
+struct Walk {
+    bottom: IfBottom,
+    /// The variables to instantiate.
+    vars: Range<usize>,
+    /// Whether aliases are walked as written, with the arguments they drop.
+    aliases: bool,
+    /// The variables to instantiate from above last (dotty's `toMaximize`).
+    above: Vec<VarId>,
+}
+
+/// How a variable is instantiated (dotty's `Decision`).
+enum Decision {
+    Below,
+    Above,
+    /// From above unless another occurrence decides before the end of the type.
+    AboveLast,
 }
 
 /// The failure of `fully_defined_fail_bottom` on a variable it would instantiate to `Nothing`.
@@ -138,4 +178,15 @@ enum IfBottom {
     Ok,
     Fail,
     Flip,
+}
+
+impl IfBottom {
+    /// Determines what applies to a variable that only an alias has, as `T` of `K[T]` for
+    /// `type K[T] = Int`, which dotty leaves as it is: none fails.
+    fn for_aliases(self) -> IfBottom {
+        match self {
+            IfBottom::Fail => IfBottom::Flip,
+            other => other,
+        }
+    }
 }

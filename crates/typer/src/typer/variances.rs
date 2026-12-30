@@ -59,25 +59,22 @@ impl TypeOps<'_> {
 
     /// For each type variable, the uninstantiated ones that bound it directly from below and
     /// from above, by the intersection operands of their upper and the union operands of their
-    /// lower bounds (the other direction of dotty's `isLess`).
+    /// lower bounds that are no declared bounds (the other direction of dotty's `isLess`).
     fn var_bounded_by(&mut self) -> (FxHashMap<u32, Vec<u32>>, FxHashMap<u32, Vec<u32>>) {
         let (mut below, mut above) = (FxHashMap::default(), FxHashMap::<u32, Vec<u32>>::default());
         for VarId(w) in self.constraint.pending_from(0) {
-            let (lo, hi) = self.constraint.bounds(VarId(w));
-            for x in self.var_factors(hi, false) {
-                below.entry(x).or_insert_with(Vec::new).push(w);
+            let (c, u) = (&*self.constraint, &*self.u);
+            let (lo, hi) = c.bounds(VarId(w));
+            let upper = c.open_parts(u, hi, false).into_iter();
+            for x in upper.filter(|&x| !c.is_declared_upper_var(u, VarId(w), x)) {
+                below.entry(x.0).or_insert_with(Vec::new).push(w);
             }
-            let ordered = self.var_factors(lo, true).into_iter();
-            for x in ordered.filter(|&x| !self.constraint.is_declared_lower_var(VarId(w), VarId(x))) {
-                above.entry(x).or_insert_with(Vec::new).push(w);
+            let lower = c.open_parts(u, lo, true).into_iter();
+            for x in lower.filter(|&x| !c.is_declared_lower_var(u, VarId(w), x)) {
+                above.entry(x.0).or_insert_with(Vec::new).push(w);
             }
         }
         (below, above)
-    }
-
-    /// The variables among the top-level union (`or`) or intersection operands of `t`.
-    fn var_factors(&self, t: TypeId, or: bool) -> Vec<u32> {
-        self.u.operands(t, or).into_iter().filter_map(|f| Some(self.u.var(f)?.0)).collect()
     }
 
     /// Determines the variance of each type variable occurring in `t`, as `variances` does

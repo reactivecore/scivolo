@@ -69,10 +69,10 @@ pub struct Constraint {
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
     declared_vars: rustc_hash::FxHashSet<u32>,
-    /// The pairs `(v, w)` of a variable `v` and an older one `w` that is its declared lower bound.
-    declared_lower_vars: rustc_hash::FxHashSet<(u32, u32)>,
-    /// The pairs of a variable and an earlier one that is its declared upper bound.
-    declared_upper_vars: rustc_hash::FxHashSet<(u32, u32)>,
+    /// The older variables that are declared lower bounds of a variable.
+    declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The earlier variables that are declared upper bounds of a variable.
+    declared_upper_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
@@ -230,7 +230,7 @@ impl Constraint {
         checked: TypeId,
     ) -> bool {
         let mark = self.mark();
-        let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(v, w));
+        let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(u, v, w));
         let propagated = ordered.is_none_or(|w| self.propagated(u, w, t, lower));
         let ok = propagated && self.narrow(u, v, lo, hi, checked);
         if !ok {

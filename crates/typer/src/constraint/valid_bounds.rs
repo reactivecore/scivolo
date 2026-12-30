@@ -46,7 +46,7 @@ impl Constraint {
         for w in self.pending_from(0).collect::<Vec<_>>() {
             let (lo, hi) = self.bounds(w);
             let ordered = u.operands(hi, false).into_iter().any(|p| u.var(p) == Some(v));
-            if ordered && !self.is_declared_upper_var(w, v) {
+            if ordered && !self.is_declared_upper_var(u, w, v) {
                 let rest = self.without_self(u, hi, v, false);
                 let hi = match u.is_subtype_frozen_in(lo, above, self) {
                     true if rest == ANY => above,

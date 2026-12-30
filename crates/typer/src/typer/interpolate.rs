@@ -150,14 +150,15 @@ impl TypeOps<'_> {
             lo.get(&v.0).is_some_and(|&x| x == target || x == 0)
                 || hi.get(&v.0).is_some_and(|&x| -x == target || x == 0)
         });
-        let (lo, hi) = self.constraint.bounds(v);
+        let (c, u) = (&*self.constraint, &*self.u);
+        let (lo, hi) = c.bounds(v);
         referenced
-            || self.u.operands(if co { hi } else { lo }, !co).into_iter().any(|f| {
-                self.u.var(f).is_some_and(|w| {
-                    !except.contains(&w)
-                        && self.constraint.is_pending(w)
-                        && (co || !self.constraint.is_declared_lower_var(v, w))
-                })
+            || c.open_parts(u, if co { hi } else { lo }, !co).into_iter().any(|w| {
+                !except.contains(&w)
+                    && !match co {
+                        true => c.is_declared_upper_var(u, v, w),
+                        false => c.is_declared_lower_var(u, v, w),
+                    }
             })
     }
 }
