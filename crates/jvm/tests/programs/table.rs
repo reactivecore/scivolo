@@ -1946,6 +1946,11 @@ pub const PROGRAMS: &[Program] = &[
         "a trait whose class parent takes the trait as type argument, beside an object of its name (#1621)",
     ),
     program(
+        "companionwildcards",
+        "companionwildcards",
+        "a type whose right side takes names from a wildcard import of its companion",
+    ),
+    program(
         "laterclassaliases",
         "laterclassaliases",
         "an overload and a member found by type members of classes defined later (#1621)",

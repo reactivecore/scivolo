@@ -119,6 +119,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("numericoverany", "numericoverany"),
     ("polyfunctiongivens", "polyfunctiongivens"),
     ("objectparents", "objectparents"),
+    ("companionwildcards", "companionwildcards"),
     ("laterclassaliases", "laterclassaliases"),
     ("laterexpectedtypes", "laterexpectedtypes"),
     ("objectboundviews", "objectboundviews"),

@@ -81,6 +81,7 @@ jvm/classtagaliases	same
 jvm/closurehkvars	same		
 jvm/closures	same		
 jvm/companionthisproxies	scalac failed		compiles against its lib
+jvm/companionwildcards	same		
 jvm/completingimport	same		
 jvm/completingparent	same		
 jvm/concat	same		

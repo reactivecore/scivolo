@@ -46,13 +46,11 @@ impl Typer<'_> {
     }
 
     /// Runs `find`, a member lookup, as `completing` does, but leaves the methods it read and the
-    /// values and objects it found as they are, as `object S` found with `trait S` by the name `S` in
-    /// the parents of the trait: only the classes, type members and values that make up the type
-    /// searched are completed.
+    /// members it found as they are, as `object S` found with `trait S` by the name `S` in the
+    /// parents of the trait, or `type R = A` found with `object R` by the path of `import R.*`: only
+    /// the classes, type members and values that make up the type searched are completed.
     pub fn completing_prefix(&mut self, find: impl FnMut(&mut Self) -> Vec<SymbolId>) -> Vec<SymbolId> {
-        self.completing_reads(find, |found, s, kind| {
-            kind != Kind::Def && !(kind.is_term() && found.contains(&s))
-        })
+        self.completing_reads(find, |found, s, kind| kind != Kind::Def && !found.contains(&s))
     }
 
     /// Runs `check`, a question about types, as `completing` does, but completes only the classes
