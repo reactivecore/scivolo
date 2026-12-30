@@ -126,6 +126,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("notfoundmembers", "notfoundmembers"),
     ("contextdefaults", "contextdefaults"),
     ("inlinefunctionargs", "inlinefunctionargs"),
+    ("throwsresults", "throwsresults"),
 ];
 
 #[test]

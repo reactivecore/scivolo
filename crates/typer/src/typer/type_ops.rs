@@ -12,6 +12,8 @@ use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe, VarId};
 pub const FUNCTION: &str = "Function";
 /// The name of the `ContextFunctionN` classes without their arity.
 pub const CONTEXT_FUNCTION: &str = "ContextFunction";
+/// The name of class `scala.PolyFunction`.
+pub const POLY_FUNCTION: &str = "PolyFunction";
 
 pub struct TypeOps<'a> {
     pub u: &'a mut Universe,
@@ -239,6 +241,10 @@ impl Typer<'_> {
 
     pub fn context_function_parts(&mut self, t: TypeId) -> Option<(Vec<TypeId>, TypeId)> {
         self.types().context_function_parts(t)
+    }
+
+    pub fn context_function_result(&mut self, t: TypeId) -> Option<TypeId> {
+        self.types().context_function_result(t)
     }
 
     pub fn context_result(&mut self, t: TypeId) -> TypeId {

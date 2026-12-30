@@ -1976,4 +1976,5 @@ pub const PROGRAMS: &[Program] = &[
         "inlinefunctionargs",
         "functions, methods and blocks as arguments of transparent inline methods (#1597)",
     ),
+    program("throwsresults", "throwsresults", "values inferred from calls with a throws result (#1583)"),
 ];

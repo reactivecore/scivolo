@@ -6,7 +6,7 @@
 
 use super::context_functions::MAX_NESTING;
 use super::dependent_params::mentions_params;
-use super::type_ops::{CONTEXT_FUNCTION, FUNCTION, TypeOps};
+use super::type_ops::{CONTEXT_FUNCTION, FUNCTION, POLY_FUNCTION, TypeOps};
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -170,18 +170,30 @@ impl TypeOps<'_> {
         self.applied_function(t, CONTEXT_FUNCTION)
     }
 
+    /// Determines the result of context function type `t`, also of one with erased parameters,
+    /// `PolyFunction { def apply(using params): result }`, whose result does not refer to them.
+    pub fn context_function_result(&mut self, t: TypeId) -> Option<TypeId> {
+        if let Some((_, result)) = self.context_function_parts(t) {
+            return Some(result);
+        }
+        let z = self.zonk(t);
+        let d = self.u.dealias(z);
+        let info = self.u.poly_function_apply(d)?;
+        let Type::Method { binder, result, .. } = *self.u.ty(info) else { return None };
+        let contextual = self.u.method(info).is_some_and(|m| m.contextual);
+        (contextual && !mentions_params(self.u, result, binder, None)).then_some(result)
+    }
+
     /// `t` with context function types replaced by their results, repeatedly (dotty's
     /// `normalize` of a value type).
     pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_NESTING {
             let class = self.u.class_symbol(t).map(|c| self.u.symbol(c));
-            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION)) {
+            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION) && c.name != POLY_FUNCTION) {
                 break;
             }
-            match self.context_function_parts(t) {
-                Some((_, result)) => t = result,
-                None => break,
-            }
+            let Some(result) = self.context_function_result(t) else { break };
+            t = result;
         }
         t
     }
