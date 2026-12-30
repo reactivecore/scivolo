@@ -147,7 +147,10 @@ impl Typer<'_> {
         let lambda_result = poly.is_some() || dependent_pt.is_some();
         let result = match expected_result {
             Some(r) if !lambda_result || self.is_fully_defined(r) => r,
-            Some(_) => self.tpd.tpe(body),
+            Some(_) => {
+                let t = self.tpd.tpe(body);
+                self.fully_defined(t).unwrap_or(t)
+            }
             None => {
                 let t = self.tpd.tpe(body);
                 let t = self.fully_defined(t).unwrap_or(t);

@@ -80,8 +80,7 @@ impl Typer<'_> {
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
-            let mut syms = self.type_members_in(qual_tpe, &text, ctx);
-            syms.retain(|&s| self.u.is_type_symbol(s) == name.is_type);
+            let mut syms = self.selected_members(qual_tpe, (&text, name.is_type), ctx);
             self.retain_root_members(qual, &mut syms);
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
