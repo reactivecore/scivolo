@@ -129,6 +129,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("throwsresults", "throwsresults"),
     ("contexttuples", "contexttuples"),
     ("polyopenbounds", "polyopenbounds"),
+    ("polycontextfunctions", "polycontextfunctions"),
 ];
 
 #[test]

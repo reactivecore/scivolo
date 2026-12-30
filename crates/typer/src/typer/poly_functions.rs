@@ -14,22 +14,33 @@ use syntax::ast::{List, NodeId, TName, Tree};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Polymorphic function type `id`: `PolyFunction { def apply[T](x$1: P): R }` (dotty's
-    /// `makePolyFunctionType`, typed as a refined type).
+    /// Polymorphic function type `id`: `PolyFunction { def apply[T](x$1: P): R }`, for
+    /// `[T] => P ?=> R` with a `using` clause that starts with the evidence of context bounds
+    /// (dotty's `makePolyFunctionType`, typed as a refined type); erased and by-name parameters
+    /// are refused.
     pub fn typed_poly_function_type(&mut self, id: NodeId, targs: List, body: NodeId, ctx: Ctx) -> TNodeId {
         let body = self.normalized_poly_body(body);
         let Tree::Function { args, body: result, ref mods, .. } = *self.ast.tree(body) else {
             return self.unsupported(id, "polymorphic function type of another form");
         };
-        if let Some((m, erased)) = mods
-            && (self.ast.modifiers(*m).flags != f::IMPURE || erased.contains(&true))
-        {
-            return self.unsupported(id, "polymorphic function type of another form");
-        }
-        let (targs, evidence) = self.poly_evidence(targs);
+        let contextual = match mods {
+            Some((m, erased)) => {
+                let flags = self.ast.modifiers(*m).flags;
+                if erased.contains(&true) || !matches!(flags, f::IMPURE | f::GIVEN) {
+                    return self.unsupported(id, "polymorphic function type of another form");
+                }
+                flags == f::GIVEN
+            }
+            None => false,
+        };
+        let given = if contextual { f::GIVEN } else { f::EMPTY };
+        let (targs, mut evidence) = self.poly_evidence(targs);
         if !evidence.is_empty() && !matches!(self.evidence_fit(&evidence, args), Fit::After) {
             return self.unsupported(id, "polymorphic function type with evidence among its parameters");
         }
+        let joined = if contextual { std::mem::take(&mut evidence) } else { Vec::new() };
+        let joined: Vec<NodeId> = joined.into_iter().map(|e| self.given_param(e)).collect();
+        let first_written = joined.len();
         let class = self.refinement_class(ctx);
         let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
         self.u.set_parents(class, vec![parent]);
@@ -43,10 +54,13 @@ impl Typer<'_> {
         let tparam_trees: Vec<TNodeId> =
             self.ast.items(targs).to_vec().into_iter().map(|p| self.typed_type_def(p, lctx)).collect();
         let (mut params, mut param_trees) = (Vec::new(), Vec::new());
-        for (i, a) in self.ast.items(args).to_vec().into_iter().enumerate() {
+        for (i, a) in joined.into_iter().chain(self.ast.items(args).to_vec()).enumerate() {
             let (name, tpt, flags) = match *self.ast.tree(a) {
                 Tree::ValDef { name, tpt, .. } => (self.text(name.name).to_owned(), tpt, f::TERM_PARAM),
-                _ => (name_kinds::synthetic_param(i + 1), a, f::TERM_PARAM.or(f::SYNTHETIC)),
+                _ => {
+                    let name = name_kinds::synthetic_param(i + 1 - first_written);
+                    (name, a, f::TERM_PARAM.or(f::SYNTHETIC))
+                }
             };
             if matches!(self.ast.tree(tpt), Tree::ByNameTypeTree { .. }) {
                 return self.unsupported(a, "polymorphic function type with a by-name parameter");
@@ -55,7 +69,14 @@ impl Typer<'_> {
             if self.is_error(typed) {
                 return typed;
             }
-            let p = self.syms.define(self.u, self.names, &name, Kind::Param, owner, flags.to_term_flags());
+            let p = self.syms.define(
+                self.u,
+                self.names,
+                &name,
+                Kind::Param,
+                owner,
+                flags.or(given).to_term_flags(),
+            );
             let tpe = self.tpd.tpe(typed);
             self.u.set_info(p, tpe);
             self.levels.enter(lctx.level, &name, p);
@@ -76,7 +97,7 @@ impl Typer<'_> {
         let names: Vec<(NameId, TypeId)> =
             params.iter().map(|&p| (self.u.interned_name(p), self.u.info(p))).collect();
         let result = self.param_refs(result, &params, binder);
-        let method = self.u.intern_method(binder, &names, result, false, false);
+        let method = self.u.intern_method(binder, &names, result, contextual, contextual);
         let tpe = self.poly_function_of(&tparams, method);
         let Type::Refined(parent, _, info) = *self.u.ty(tpe) else { unreachable!("a refined type") };
         self.u.set_info(owner, info);

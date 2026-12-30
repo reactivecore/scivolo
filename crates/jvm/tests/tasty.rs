@@ -802,23 +802,43 @@ fn context_results_read_from_tasty_are_parameters() {
 #[test]
 fn inherited_context_results_fit_dotty_s() {
     let dir = "contextinherit";
-    let fixture = root().join("tests/jvm/tastylib").join(dir);
-    let expected = std::fs::read_to_string(fixture.join("use.check")).expect("the expected output");
-    let assert_prints = |output: Option<String>| assert!(output.is_none_or(|o| o == expected));
-
-    assert_prints(lib_and_use_output(dir));
-    let ours = root().join("tmp/jvm-test/contextinherit/lib");
-    assert_prints(run_use(&fixture.join("dotty-use.jar"), &ours));
-
-    let out = root().join("tmp/jvm-test/contextinherit-dotty");
-    let _ = std::fs::remove_dir_all(&out);
-    assert_prints(use_output(dir, &out, &fixture.join("dotty-lib.jar")));
+    let expected = fits_dotty(dir);
 
     let one = root().join("tmp/jvm-test/contextinherit-one");
     let _ = std::fs::remove_dir_all(&one);
     let flags = ["--processes", "2", "tests/jvm/tastylib/contextinherit/lib.scala"];
     compile_fixture(dir, &one, &flags, "use");
-    assert_prints(run_use(&one, &one));
+    let output = run_use(&one, &one);
+    assert!(output.is_none_or(|o| o == expected));
+}
+
+/// Polymorphic functions with context parameters pass between tests/jvm/tastylib/polycontexts/lib.scala
+/// and use.scala, each compiled by us or by `scalac` 3.9.0 (#1596).
+#[test]
+fn polymorphic_context_functions_fit_dotty_s() {
+    fits_dotty("polycontexts");
+}
+
+/// Runs use.scala against lib.scala, both of tests/jvm/tastylib/`dir`: ours against ours, dotty's
+/// `dotty-use.jar` against ours and ours against dotty's `dotty-lib.jar`; each prints `use.check`, which
+/// it gives.
+fn fits_dotty(dir: &str) -> String {
+    let fixture = root().join("tests/jvm/tastylib").join(dir);
+    let expected = std::fs::read_to_string(fixture.join("use.check")).expect("the expected output");
+    let assert_prints = |output: Option<String>| {
+        if let Some(output) = output {
+            assert_eq!(output, expected);
+        }
+    };
+
+    assert_prints(lib_and_use_output(dir));
+    let ours = root().join("tmp/jvm-test").join(dir).join("lib");
+    assert_prints(run_use(&fixture.join("dotty-use.jar"), &ours));
+
+    let out = root().join(format!("tmp/jvm-test/{dir}-dotty"));
+    let _ = std::fs::remove_dir_all(&out);
+    assert_prints(use_output(dir, &out, &fixture.join("dotty-lib.jar")));
+    expected
 }
 
 /// Classes of tests/jvm/tastylib/contextforms/use.scala inherit methods of lib.scala whose context

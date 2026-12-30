@@ -13,7 +13,7 @@ use syntax::ast::{Attrs, List, NodeId, Span, TName, Tree};
 use tasty::{Kind, Type, TypeId};
 
 /// An evidence parameter: its name and its context bound.
-type Evidence = (TName, NodeId);
+pub type Evidence = (TName, NodeId);
 
 /// Where the evidence of a polymorphic function goes (dotty's `fitEvidenceParams`).
 pub enum Fit {
@@ -182,14 +182,14 @@ impl Typer<'_> {
 
     /// `(using params) ?=> body` (dotty's `makeContextualFunction`).
     fn contextual_closure(&mut self, params: &[Evidence], body: NodeId) -> NodeId {
-        let params: Vec<NodeId> = params
-            .iter()
-            .map(|&(name, tpt)| {
-                let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN.or(f::PARAM)));
-                self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods })
-            })
-            .collect();
+        let params: Vec<NodeId> = params.iter().map(|&p| self.given_param(p)).collect();
         let args = self.ast.list(&params);
         self.ast.node(Tree::Function { args, body, mods: None, wildcard: false })
+    }
+
+    /// The parameter `using name: tpt` of evidence `(name, tpt)`.
+    pub fn given_param(&mut self, (name, tpt): Evidence) -> NodeId {
+        let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN.or(f::PARAM)));
+        self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods })
     }
 }

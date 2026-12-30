@@ -1987,4 +1987,9 @@ pub const PROGRAMS: &[Program] = &[
         "polyopenbounds",
         "polymorphic function literals for parameters with open bounds (#1595)",
     ),
+    program(
+        "polycontextfunctions",
+        "polycontextfunctions",
+        "polymorphic functions with context parameters (#1596)",
+    ),
 ];
