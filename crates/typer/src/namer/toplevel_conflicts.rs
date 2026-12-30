@@ -109,10 +109,12 @@ impl Typer<'_> {
     }
 
     /// A definition of this run named `name` in `group`, a type if `is_type`, else a term, a
-    /// package or a class without a companion in a package.
+    /// package or a class without a companion in a package; the packages of the root package do not
+    /// conflict with the definitions of the empty package.
     fn conflicting_in(&self, group: SymbolId, name: &str, is_type: bool) -> Option<SymbolId> {
         let in_package = self.u.symbol(group).kind == Kind::Package;
-        let package = |d: SymbolId| in_package && self.u.symbol(d).kind == Kind::Package;
+        let holds_packages = in_package && group != self.u.root();
+        let package = |d: SymbolId| holds_packages && self.u.symbol(d).kind == Kind::Package;
         let named: Vec<SymbolId> = (self.u.symbol(group).decls.iter().copied())
             .filter(|&d| (self.syms.is_script(d) || package(d)) && self.u.symbol(d).name == name)
             .filter(|&d| in_package || !self.syms.flags_of(d).is(f::PRIVATE))
