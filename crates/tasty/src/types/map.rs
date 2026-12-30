@@ -211,13 +211,10 @@ impl Universe {
                 (x, y) if (x, y) != (a, b) && x == y => return x,
                 (x, y) => Type::And(x, y),
             },
-            Type::Or(a, b, soft) => {
-                let (x, y) = (m(self, a), m(self, b));
-                if a == b && x != a {
-                    return x;
-                }
-                Type::Or(x, y, soft)
-            }
+            Type::Or(a, b, soft) => match (m(self, a), m(self, b)) {
+                (x, y) if (x, y) != (a, b) && x == y => return x,
+                (x, y) => Type::Or(x, y, soft),
+            },
             Type::Annotated(a, _) => {
                 let mapped = m(self, a);
                 let parts = self.mapped_annotation_parts(t);
