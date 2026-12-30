@@ -143,14 +143,15 @@ impl Sig<'_> {
             self.and_parts(hi, &mut parts);
             let bounded: Vec<TypeId> = parts.iter().map(|&p| self.upper_bounded(p)).collect();
             let whole = self.glb_erasure(&bounded);
-            let repr = bounded.iter().position(|&p| self.u.erase(p) == whole).unwrap_or(0);
+            let represents: Vec<bool> = bounded.iter().map(|&p| self.u.erase(p) == whole).collect();
+            let repr = represents.iter().position(|&r| r).unwrap_or(0);
             self.out.push(':');
             if self.is_trait(parts[repr]) {
                 self.out.push(':');
             }
             self.boxed(parts[repr]);
             for (i, &p) in parts.iter().enumerate() {
-                if i != repr && self.is_trait(p) {
+                if i != repr && !represents[i] && self.is_trait(p) {
                     self.out.push(':');
                     self.boxed(p);
                 }

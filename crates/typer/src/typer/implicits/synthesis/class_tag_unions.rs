@@ -7,16 +7,18 @@ use crate::typer::Typer;
 use tasty::{SymbolId, Type, TypeId};
 
 /// Finds the class union `tpe` erases to with its value classes kept (dotty's `erasedLub` in
-/// `erasure`), the other side for `Nothing`: `Some(None)` for `Object`; `None` unless `tpe` is a
-/// union of classes other than `Null`.
+/// `erasure`), that of an intersection by dotty's `erasedGlb`, the other side for `Nothing`:
+/// `Some(None)` for `Object`; `None` unless `tpe` is a union of classes other than `Null`.
 pub fn union_class(t: &mut Typer<'_>, tpe: TypeId) -> Option<Option<SymbolId>> {
     let Type::Or(a, b, _) = *t.u.ty(tpe) else { return None };
     let side = |t: &mut Typer<'_>, s: TypeId| {
-        let s = translucent(t, s);
-        match t.u.ty(s) {
-            Type::Or(..) => return union_class(t, s),
-            Type::And(..) => return None,
-            _ => {}
+        let mut s = translucent(t, s);
+        while let Type::And(a, b) = *t.u.ty(s) {
+            let glb = t.u.erased_glb(&[a, b])?;
+            s = translucent(t, glb);
+        }
+        if let Type::Or(..) = t.u.ty(s) {
+            return union_class(t, s);
         }
         let widened = t.u.widen(s);
         let widened = t.u.dealias(widened);

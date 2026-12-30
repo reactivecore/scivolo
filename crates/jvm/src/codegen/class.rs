@@ -6,7 +6,7 @@
 use super::annotation_holders::Holder;
 use super::class_bytes::{check_native_references, scala_markers};
 use super::clinit::StaticInit;
-use super::descriptors::{class_descriptor, class_internal, internal};
+use super::descriptors::{class_descriptor, internal};
 use super::{ClassBytes, Gen, java_flags, unsupported};
 use classfile::{ACC_FINAL, ACC_PUBLIC, ACC_STATIC, ACC_VOLATILE, ClassFile, Last};
 use lower::Result;
@@ -164,38 +164,6 @@ impl Gen<'_, '_> {
     fn has_mirror(&mut self, sym: SymbolId) -> bool {
         let top = self.l.u.symbol(sym).owner.is_some_and(|o| self.l.u.symbol(o).kind == tasty::Kind::Package);
         top && self.l.u.is_static_module(sym) && self.l.u.companion_class(sym).is_none()
-    }
-
-    /// The superclass and interfaces of class `c`, as internal names: no interface another parent
-    /// inherits but super call targets `targets`, which are added.
-    fn parents(&mut self, c: SymbolId, targets: &[String]) -> (String, Vec<String>) {
-        let mut classes = Vec::new();
-        for p in self.l.u.parents(c) {
-            if let Some(s) = self.l.u.class_symbol(p) {
-                classes.push((s, class_internal(&self.l.u.erase(p))));
-            }
-        }
-        let (traits, classes): (Vec<_>, Vec<_>) = classes.into_iter().partition(|p| self.l.u.is_trait(p.0));
-        let inherited = |u: &mut tasty::Universe, t| {
-            classes.iter().chain(&traits).any(|&(o, _)| o != t && u.derives_from(o, t))
-        };
-        let traits: Vec<_> =
-            traits.iter().filter(|p| !inherited(self.l.u, p.0) || targets.contains(&p.1)).cloned().collect();
-        let superclass = match classes.first() {
-            Some(p) if !self.l.u.is_trait(c) => p.1.clone(),
-            _ => "java/lang/Object".into(),
-        };
-        let mut interfaces: Vec<String> = Vec::new();
-        for i in traits.into_iter().map(|t| t.1).chain(targets.iter().cloned()) {
-            if i != "java/lang/Object" && !interfaces.contains(&i) {
-                interfaces.push(i);
-            }
-        }
-        let serializable = "java/io/Serializable";
-        if self.l.u.is_module_class(c) && !interfaces.iter().any(|i| i == serializable) {
-            interfaces.push(serializable.into());
-        }
-        (superclass, interfaces)
     }
 
     /// Declares the static field of nested object `c` of a static object, which stays unassigned

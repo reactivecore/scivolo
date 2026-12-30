@@ -81,8 +81,11 @@ impl Gen<'_, '_> {
                 true if bridges && bridge => Some(m),
                 true => self.bridged(owner, m, &desc),
                 false => {
-                    let mixed = self.l.mixed_in_from(m).or_else(|| self.l.jdk_forwarded_from(m));
-                    Some(mixed.unwrap_or(m))
+                    let mixed = self.l.mixed_in_from(m);
+                    if mixed.is_some() && self.overrides_deferred(owner, m, &desc) {
+                        continue;
+                    }
+                    Some(mixed.or_else(|| self.l.jdk_forwarded_from(m)).unwrap_or(m))
                 }
             };
             let Some(target) = target else { continue };
@@ -101,6 +104,18 @@ impl Gen<'_, '_> {
     /// of `c` declare the bridges and mixin forwarders of the library classes compiled in the
     /// same run.
     fn bridged(&mut self, c: SymbolId, m: SymbolId, desc: &str) -> Option<SymbolId> {
+        self.next_overridden(c, m, desc).filter(|&o| self.has_forwarder(o))
+    }
+
+    /// Whether the first member that mixin forwarder `m` of class `c` with descriptor `desc`
+    /// overrides is deferred, as `f` of `object O extends A with I` with `trait I { def f: Int }`.
+    fn overrides_deferred(&mut self, c: SymbolId, m: SymbolId, desc: &str) -> bool {
+        let next = self.next_overridden(c, m, desc);
+        next.is_some_and(|o| forwarders::is_deferred(self.l, o) && !self.l.u.is_annotated(o, NATIVE_ANNOT))
+    }
+
+    /// Finds the first member of the bases of class `c` with the name of `m` and descriptor `desc`.
+    fn next_overridden(&mut self, c: SymbolId, m: SymbolId, desc: &str) -> Option<SymbolId> {
         let name = method_name(self.l.u, m);
         for b in self.l.u.linearization(c).into_iter().skip(1) {
             for o in self.l.u.decls(b).unwrap_or_default() {
@@ -108,7 +123,7 @@ impl Gen<'_, '_> {
                     && method_name(self.l.u, o) == name
                     && method_descriptor(self.l.u, o) == desc
                 {
-                    return self.has_forwarder(o).then_some(o);
+                    return Some(o);
                 }
             }
         }

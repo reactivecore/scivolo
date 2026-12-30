@@ -12,6 +12,7 @@ mod callee;
 mod class;
 mod class_bytes;
 mod class_lookup;
+mod class_parents;
 mod classfile_class_flags;
 mod clinit;
 mod closures;
