@@ -10,7 +10,7 @@ use super::{Printer, simple};
 use crate::tags::OBJECT;
 use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId, Universe, is_package_object_name, module_class_name, module_name};
-use names::nme;
+use names::{nme, tpnme};
 use rustc_hash::FxHashSet;
 
 /// A path by its qualified name and by its text.
@@ -85,7 +85,7 @@ impl Printer<'_> {
         }
         if s == Some(self.u.defn().from_java_object) {
             let object = self.u.defn().object;
-            return self.named(None, Some(object), "Object");
+            return self.named(None, Some(object), tpnme::OBJECT);
         }
         if let Some(s) = s {
             let sym = self.u.symbol(s);

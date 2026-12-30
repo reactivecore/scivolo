@@ -9,8 +9,8 @@ use super::OverrideChecks;
 use super::context_result_clashes::ComparedPairs;
 use super::name_clashes::{ErasedMethod, at_run_time};
 use super::override_kinds::{INCOMPATIBLE, report_override_error};
-use crate::defn::MIRRORED_MONO_TYPE;
 use crate::typer::implicits::CompanionMirror;
+use names::tpnme;
 use names::{name_kinds, nme};
 use tasty::{Kind, SymbolId};
 
@@ -119,7 +119,7 @@ fn synthesized_erasure(t: &mut Typer<'_>, mirror: &CompanionMirror) -> ErasedMet
 fn has_mono_type(t: &mut Typer<'_>, module_class: SymbolId) -> bool {
     let bases = t.u.linearization(module_class);
     let types: Vec<SymbolId> =
-        bases.into_iter().flat_map(|b| t.u.decls_named(b, MIRRORED_MONO_TYPE)).collect();
+        bases.into_iter().flat_map(|b| t.u.decls_named(b, tpnme::MIRRORED_MONO_TYPE)).collect();
     types.into_iter().any(|s| {
         t.complete(s);
         let info = t.u.info(s);

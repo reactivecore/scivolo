@@ -7,6 +7,7 @@ use super::param_kinds::ParamKind;
 use super::{Refusal, Typer};
 use crate::symbols::Completion;
 use crate::tpd::TNodeId;
+use names::tpnme;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -167,7 +168,7 @@ impl Typer<'_> {
             _ => return true,
         };
         match *self.ast.tree(hi) {
-            Tree::Ident { name } | Tree::Select { name, .. } => self.text(name.name) == "AnyKind",
+            Tree::Ident { name } | Tree::Select { name, .. } => self.text(name.name) == tpnme::ANY_KIND,
             Tree::LambdaTypeTree { .. } => true,
             _ => false,
         }

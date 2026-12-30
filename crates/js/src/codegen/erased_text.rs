@@ -3,6 +3,7 @@
 //! Erased method types as dotty's backend errors show them: `(x: scala.scalajs.js.Any): Object`.
 
 use lower::Lower;
+use names::tpnme;
 use tasty::{Erased, SymbolId, Type};
 
 /// The packages whose classes dotty shows by their names alone.
@@ -32,9 +33,9 @@ fn erased_name(e: &Erased) -> String {
         Erased::Prim(p) => p.name.to_owned(),
         Erased::RawPtr => "RawPtr".to_owned(),
         Erased::RawSize => "RawSize".to_owned(),
-        Erased::Unit => "Unit".to_owned(),
-        Erased::Nothing => "Nothing".to_owned(),
-        Erased::Null => "Null".to_owned(),
+        Erased::Unit => tpnme::UNIT.to_owned(),
+        Erased::Nothing => tpnme::NOTHING.to_owned(),
+        Erased::Null => tpnme::NULL.to_owned(),
         Erased::Class(binary) | Erased::Value(binary, _) => {
             let full = binary.trim_end_matches('$').replace('$', ".");
             let simple =

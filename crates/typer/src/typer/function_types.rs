@@ -4,10 +4,11 @@
 //! Function types `A => B` and `A ?=> B` (dotty's `typedFunctionType`) and the parts of function
 //! types.
 
-use super::type_ops::{FUNCTION, TypeOps};
+use super::type_ops::TypeOps;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
+use names::tpnme;
 use syntax::ast::flags as f;
 use syntax::ast::tree::ModsId;
 use syntax::ast::{List, NodeId};
@@ -167,7 +168,7 @@ impl TypeOps<'_> {
     /// Splits `t` into its parameter and result types if it is a `FunctionN` of `n` parameters,
     /// zonked and dealiased.
     pub fn function_parts(&mut self, t: TypeId, n: usize) -> Option<Parts> {
-        self.applied_function(t, FUNCTION).filter(|(params, _)| params.len() == n)
+        self.applied_function(t, tpnme::FUNCTION).filter(|(params, _)| params.len() == n)
     }
 
     /// Checks whether `t` has a part left open by an expected type (dotty's `WildcardType`).
@@ -180,7 +181,7 @@ impl TypeOps<'_> {
         let t = self.zonk(t);
         let (parts, arrow) = match self.context_function_parts(t) {
             Some(parts) => (Some(parts), "?=>"),
-            None => (self.applied_function(t, FUNCTION), "=>"),
+            None => (self.applied_function(t, tpnme::FUNCTION), "=>"),
         };
         if let Some((params, result)) = parts {
             let params: Vec<String> = params.iter().map(|&p| self.show_type(p)).collect();

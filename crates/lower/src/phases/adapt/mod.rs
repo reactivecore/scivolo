@@ -18,7 +18,7 @@ use super::type_tests::primitive_conversion::{failed_conversion, primitive_conve
 use crate::Lower;
 use crate::definitions::Known;
 use crate::symbols::{has, is_java_field, is_java_static};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::tags::{FIELDaccessor, OBJECT};
 use tasty::{Erased, Kind, SymbolId};
@@ -152,7 +152,7 @@ pub fn adapt_plain(l: &mut Lower, t: TNodeId, from: &Erased, pt: &Erased) -> TNo
             Some(select) => applied_to_none(l, select),
             None => failed_conversion(l, t, a.primitive_class().map_or("", |p| p.name), b),
         },
-        (Erased::Unit, to) if to.is_primitive() => failed_conversion(l, t, "Unit", to),
+        (Erased::Unit, to) if to.is_primitive() => failed_conversion(l, t, tpnme::UNIT, to),
         (Erased::Class(_) | Erased::Array(_), to) if to.is_primitive() => match l.erased_primitive(to) {
             Some(p) => converted(l, t, p.module, p.unbox_method),
             None => t,

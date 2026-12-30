@@ -9,6 +9,7 @@ use crate::typer::implicits::misfits::OTHER_ELEMENTS;
 use crate::typer::small_tuples::tuple_class_args;
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
+use names::tpnme;
 use tasty::{NameId, Type, TypeId, Universe};
 
 /// The mirrors an expected type admits.
@@ -49,7 +50,7 @@ impl MirrorFormal {
                 Type::Alias(a) | Type::Bounds(a, _) => a,
                 _ => info,
             };
-            if u.name(name) == "MirroredType" && mirrored.is_none() {
+            if u.name(name) == tpnme::MIRRORED_TYPE && mirrored.is_none() {
                 mirrored = Some(info);
             }
             t = u.dealias(parent);
@@ -81,7 +82,7 @@ impl MirrorFormal {
     /// and `labels`, e.g. `Mirror.ProductOf[P] { type MirroredElemTypes = (Int, Int) }` for a
     /// `case class P(s: String)`, and keeps dotty's error for it in `History::mirror_mismatch`.
     pub fn check_elems(&self, t: &mut Typer<'_>, types: TypeId, labels: TypeId) -> Result<(), Refusal> {
-        for (name, expected) in [("MirroredElemTypes", types), ("MirroredElemLabels", labels)] {
+        for (name, expected) in [(tpnme::MIRRORED_ELEM_TYPES, types), (tpnme::MIRRORED_ELEM_LABELS, labels)] {
             if let Some(actual) = mismatched_refinement(&mut t.types(), self.pt, name, expected) {
                 let expected = shown_type(t, expected);
                 let found = found_info(t, actual);
@@ -104,16 +105,16 @@ impl MirrorSynthesis {
         let parent = t.resolve_full_name(core.parent, true).ok_or(MISSING)?;
         let label = t.u.str_type(core.label);
         let mut members = vec![
-            (crate::defn::MIRRORED_MONO_TYPE, core.mono),
-            ("MirroredType", formal.mirrored),
-            ("MirroredLabel", label),
+            (tpnme::MIRRORED_MONO_TYPE, core.mono),
+            (tpnme::MIRRORED_TYPE, formal.mirrored),
+            (tpnme::MIRRORED_LABEL, label),
         ];
         if let Some((types, labels)) = core.elems {
             let fits = t.constraining(|t| formal.check_elems(t, types, labels).ok());
             if fits.is_none() && core.parent != MIRROR_SUM {
                 return Err(OTHER_ELEMENTS);
             }
-            members.extend([("MirroredElemTypes", types), ("MirroredElemLabels", labels)]);
+            members.extend([(tpnme::MIRRORED_ELEM_TYPES, types), (tpnme::MIRRORED_ELEM_LABELS, labels)]);
         }
         let mut tpe = crate::defn::type_ref(t.u, parent);
         for (name, member) in members {

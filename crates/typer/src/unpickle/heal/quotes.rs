@@ -1,3 +1,4 @@
+use names::tpnme;
 use tasty::{Kind, SymbolId, Universe};
 
 /// The methods a quote, splice and type quote call, and the class `scala.quoted.Type`.
@@ -11,7 +12,7 @@ pub struct Quotes {
 impl Quotes {
     /// Finds the methods and class in `u`, `None` without `scala.quoted`.
     pub fn of(u: &mut Universe) -> Option<Quotes> {
-        let runtime = module_class(u, "scala.quoted.runtime", "Expr")?;
+        let runtime = module_class(u, "scala.quoted.runtime", tpnme::EXPR)?;
         let quoted = module_class(u, "scala.quoted", "Type")?;
         let type_ref = u.class_ref(tasty::defn::QUOTED_TYPE);
         let type_class = u.class_symbol(type_ref)?;

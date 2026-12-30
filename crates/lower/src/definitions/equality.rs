@@ -1,4 +1,5 @@
 use super::{java_class, java_static, member, package, type_ref};
+use names::tpnme;
 use names::{name_kinds, nme};
 use tasty::{Kind, SymbolId, TypeId, Universe};
 
@@ -28,9 +29,9 @@ impl Equality {
         let runtime = package(u, "scala.runtime")?;
         let java_io = package(u, "java.io")?;
         let object = type_ref(u, defn.object);
-        let boolean = member(u, scala, "Boolean", Kind::Class)?;
+        let boolean = member(u, scala, tpnme::BOOLEAN, Kind::Class)?;
         let boolean = type_ref(u, boolean);
-        let int = member(u, scala, "Int", Kind::Class)?;
+        let int = member(u, scala, tpnme::INT, Kind::Class)?;
         let int = type_ref(u, int);
         let boxes_runtime = java_class(u, runtime, "BoxesRunTime");
         let info = method(u, &[object, object], boolean);
@@ -50,9 +51,9 @@ impl Equality {
             release_fence,
             number: member(u, java_lang, "Number", Kind::Class)?,
             character: member(u, java_lang, "Character", Kind::Class)?,
-            boolean: member(u, java_lang, "Boolean", Kind::Class)?,
-            serializable: member(u, java_io, "Serializable", Kind::Class)?,
-            comparable: member(u, java_lang, "Comparable", Kind::Class)?,
+            boolean: member(u, java_lang, tpnme::BOOLEAN, Kind::Class)?,
+            serializable: member(u, java_io, tpnme::SERIALIZABLE, Kind::Class)?,
+            comparable: member(u, java_lang, tpnme::COMPARABLE, Kind::Class)?,
         })
     }
 }

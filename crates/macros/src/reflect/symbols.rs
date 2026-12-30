@@ -5,7 +5,7 @@
 
 use super::{Fallible, Refusal};
 use crate::host::Host;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 
 /// The flag bit of `Method`.
@@ -112,13 +112,13 @@ impl Host {
     }
 
     pub fn any_ref_alias(&mut self) -> Fallible<SymbolId> {
-        let aliases = self.u.package(nme::SCALA).and_then(|p| self.u.decl(p, "AnyRef").ok());
+        let aliases = self.u.package(nme::SCALA).and_then(|p| self.u.decl(p, tpnme::ANY_REF).ok());
         let alias = aliases.into_iter().flatten().find(|&a| self.u.symbol(a).kind == Kind::Type);
         alias.ok_or(Refusal::gap("a library without scala.AnyRef"))
     }
 
     pub fn predef_class_of(&mut self) -> Fallible<SymbolId> {
-        let predef = self.u.package(nme::SCALA).and_then(|p| self.u.module_class_in(p, "Predef"));
+        let predef = self.u.package(nme::SCALA).and_then(|p| self.u.module_class_in(p, tpnme::PREDEF));
         let class_of = predef.and_then(|c| self.u.decl(c, nme::CLASS_OF).ok()?.first().copied());
         class_of.ok_or(Refusal::gap("a library without scala.Predef.classOf"))
     }

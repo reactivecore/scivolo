@@ -6,10 +6,10 @@
 use super::super::Typer;
 use super::OverrideChecks;
 use super::override_kinds::definition_span;
+use names::tpnme;
 use syntax::ast::Span;
 use syntax::ast::flags as f;
 use syntax::diag::Message;
-use tasty::defn::UNIT_NAME;
 use tasty::{Erased, Kind, SymbolId, Type};
 
 /// What dotty's message adds when the two methods have the same erased signature.
@@ -148,9 +148,9 @@ fn first_clause_key(t: &mut Typer<'_>, info: tasty::TypeId) -> &'static str {
 fn erased_type_text(t: &mut Typer<'_>, e: &Erased) -> Option<String> {
     let name = match e {
         Erased::Prim(p) => p.name,
-        Erased::Unit => UNIT_NAME,
-        Erased::Nothing => "Nothing",
-        Erased::Null => "Null",
+        Erased::Unit => tpnme::UNIT,
+        Erased::Nothing => tpnme::NOTHING,
+        Erased::Null => tpnme::NULL,
         Erased::Class(name) if !name.contains('$') => {
             let class = t.u.class_ref(name);
             if t.u.sym_of(class).is_none() || !t.shown_as_dotty(class) {

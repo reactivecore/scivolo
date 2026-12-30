@@ -8,6 +8,7 @@
 use super::Cmp;
 use crate::types::{Binder, NameId, Type, TypeId, VarId};
 use crate::{ANY, FileId, Kind, NOTHING, SymbolId};
+use names::tpnme;
 
 /// The file of the binders of adapted constructors, numbered by the constructor they apply.
 const ADAPTED: u32 = u32::MAX - 3;
@@ -137,7 +138,7 @@ impl Cmp<'_> {
     /// `(A, B, …)` for tuple class `c` applied to `args` as `A *: B *: … *: EmptyTuple.type`
     /// (dotty's `toNestedPairs`).
     pub fn nested_pairs(&mut self, c: SymbolId, args: &[TypeId]) -> Option<TypeId> {
-        if !self.u.symbol(c).name.starts_with("Tuple") {
+        if !self.u.symbol(c).name.starts_with(tpnme::TUPLE) {
             return None;
         }
         let full = self.u.full_name(c);
@@ -150,7 +151,7 @@ impl Cmp<'_> {
             let decl = s.u.decl(scala, name).ok()?;
             decl.into_iter().find(|&d| s.u.symbol(d).kind == kind)
         };
-        let (pair, empty) = (found(self, "*:", Kind::Class)?, found(self, "EmptyTuple", Kind::Val)?);
+        let (pair, empty) = (found(self, "*:", Kind::Class)?, found(self, tpnme::EMPTY_TUPLE, Kind::Val)?);
         let (pair, mut t) =
             (self.u.intern_type(Type::Sym(None, pair)), self.u.intern_type(Type::Sym(None, empty)));
         for &arg in args.iter().rev() {

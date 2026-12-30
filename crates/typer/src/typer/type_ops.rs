@@ -6,14 +6,8 @@
 
 use super::Typer;
 use crate::constraint::Constraint;
+use names::tpnme;
 use tasty::{ANY, Kind, SymbolId, Type, TypeId, Universe, VarId};
-
-/// The name of the `FunctionN` classes without their arity.
-pub const FUNCTION: &str = "Function";
-/// The name of the `ContextFunctionN` classes without their arity.
-pub const CONTEXT_FUNCTION: &str = "ContextFunction";
-/// The name of class `scala.PolyFunction`.
-pub const POLY_FUNCTION: &str = "PolyFunction";
 
 pub struct TypeOps<'a> {
     pub u: &'a mut Universe,
@@ -139,7 +133,7 @@ impl TypeOps<'_> {
 
     /// Whether `t` is a `FunctionN` type.
     pub fn is_function_type(&mut self, t: TypeId) -> bool {
-        self.applied_function(t, FUNCTION).is_some()
+        self.applied_function(t, tpnme::FUNCTION).is_some()
     }
 
     /// The parameter and result types of `t` if it is an application of class `scala.{base}N`.

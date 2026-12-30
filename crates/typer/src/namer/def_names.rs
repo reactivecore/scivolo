@@ -6,7 +6,7 @@
 //! package `scala` redefined (dotty's `normalizeName`).
 
 use crate::typer::Typer;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::flags::{self as f, FlagSet};
 use syntax::ast::{Attrs, NodeId};
 use syntax::diag::{ErrorMessageId, Message};
@@ -81,17 +81,17 @@ impl Typer<'_> {
 /// The names of the classes of package `scala` the compiler defines (dotty's
 /// `reservedScalaClassNames`).
 const RESERVED_SCALA_CLASS_NAMES: [&str; 13] = [
-    "Any",
-    "Matchable",
-    "AnyRef",
-    "AnyKind",
+    tpnme::ANY,
+    tpnme::MATCHABLE,
+    tpnme::ANY_REF,
+    tpnme::ANY_KIND,
     "&",
     "|",
     "<repeated>",
     "<byname>",
-    "Null",
-    "Nothing",
-    "Singleton",
+    tpnme::NULL,
+    tpnme::NOTHING,
+    tpnme::SINGLETON,
     "<context-bound-companion>",
     "maybeCapability",
 ];

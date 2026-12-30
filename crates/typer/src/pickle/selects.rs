@@ -8,6 +8,7 @@ use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
 use crate::signatures::result_sig;
 use crate::tpd::TNodeId;
+use names::tpnme;
 use names::{name_kinds, nme};
 use syntax::ast::TName;
 use tasty::tags::*;
@@ -146,14 +147,13 @@ fn is_java_annotation(u: &mut tasty::Universe, c: SymbolId) -> bool {
         return false;
     }
     let package = u.package(ANNOTATION_PACKAGE);
-    let decls = package.and_then(|p| u.decl(p, ANNOTATION_CLASS).ok()).unwrap_or_default();
+    let decls = package.and_then(|p| u.decl(p, tpnme::ANNOTATION).ok()).unwrap_or_default();
     let base = decls.into_iter().find(|&d| u.is_class(d));
     base.is_some_and(|b| u.derives_from(c, b))
 }
 
 /// The package and the name of the class every Scala annotation class extends.
 const ANNOTATION_PACKAGE: &str = "scala.annotation";
-const ANNOTATION_CLASS: &str = "Annotation";
 
 impl TreePickler<'_> {
     /// Qualifier `qual` of term selection `id`, a package selected the package object `id` is a

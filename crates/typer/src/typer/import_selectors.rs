@@ -9,12 +9,9 @@ use super::imports::{ImportEntry, ImportInfo, Selector};
 use crate::ctx::{Ctx, Level};
 use crate::inlining::ImportSelector;
 use crate::tpd::TNodeId;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::{List, NodeId, Tree};
 use tasty::{SymbolId, TypeId};
-
-/// The name of the one root import an import of it hides (dotty's `ShadowableImportNames`).
-const SHADOWABLE_IMPORT: &str = "Predef";
 
 impl Typer<'_> {
     /// The selectors `selectors`, their bounds typed in `ctx`.
@@ -82,7 +79,7 @@ impl Typer<'_> {
         let Some(tree) = self.imports[i].untyped() else { return true };
         let Tree::Import { expr, .. } = *self.ast.tree(tree) else { return true };
         match *self.ast.tree(expr) {
-            Tree::Ident { name } | Tree::Select { name, .. } => self.text(name.name) == SHADOWABLE_IMPORT,
+            Tree::Ident { name } | Tree::Select { name, .. } => self.text(name.name) == tpnme::PREDEF,
             _ => false,
         }
     }

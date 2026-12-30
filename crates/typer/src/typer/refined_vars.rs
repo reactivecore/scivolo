@@ -3,7 +3,7 @@
 //! Variables in refined type trees: a getter and a setter each (dotty's `refinedTypeToClass`).
 
 use super::Typer;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::flags::{ACCESS_FLAGS, MUTABLE, SYNTHETIC, SYNTHETIC_TERM_PARAM};
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::span::Span;
@@ -70,7 +70,7 @@ impl Typer<'_> {
         let root = TName { name: self.name(nme::ROOT_PKG), is_type: false };
         let mut tree = self.ast.node(Tree::Ident { name: root });
         self.ast.with_span(tree, span);
-        for (part, is_type) in [(nme::SCALA, false), ("Unit", true)] {
+        for (part, is_type) in [(nme::SCALA, false), (tpnme::UNIT, true)] {
             let name = TName { name: self.name(part), is_type };
             tree = self.ast.node(Tree::Select { qualifier: tree, name });
             self.ast.with_span(tree, span);

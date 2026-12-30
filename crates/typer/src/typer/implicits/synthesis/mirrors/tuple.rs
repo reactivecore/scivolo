@@ -9,6 +9,7 @@ use crate::defn::MIRROR_PRODUCT;
 use crate::tpd::TNodeId;
 use crate::typer::small_tuples::MAX_TUPLE_ARITY;
 use crate::typer::{Refusal, Typer};
+use names::tpnme;
 use syntax::ast::constant::Constant;
 use tasty::TypeId;
 
@@ -34,7 +35,7 @@ impl MirrorSynthesis {
         let label = match elems.len() {
             _ if names.is_some() => "NamedTuple".to_owned(),
             n if n <= MAX_TUPLE_ARITY => format!("Tuple{n}"),
-            _ => "Tuple".to_owned(),
+            _ => tpnme::TUPLE.to_owned(),
         };
         let core = MirrorCore {
             parent: MIRROR_PRODUCT,

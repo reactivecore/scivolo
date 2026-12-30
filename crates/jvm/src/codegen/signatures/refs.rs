@@ -4,6 +4,7 @@
 
 use super::{Boxing, Sig};
 use crate::codegen::descriptors::{internal, primitive_box};
+use names::tpnme;
 use tasty::{Erased, Kind, ParamList, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
@@ -47,7 +48,7 @@ impl Sig<'_> {
             _ if c == self.u.defn().any_kind => self.class_sig(&own, &args),
             Erased::Class(ref e) if internal(e) != own => {
                 let e = internal(e);
-                let function = e.starts_with("scala/Function") && full.contains("Function");
+                let function = e.starts_with("scala/Function") && full.contains(tpnme::FUNCTION);
                 if function && !e.ends_with("XXL") || full == tasty::defn::REPEATED {
                     self.class_sig(&e, &args)
                 } else {

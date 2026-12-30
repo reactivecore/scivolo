@@ -6,7 +6,7 @@
 use super::array_apply::{applied, wrapped_literal};
 use crate::Lower;
 use crate::definitions::Known;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::{Kind, Type};
 use typer::tpd::{TNodeId, Tree};
@@ -67,8 +67,18 @@ fn is_class_tag_of_literal(l: &Lower, t: TNodeId) -> bool {
     }
     let name = l.u.symbol(m).name.as_str();
     if name != nme::APPLY {
-        return ["Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Boolean", "Unit"]
-            .contains(&name);
+        return [
+            tpnme::BYTE,
+            tpnme::SHORT,
+            tpnme::CHAR,
+            tpnme::INT,
+            tpnme::LONG,
+            tpnme::FLOAT,
+            tpnme::DOUBLE,
+            tpnme::BOOLEAN,
+            tpnme::UNIT,
+        ]
+        .contains(&name);
     }
     let Tree::Apply { args, .. } = *l.tpd.tree(t) else { return false };
     let &[mut runtime_class] = l.tpd.items(args) else { return false };

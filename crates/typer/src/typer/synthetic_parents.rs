@@ -3,6 +3,7 @@
 
 use super::Typer;
 use crate::defn::{BOXED_UNIT, TUPLE};
+use names::tpnme;
 use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 
@@ -53,8 +54,10 @@ impl Typer<'_> {
     /// Whether `cls` is a class `scala.TupleN` (dotty's `Definitions.isTupleClass`).
     fn is_tuple_class_symbol(&self, cls: SymbolId) -> bool {
         let sym = self.u.symbol(cls);
-        let digits =
-            sym.name.strip_prefix("Tuple").filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
+        let digits = sym
+            .name
+            .strip_prefix(tpnme::TUPLE)
+            .filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()));
         self.u.is_class(cls) && sym.owner == Some(self.defn.scala) && digits.is_some()
     }
 }

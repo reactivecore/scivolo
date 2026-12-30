@@ -2,12 +2,13 @@
 
 use names::name_kinds::DEFAULT_GETTER;
 use names::nme::{CONSTRUCTOR, DEFERRED, ROOT_PKG, SCALA};
+use names::tpnme;
 use syntax::ast::flags::{ENUM, GIVEN, INLINE, MACRO, SEALED, SYNTHETIC};
 use syntax::ast::{Ast, NodeId, Span, TName, Tree};
 use syntax::names::Names;
 
 /// The path of the body a left-out member gets, `_root_.scala.Predef.???`.
-const STUB: [&str; 4] = [ROOT_PKG, SCALA, "Predef", "???"];
+const STUB: [&str; 4] = [ROOT_PKG, SCALA, tpnme::PREDEF, "???"];
 
 /// The bodies kept, by the name they select: a Scala.js facade's `js.native`, a JS trait member's
 /// `js.undefined`, a deferred given's `deferred` and a field's `uninitialized`.

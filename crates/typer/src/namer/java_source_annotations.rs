@@ -8,13 +8,10 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Typer, state::TyperMark};
 use classfile::ElementValue;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::{Kind, SourceAnnotation, SourceArg, SymbolId, Type, TypeId};
-
-/// The name of `scala.Array`.
-const ARRAY: &str = "Array";
 
 impl Typer<'_> {
     /// Types the annotations of the fields, methods and constructors of the Java sources in
@@ -116,7 +113,7 @@ impl Typer<'_> {
             SourceArg::Array(vs) => {
                 let root = TName { name: self.name(nme::ROOT_PKG), is_type: false };
                 let mut fun = self.ast.node(Tree::Ident { name: root });
-                for part in [nme::SCALA, ARRAY] {
+                for part in [nme::SCALA, tpnme::ARRAY] {
                     let name = TName { name: self.name(part), is_type: false };
                     fun = self.ast.node(Tree::Select { qualifier: fun, name });
                 }

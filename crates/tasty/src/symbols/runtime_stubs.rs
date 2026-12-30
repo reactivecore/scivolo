@@ -4,11 +4,11 @@
 
 use super::any_members::{class_type, method};
 use super::builtin::synthetic;
-use super::defn::{PrimitiveClass, UNIT_NAME};
+use super::defn::PrimitiveClass;
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{FINAL, MUTABLE, OBJECT, STATIC};
 use crate::types::{Type, TypeId};
-use names::nme;
+use names::{nme, tpnme};
 
 pub fn enter(u: &mut Universe, object: SymbolId) {
     let Some(runtime) = u.package("scala.runtime") else { return };
@@ -18,7 +18,7 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
         let long = class_type(u, "scala", PrimitiveClass::LONG.name);
         let float = class_type(u, "scala", PrimitiveClass::FLOAT.name);
         let double = class_type(u, "scala", PrimitiveClass::DOUBLE.name);
-        let unit = class_type(u, "scala", UNIT_NAME);
+        let unit = class_type(u, "scala", tpnme::UNIT);
         let two = [(nme::X_0, int), (nme::X_1, int)];
         for name in ["mix", "mixLast", "finalizeHash"] {
             method(u, statics, name, &two, int, &[]);
@@ -42,7 +42,7 @@ pub fn enter(u: &mut Universe, object: SymbolId) {
         let info = u.types.intern(Type::Sym(None, class));
         u.infos.insert(unit, info);
     }
-    let string = class_type(u, "java.lang", "String");
+    let string = class_type(u, "java.lang", tpnme::STRING);
     let mut refs = PrimitiveClass::ALL.map(|p| p.name);
     refs.sort();
     for prefix in ["", "Volatile"] {

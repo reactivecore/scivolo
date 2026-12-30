@@ -9,7 +9,7 @@ use crate::Lower;
 use crate::definitions::applied;
 use crate::phases::eval_once::{eval_once, is_stable_path};
 use crate::phases::tree_copy::copy;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::{SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree, TreeTypeMap};
@@ -134,7 +134,7 @@ pub fn next(l: &mut Lower, it: &mut Once) -> Option<TNodeId> {
 pub fn empty_tuple(l: &mut Lower) -> Option<TNodeId> {
     let package_object = module(l, "scala", "Tuple$package")?;
     let class = l.u.module_class(package_object)?;
-    let empty = l.u.decl(class, "EmptyTuple").ok()?.into_iter().find(|&s| l.u.is_module(s))?;
+    let empty = l.u.decl(class, tpnme::EMPTY_TUPLE).ok()?.into_iter().find(|&s| l.u.is_module(s))?;
     Some(l.ident(empty, Span::NONE))
 }
 

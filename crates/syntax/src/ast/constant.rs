@@ -2,6 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/Constants.scala
 //! Literal constants, printed as Java prints them (dotty's `Constant.stringValue`).
 
+use names::tpnme;
+
 #[derive(Clone, PartialEq, Debug)]
 pub enum Constant {
     Unit,
@@ -22,17 +24,17 @@ impl Constant {
     /// The tag name dotty's `Constants` uses.
     pub fn tag(&self) -> &'static str {
         match self {
-            Constant::Unit => "Unit",
-            Constant::Boolean(_) => "Boolean",
-            Constant::Byte(_) => "Byte",
-            Constant::Short(_) => "Short",
-            Constant::Char(_) => "Char",
-            Constant::Int(_) => "Int",
-            Constant::Long(_) => "Long",
-            Constant::Float(_) => "Float",
-            Constant::Double(_) => "Double",
-            Constant::String(_) => "String",
-            Constant::Null => "Null",
+            Constant::Unit => tpnme::UNIT,
+            Constant::Boolean(_) => tpnme::BOOLEAN,
+            Constant::Byte(_) => tpnme::BYTE,
+            Constant::Short(_) => tpnme::SHORT,
+            Constant::Char(_) => tpnme::CHAR,
+            Constant::Int(_) => tpnme::INT,
+            Constant::Long(_) => tpnme::LONG,
+            Constant::Float(_) => tpnme::FLOAT,
+            Constant::Double(_) => tpnme::DOUBLE,
+            Constant::String(_) => tpnme::STRING,
+            Constant::Null => tpnme::NULL,
         }
     }
 

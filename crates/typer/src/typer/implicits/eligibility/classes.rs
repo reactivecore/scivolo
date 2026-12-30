@@ -4,17 +4,13 @@
 //! type parameters and uninstantiated type variables taken as wildcards within their bounds.
 
 use super::super::super::Typer;
-use super::super::super::type_ops::CONTEXT_FUNCTION;
 use super::super::super::widening::widens;
 use crate::symbols::Completion;
+use names::tpnme;
 use tasty::{SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 /// How deep type arguments are compared.
 const DEPTH: u32 = 4;
-/// The classes of package `scala` whose types conform to or from others other than by their base
-/// classes; `java.lang.Object` and the `ContextFunctionN` are the others.
-const SPECIAL: [&str; 8] =
-    ["Any", "AnyKind", "AnyVal", "Matchable", "Singleton", "Nothing", "Null", "Product"];
 
 /// Whether the value of implicit `sym` cannot conform to `pt`: it takes explicit parameters
 /// and `pt` is no function type, or the class of its declared result type does not derive
@@ -99,13 +95,19 @@ pub fn nominal(t: &mut Typer<'_>, tpe: TypeId) -> Option<(SymbolId, Vec<TypeId>)
         Type::TypeRef(..) => t.u.resolve_ref(tycon)?,
         _ => return None,
     };
-    let special = match scala_name(t.u, c) {
-        Some(name) => SPECIAL.contains(&name) || name.starts_with(CONTEXT_FUNCTION),
-        None => t.u.symbol(c).owner == Some(t.u.defn().java_lang) && t.u.symbol(c).name == "Object",
-    };
+    let special = is_special(t.u, c);
     let known = matches!(t.syms.completions.get(&c), None | Some(Completion::Done))
         && !t.syms.incomplete.contains(&c);
     (t.u.symbol(c).is_class() && !special && known).then_some((c, args))
+}
+
+/// Whether the types of class `c` conform to or from others other than by its base classes:
+/// `Any`, `AnyRef`, `Nothing`, `Product` and the like, and the `ContextFunctionN`.
+fn is_special(u: &Universe, c: SymbolId) -> bool {
+    let d = u.defn();
+    [d.any, d.any_kind, d.matchable, d.singleton, d.nothing, d.null, d.object].contains(&c)
+        || d.any_val == Some(c)
+        || scala_name(u, c).is_some_and(|n| n == tpnme::PRODUCT || n.starts_with(tpnme::CONTEXT_FUNCTION))
 }
 
 /// The name of `c` if package `scala` declares it.
@@ -118,7 +120,7 @@ fn scala_name(u: &Universe, c: SymbolId) -> Option<&str> {
 fn tuple_class(u: &Universe, c: SymbolId) -> Option<Option<u32>> {
     let name = scala_name(u, c)?;
     match name {
-        "Tuple" | "*:" | "EmptyTuple" | "EmptyTuple$" | "NonEmptyTuple" => Some(None),
-        _ => name.strip_prefix("Tuple")?.parse().ok().map(Some),
+        tpnme::TUPLE | "*:" | tpnme::EMPTY_TUPLE | "EmptyTuple$" | tpnme::NON_EMPTY_TUPLE => Some(None),
+        _ => name.strip_prefix(tpnme::TUPLE)?.parse().ok().map(Some),
     }
 }

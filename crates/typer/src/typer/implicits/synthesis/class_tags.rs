@@ -12,7 +12,7 @@ use crate::defn::{ARRAY, BOXED_UNIT, CLASS_TAG};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe};
 
 /// How many type variables instantiating the argument of a class tag passes at most.
@@ -135,9 +135,9 @@ fn special_class_name(t: &mut Typer<'_>, mut arg: TypeId) -> Option<&'static str
     };
     let b = t.u.defn();
     class.and_then(|c| match c {
-        _ if c == t.defn.unit => Some("Unit"),
-        _ if c == b.any => Some("Any"),
-        _ if Some(c) == b.any_val => Some("AnyVal"),
+        _ if c == t.defn.unit => Some(tpnme::UNIT),
+        _ if c == b.any => Some(tpnme::ANY),
+        _ if Some(c) == b.any_val => Some(tpnme::ANY_VAL),
         _ => None,
     })
 }

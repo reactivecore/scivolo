@@ -9,6 +9,7 @@ use super::{Erased, object};
 use crate::symbols::Budgets;
 use crate::types::{Type, TypeId};
 use crate::{Kind, Universe};
+use names::tpnme;
 
 /// The refusal of a type whose erasure is an array of itself.
 pub const ARRAY_OF_ITSELF: &str = "type bounded by an array of itself";
@@ -129,7 +130,7 @@ impl Universe {
             return self.tuple_arity(r);
         }
         if let Some(s) = module.filter(|&s| self.is_module(s)) {
-            let empty = self.symbol(s).name == "EmptyTuple" && self.full_name(s).starts_with("scala.");
+            let empty = self.symbol(s).name == tpnme::EMPTY_TUPLE && self.full_name(s).starts_with("scala.");
             return empty.then_some(0);
         }
         let d = self.dealias(t);

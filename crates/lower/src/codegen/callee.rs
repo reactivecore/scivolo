@@ -5,7 +5,7 @@ use crate::backend::primitives::{Prim, scala_primitive};
 use crate::definitions::Known;
 use crate::symbols::{has, is_extern};
 use crate::{Result, unsupported};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::SymbolId;
 use tasty::tags::{INLINE, MACRO};
@@ -15,7 +15,17 @@ pub const EXTERN_REDIRECT: &str = "scala.scalanative.unsafe.package$.externRedir
 
 /// Whether binary class name `name` is a primitive value class.
 pub fn is_primitive(name: &str) -> bool {
-    let prims = ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "Unit"];
+    let prims = [
+        tpnme::BOOLEAN,
+        tpnme::CHAR,
+        tpnme::BYTE,
+        tpnme::SHORT,
+        tpnme::INT,
+        tpnme::LONG,
+        tpnme::FLOAT,
+        tpnme::DOUBLE,
+        tpnme::UNIT,
+    ];
     name.strip_prefix("scala.").is_some_and(|n| prims.contains(&n))
 }
 

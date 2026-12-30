@@ -10,7 +10,7 @@ use super::class_tags::NO_CLASS_CLASS;
 use crate::defn::ARRAY;
 use crate::tpd::TNodeId;
 use crate::typer::{Pt, Refusal, Typer};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::{NodeId, TName, Tree};
 use tasty::{Kind, TypeId};
 
@@ -76,7 +76,7 @@ impl Synthesizer {
             if kind != ManifestKind::Full {
                 return Ok(None);
             }
-            let nothing = self.singleton_manifest(t, "Nothing")?;
+            let nothing = self.singleton_manifest(t, tpnme::NOTHING)?;
             let Some(upper) = self.manifest_or_none(t, hi, ManifestKind::Full, top)? else {
                 return Ok(None);
             };
@@ -96,8 +96,12 @@ impl Synthesizer {
         let name = class.map(|c| t.u.full_name(c)).unwrap_or_default();
         let primitive = class.is_some_and(|c| t.u.is_primitive_value_class(c));
         let special = match name.strip_prefix("scala.") {
-            Some(n) if primitive || ["Any", "AnyVal", "Null", "Nothing"].contains(&n) => Some(n),
-            _ if name == "java.lang.Object" => Some("Object"),
+            Some(n)
+                if primitive || [tpnme::ANY, tpnme::ANY_VAL, tpnme::NULL, tpnme::NOTHING].contains(&n) =>
+            {
+                Some(n)
+            }
+            _ if name == "java.lang.Object" => Some(tpnme::OBJECT),
             _ => None,
         };
         if let Some(special) = special {

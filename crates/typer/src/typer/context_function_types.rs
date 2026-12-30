@@ -5,8 +5,8 @@
 use super::context_functions::MAX_NESTING;
 use super::dependent_params::mentions_params;
 use super::function_types::Parts;
-use super::type_ops::{CONTEXT_FUNCTION, POLY_FUNCTION, TypeOps};
-use names::nme;
+use super::type_ops::TypeOps;
+use names::{nme, tpnme};
 use tasty::{Type, TypeId};
 
 impl TypeOps<'_> {
@@ -21,9 +21,9 @@ impl TypeOps<'_> {
             && let Type::Method { binder, result, .. } = *self.u.ty(info)
             && !mentions_params(self.u, result, binder, None)
         {
-            return self.applied_function(parent, CONTEXT_FUNCTION);
+            return self.applied_function(parent, tpnme::CONTEXT_FUNCTION);
         }
-        self.applied_function(t, CONTEXT_FUNCTION)
+        self.applied_function(t, tpnme::CONTEXT_FUNCTION)
     }
 
     /// Determines the result of context function type `t`, also of one with erased parameters,
@@ -45,7 +45,9 @@ impl TypeOps<'_> {
     pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_NESTING {
             let class = self.u.class_symbol(t).map(|c| self.u.symbol(c));
-            if class.is_some_and(|c| !c.name.starts_with(CONTEXT_FUNCTION) && c.name != POLY_FUNCTION) {
+            if class.is_some_and(|c| {
+                !c.name.starts_with(tpnme::CONTEXT_FUNCTION) && c.name != tpnme::POLY_FUNCTION
+            }) {
                 break;
             }
             let Some(result) = self.context_function_result(t) else { break };

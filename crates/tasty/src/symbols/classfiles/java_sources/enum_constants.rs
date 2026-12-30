@@ -6,6 +6,7 @@ use super::parser::Parser;
 use super::scanner::Token;
 use super::syntax::{Class, Field, Method, Type};
 use classfile::{ACC_ENUM, ACC_FINAL, ACC_PUBLIC, ACC_STATIC};
+use names::tpnme;
 
 /// The parameter name of an enum's `valueOf`.
 const VALUE_OF_PARAM: &str = "x";
@@ -39,7 +40,8 @@ impl Parser {
         }
         class.access |= if bodies { 0 } else { ACC_FINAL };
         let array = Type::Array(Box::new(enum_type.clone()));
-        let string = Type::Named(["java", "lang", "String"].map(|n| (n.to_owned(), Vec::new())).to_vec());
+        let string =
+            Type::Named(["java", "lang", tpnme::STRING].map(|n| (n.to_owned(), Vec::new())).to_vec());
         let value_of = vec![(VALUE_OF_PARAM.to_owned(), string)];
         for (name, params, result) in [("values", vec![], array), ("valueOf", value_of, enum_type)] {
             let (access, name, type_params) = (ACC_PUBLIC | ACC_STATIC, name.to_owned(), Vec::new());

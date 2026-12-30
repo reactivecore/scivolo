@@ -6,7 +6,7 @@ use super::Desugar;
 use crate::ast::children::Child;
 use crate::ast::{Ast, NodeId, TName, Tree};
 use crate::names::Names;
-use names::nme;
+use names::{nme, tpnme};
 
 impl Desugar<'_> {
     /// `given_` followed by the name of type `tpt`, or of the parents of template `tpt`.
@@ -77,7 +77,7 @@ impl TypeNames<'_> {
                 if follow_args {
                     format!("{}_to_{}", self.arg_names(self.ast.items(args)), self.of(body, follow_args))
                 } else {
-                    "Function".into()
+                    tpnme::FUNCTION.into()
                 }
             }
             _ => self.first_child_name(t, follow_args),

@@ -3,9 +3,7 @@
 
 use super::BOXED_UNIT;
 use crate::symbols::{Kind, SymbolId, Universe};
-
-/// The name of class `scala.Unit`.
-pub const UNIT_NAME: &str = "Unit";
+use names::tpnme;
 
 /// A primitive value class of package `scala` other than `Unit`: its name and full name, its
 /// JVM descriptor and the full name of its box class of `java.lang`.
@@ -18,14 +16,14 @@ pub struct PrimitiveClass {
 }
 
 impl PrimitiveClass {
-    pub const BOOLEAN: PrimitiveClass = Self::new("Boolean", "scala.Boolean", b'Z', "java.lang.Boolean");
-    pub const CHAR: PrimitiveClass = Self::new("Char", "scala.Char", b'C', "java.lang.Character");
-    pub const BYTE: PrimitiveClass = Self::new("Byte", "scala.Byte", b'B', "java.lang.Byte");
-    pub const SHORT: PrimitiveClass = Self::new("Short", "scala.Short", b'S', "java.lang.Short");
-    pub const INT: PrimitiveClass = Self::new("Int", "scala.Int", b'I', "java.lang.Integer");
-    pub const LONG: PrimitiveClass = Self::new("Long", "scala.Long", b'J', "java.lang.Long");
-    pub const FLOAT: PrimitiveClass = Self::new("Float", "scala.Float", b'F', "java.lang.Float");
-    pub const DOUBLE: PrimitiveClass = Self::new("Double", "scala.Double", b'D', "java.lang.Double");
+    pub const BOOLEAN: PrimitiveClass = Self::new(tpnme::BOOLEAN, "scala.Boolean", b'Z', "java.lang.Boolean");
+    pub const CHAR: PrimitiveClass = Self::new(tpnme::CHAR, "scala.Char", b'C', "java.lang.Character");
+    pub const BYTE: PrimitiveClass = Self::new(tpnme::BYTE, "scala.Byte", b'B', "java.lang.Byte");
+    pub const SHORT: PrimitiveClass = Self::new(tpnme::SHORT, "scala.Short", b'S', "java.lang.Short");
+    pub const INT: PrimitiveClass = Self::new(tpnme::INT, "scala.Int", b'I', "java.lang.Integer");
+    pub const LONG: PrimitiveClass = Self::new(tpnme::LONG, "scala.Long", b'J', "java.lang.Long");
+    pub const FLOAT: PrimitiveClass = Self::new(tpnme::FLOAT, "scala.Float", b'F', "java.lang.Float");
+    pub const DOUBLE: PrimitiveClass = Self::new(tpnme::DOUBLE, "scala.Double", b'D', "java.lang.Double");
 
     /// The eight classes in dotty's order of `ScalaValueClasses`.
     pub const ALL: &[PrimitiveClass; 8] = &[
@@ -80,7 +78,7 @@ impl Universe {
     /// Determines whether `c` is a primitive value class of package `scala`, `Unit` included
     /// (dotty's `isPrimitiveValueClass`).
     pub fn is_primitive_value_class(&self, c: SymbolId) -> bool {
-        self.primitive_class(c).is_some() || self.is_in_scala(c, UNIT_NAME)
+        self.primitive_class(c).is_some() || self.is_in_scala(c, tpnme::UNIT)
     }
 
     /// Finds the table entry of primitive value class `c`, `Unit` excluded.
@@ -99,7 +97,7 @@ impl Universe {
     pub fn boxed_class_name(&self, c: SymbolId) -> Option<String> {
         match self.primitive_class(c) {
             Some(p) => Some(p.boxed.to_owned()),
-            None => self.is_in_scala(c, UNIT_NAME).then(|| BOXED_UNIT.to_owned()),
+            None => self.is_in_scala(c, tpnme::UNIT).then(|| BOXED_UNIT.to_owned()),
         }
     }
 
