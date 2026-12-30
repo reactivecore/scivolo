@@ -116,6 +116,11 @@ fn a_class_inherits_a_recompiled_class_through_a_tasty_trait() {
 }
 
 #[test]
+fn unions_of_opaque_types_read_from_tasty_have_the_classes_of_their_bounds() {
+    runs_against_tasty("opaquevaluejoins", "opaquevaluejoins");
+}
+
+#[test]
 fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
     runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
 }
