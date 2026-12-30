@@ -92,7 +92,7 @@ autoUnit.scala	passed
 automatic-tupling-of-function-parameters.scala	missing errors	automatic-tupling-of-function-parameters.scala:4		
 bad-selftype.scala	missing errors	bad-selftype.scala:1 bad-selftype.scala:5		
 bad-unapplies.scala	missing errors	bad-unapplies.scala:24 bad-unapplies.scala:25 bad-unapplies.scala:26 bad-unapplies.scala:27		
-badAuxConstr.scala	refused	the typer does not support secondary constructor calling a later constructor	typer	gap
+badAuxConstr.scala	passed			
 beanAccessorsLeaking	passed			
 binaryLiterals.scala	missing errors	binaryLiterals.scala:3 binaryLiterals.scala:4		
 block-ending-in-def.scala	passed			
@@ -136,7 +136,7 @@ context-function-syntax.scala	missing errors	context-function-syntax.scala:2 con
 creative-gadt-constraints.scala	passed			
 creator-ambiguous.scala	missing errors	creator-ambiguous.scala:19		
 creator-applys.scala	refused	the typer does not support new with an unstable prefix	typer	gap
-creator-applys2.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
+creator-applys2.scala	refused	the typer does not support wrong arity	typer	error
 ctx-bounds-priority-migration.scala	passed			
 ctx-bounds-priority.scala	passed			
 curried-dependent-ift.scala	refused	the typer does not support curried dependent context function type	typer	gap
@@ -457,7 +457,7 @@ i12555.scala	refused	the typer does not support call of a deferred inline method
 i12555b.scala	passed			
 i12555c.scala	refused	the typer does not support call of a deferred inline method	typer	gap
 i12557.scala	refused	the lowering does not support a self reference in a super constructor argument not declared by-name	lowering	
-i12573.scala	refused	the typer does not support nesting too deep	typer	gap
+i12573.scala	passed			
 i12605.scala	missing errors	i12605.scala:3 i12605.scala:4		
 i1263.scala	errors elsewhere	i1263.scala:5 missing argument for a parameter of the method		
 i12664.scala	passed			
@@ -1014,7 +1014,7 @@ i3332.scala	refused	the typer does not support variable in an alternative	typer	
 i3348.scala	passed			
 i3364.scala	passed			
 i3442.scala	passed			
-i3452.scala	refused	the typer does not support implicit candidate outside the subset: type variable instantiated to a type containing it	typer	gap
+i3452.scala	passed			
 i3470.scala	passed			
 i3471.scala	passed			
 i3487.scala	passed			
@@ -1100,7 +1100,7 @@ i4936.scala	missing errors	i4936.scala:4
 i4984.scala	refused	the typer does not support sequence extractor result type	typer	gap
 i4986a.scala	passed			
 i4986c.scala	passed			
-i4986d.scala	refused	the typer does not support structural method applied through another tree	typer	gap
+i4986d.scala	missing errors	no position		
 i50-volatile.scala	missing errors	i50-volatile.scala:13 i50-volatile.scala:15		
 i5001.scala	refused	the typer does not support member not found	typer	gap
 i5004.scala	passed			
@@ -1115,7 +1115,7 @@ i5041.scala	refused	the typer does not support member not found	typer	gap
 i5044.scala	passed			
 i5052.scala	passed			
 i5083.scala	passed			
-i5083b.scala	refused	the typer does not support cyclic reference through a class, check or extension method	typer	gap
+i5083b.scala	passed			
 i5083c.scala	passed			
 i5094.scala	passed			
 i5101.scala	refused	the typer does not support unresolved name A0	typer	gap
@@ -1295,7 +1295,7 @@ i8219.scala	passed
 i827.scala	passed			
 i8299.scala	passed			
 i8333.scala	passed			
-i8337.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
+i8337.scala	passed			
 i8362.scala	refused	the typer does not support compiletime.error with a message that is not a literal	typer	gap
 i8368.scala	refused	the typer does not support unresolved name a	typer	gap
 i8405.scala	refused	the typer does not support member of a self type seen from outside its class	typer	gap
@@ -1326,7 +1326,7 @@ i8896-b.scala	missing errors	i8896-b.scala:15
 i8900-promote.scala	passed			
 i8900.scala	passed			
 i8925.scala	passed			
-i8976.scala	refused	the typer does not support type variable instantiated to a type containing it	typer	gap
+i8976.scala	passed			
 i8984.scala	refused	the typer does not support wrong number of type arguments	typer	gap
 i8988.scala	passed			
 i9014.scala	passed			
@@ -1340,7 +1340,7 @@ i9115	passed
 i9160.scala	passed			
 i9168.scala	passed			
 i9185.scala	passed			
-i9287.scala	refused	the typer does not support unresolved name i2	typer	gap
+i9287.scala	passed			
 i9294.scala	missing errors	i9294.scala:1		
 i9295a.scala	passed			
 i9295b.scala	passed			
@@ -1363,7 +1363,7 @@ i9408b	refused	the typer does not support source version 3.0-migration	typer	gap
 i941.scala	missing errors	i941.scala:5 i941.scala:6		
 i9432.scala	passed			
 i9434.scala	missing errors	i9434.scala:26 i9434.scala:30 i9434.scala:35 i9434.scala:4 i9434.scala:6		
-i9436.scala	refused	the typer does not support default argument	typer	gap
+i9436.scala	passed			
 i9437.scala	passed			
 i9460.scala	passed			
 i9472a	passed			
@@ -1373,7 +1373,7 @@ i9517.scala	passed
 i9529.scala	refused	the typer does not support ExtMethods	typer	gap
 i9529b.scala	missing errors	i9529b.scala:2		
 i9562.scala	passed			
-i9568.scala	refused	the typer does not support type variable instantiated to a type containing it	typer	gap
+i9568.scala	passed			
 i9735.scala	refused	the typer does not support opaque alias outside its bounds	typer	gap
 i974.scala	passed			
 i9749.scala	passed			
@@ -1627,7 +1627,7 @@ print-infix-type.scala	passed
 print-tuple-union.scala	passed			
 private-case-class-constr.scala	passed			
 private-this-future.scala	passed			
-privates.scala	refused	the typer does not support unresolved name foo	typer	gap
+privates.scala	passed			
 prod-mirror-inacessible-ctor.scala	passed			
 product-to-tuple.scala	passed			
 publicInBinary-not-accessible.scala	errors elsewhere	no position No warnings can be incurred under -Werror		
@@ -1638,11 +1638,11 @@ puretest.scala	passed
 quote-MacroOverride.scala	passed			
 realizability.scala	passed			
 reassignment.scala	passed			
-recursive-lower-constraint.scala	refused	the typer does not support adaptation dotty may make	typer	gap
+recursive-lower-constraint.scala	missing errors	recursive-lower-constraint.scala:6		
 refinedSubtyping.scala	passed			
 refutable-pattern-binding-messages-old.scala	passed			
 refutable-pattern-binding-messages.scala	passed			
-renaming-imports.scala	refused	the typer does not support Empty	typer	gap
+renaming-imports.scala	refused	the typer does not support unresolved name other	typer	gap
 repeatable	refused	the JVM backend does not support repeated Java annotations beside their container annotation	JVM backend	
 repeatedArgs213.scala	passed			
 rightassoc-extmethod.scala	passed			

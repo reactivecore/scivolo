@@ -4,16 +4,10 @@
 1/c464	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
 1/c509	accepted	#1457
 1/c544	refused	#1562 type variable instantiated to a type containing it, beside an underspecified search
-1/c550	refused	#1564 inline method giving a context function checks or summons in its body
-1/c672	refused	#1456
-2/c109	refused	#1564 inline method giving a context function checks or summons in its body
-2/c186	refused	#1564 inline method giving a context function checks or summons in its body
 2/c362	accepted	#1457
 2/c483	accepted	#1457
 2/c548	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
 3/c351	accepted	#1566 extension of a companion beside ambiguous conversions
-3/c407	refused	#1538 (its second program) an ambiguous given of an extension method beside a conversion, which dotty takes only for a call with an expected type
-3/c619	refused	#1456
 3/c674	accepted	#1457
 3/c684	refused	#1542
 3/c688	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined

@@ -63,7 +63,7 @@ i15503f.scala	some	9	4	0	-Wunused:implicits	9,10,75,90	E198:5
 i15503g.scala	some	6	2	0	-Wunused:params	9,29	E198:4	
 i15503h.scala	all	6	0	0	-Wunused:linted		E198:6	
 i15503i.scala	some	37	8	0	-Wunused:all -Wconf:name=InlinedAnonClassWarning:s	23,139,148,152,168,172,279,351	E198:29	
-i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		the typer does not support implicit candidate outside the subset: ambiguous implicit arguments at ref/dotty/tests/warn/i15503j.scala:59:21
+i15503j.scala	refused	10	10	0	-Wunused:imports	10,11,12,13,14,15,16,18,31,47		No best given instance of type foo.unused.summon.inlines.lib.C was found for parameter x of method summon
 i15503k.scala	no-markers	0	0	0	-Wunused:imports			
 i15661.scala	all	1	0	0			E092:1	
 i15662.scala	all	1	0	0			E092:1	
@@ -179,7 +179,7 @@ i21917.scala	all	1	0	0	-Wunused:imports		E198:1
 i22051.scala	all	2	0	0			E092:2	
 i22232.scala	all	4	0	0			E194:4	
 i22233.scala	all	1	0	0			E194:1	
-i22267.scala	refused	1	1	0	-explain	13		Found:    ("hello, world" : String)\nRequired: Double
+i22267.scala	all	1	0	0	-explain		E194:1	
 i22279.scala	all	1	0	0			E194:1	
 i22371.scala	refused	0	0	0	-Werror -Wunused:all			the typer does not support deferred given at ref/dotty/tests/warn/i22371.scala:8:24
 i22412.scala	all	1	0	0			E002:1	
@@ -242,7 +242,7 @@ i24633.scala	no-markers	0	0	0	-Werror -Wunused:imports
 i24646.scala	refused	0	0	0	-Wunused:all			the typer does not support reference to a companion member from an enum case at ref/dotty/tests/warn/i24646.scala:7:7
 i24665.scala	no-markers	0	0	0	-Werror -Wunused:all			
 i24698.scala	some	4	3	0	-Wunused:all	7,14,17	E198:1	
-i24750.scala	none	1	1	0		6		
+i24750.scala	all	1	0	0			E029:1	
 i24825.scala	none	2	2	0	-deprecation	9,10		
 i25094.scala	none	1	1	0	-Winfer-union	6		
 i25100.scala	no-markers	0	0	0	-language:strictEquality -Werror -Wunused:all			
@@ -272,7 +272,7 @@ i3324.scala	all	1	0	0			E092:1
 i3561.scala	none	2	2	0		5,12		
 i4008.scala	none	7	7	0		7,11,15,19,23,46,48		
 i4297.scala	all	5	0	0			E092:5	
-i4364.scala	refused	1	1	0		9		the typer does not support method value of a single abstract method type at ref/dotty/tests/warn/i4364.scala:9:35
+i4364.scala	all	1	0	0			-:1	
 i4812.scala	all	7	0	0			E092:7	
 i4936b.scala	all	1	0	0			-:1	
 i4986b.scala	none	5	5	0		5,8,11,14,20		
@@ -330,14 +330,14 @@ strict-pattern-bindings-3.2.scala	all	16	0	0			-:17
 sub-cases-exhaustivity.scala	all	3	0	0			E029:2 E030:1	
 supertraits-b.scala	all	5	0	0			E030:5	
 suppressed-type-test-warnings.scala	all	3	0	0			E092:3	
-switches.scala	none	6	6	0		41,49,72,77,85,95		
+switches.scala	some	6	4	0		41,49,72,77	E029:2	
 symbolic-packages.scala	all	3	0	0	-Wconf:id=E222:w		E222:4	
 t10373.scala	all	1	0	0	-deprecation -feature		E029:1	
 t11620.scala	no-markers	0	0	0				
 t11681.scala	all	9	0	0	-Wunused:params		E198:9	
 t13095.scala	no-markers	0	0	0	-Wunused:patvars -Werror			
 t2755.scala	some	2	1	0		22	E121:1	
-t3235-minimal.scala	all	4	0	0	-deprecation		-:2 E167:2	
+t3235-minimal.scala	all	4	0	0	-deprecation		-:4	
 t5830.scala	all	1	0	0			E030:1	
 tostring-interpolated.scala	none	14	14	0	-Wtostring-interpolated	8,9,10,12,17,21,23,25,36,37,53,65,75,76		
 tuple-exhaustivity.scala	no-markers	0	0	0	-Werror -deprecation -feature			
