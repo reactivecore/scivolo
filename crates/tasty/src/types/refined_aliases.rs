@@ -15,21 +15,35 @@ impl Universe {
     /// applied alias `findMember`'s `AppliedType` case, its `superType` or `goApplied`, with
     /// `goRefined` keeping the alias refinement).
     pub fn lookup_refined(&mut self, t: TypeId, name: &str) -> Option<TypeId> {
+        self.refined_alias_in(t, name, true)
+    }
+
+    /// Determines the alias that replaces the selection of `name` on `prefix`, `lookup_refined` but
+    /// for a member only an applied type alias refines: `x.R` of `x: Aux[Int]` with
+    /// `type Aux[B] = G { type R = B }` stays a selection (dotty's `lookupRefined`, which has no case
+    /// for an `AppliedType`, as `derivedSelect` asks it).
+    pub fn selected_alias(&mut self, prefix: TypeId, name: &str) -> Option<TypeId> {
+        self.refined_alias_in(prefix, name, false)
+    }
+
+    /// `lookup_refined`, through applied type aliases only if `applied`.
+    fn refined_alias_in(&mut self, t: TypeId, name: &str, applied: bool) -> Option<TypeId> {
         let ty = *self.ty(t);
         match ty {
             Type::Refined(p, n, info) => match *self.ty(info) {
                 Type::Alias(alias) if self.name(n) == name => Some(alias),
-                _ => self.lookup_refined(p, name),
+                _ => self.refined_alias_in(p, name, applied),
             },
-            Type::Annotated(p, _) | Type::Skolem(_, p) => self.lookup_refined(p, name),
+            Type::Annotated(p, _) | Type::Skolem(_, p) => self.refined_alias_in(p, name, applied),
             Type::Rec(binder, p) => {
-                let candidate = self.lookup_refined(p, name)?;
+                let candidate = self.refined_alias_in(p, name, applied)?;
                 let refers = self.any_part(candidate, &mut |u, x| *u.ty(x) == Type::RecThis(binder));
                 (!refers).then_some(candidate)
             }
+            Type::Applied(..) if !applied => None,
             Type::TypeRef(..) | Type::Sym(..) | Type::Applied(..) if self.dealias(t) != t => {
                 let d = self.dealias(t);
-                self.lookup_refined(d, name)
+                self.refined_alias_in(d, name, applied)
             }
             _ => None,
         }

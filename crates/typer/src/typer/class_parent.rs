@@ -1,16 +1,18 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Namer.scala
+//   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The class parent among the parent types of a class (dotty's `ensureFirstIsClass`).
 
 use super::Typer;
 use crate::defn::type_ref;
-use syntax::ast::NodeId;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
-    /// `parents` with the class parent their class parents agree on first, if they do not start
-    /// with a class (dotty's `ensureFirstIsClass`).
-    pub fn ensure_first_is_class(&mut self, parents: Vec<TypeId>) -> Vec<TypeId> {
+    /// `parents` of class `cls` with the class parent their class parents agree on first, if they do
+    /// not start with a class (dotty's `ensureFirstIsClass`); records it as provisional if a base
+    /// class has no parents yet, as `Fam` for `object S extends S` completed by the parents of
+    /// `trait S extends Fam[S.x.type]`.
+    pub fn ensure_first_is_class(&mut self, cls: SymbolId, parents: Vec<TypeId>) -> Vec<TypeId> {
         let first = parents.first().and_then(|&p| self.u.class_symbol(p));
         if first.is_some_and(|c| !self.u.is_trait(c)) {
             return parents;
@@ -19,6 +21,7 @@ impl Typer<'_> {
         for &p in &parents {
             let class = self.u.class_symbol(p);
             let candidate = self.real_class_parent(class);
+            self.complete_bases(candidate);
             if self.u.derives_from(candidate, pcls) {
                 pcls = candidate;
             }
@@ -34,26 +37,33 @@ impl Typer<'_> {
             };
             first = self.u.glb(first, base);
         }
+        let classes: Vec<SymbolId> = parents.iter().filter_map(|&p| self.u.class_symbol(p)).collect();
+        if classes.into_iter().any(|c| self.u.has_base_without_parents(c)) {
+            self.provisional_superclasses.push(cls);
+        }
         let mut out = vec![first];
         out.extend(parents);
         out
     }
 
-    /// Reports trait `cls` of definition `tree`, whose parents are set now, if its class parent
-    /// was taken as `Object` while they were completed and is a subclass of `Object`.
-    pub fn check_object_parent_assumed(&mut self, cls: SymbolId, tree: NodeId) {
-        if !self.object_parents_assumed.contains(&cls) {
-            return;
+    /// Finds the class parent of `cls`, whose definition is typed or whose class parent another class
+    /// takes, again if it was provisional when `cls` was completed (dotty's
+    /// `ensureCorrectSuperClass`); tells whether it is final now.
+    pub fn ensure_correct_superclass(&mut self, cls: SymbolId) -> bool {
+        if !self.provisional_superclasses.contains(&cls) {
+            return true;
         }
-        self.object_parents_assumed.retain(|&c| c != cls);
-        let first = self.u.parents(cls).first().and_then(|&p| self.u.class_symbol(p));
-        let real = self.real_class_parent(first);
-        if real != self.defn.object && self.u.derives_from(real, self.defn.object) {
-            self.unsupported(tree, "class parent of a trait whose parents were being completed");
+        self.provisional_superclasses.retain(|&c| c != cls);
+        let parents = self.u.parents(cls);
+        let improved = self.ensure_first_is_class(cls, parents[1..].to_vec());
+        if improved != parents {
+            self.u.set_parents(cls, improved);
         }
+        !self.provisional_superclasses.contains(&cls)
     }
 
-    /// The class `sym` is or, for a trait, the class its first parent leads to.
+    /// The class `sym` is or, for a trait, the class its first parent leads to, found again where a
+    /// trait on the way has a provisional one.
     fn real_class_parent(&mut self, sym: Option<SymbolId>) -> SymbolId {
         let Some(sym) = sym.filter(|&s| self.u.is_class(s)) else {
             return self.defn.object;
@@ -62,11 +72,7 @@ impl Typer<'_> {
             return sym;
         }
         self.complete(sym);
-        if let Some(crate::symbols::Completion::Completing(_)) = self.syms.completions.get(&sym)
-            && self.u.parents(sym).is_empty()
-        {
-            self.object_parents_assumed.push(sym);
-        }
+        self.ensure_correct_superclass(sym);
         let first = self.u.parents(sym).first().copied();
         let parent = first.and_then(|p| self.u.class_symbol(p));
         match parent {

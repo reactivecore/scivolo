@@ -5,9 +5,11 @@
 
 use crate::ctx::Ctx;
 use crate::typer::deskolemize::deskolemized;
+use crate::typer::skolem_unions::{has_repeated_union, joined_skolems};
+use crate::typer::zonk::zonked;
 use crate::typer::{Pt, Refusal, Typer, Widen};
 use syntax::ast::{NodeId, Tree};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId, VarId};
 
 impl Typer<'_> {
     /// The type of definition `sym`: its type tree's, else its right-hand side's, widened.
@@ -51,6 +53,12 @@ impl Typer<'_> {
         };
         self.typed_ahead(rhs, typed, ctx);
         let mut tpe = self.unit_dealiased(self.tpd.tpe(typed));
+        if matches!(self.u.ty(tpe), Type::Or(..)) {
+            let zonked = self.zonk(tpe);
+            if has_repeated_union(self.u, zonked) {
+                tpe = deskolemized(self.u, zonked);
+            }
+        }
         let inline_param = self.syms.flags.get(&sym).is_some_and(|fl| fl.is(syntax::ast::flags::INLINE));
         if inherited.is_none()
             && let Some(d) = default.filter(|_| exact && !by_name && !inline_param)
@@ -84,13 +92,34 @@ impl Typer<'_> {
             self.unsupported(rhs, what);
             widened
         });
+        let open = self.open_vars(widened);
         let defined = self.fully_defined_rhs(widened, rhs);
+        let defined = self.with_joined_instances(widened, &open, defined);
         let widened = if defined == widened {
             defined
         } else {
-            self.simplified_inferred_as(defined, raw_default.is_some())
+            self.simplified_defined(defined, raw_default.is_some())
         };
         deskolemized(self.u, widened)
+    }
+
+    /// Replaces the skolems of unions with equal parts in `defined`, which is `t` fully defined, by
+    /// those of the joined unions where they are in the instance of a variable of `open` that does
+    /// not stand for an argument, as `T` of `val z = V(get(if c then of(1) else of(2)))` for
+    /// `class V[T](v: T)` (dotty's `OrderingConstraint.replace` maps the entry of `T`).
+    fn with_joined_instances(&mut self, t: TypeId, open: &[VarId], defined: TypeId) -> TypeId {
+        if !has_repeated_union(self.u, defined) {
+            return defined;
+        }
+        let joined = self.u.map_type(t, &mut |u, part| {
+            if matches!(u.ty(part), Type::Skolem(..)) {
+                return Some(part);
+            }
+            u.var(part).filter(|v| open.contains(v))?;
+            let instance = zonked(u, &self.constraint, part, false);
+            (!matches!(u.ty(instance), Type::Skolem(..))).then(|| joined_skolems(u, instance))
+        });
+        self.zonk(joined)
     }
 
     /// Whether `t` applies a wildcard, as a higher-kinded type parameter approximated does.

@@ -57,4 +57,5 @@ pub use search::AMBIGUOUS;
 pub use synthesis::{
     CLASS_TAG_GAPS, CompanionMirror, SYNTHESIZED, class_through_opaque, has_stable_erasure, translucent,
 };
-pub use views::{CallArg, Goal, QualifierView, Viewed, is_plain_arg, is_retypable_arg};
+pub use unsettled::open_upper_bound;
+pub use views::{CallArg, Goal, QualifierView, Viewed, is_plain_arg};

@@ -4,10 +4,8 @@
 use super::{SemanticTypes, Translated, Unsupported, case_of, field, refs};
 use crate::semanticdb::proto::Message;
 use crate::semanticdb::scopes::{Fake, LinkMode, Linked, WILDCARD};
+use names::name_kinds::WILDCARD_PARAM;
 use tasty::{Binder, NameId, Type, TypeId};
-
-/// The prefix of the names of the wildcard parameters dotty numbers (`_$1`).
-const WILDCARD_PARAM_PREFIX: &str = "_$";
 
 impl SemanticTypes<'_> {
     /// Translates type lambda `t` as a `LambdaType` whose parameters are hardlinked: a parameter
@@ -32,7 +30,7 @@ impl SemanticTypes<'_> {
     pub fn lambda_param(&mut self, binder: Binder, name: NameId, bounds: TypeId) -> Linked {
         let owner = self.owner;
         let shown = self.u.name(name);
-        if shown == WILDCARD || shown.starts_with(WILDCARD_PARAM_PREFIX) {
+        if shown == WILDCARD || shown.starts_with(WILDCARD_PARAM) {
             return Linked::Fake(self.scopes.register(Fake::Wildcard { owner, bounds }));
         }
         match self.scopes.param_ref(binder, name) {

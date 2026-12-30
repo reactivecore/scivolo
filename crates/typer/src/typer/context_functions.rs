@@ -12,7 +12,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{TypeId, TypeVars};
+use tasty::TypeId;
 
 /// How many nested context function results or variable bounds are followed.
 pub const MAX_NESTING: u32 = 32;
@@ -26,17 +26,24 @@ impl Typer<'_> {
     /// `id` typed against context function type `pt` as `(contextual$1: A, …) ?=> id` (dotty's
     /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`), the annotations of
     /// parameter types at the parameters of the function type as written, without positions for
-    /// one from elsewhere; `None` where dotty types `id` as it is.
+    /// one from elsewhere; `None` where dotty types `id` as it is, as in the
+    /// inlining phase.
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
-        if ctx.mode.is(Mode::PATTERN)
+        if ctx.after_typer
+            || ctx.mode.is(Mode::PATTERN)
             || self.shared_trees.ahead.get(&id).is_some_and(|e| e.iter().any(|&(o, _)| o == ctx.owner))
             || !self.is_term_tree(id)
             || self.is_contextual_closure(id)
         {
             return None;
         }
-        let (ifpt, formals) = match self.expected_context_function(p) {
+        self.wrapped_contextual(id, p, ctx)
+    }
+
+    /// Types `(contextual$1: A, …) ?=> id` against `pt`; `None` if that is no context function type.
+    pub fn wrapped_contextual(&mut self, id: NodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
+        let (ifpt, formals) = match self.expected_context_function(pt) {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
@@ -117,18 +124,6 @@ impl Typer<'_> {
         !matches!(self.as_context_function(t), Ok(None))
     }
 
-    /// `t`, or the upper bound of the uninstantiated type variable it is, transitively (dotty's
-    /// `underlyingApplied`, and `decomposeProtoFunction` for a `TypeParamRef`).
-    pub fn var_upper(&mut self, t: TypeId) -> TypeId {
-        let mut t = self.zonk(t);
-        for _ in 0..MAX_NESTING {
-            let Some(v) = self.u.var(t) else { break };
-            t = self.constraint.bounds(v).1;
-            t = self.zonk(t);
-        }
-        t
-    }
-
     /// The context function type expected type `t` is, its alias completed, as `L.C` of
     /// `(summon[Int]: L.C)` before `object L` (dotty's `typedUnadapted` for each term).
     fn expected_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
@@ -137,7 +132,7 @@ impl Typer<'_> {
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its
     /// parameter types (dotty's `asContextFunctionType`); `Err` for one the subset leaves out.
-    fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
+    pub fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
         let t = self.var_upper(t);
         let d = self.u.dealias(t);
         if let Some((params, _)) = self.context_function_parts(d) {

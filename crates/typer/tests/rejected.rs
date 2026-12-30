@@ -95,7 +95,7 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
 }
 
 /// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
-/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+/// it if its implicit argument is ambiguous.
 #[test]
 fn failing_extension_methods_do_not_give_way_to_conversions() {
     let program = |extensions: &str, a: &str| {
@@ -111,14 +111,29 @@ fn failing_extension_methods_do_not_give_way_to_conversions() {
     let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
                       extension (b: String) def go(s: String): String = s";
     let misfit = "extension (b: String) def go(i: Int): String = b";
-    let leading = "extension method with a using clause before its receiver";
+    check(
+        &[(&program(go, given), "ambiguous"), (&program("", go), "ambiguous")],
+        &[&program(misfit, given), &program(overloaded, given)],
+    );
+}
+
+/// A call whose function argument has an error inside its body does not convert its qualifier, one
+/// whose whole body is erroneous does (dotty's `FunProto.hasErrorArg`).
+#[test]
+fn functions_with_an_error_inside_convert_no_qualifier() {
+    let program = |body: &str| {
+        format!(
+            "class A {{ def h(i: Int, g: Int => Int): Any = 1 }}\n\
+             class B {{ def h(i: String, g: String => Int): Any = g(i) }}\n\
+             given Conversion[A, B] = _ => B()\nval r = A().h(\"a\", x => {body})\n"
+        )
+    };
     check(
         &[
-            (&program(go, given), "ambiguous"),
-            (&program("", go), "ambiguous"),
-            (&program(overloaded, given), leading),
+            (&program("x.length + 1"), "length is not a member of Int"),
+            (&program("{ println(x.trim); 3 }"), "trim is not a member of Int"),
         ],
-        &[&program(misfit, given)],
+        &[&program("x.length"), &program("x.charAt(0)")],
     );
 }
 
@@ -2529,9 +2544,10 @@ fn givens_of_one_singleton_type_are_not_ambiguous() {
 fn tuple_selectors_do_not_name_tuple_elements() {
     let value = "object O { val t = (_1 = 1, _2 = \"s\") }\n";
     let tpe = "object O { val t: (_1: Int, b: String) = null }\n";
-    let error = "tuple selector `_N` as the name of a tuple element";
+    let reported = "_1 cannot be used as the name of a tuple element because it is a regular tuple selector";
+    let refused = "tuple selector `_N` as the name of a tuple element";
     let named = "object O { val t: (_a: Int, _1x: String) = (_a = 1, _1x = \"s\") }\n";
-    check(&[(value, error), (tpe, error)], &[named]);
+    check(&[(value, reported), (tpe, refused)], &[named]);
 }
 
 #[test]
@@ -5805,6 +5821,23 @@ fn types_bounded_by_themselves_through_an_alias_exceed_the_recursion_limit() {
 }
 
 #[test]
+fn types_avoided_through_their_own_bound_are_refused() {
+    let local = "object T {\n  def r[X](f: Int => X): X = f(1)\n  \
+         val z = r { i => { type A <: Comparable[A]; val y = null.asInstanceOf[A]; y } }\n}\n";
+    check(&[(local, "Recursion limit exceeded")], &[]);
+    let def = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  ";
+    let rejected =
+        ["(x: A) => x", "(x: A) => List(x)", "(x: A) => new Comparable[A] { def compareTo(y: A) = 0 }"]
+            .map(|body| format!("{def}val z = r([A <: Comparable[A]] => {body})\n}}\n"));
+    check(&rejected.each_ref().map(|t| (t.as_str(), "")), &[]);
+    let mutual = "object T {\n  def r[X](f: [A <: List[B], B <: List[A]] => (A, B) => X): X = f(Nil, Nil)\n  \
+         val z = r([A <: List[B], B <: List[A]] => (x: A, y: B) => x)\n}\n";
+    let given = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  \
+         val z = r([A <: Comparable[A]] => (x: A) => x.compareTo(x))\n}\n";
+    check(&[(mutual, "")], &[given]);
+}
+
+#[test]
 fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_are_e058_errors() {
     let lib = "trait Env { type Q }\ntrait S8 { self: Env { def extra: Int } => }\n";
     let error = "does not conform to self type Env{def extra: Int}\nof parent trait S8";
@@ -8212,6 +8245,18 @@ fn failed_operator_assignments_report_the_operator() {
         ("object O { val a = Array(1); def f(): Unit = { a(0) += foo } }\n", &[(8, "+= foo"), (6, "foo")]),
     ]);
     check(&[], &["object O { var xs = List(1); def f(): Unit = { xs ++= xs.map(a => a); xs ::= 3 } }\n"]);
+}
+
+/// Failed assignments nested in each other's arguments are each typed once: 2^30 times if each
+/// argument was typed twice.
+#[test]
+fn nested_failed_operator_assignments_are_typed_once() {
+    const DEPTH: usize = 30;
+    let (open, close) = ("{ x += ".repeat(DEPTH), "; 1 }".repeat(DEPTH));
+    let source = format!("object O {{ var x = 1; def f() = {open}foo{close} }}\n");
+    let mut errors: Vec<_> = source.match_indices("+=").map(|(i, _)| (8, &source[i..])).collect();
+    errors.push((6, &source[source.find("foo").expect("foo")..]));
+    check_codes(&[(&source, &errors)]);
 }
 
 /// A member selected from a constructor proxy is missing from its object (E008); the proxy itself is

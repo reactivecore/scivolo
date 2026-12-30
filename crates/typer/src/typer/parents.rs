@@ -75,7 +75,7 @@ impl Typer<'_> {
         for &p in parents {
             let tpt = self.parent_tpt(p);
             let reported = self.diags.items.len();
-            let typed = self.typed_type(tpt, ctx.with_mode(ctx.mode.with(Mode::PARENT_TYPE)));
+            let typed = self.typed_type(tpt, ctx.with_mode(ctx.mode.with(Mode::PENDING_CLASSES)));
             self.typed_ahead(tpt, typed, ctx);
             let mut tpe = self.tpd.tpe(typed);
             if *self.u.ty(tpe) == Type::Error {
@@ -157,7 +157,7 @@ impl Typer<'_> {
             }
             types.push(tpe);
         }
-        let types = self.ensure_first_is_class(types);
+        let types = self.ensure_first_is_class(cls, types);
         self.add_using_traits(cls, types)
     }
 }

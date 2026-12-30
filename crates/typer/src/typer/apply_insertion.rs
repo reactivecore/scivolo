@@ -3,7 +3,7 @@
 //! `apply` inserted on an applied value (dotty's `tryInsertApplyOrImplicit`), an extension
 //! method `apply` if the member does not apply (`tryWithImplicitOnQualifier`).
 
-use super::implicits::{Goal, QualifierView, Viewed};
+use super::implicits::{Goal, Viewed};
 use super::{Pt, Refusal, Typer, trial::Trial};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -52,11 +52,15 @@ impl Typer<'_> {
         }
         let f = self.inlined_transparent(f, Pt::Any, ctx).unwrap_or(f);
         let f = self.scala2_macro_call(f).unwrap_or(f);
+        self.record_inline_call(f, ctx);
         let tpe = self.widen_if_unstable(self.tpd.tpe(f));
         if let Some(apply) = self.poly_apply(f, tpe, self.tpd.span(f).to_synthetic()) {
             return Ok(apply);
         }
         let Some(found) = self.members_found(tpe, nme::APPLY, false) else {
+            if self.instantiates_selected(f) {
+                return self.with_apply(f, pt, ctx);
+            }
             if let Pt::Fun(_) = pt
                 && let Some(apply) = self.structural_apply(f, tpe, ctx)
             {
@@ -77,14 +81,7 @@ impl Typer<'_> {
             }
             return self.dynamic_apply_insertion(f, ctx)?.ok_or(NOT_APPLICABLE);
         };
-        if self.extension_visible(nme::APPLY, ctx)
-            && let Some(QualifierView::Extension) =
-                self.qualifier_view(f, (tpe, &found.syms), nme::APPLY, pt, ctx)
-            && let Some(apply) = self.extension_apply(f, pt, ctx)
-        {
-            return Ok(apply);
-        }
-        let syms = self.accessible_alternatives(found.syms.clone(), tpe, ctx);
+        let syms = self.accessible_alternatives(found.syms, tpe, ctx);
         let sym = match self.choose(&syms, Some(tpe), pt, ctx) {
             Err(_) if self.unusable_for_inference(pt) => return Ok(self.error_tree(self.tpd.span(f))),
             chosen => chosen.map_err(|e| e.what)?,
@@ -97,7 +94,8 @@ impl Typer<'_> {
         }
         self.check_reference(sym, Some(tpe), ctx)?;
         let name = syntax::ast::TName { name: self.name(nme::APPLY), is_type: false };
-        let apply_tpe = self.ref_type(Some(tpe), sym);
+        let prefix = self.with_open_upper(tpe);
+        let apply_tpe = self.ref_type(Some(prefix), sym);
         let span = self.tpd.span(f).to_synthetic();
         let select = self.tpd.node(T::Select { qualifier: f, name }, span, Some(apply_tpe), Some(sym));
         self.check_array_select(select, tpe, sym);
@@ -167,7 +165,7 @@ impl Typer<'_> {
     }
 
     /// Makes the untyped selection `f.apply` and its name.
-    fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
+    pub fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
         let name = TName { name: self.name(nme::APPLY), is_type: false };
         let span = self.tpd.span(f);
         let qualifier = self.spliced(f);

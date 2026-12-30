@@ -194,5 +194,6 @@ mod vc_elide;
 pub(crate) mod walk;
 
 pub use context_results::restore as restore_context_results;
+pub use outer_ctors::restore as restore_outer_ctors;
 pub use pipeline::run;
 pub use uncache_given_aliases::restore as recache_given_aliases;

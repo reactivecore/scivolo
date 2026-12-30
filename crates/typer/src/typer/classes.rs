@@ -58,7 +58,6 @@ impl Typer<'_> {
         self.u.completing_parents.pop();
         self.u.set_parents(cls, parents);
         self.add_late_child(cls, tree);
-        self.check_object_parent_assumed(cls, tree);
         if let Tree::Template { parents_or_derived, derived: Some(n), .. } = *self.ast.tree(rhs) {
             let items = self.ast.items(parents_or_derived);
             let derived = items[items.len() - n as usize..].to_vec();
@@ -91,6 +90,9 @@ impl Typer<'_> {
         let cls = self.syms.by_tree[&id];
         self.complete(cls);
         self.ensure_self(cls);
+        if !self.ensure_correct_superclass(cls) {
+            return self.unsupported(id, "class parent of a class whose base classes are being completed");
+        }
         let name_span = Span::at(self.ast.span(id).point());
         if let Err(what) = self.check_parent_selves(cls, name_span) {
             return self.unsupported(id, what);

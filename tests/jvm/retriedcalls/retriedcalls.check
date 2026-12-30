@@ -1,0 +1,45 @@
+B ab
+1
+2
+B 2 dz 1
+B k dz dy
+B a
+B b
+B a
+Y 1
+Bar 1
+Foo a
+Bar 2
+Bar 3
+Bar f-1
+Y.o
+Y.m
+conversion 1
+conversion List(1, 1)
+conversion 3
+conversion 1
+conversion 3
+ops
+extension 3
+2
+(,3)
+A(1,2)
+Bab
+qualifier
+conv a
+argument x
+argument y
+axy
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+conv b
+b(b(b(b(b(b(b(b(b(b(b(b(b))))))))))))

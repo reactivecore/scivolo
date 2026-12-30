@@ -6,7 +6,8 @@
 use super::{Refusal, Unpickler};
 use crate::defn::type_ref;
 use crate::signatures::{info_params_sig, params_sig};
-use crate::tpd::print::symbols::{TERM_OWNER, full_name_prefix};
+use crate::tpd::print::symbols::full_name_prefix;
+use names::name_kinds::TERM_FILLER;
 use rustc_hash::FxHashSet;
 use tasty::{Kind, Symbol, SymbolId, Type, TypeId, Universe};
 
@@ -61,7 +62,7 @@ impl Unpickler<'_> {
         let mut place = None;
         for (param, pickled) in params.iter().zip(sig).filter(|(param, pickled)| param != pickled) {
             let start = pickled.strip_suffix(param.strip_prefix(&here)?)?;
-            let class = start.trim_end_matches(TERM_OWNER);
+            let class = start.trim_end_matches(TERM_FILLER);
             if class == start || !class.ends_with('.') || place.is_some_and(|p| p != start) {
                 return None;
             }

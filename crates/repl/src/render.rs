@@ -5,7 +5,7 @@
 //! `def f(x: Int): Int`, `// defined class C`.
 
 use crate::line_names::PREFIX as WRAPPER_PREFIX;
-use crate::show_methods::SUFFIX;
+use names::nme::REPL_SHOW_SUFFIX;
 use names::{name_kinds, nme};
 use syntax::source::Offset;
 use tasty::tags::{ARTIFACT, LAZY, OBJECT, PRIVATE, SYNTHETIC};
@@ -102,7 +102,7 @@ fn definition(u: &mut Universe, d: SymbolId) -> Option<Definition> {
     let hidden = [PRIVATE, SYNTHETIC, ARTIFACT].iter().any(|&f| flags.has(f));
     let special = name.strip_prefix('<').is_some_and(|n| n.starts_with(char::is_alphabetic));
     let generated = name.ends_with(name_kinds::SETTER_SUFFIX) || is_default_getter(&name);
-    if hidden || special || generated || name.ends_with(SUFFIX) {
+    if hidden || special || generated || name.ends_with(REPL_SHOW_SUFFIX) {
         return None;
     }
     let text = |text: String| Some(Definition { text, show: None, point: None, lazy: false, printed: true });
@@ -116,7 +116,7 @@ fn definition(u: &mut Universe, d: SymbolId) -> Option<Definition> {
         }
         Kind::Val | Kind::Param => {
             let info = u.info(d);
-            let show = Some(tasty::encode(&format!("{name}{SUFFIX}")));
+            let show = Some(tasty::encode(&format!("{name}{REPL_SHOW_SUFFIX}")));
             let text = match name.strip_suffix(nme::REPL_ASSIGN_SUFFIX) {
                 Some(var) => format!("{var}: {}", u.show_repl(info)),
                 None => u.show_repl_def(d),

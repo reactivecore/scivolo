@@ -12,7 +12,7 @@ impl Typer<'_> {
     /// or one with an open variable without a direction (dotty's `knownFormal` negated).
     pub fn wants_callee_type(&mut self, formal: Option<TypeId>) -> bool {
         formal.is_none_or(|f| {
-            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_known_formal(f)
+            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || self.is_undetermined(f)
         })
     }
 
@@ -66,19 +66,6 @@ impl Typer<'_> {
             }
         }
         None
-    }
-
-    /// Whether each open variable of `formal` has a direction, a lower bound or only contravariant
-    /// occurrences (dotty's `knownFormal`, `isFullyDefined` with `ForceDegree.failBottom`).
-    fn is_known_formal(&mut self, formal: TypeId) -> bool {
-        let formal = self.zonk(formal);
-        let variances = self.types().occurrence_variances(formal);
-        self.open_vars(formal).into_iter().all(|v| {
-            let (lo, _) = self.constraint.bounds(v);
-            self.constraint.direction(self.u, v) != 0
-                || self.constraint.has_lower_bound(v, lo)
-                || variances.get(&v.0).is_some_and(|&x| x < 0)
-        })
     }
 
     fn is_bottom_wildcard(&mut self, formal: TypeId) -> bool {

@@ -1,0 +1,15 @@
+count 1
+argument
+Text(abc42)
+Text(abc42yddLocalAnonppqq)
+holder
+holder
+count 2
+Text(hi)
+index
+apply 1
+update 1 onez
+index
+apply 1
+count 5
+HashMap(1 -> Text(onez))

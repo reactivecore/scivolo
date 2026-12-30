@@ -5,11 +5,12 @@
 use super::did_you_mean::JDK_ROOTS;
 use super::imported_proxies::CONSTRUCTOR_PROXY;
 use super::{RefusalKind, Typer};
-use crate::ctx::{Ctx, Mode};
+use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::TNodeId;
 use syntax::ast::children::Child;
 use syntax::ast::{Ast, NodeId, TName};
 use syntax::config::Features;
+use tasty::{SymbolId, Type};
 
 /// Why an identifier dotty may still find is refused, followed by its name.
 const UNRESOLVED_NAME: &str = "unresolved name";
@@ -67,16 +68,53 @@ impl Typer<'_> {
         kind.is_some_and(|k| !matches!(k, RefusalKind::Error | RefusalKind::DottyError))
     }
 
-    /// Whether a root package of the JDK, for a term, or a binding of the levels of `ctx` that
-    /// `find_ref` does not take has name `text`, or those bindings are not all known.
-    fn may_be_bound(&mut self, text: &str, is_type: bool, ctx: Ctx) -> bool {
+    /// Tells whether a root package of the JDK, for a term, a binding of the levels of `ctx` that
+    /// `find_ref` does not take, or a member of the self type of a class around has name `text`, or
+    /// those are not all known; not a member an import hides, as `x` of `import O.x as y`.
+    pub fn may_be_bound(&mut self, text: &str, is_type: bool, ctx: Ctx) -> bool {
         if !is_type && JDK_ROOTS.contains(&text) {
             return true;
         }
         let Some(b) = self.bindings(ctx) else { return true };
         let mut names = b.found.iter().map(|(n, ..)| n).chain(&b.left_out).chain(&b.unknown);
-        names.any(|n| n == text || n.trim_end_matches('$') == text)
+        if names.any(|n| is_named(n, text)) {
+            return true;
+        }
+
+        let around: Vec<_> = std::iter::successors(Some(ctx.level), |&l| self.levels.outer(l))
+            .filter_map(|l| match *self.levels.get(l) {
+                Level::Members(c) => Some(c),
+                _ => None,
+            })
+            .collect();
+        around.into_iter().any(|c| self.self_type_may_have(c, text))
     }
+
+    /// Whether the given self type of class `c` has a member named `text` not private to another
+    /// class, or its members are not all known.
+    fn self_type_may_have(&mut self, c: SymbolId, text: &str) -> bool {
+        let Some(self_type) = self.u.given_self_type(c) else { return false };
+        let refined = self.u.any_part(
+            self_type,
+            &mut |u, part| matches!(*u.ty(part), Type::Refined(_, name, _) if is_named(u.name(name), text)),
+        );
+        let bases = self.u.self_type_bases(c);
+        refined
+            || bases.is_empty()
+            || bases.into_iter().any(|base| {
+                let Some(own) = self.known_own_bases(base) else { return true };
+                own.into_iter().any(|o| {
+                    let decls = self.u.decls(o).unwrap_or_default();
+                    let mut visible = decls.into_iter().filter(|&d| !self.private_to_other(d, c));
+                    visible.any(|d| is_named(&self.u.symbol(d).name, text))
+                })
+            })
+    }
+}
+
+/// Whether binding `name`, an object's class named without its `$`, has name `text`.
+fn is_named(name: &str, text: &str) -> bool {
+    name == text || name.trim_end_matches('$') == text
 }
 
 /// Whether `to` is `from` or under it; the trees from `from` to `to` pushed onto `path` if so.

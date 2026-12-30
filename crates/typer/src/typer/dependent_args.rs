@@ -16,7 +16,10 @@ impl Typer<'_> {
     /// singleton: `singletons`, what the result substituted, else the argument's type `args` if
     /// stable, else a skolem of it. An argument local to a variable whose bounds refer to the
     /// approximation, directly or through other variables, is avoided in those bounds, as dotty
-    /// does by a variable above the approximation (`legalVar`); refused where it cannot be.
+    /// does by a variable above the approximation (`legalVar`). Where it cannot be, the variables
+    /// in the argument's type are instantiated first, as the `T` of `S { type St = T }` for
+    /// `nI(q({ val z = 1; of(z) }))` (dotty's `recover` in `adaptToSubType`); refused where that
+    /// does not do either.
     pub fn constrain_approx_vars(
         &mut self,
         approx_vars: &[TypeId],
@@ -31,16 +34,36 @@ impl Typer<'_> {
                     self.u.fresh_skolem(widened)
                 }
             };
-            let escaping = self.escapes_through(v, singleton);
-            self.u.is_subtype_in(singleton, var, &mut self.constraint);
-            for w in escaping {
-                let w = self.u.intern_type(Type::Var(w));
-                if !self.constraint.avoid_in_bounds(self.u, w) {
-                    return Err(Refusal::gap("local type escaping through a type variable"));
-                }
+            if self.bounded_by_argument(v, singleton) {
+                continue;
+            }
+
+            let widened = self.u.widen(singleton);
+            self.fully_defined(widened)?;
+            let defined = self.zonk(singleton);
+            if !self.bounded_by_argument(v, defined) {
+                return Err(Refusal::gap("local type escaping through a type variable"));
             }
         }
         Ok(())
+    }
+
+    /// Constrains `v`, approximating a parameter, from below by argument `singleton`, and avoids an
+    /// argument local to a variable whose bounds refer to `v` in those bounds; `false`, with the
+    /// constraint as it was, if a local value would escape.
+    fn bounded_by_argument(&mut self, v: VarId, singleton: TypeId) -> bool {
+        let escaped = self.constraint.escaped();
+        let bounded = self.constraining(|t| {
+            let escaping = t.escapes_through(v, singleton);
+            let var = t.u.intern_type(Type::Var(v));
+            t.u.is_subtype_in(singleton, var, &mut t.constraint);
+            let avoided = escaping.into_iter().all(|w| {
+                let w = t.u.intern_type(Type::Var(w));
+                t.constraint.avoid_in_bounds(t.u, w)
+            });
+            (avoided && t.constraint.escaped() == escaped).then_some(())
+        });
+        bounded.is_some()
     }
 
     /// The pending variables other than `v` made before a value `singleton` refers to whose

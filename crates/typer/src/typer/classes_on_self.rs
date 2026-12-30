@@ -8,19 +8,30 @@ use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Whether script class `c` may have members its declarations lack: one its given self type
-    /// declares, or one an export clause in it defines, or would if it were not refused.
-    pub fn has_undeclared_members(&self, c: SymbolId) -> bool {
-        let tree = self.syms.def_trees.get(&c).filter(|&t| self.syms.by_tree.get(t) == Some(&c));
-        let Some(&tree) = tree else { return false };
-        let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return false };
-        let Tree::Template { self_, .. } = *self.ast.tree(rhs) else { return false };
+    /// Tells whether script class `c` declares a self type, not only a name of `this`.
+    pub fn declares_self_type(&self, c: SymbolId) -> bool {
+        let Some(template) = self.script_template(c) else { return false };
+        let Tree::Template { self_, .. } = *self.ast.tree(template) else { return false };
         let given = |s| match *self.ast.tree(s) {
             Tree::ValDef { tpt, .. } => self.ast.span(tpt).start() != self.ast.span(tpt).end(),
             _ => false,
         };
         self_.is_some_and(|s| given(s) && !self.is_module_self(c, s))
-            || self.ast.exists_subtree(rhs, &|ast, n| matches!(ast.tree(n), Tree::Export { .. }))
+    }
+
+    /// Tells whether script class `c` has an export clause in it, whose forwarders its declarations
+    /// may lack.
+    pub fn has_exports(&self, c: SymbolId) -> bool {
+        let template = self.script_template(c);
+        template
+            .is_some_and(|t| self.ast.exists_subtree(t, &|ast, n| matches!(ast.tree(n), Tree::Export { .. })))
+    }
+
+    /// The template of script class `c`.
+    fn script_template(&self, c: SymbolId) -> Option<NodeId> {
+        let tree = self.syms.def_trees.get(&c).filter(|&t| self.syms.by_tree.get(t) == Some(&c));
+        let Tree::TypeDef { rhs, .. } = *self.ast.tree(*tree?) else { return None };
+        Some(rhs)
     }
 
     /// Whether self definition `s` of class `cls` is the `_: O.type` desugaring gives an object's

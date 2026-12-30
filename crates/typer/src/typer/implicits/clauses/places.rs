@@ -6,13 +6,10 @@
 use super::super::super::Typer;
 use super::ImplicitClause;
 use crate::tpd::Tree as T;
+use names::name_kinds::CONTEXT_BOUND_PARAM;
 use names::nme;
 use tasty::tags::{EXTENSION, GIVEN, HASDEFAULT, IMPLICIT};
 use tasty::{Kind, TypeId};
-
-/// The prefix of the names of the parameters of anonymous context bounds (dotty's
-/// `ContextBoundParamName`).
-const EVIDENCE: &str = "evidence$";
 
 impl ImplicitClause {
     /// Where dotty's message places parameter `param` of the outermost search:
@@ -25,10 +22,11 @@ impl ImplicitClause {
         if self.is_function_apply(t) {
             return self.function_place(t);
         }
-        let shown_param = match param.strip_prefix(EVIDENCE).is_some_and(|n| n.parse::<u32>().is_ok()) {
-            true => "a context parameter".to_owned(),
-            false => format!("parameter {param}"),
-        };
+        let shown_param =
+            match param.strip_prefix(CONTEXT_BOUND_PARAM).is_some_and(|n| n.parse::<u32>().is_ok()) {
+                true => "a context parameter".to_owned(),
+                false => format!("parameter {param}"),
+            };
         let m = t.tpd.sym(t.tpd.meth_part(self.tree))?;
         let sym = t.u.symbol(m);
         let (name, owner, flags) = (sym.name.clone(), sym.owner?, sym.flags);

@@ -60,7 +60,7 @@ impl Typer<'_> {
 
     /// The class visible in `ctx` by the simple name of `full`, if the desugaring names it `full`.
     fn visible_class(&mut self, full: &str, ctx: Ctx) -> Option<SymbolId> {
-        let simple = full.rsplit_once('.').map_or(full, |(_, s)| s).trim_start_matches("_$");
+        let simple = full.rsplit_once('.').map_or(full, |(_, s)| s).trim_start_matches(TERM_FILLER);
         self.class_named(simple, ctx).filter(|&c| self.desugared_name(c) == full)
     }
 
@@ -90,7 +90,9 @@ impl Typer<'_> {
         match (prefix, terms) {
             (None, 0) => name.clone(),
             (Some(p), 0) => format!("{p}.{name}"),
-            (p, t) => format!("{}.{}{name}", p.as_deref().unwrap_or(nme::EMPTY_PACKAGE), "_$".repeat(t)),
+            (p, t) => {
+                format!("{}.{}{name}", p.as_deref().unwrap_or(nme::EMPTY_PACKAGE), TERM_FILLER.repeat(t))
+            }
         }
     }
 

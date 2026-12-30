@@ -153,12 +153,12 @@ impl Typer<'_> {
         matches!(self.u.class_symbol(t), Some(c) if c == nothing || c == null && !safe)
     }
 
-    /// `t` with its aliases, also those of script symbols, followed.
+    /// `t` with its aliases, also those of script symbols, followed; an opaque type stays.
     pub fn dealiased(&mut self, t: TypeId) -> TypeId {
         let mut t = self.u.dealias(t);
         for _ in 0..MAX_ALIAS_STEPS {
             let Some(s) = self.u.sym_of(t) else { break };
-            if self.u.symbol(s).kind != Kind::Type {
+            if self.u.symbol(s).kind != Kind::Type || self.u.is_hidden_opaque(s) {
                 break;
             }
             self.complete(s);

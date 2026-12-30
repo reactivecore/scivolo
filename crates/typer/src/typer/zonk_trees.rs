@@ -1,3 +1,4 @@
+use super::cyclic_bounds::RECURSION_LIMIT;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -32,8 +33,12 @@ impl Typer<'_> {
             }
         }
 
-        if let Some(span) = self.constraint.escaped() {
-            refused.push((span, Refusal::gap("local type escaping through a type variable")));
+        match self.constraint.escaped() {
+            Some(escape) if escape.cyclic => self.error_at(escape.span, RECURSION_LIMIT),
+            Some(escape) => {
+                refused.push((escape.span, Refusal::gap("local type escaping through a type variable")));
+            }
+            None => {}
         }
         if refused.is_empty() { Ok(()) } else { Err(refused) }
     }
@@ -52,7 +57,8 @@ impl Typer<'_> {
     /// Makes the type of tree `id` fully defined, and the info of the symbol it defines if it is a
     /// bind or a signature polymorphic instance; a bind keeps the captures of wildcards, as
     /// `case (e, n)` for a tuple whose first element is an `Endpoint[?, ?]` captured. A lifted value
-    /// whose type arguments were instantiated to captures after lifting gets its type without them.
+    /// whose type arguments were instantiated to captures after lifting gets its type without them, a
+    /// value a macro made with the type of an expression, as `t.Out`, what the member stands for.
     fn zonk_tree(&mut self, id: TNodeId) -> Result<(), Refusal> {
         if let Some(t) = self.tpd.get(id).tpe {
             self.fully_defined(t)?;
@@ -83,7 +89,7 @@ impl Typer<'_> {
                     false if self.constraint.is_lifted(s) => {
                         Some(super::deskolemize::deskolemized(self.u, info))
                     }
-                    false => None,
+                    false => super::deskolemize::aliases_on_skolems_replaced(self.u, info),
                 };
                 match widened {
                     Some(widened) => self.u.set_info(s, widened),

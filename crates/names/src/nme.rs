@@ -406,6 +406,8 @@ pub const RUNTIME_CHECKED: &str = "runtimeChecked";
 pub const PACKAGE: &str = "package";
 /// The suffix `$assign` of the value the REPL binds after an assignment.
 pub const REPL_ASSIGN_SUFFIX: &str = "$assign";
+/// The suffix `$show` of the method whose result the REPL prints for a value.
+pub const REPL_SHOW_SUFFIX: &str = "$show";
 /// The prefix `res` of the values the REPL binds expressions to.
 pub const REPL_RES_PREFIX: &str = "res";
 /// The name `acc`.

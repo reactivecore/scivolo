@@ -7,15 +7,19 @@
 
 pub(crate) mod attempt;
 mod avoid;
+mod declared_bounds;
 mod direction;
 mod lambda_params;
 mod levels;
+mod ordering;
+mod selected;
 mod state;
 mod unify;
 mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
+use declared_bounds::PassedBound;
 use levels::At;
 pub use levels::Site;
 use state::{Change, States};
@@ -61,13 +65,24 @@ pub struct Constraint {
     searches: Vec<usize>,
     /// The tree typed when a lower bound first referred to a local symbol defined after its
     /// variable and could not do without it.
-    escaped: Option<syntax::ast::Span>,
+    escaped: Option<avoid::Escape>,
+    /// The abstract types and type parameters `avoided` is replacing by a bound, with the variance.
+    avoiding: Vec<(SymbolId, i32)>,
+    /// Whether avoiding a type led back to a type it was replacing by a bound.
+    avoids_cyclic: bool,
     /// The declared bounds of each variable, `Nothing` and `Any` past its end.
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
     declared_vars: rustc_hash::FxHashSet<u32>,
-    /// The pairs `(v, w)` of a variable `v` and an older one `w` that is its declared lower bound.
-    declared_lower_vars: rustc_hash::FxHashSet<(u32, u32)>,
+    /// The older variables that are declared lower bounds of a variable.
+    declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The earlier variables that are declared upper bounds of a variable.
+    declared_upper_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The variables that bound a variable from above because they are declared upper bounds of
+    /// another one, instantiated since, that was above it.
+    passed_upper_vars: rustc_hash::FxHashMap<u32, Vec<PassedBound>>,
+    /// The variables `above_at` made above a variable.
+    avoided_above: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
@@ -225,7 +240,11 @@ impl Constraint {
         checked: TypeId,
     ) -> bool {
         let mark = self.mark();
-        let propagated = u.var(other).is_none_or(|w| self.propagated(u, w, t, lower));
+        let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(u, v, w));
+        let propagated = ordered.is_none_or(|w| match lower {
+            true => self.pass_lower(u, v, w, t),
+            false => self.propagated(u, w, t, false),
+        });
         let ok = propagated && self.narrow(u, v, lo, hi, checked);
         if !ok {
             self.rollback(mark);
@@ -257,7 +276,11 @@ impl Constraint {
                     let lo_w = self.vars[w.0 as usize].lo;
                     u.is_subtype(checked, lo_w) || self.propagated(u, w, checked, true)
                 }
-                _ => self.satisfiable(u, checked, hi),
+                _ => {
+                    let (declared, rest) = self.split_declared(u, v, checked);
+                    declared.into_iter().all(|w| self.below_declared(u, w, hi))
+                        && (rest == NOTHING || self.satisfiable(u, rest, hi))
+                }
             };
         if !ok {
             self.rollback(mark);
@@ -286,10 +309,12 @@ impl TypeVars for Constraint {
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);
         let raw = lo;
+        self.avoids_cyclic = false;
         let lo = match self.avoided(u, lo, e.at, 1) {
             Some(avoided) => avoided,
             None => {
-                self.escaped.get_or_insert(self.site.span);
+                let cyclic = self.avoids_cyclic;
+                self.escaped.get_or_insert(avoid::Escape { span: self.site.span, cyclic });
                 lo
             }
         };
@@ -346,6 +371,7 @@ impl TypeVars for Constraint {
         {
             return true;
         }
+        let added = hi;
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
         let hi = if e.hi == ANY {
             hi
@@ -360,12 +386,28 @@ impl TypeVars for Constraint {
         } else {
             u.glb(e.hi, hi)
         };
-        self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+        let implied = hi == e.hi && u.has_var(hi) && !self.is_open_var(u, added);
+        let mark = self.mark();
+        let ok = self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+            && (!implied || self.satisfiable(u, e.lo, added))
+            && self.below_upper(u, v, added);
+        if !ok {
+            self.rollback(mark);
+        }
+        ok
     }
 
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {
         let e = self.vars[v.0 as usize];
         (e.lo, e.hi)
+    }
+
+    fn type_bound_above(&self, u: &Universe, v: VarId) -> Vec<TypeId> {
+        self.upper_types(u, v)
+    }
+
+    fn is_ordered_below(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.is_less(u, v, w)
     }
 
     fn declared_hi(&self, v: VarId) -> TypeId {
@@ -374,6 +416,10 @@ impl TypeVars for Constraint {
 
     fn frozen(&self) -> bool {
         false
+    }
+
+    fn uncaptured_in_args(&self) -> bool {
+        true
     }
 
     fn mark(&self) -> Mark {

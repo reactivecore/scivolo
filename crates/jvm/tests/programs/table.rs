@@ -1727,6 +1727,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
     ),
     program(
+        "cyclicbranchgivens",
+        "cyclicbranchgivens",
+        "givens for a type member of the calls in the branches of an if, which dotty refuses (upstream bug 204)",
+    ),
+    program(
         "pathmembers",
         "pathmembers",
         "dependent results that name a type member on a longer path of the argument (#1466)",
@@ -1943,6 +1948,106 @@ pub const PROGRAMS: &[Program] = &[
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
     ),
     program(
+        "aliasedcallmembers",
+        "aliasedcallmembers",
+        "givens for a type member of a call typed by an applied alias of a refinement (#1579, #1609)",
+    ),
+    program(
+        "callmemberinlines",
+        "callmemberinlines",
+        "transparent inline calls whose result is a type member of a call typed by an applied alias (#1579)",
+    ),
+    program(
+        "boundedconstructors",
+        "boundedconstructors",
+        "type constructor parameters bounded from below by those of the call before (#1579)",
+    ),
+    program(
+        "earlierclausebounds",
+        "earlierclausebounds",
+        "type parameters bounded by one of an earlier clause that is settled first (#1579)",
+    ),
+    program(
+        "suitesofgivens",
+        "suitesofgivens",
+        "repeated arguments typed by members of givens that take another given's environment (#1579)",
+    ),
+    program(
+        "checkedcodes",
+        "checkedcodes",
+        "errors of one checked code after another in an inline method (#1579)",
+    ),
+    program(
+        "macrovaluetypes",
+        "macrovaluetypes",
+        "values a macro defines with the type of an expression, a type member (#1579, #1640)",
+    ),
+    program(
+        "joinedbranchmembers",
+        "joinedbranchmembers",
+        "type members of a value that is one of two branches, of one type or of two (#1532, #1534, #1627, #1638)",
+    ),
+    program(
+        "joinedresultmembers",
+        "joinedresultmembers",
+        "joins of two results that are type members of the arguments (#1532, #1533)",
+    ),
+    program(
+        "joineddependentcalls",
+        "joineddependentcalls",
+        "joins of calls whose type arguments are type members of each other's arguments (#1579)",
+    ),
+    program(
+        "dependentresultgivens",
+        "dependentresultgivens",
+        "givens for results that are type members of an argument (#1465, #1475, #1506, #1526, #1527, #1528, #1626)",
+    ),
+    program(
+        "refiningparams",
+        "refiningparams",
+        "type members that a parameter's refinement makes an alias of a type parameter (#1639)",
+    ),
+    program(
+        "summonedcontextfunctions",
+        "summonedcontextfunctions",
+        "`summon` of a context function type (#1597)",
+    ),
+    program(
+        "openselectedmembers",
+        "openselectedmembers",
+        "members of a value typed by a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
+        "callmembergivens",
+        "callmembergivens",
+        "the implicit scope of a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
+        "laterclausebounds",
+        "laterclausebounds",
+        "type parameters bounded by one of an earlier clause of a union type (#1579)",
+    ),
+    program(
+        "declaredunionbounds",
+        "declaredunionbounds",
+        "type parameters with a union as declared lower bound (#1579)",
+    ),
+    program(
+        "boundedcallmembers",
+        "boundedcallmembers",
+        "type arguments of methods whose type parameters bound each other (#1579)",
+    ),
+    program(
+        "joinedcallmembers",
+        "joinedcallmembers",
+        "type members of different types as invariant arguments, which dotty refuses (#1579, upstream bug 204)",
+    ),
+    program(
+        "aftertyperadapts",
+        "aftertyperadapts",
+        "context functions and companions in the code of `typeChecks` in an inline method (#1610)",
+    ),
+    program(
         "objectparents",
         "objectparents",
         "a trait whose class parent takes the trait as type argument, beside an object of its name (#1621)",
@@ -1961,6 +2066,21 @@ pub const PROGRAMS: &[Program] = &[
         "unusedmatchtypes",
         "unusedmatchtypes",
         "an endless match type as an argument that an alias or match type does not use",
+    ),
+    program(
+        "renamingimports",
+        "renamingimports",
+        "imports without a path that rename objects, classes, packages and members",
+    ),
+    program(
+        "constantreferences",
+        "constantreferences",
+        "references to constants through super and before their definition",
+    ),
+    program(
+        "aliasedsams",
+        "aliasedsams",
+        "functions against single abstract method types behind aliases, mixed refinements and intersections",
     ),
     program(
         "relatedunions",
@@ -2025,4 +2145,147 @@ pub const PROGRAMS: &[Program] = &[
         "mirrors of tuple type constructors (#774)",
     ),
     program("packageobjectvars", "packageobjectvars", "variables of package objects are not copied (#1496)"),
+    program(
+        "aliasedmembers",
+        "aliasedmembers",
+        "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
+    ),
+    program(
+        "environmentchains",
+        "environmentchains",
+        "generic call chains with types open until a member is selected",
+    ),
+    program(
+        "nestedboundedcalls",
+        "nestedboundedcalls",
+        "deeply nested calls whose type parameters bound each other",
+    ),
+    program("assignmentcalls", "assignmentcalls", "x += y as an assignment where += does not take y"),
+    program("nestedaliases", "nestedaliases", "nested generic calls on values of aliased type lambdas"),
+    program(
+        "reordereddependents",
+        "reordereddependents",
+        "reordered named arguments of a call whose dependent result is a further clause",
+    ),
+    program(
+        "boundpatterns",
+        "boundpatterns",
+        "patterns on abstract and opaque types that take their element types from the bounds",
+    ),
+    program("opaquenews", "opaquenews", "new of an opaque type where its right-hand side is visible"),
+    program(
+        "blockarguments",
+        "blockarguments",
+        "blocks with local values as arguments of methods with dependent results (#1629)",
+    ),
+    program("unionpathmembers", "unionpathmembers", "type members of values that are one of two"),
+    program("unionsignatures", "unionsignatures", "signatures of methods taking unions of opaque types"),
+    program(
+        "classparentcycles",
+        "classparentcycles",
+        "class parents that name an object or value whose type needs the class (#1641, #1630)",
+    ),
+    program(
+        "boundedmembers",
+        "boundedmembers",
+        "members of abstract and opaque types found through their bounds as seen from their prefix (#1601, #1521)",
+    ),
+    program(
+        "opaqueclassinlines",
+        "opaqueclassinlines",
+        "inline methods of classes and traits inside an object or a class with opaque types (#1491)",
+    ),
+    program(
+        "usingresults",
+        "usingresults",
+        "a value applied after the `using` arguments of the call that gives it (#1632)",
+    ),
+    program(
+        "repeateddependents",
+        "repeateddependents",
+        "dependent result types of methods with repeated parameters (#1628)",
+    ),
+    program(
+        "notfoundmembers",
+        "notfoundmembers",
+        "`implicitNotFound` texts that name classes and types of a class (#1512)",
+    ),
+    program("contextdefaults", "contextdefaults", "default arguments of context function types (#1584)"),
+    program(
+        "inlinefunctionargs",
+        "inlinefunctionargs",
+        "functions, methods and blocks as arguments of transparent inline methods (#1597)",
+    ),
+    program("throwsresults", "throwsresults", "values inferred from calls with a throws result (#1583)"),
+    program(
+        "contexttuples",
+        "contexttuples",
+        "context functions as elements of tuples and arguments of nested generic calls (#1631)",
+    ),
+    program(
+        "polyopenbounds",
+        "polyopenbounds",
+        "polymorphic function literals for parameters with open bounds (#1595)",
+    ),
+    program(
+        "polycontextfunctions",
+        "polycontextfunctions",
+        "polymorphic functions with context parameters (#1596)",
+    ),
+    program(
+        "checkedunknownnames",
+        "checkedunknownnames",
+        "typeChecks of unbound names beside self types and renaming imports (#1553)",
+    ),
+    program(
+        "inlinefunctionresults",
+        "inlinefunctionresults",
+        "inline methods whose function result is applied at the call (#1608, #1564)",
+    ),
+    program(
+        "retriedcalls",
+        "Test",
+        "failed calls typed again on their qualifier or value converted (#1472, #1473, #1490, #1516, #1540, #1541, #1543, #1574, #1575, #1576)",
+    ),
+    program(
+        "extensionfallbacks",
+        "Test",
+        "failing extension methods beside conversions, needy candidates (#1483, the first program of #1538, #1539, #1565, #1615, #1487, #1542, #1552, #1555, #1559, #1581)",
+    ),
+    program(
+        "repeatederrors",
+        "Test",
+        "errors in the arguments of failed calls listed as often as dotty does (#1513)",
+    ),
+    program(
+        "retriedargs",
+        "Test",
+        "arguments of failed calls typed again: after a failure, tupled, named, with definitions, an assignment or a using clause (#1482)",
+    ),
+    program("retypederrors", "Test", "errors inside the arguments of failed calls (#1513)"),
+    program(
+        "polyinferredresults",
+        "polyinferredresults",
+        "types inferred for the results of polymorphic function literals (#1595)",
+    ),
+    program(
+        "wildcardarguments",
+        "wildcardarguments",
+        "wildcards within type arguments, as givens and overloads see them",
+    ),
+    program(
+        "dependentoverloads",
+        "dependentoverloads",
+        "overloaded methods whose parameter types name an earlier parameter (#1525)",
+    ),
+    program(
+        "polykindevidence",
+        "polykindevidence",
+        "context bounds of higher-kinded parameters of polymorphic functions (#1596)",
+    ),
+    program(
+        "failedassignments",
+        "failedassignments",
+        "checks of failing assignment operators with definitions in the argument",
+    ),
 ];

@@ -153,7 +153,7 @@ impl Host {
         while !matches!(self.u.symbol(encl).kind, Kind::Class | Kind::Package) {
             let Some(o) = self.u.symbol(encl).owner else { break };
             encl = self.spliced_owner(encl, o);
-            filler.push_str("_$");
+            filler.push_str(names::name_kinds::TERM_FILLER);
         }
 
         let name = self.u.symbol(s).name.to_string();

@@ -15,7 +15,7 @@ fn full_name(u: &Universe, s: SymbolId) -> String {
     let Some(mut owner) = u.symbol(s).owner else { return name.clone() };
     let mut filler = String::new();
     while !matches!(u.symbol(owner).kind, Kind::Class | Kind::Package) {
-        filler.push_str("_$");
+        filler.push_str(names::name_kinds::TERM_FILLER);
         let Some(o) = u.symbol(owner).owner else { break };
         owner = o;
     }

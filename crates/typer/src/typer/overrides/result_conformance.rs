@@ -6,7 +6,7 @@
 
 use super::super::Typer;
 use super::clauses::{clause, clause_overrides, own_params_info, param_skolems, params_as_skolems};
-use super::overriding_aliases::conforms_overridden;
+use super::overriding_aliases::{conforms_after_typer, conforms_overridden};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Whether the result type of member `d` conforms to that of member `m`, both seen from the
@@ -79,12 +79,12 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
         info.and_then(|i| t.u.bounds(i)).map_or(ty, |(lo, hi)| if upper { hi } else { lo })
     };
     let (rd, rm) = (bound(t, rd, true), bound(t, rm, false));
-    if t.conforms(rd, rm) {
+    if conforms_after_typer(t, rd, rm) {
         return true;
     }
     complete_selecting_object(t, rd);
     complete_base_classes(t, rd);
-    t.conforms(rd, rm)
+    conforms_after_typer(t, rd, rm)
 }
 
 /// Completes the object and object class that `ty`, or the type constructor it applies, is selected

@@ -3,8 +3,8 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The paths of imports, typed when a lookup first needs them (dotty's `typedImport`).
 
+use super::Typer;
 use super::imports::{ImportEntry, ImportInfo};
-use super::{Pt, Typer};
 use crate::ctx::{Ctx, Level, LevelId};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -123,7 +123,7 @@ impl Typer<'_> {
         let Tree::Import { expr, selectors } = *self.ast.tree(tree) else { unreachable!() };
         let outer = self.scope_levels.path_level.replace(ctx.level);
         let (errors, reports) = (self.diags.error_count(), self.reports);
-        let typed = self.typed(expr, Pt::Any, ctx.with_mode(crate::ctx::Mode::QUALIFIER));
+        let typed = self.typed_import_qualifier(tree, expr, ctx.with_mode(crate::ctx::Mode::QUALIFIER));
         self.scope_levels.path_level = outer;
         let package = self.tpd.sym(typed).is_some_and(|s| self.u.symbol(s).kind == tasty::Kind::Package);
         let refused = self.reports > reports && self.unsupported.is_some();

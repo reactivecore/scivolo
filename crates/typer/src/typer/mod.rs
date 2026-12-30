@@ -40,6 +40,7 @@ mod base_completion;
 pub(crate) mod bean_properties;
 mod by_name_repeated;
 mod call_types;
+mod callee;
 mod callee_formals;
 mod callee_types;
 mod cannot_be_accessed;
@@ -73,6 +74,7 @@ pub(crate) mod constructor_proxies;
 mod constructors;
 mod context_applications;
 mod context_bounds;
+mod context_function_types;
 mod context_functions;
 mod control;
 mod copied_sums;
@@ -119,7 +121,9 @@ mod export_closures;
 mod export_trees;
 mod extension_alternatives;
 mod extension_calls;
+mod extension_retries;
 mod extension_setters;
+mod extension_siblings;
 mod extractor_members;
 mod false_deps;
 mod feature_checks;
@@ -129,6 +133,7 @@ mod format_views;
 mod forward_refs;
 mod found_text;
 mod full_refs;
+mod fully_defined;
 mod function_parts;
 mod function_types;
 mod gadt;
@@ -145,10 +150,12 @@ mod hidden_extensions;
 mod hint_names;
 mod ident_hint;
 mod idents;
+mod ill_formed_tuples;
 mod implicit_suppliers;
 mod implicits;
 mod import_alternatives;
 mod import_paths;
+mod import_renames;
 mod import_selectors;
 mod import_tree;
 mod imported_proxies;
@@ -163,6 +170,7 @@ mod inline_host;
 mod inline_refs;
 mod inlined_access;
 mod inlining_ctxs;
+mod inner_errors;
 mod interpolate;
 mod irrefutable;
 mod java_children;
@@ -177,6 +185,7 @@ mod kept_trees;
 mod late_views;
 mod legal_paths;
 mod lift;
+mod lift_assigned;
 mod linter;
 mod literals;
 mod local_class_tests;
@@ -245,9 +254,11 @@ mod pattern_state;
 mod pattern_tpts;
 pub(crate) mod patterns;
 mod poly_context_bounds;
+mod poly_evidence;
 mod poly_function_checks;
 mod poly_function_values;
 mod poly_functions;
+mod poly_params;
 mod protected_paths;
 mod protos;
 mod proxied_class;
@@ -307,6 +318,7 @@ mod shown_prefix;
 mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
+pub(crate) mod skolem_unions;
 mod small_tuples;
 pub(crate) mod source_files;
 mod source_splices;
@@ -379,6 +391,7 @@ mod untupled;
 mod update_methods;
 mod valid_infix;
 mod var_explanations;
+mod var_uppers;
 mod varargs;
 mod variance_check;
 pub(crate) mod variance_ops;
@@ -387,7 +400,7 @@ mod variant_pattern_args;
 mod widen_inferred;
 mod widen_union;
 pub(crate) mod widening;
-mod wild_approx;
+pub(crate) mod wild_approx;
 mod wildcard_aliases;
 mod wildcard_members;
 mod wildcard_param_bounds;
@@ -497,8 +510,8 @@ pub struct Typer<'a> {
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parents, applied constructor types and annotations.
     pub news: new_abstract_type::News,
-    /// The traits whose class parent was taken as `Object` while their parents were completed.
-    pub object_parents_assumed: Vec<SymbolId>,
+    /// The classes whose class parent was found while base classes lacked their parents.
+    pub provisional_superclasses: Vec<SymbolId>,
     /// The imports of the unit, root imports first, by `Level::Import` index.
     pub imports: Vec<imports::ImportEntry>,
     /// How many classes of objects are being completed with the values of the objects.
@@ -675,7 +688,7 @@ impl<'a> Typer<'a> {
             hint_names: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
-            object_parents_assumed: Vec::new(),
+            provisional_superclasses: Vec::new(),
             imports: Vec::new(),
             object_classes_completing: 0,
             scope_levels: Default::default(),
@@ -783,8 +796,8 @@ impl<'a> Typer<'a> {
         }
         let tree = self.structural_call(tree, inner);
         self.share_typed_in_place(id, tree);
-        if let Some(proto) = capture {
-            self.capture_unadapted((id, tree), proto);
+        if capture {
+            self.capture_unadapted(id, tree);
         }
         let adapted = self.adapt(tree, pt, ctx);
         let adapted = self.structural_call(adapted, inner);

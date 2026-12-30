@@ -1,0 +1,7 @@
+a: ConstantDesc
+b: ConstantDesc
+c: P
+d: Iterable
+e: ConstantDesc
+f: ConstantDesc
+g: ConstantDesc[]

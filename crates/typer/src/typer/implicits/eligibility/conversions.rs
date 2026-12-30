@@ -13,6 +13,7 @@ use super::super::views::member_fits::lacks_member;
 use super::super::views::view_kinds::{ViewKind, candidate_value, extension_members, view_kind};
 use super::param_classes::takes_other_class;
 use super::reference_type;
+use super::result_classes::gives_other_member;
 use crate::ctx::Ctx;
 use tasty::{ANY, Binding, SymbolId, Type, TypeId};
 
@@ -34,6 +35,7 @@ struct Conversion {
 /// `given m: [A <: AnyVal] => Conversion[A, M]` is one, which hides an outer `m`.
 pub fn converts(t: &mut Typer<'_>, c: Candidate, from: TypeId, (goal, ctx): (Goal, Ctx)) -> bool {
     !takes_other_class(t, c, from)
+        && !goal.member().is_some_and(|name| gives_other_member(t, c.sym, name))
         && view_kind(t, c) != ViewKind::None
         && t.unconstrained(|t| may_convert(t, c, from, (goal, ctx)))
 }

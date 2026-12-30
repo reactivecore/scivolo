@@ -4,17 +4,28 @@
 
 use super::{Name, Names};
 use names::name_kind::NameKind;
-use names::name_kinds::{LAZY_IMPLICIT, UNIQUE};
+use names::name_kinds::{
+    CONTEXT_BOUND_PARAM, CONTEXT_FUNCTION_PARAM, INLINE_BINDER, LAZY_IMPLICIT, PAT_MAT_GIVEN_VAR,
+    TEMP_RESULT, UNIQUE, WILDCARD_PARAM,
+};
 
 /// The separators of dotty's unique name kinds that `Names::name_kind` reads from a spelling,
 /// longest first.
-const SPELLED_SEPARATORS: [&str; 8] =
-    [LAZY_IMPLICIT, "evidence$", "contextual$", "$proxy", "$given", "ev$", "_$", "$"];
+const SPELLED_SEPARATORS: [&str; 8] = [
+    LAZY_IMPLICIT,
+    CONTEXT_BOUND_PARAM,
+    CONTEXT_FUNCTION_PARAM,
+    INLINE_BINDER,
+    PAT_MAT_GIVEN_VAR,
+    TEMP_RESULT,
+    WILDCARD_PARAM,
+    UNIQUE,
+];
 
 /// The separators of dotty's unique name kinds whose names it makes only without a prefix:
 /// `LazyImplicitName`'s `$_lazy_implicit_$1`, `ContextBoundParamName`'s `evidence$1`,
 /// `TempResultName`'s `ev$1` and `WildcardParamName`'s `_$1`.
-const UNPREFIXED_SEPARATORS: [&str; 4] = [LAZY_IMPLICIT, "evidence$", "ev$", "_$"];
+const UNPREFIXED_SEPARATORS: [&str; 4] = [LAZY_IMPLICIT, CONTEXT_BOUND_PARAM, TEMP_RESULT, WILDCARD_PARAM];
 
 impl Names {
     /// Determines the kind of the name spelled `text`: a unique name's as `FreshNames` made it, if

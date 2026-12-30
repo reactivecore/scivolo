@@ -66,10 +66,10 @@ impl Typer<'_> {
                 if !self.constraint.is_pending(v) {
                     continue;
                 }
-                let ty = self.types();
+                let (c, u) = (&self.constraint, &*self.u);
                 let waits = vars[i + 1..]
                     .iter()
-                    .any(|&(w, _)| if from_below { ty.is_less(w, v) } else { ty.is_less(v, w) });
+                    .any(|&(w, _)| if from_below { c.is_less(u, w, v) } else { c.is_less(u, v, w) });
                 if waits {
                     suspended.push((v, from_below));
                 } else {
@@ -150,24 +150,15 @@ impl TypeOps<'_> {
             lo.get(&v.0).is_some_and(|&x| x == target || x == 0)
                 || hi.get(&v.0).is_some_and(|&x| -x == target || x == 0)
         });
-        let (lo, hi) = self.constraint.bounds(v);
+        let (c, u) = (&*self.constraint, &*self.u);
+        let (lo, hi) = c.bounds(v);
         referenced
-            || self.u.operands(if co { hi } else { lo }, !co).into_iter().any(|f| {
-                self.u.var(f).is_some_and(|w| {
-                    !except.contains(&w)
-                        && self.constraint.is_pending(w)
-                        && (co || !self.constraint.is_declared_lower_var(v, w))
-                })
+            || c.open_parts(u, if co { hi } else { lo }, !co).into_iter().any(|w| {
+                !except.contains(&w)
+                    && !match co {
+                        true => c.is_declared_upper_var(u, v, w),
+                        false => c.is_declared_lower_var(u, v, w),
+                    }
             })
-    }
-
-    /// Checks whether uninstantiated variable `a` is bounded by `b` directly: `b` an intersection
-    /// operand of `a`'s upper bound, or `a` a union operand of `b`'s lower bound (dotty's
-    /// `isLess`).
-    pub fn is_less(&self, a: VarId, b: VarId) -> bool {
-        let (hi, lo) = (self.constraint.bounds(a).1, self.constraint.bounds(b).0);
-        self.u.operands(hi, false).into_iter().any(|f| self.u.var(f) == Some(b))
-            || !self.constraint.is_declared_lower_var(b, a)
-                && self.u.operands(lo, true).into_iter().any(|f| self.u.var(f) == Some(a))
     }
 }

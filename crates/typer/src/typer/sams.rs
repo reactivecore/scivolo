@@ -42,6 +42,7 @@ impl Typer<'_> {
     /// single abstract method type outside the subset: with type variables unless `open`.
     pub fn sam_parts(&mut self, t: TypeId, n: usize, open: bool) -> Result<Option<Sam>, Refusal> {
         let t = self.zonk(t);
+        let t = self.narrower_operand(t);
         let Some(sam) = self.sam_shape(t, n)?.filter(|sam| sam.fits) else { return Ok(None) };
         if !open && !self.is_fully_defined(t) && !self.is_partial_function(t) {
             return Err(OUTSIDE);
@@ -77,16 +78,13 @@ impl Typer<'_> {
         Ok(Some(Sam { params, result, parent, fits, clause: (binder, names, method) }))
     }
 
-    /// Finds the single abstract method of `t`, a class type maybe refined by terms, and `t`'s
+    /// Finds the single abstract method of `t`, a class type maybe refined, and `t`'s
     /// base type of the method's class, its wildcard arguments approximated (dotty's `samClass`,
     /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method.
     pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, Refusal> {
         let t = self.zonk(t);
         let dealiased = self.u.dealias(t);
-        let (unrefined, term_refined) = self.u.without_refinements(dealiased);
-        if term_refined && !self.only_term_refinements(dealiased, unrefined) {
-            return Ok(None);
-        }
+        let unrefined = self.without_aliased_refinements(dealiased);
         let Some(class) = self.u.class_symbol(unrefined) else { return Ok(None) };
         self.ensure_self(class);
         if self.u.given_self_type(class).is_some() {

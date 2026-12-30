@@ -41,8 +41,8 @@ impl Resolution {
 
     /// Types the arguments of `proto` once: a function without parameter types against the
     /// function type of the parameter types all of `alts` agree on at its position, else left
-    /// for the chosen alternative (`None`); the others without an expected type. Arguments that
-    /// are no function literals, typed while a call to them is tried, stay typed if it fails.
+    /// for the chosen alternative (`None`); the others without an expected type. Arguments typed
+    /// while a call to them is tried stay typed if it fails.
     pub fn pretyped_args(
         self,
         t: &mut Typer,
@@ -52,21 +52,9 @@ impl Resolution {
         if let Some(typed) = &t.protos[proto].typed {
             return Ok(typed.clone());
         }
-        let typed = match t.args_keepable(proto) {
-            false => self.typed_args(t, proto, alts)?,
-            true => t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?,
-        };
+        let typed = t.trial_typed_args(proto, |t| self.typed_args(t, proto, alts))?;
         t.protos[proto].typed = Some(typed.clone());
         Ok(typed)
-    }
-}
-
-impl Typer<'_> {
-    /// Tells whether `pretyped_args` keeps the arguments of `proto` typed when a call to them is
-    /// tried and fails: none is a function literal, which it may type against a type the
-    /// alternatives give.
-    pub fn args_keepable(&self, proto: usize) -> bool {
-        !self.protos[proto].args.iter().any(|&a| is_function_literal(self, a))
     }
 }
 
@@ -156,7 +144,7 @@ impl Resolution {
 /// of its parameters' declared types, the others unknown, of an unknown result, as
 /// `Function2[Char, ?, ?]` for `(x: Char, y) => x + y`; a case lambda of an unknown type
 /// (dotty's `typedArgs` without forcing).
-fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, Refusal> {
+pub fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, Refusal> {
     let f = unknown_param_function(t, arg).ok_or(Refusal::gap("argument of an overload"))?;
     match *t.ast.tree(f) {
         Tree::Function { args, .. } => {
@@ -175,17 +163,6 @@ fn untyped_arg_type(t: &mut Typer, arg: NodeId, ctx: Ctx) -> Result<TypeId, Refu
         }
         _ => Ok(t.u.intern_type(Type::Wildcard(None))),
     }
-}
-
-/// Tells whether argument `a`, named or in braces, is a function or case lambda, which
-/// `pretyped_args` may type against a type the alternatives give.
-fn is_function_literal(t: &Typer, a: NodeId) -> bool {
-    let a = match *t.ast.tree(a) {
-        Tree::NamedArg { arg, .. } => arg,
-        _ => a,
-    };
-    unknown_param_function(t, a).is_some()
-        || matches!(t.ast.tree(unblocked_all(t.ast, a)), Tree::Function { .. })
 }
 
 /// Finds the argument type `A` of `tpe` if it is a `PartialFunction[A, B]`.

@@ -28,13 +28,14 @@ impl Expansion<'_, '_> {
     }
 
     /// Binds the proxies `C$_this` of the `this` of static object class `module` and of the objects
-    /// in it around the method of the call that body `body` refers to, innermost first, for a call
-    /// inside `module` through another prefix: `Ids$_this` and `Test$_this` for `Ids.one` inside
-    /// `object Test { opaque type V = Int; object Ids }`.
+    /// in it around the method of the call that body `body` refers to, innermost first, after
+    /// `bound` proxies of others, for a call inside `module` through another prefix: `Ids$_this` and
+    /// `Test$_this` for `Ids.one` inside `object Test { opaque type V = Int; object Ids }`.
     pub fn bind_inner_opaque_this(
         &mut self,
         (module, meth): (SymbolId, SymbolId),
         body: TNodeId,
+        bound: usize,
     ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let point = Span::at(self.i.tpd.span(self.call).point());
         let mut proxies = Vec::new();
@@ -44,7 +45,8 @@ impl Expansion<'_, '_> {
                 let refused = self.err("object reference");
                 let path = static_object_path(self.i.u, c).ok_or(refused)?;
                 let seen = object_inside(self.i.u, module, c).ok_or(refused)?;
-                let proxy = self.object_this(c, (path, seen), (point, proxies.len())).ok_or(refused)?;
+                let proxy =
+                    self.object_this(c, (path, seen), (point, bound + proxies.len())).ok_or(refused)?;
                 proxies.push((c, proxy));
             }
             object = self.i.u.symbol(c).owner.filter(|_| c != module);
@@ -72,7 +74,7 @@ impl Expansion<'_, '_> {
             }
             path = self.enclosing_path(path).ok_or(refused)?;
             if self.i.u.this_of(path).is_some() {
-                return self.bind_inner_opaque_this((module, meth), body);
+                return self.bind_inner_opaque_this((module, meth), body, 0);
             }
         }
 

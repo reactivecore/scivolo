@@ -61,6 +61,7 @@ impl Universe {
             made_companions: Default::default(),
             dependencies: Default::default(),
             budgets: Default::default(),
+            compared_bounds: Vec::new(),
             profile: Default::default(),
             class_path: Default::default(),
             stand_ins: Default::default(),

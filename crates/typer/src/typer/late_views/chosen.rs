@@ -5,56 +5,70 @@
 
 use super::super::refusal::RefusalKind;
 use super::super::{Pt, Typer, overloads::Unchosen};
+use super::Retried;
 use super::trial::CallTrial;
-use crate::ctx::Ctx;
-use syntax::ast::NodeId;
-use tasty::{SymbolId, TypeId};
+use crate::tpd::TNodeId;
+use syntax::ast::{NodeId, TName};
+use tasty::SymbolId;
 
 /// The alternative of an overloaded selection the arguments of its call choose.
 pub enum Chosen {
     Sym(SymbolId),
     Unchosen(Unchosen),
-    /// None, but a view on the qualifier applies; the selection is to be typed again with it.
-    Viewed,
+    /// None, but a view on the qualifier applies: the selection typed with it.
+    Viewed(TNodeId),
 }
 
 impl Typer<'_> {
-    /// Chooses the alternative of `syms`, members of `prefix`, that selection `id` denotes, as
-    /// `choose_reference` does; if none applies to the arguments of `pt` and the selection's
-    /// qualifier view was deferred, as `1.max(big)` with `big: BigInt`, the choice is undone
-    /// and the view tried, to be typed with if it applies (dotty's `adaptOverloaded` falling back
-    /// to `tryInsertImplicitOnQualifier`). A choice refused, or failed before, is not tried again.
+    /// Chooses the alternative that selection `id` of `name`, `selection`, of several members
+    /// denotes, as `choose_reference` does; if none applies to the arguments of `proto`, as
+    /// `1.max(big)` with `big: BigInt`, the choice is undone and the selection typed with a view of
+    /// its qualifier, if one applies (dotty's `adaptOverloaded` falling back to
+    /// `tryInsertImplicitOnQualifier`). A choice refused, or failed before, is not tried again, nor
+    /// one with an error in an argument typed for it, as `x.length` of `a.m(x => x.length, "s")`
+    /// where all alternatives take an `Int => Int` first (dotty's `pretypeArgs`).
     pub fn chosen_or_viewed(
         &mut self,
-        id: NodeId,
-        (syms, prefix): (&[SymbolId], TypeId),
-        pt: Pt,
-        ctx: Ctx,
+        (id, name): (NodeId, TName),
+        selection: Retried,
+        proto: usize,
     ) -> Chosen {
-        let overloaded = self.late_views.deferred.get(&id).is_some_and(|d| d.syms.len() > 1);
-        let deferred = if overloaded { self.late_views.deferred.remove(&id) } else { None };
-        let (Pt::Fun(proto), Some(d)) = (pt, deferred) else {
-            return self
-                .choose_reference(id, (syms, Some(prefix)), pt, ctx)
-                .map_or_else(Chosen::Unchosen, Chosen::Sym);
+        let (prefix, ctx, pt) = (selection.prefix, selection.ctx, Pt::Fun(proto));
+        let choose = |t: &mut Self, syms: &[SymbolId]| {
+            t.choose_reference(id, (syms, Some(prefix)), pt, ctx).map_or_else(Chosen::Unchosen, Chosen::Sym)
         };
-        if !self.late_views.failed.contains(&id) {
-            let trial = CallTrial::start_keeping_args(self, proto);
-            let chosen = self.choose_reference(id, (syms, Some(prefix)), pt, ctx);
-            let failed = chosen.as_ref().is_err_and(|e| e.what.kind == RefusalKind::Error);
-            if !failed || trial.refused(self) {
-                trial.succeed(self, proto);
-                self.late_views.deferred.extend(chosen.is_ok().then_some((id, d)));
-                return chosen.map_or_else(Chosen::Unchosen, Chosen::Sym);
-            }
-            trial.undo(self, proto);
-            self.late_views.failed.insert(id);
+        let failed = (id, self.zonk(prefix));
+        if selection.name == names::nme::CONSTRUCTOR
+            || self.is_extension_apply(pt)
+            || self.late_views.failed.contains_key(&failed)
+        {
+            return choose(self, &selection.syms);
         }
 
-        if let Some(view) = self.qualifier_view(d.qual, (d.prefix, &d.syms), &d.name, pt, d.ctx) {
-            self.late_views.forced.insert(id, (d.qual, view));
-            return Chosen::Viewed;
+        let trial = CallTrial::start_keeping_args(self, proto);
+        self.late_views.pretyping_errs = false;
+        let chosen = choose(self, &selection.syms);
+        let pretyping_errs = std::mem::take(&mut self.late_views.pretyping_errs);
+        let erred = matches!(&chosen, Chosen::Unchosen(e) if e.what.kind == RefusalKind::Error);
+        if !erred || trial.refused(self) {
+            trial.succeed(self, proto);
+            return chosen;
         }
-        self.choose_reference(id, (syms, Some(prefix)), pt, ctx).map_or_else(Chosen::Unchosen, Chosen::Sym)
+        trial.undo(self, proto);
+
+        if pretyping_errs {
+            return choose(self, &selection.syms);
+        }
+        let syms = selection.syms.clone();
+        let viewed = self.spliced(selection.qual);
+        let typed = |t: &mut Self| t.typed_select(id, viewed, name, pt, ctx);
+        if let Some(tree) = self.with_view(id, selection, proto, typed) {
+            self.late_views.viewed.insert(tree);
+            return Chosen::Viewed(tree);
+        }
+        if self.late_views.open > 0 {
+            self.late_views.failed.insert(failed, Vec::new());
+        }
+        choose(self, &syms)
     }
 }

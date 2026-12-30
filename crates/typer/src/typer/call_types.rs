@@ -8,8 +8,9 @@ use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Instantiates the type arguments of `call` (dotty's `isFullyDefined` with
-    /// `ForceDegree.flipBottom` on `callTypeArgs`) and the type variables of its implicit
-    /// arguments, then substitutes the instances in its types.
+    /// `ForceDegree.flipBottom` on `callTypeArgs`), the type variables of its implicit arguments and
+    /// those of its other arguments, which dotty expands open, as `?T` of `of(1)` in `ig(of(1))`,
+    /// then substitutes the instances in its types.
     pub fn define_call_types(&mut self, call: TNodeId) -> Result<(), Refusal> {
         let (mut t, mut implicit_args) = (call, Vec::new());
         loop {
@@ -38,9 +39,9 @@ impl Typer<'_> {
                     "type variable bounded by an alias of a union in an implicit argument",
                 ));
             }
-            self.define_tree(a, true)?;
+            self.define_tree(a)?;
         }
-        self.define_tree(call, false)
+        self.define_tree(call)
     }
 
     /// Whether a type in `t` has a type variable without instance whose bound widens to an alias
@@ -65,10 +66,9 @@ impl Typer<'_> {
         self.tpd.children(t).into_iter().any(|c| self.has_union_bounded_var(c))
     }
 
-    /// Substitutes the instances of type variables in the types in `t`, instantiating the open
-    /// ones if `force`; outside the subset if one stays open.
-    pub fn define_tree(&mut self, t: TNodeId, force: bool) -> Result<(), Refusal> {
-        self.define_tree_by(t, &mut |typer, tpe| typer.defined_type(tpe, force))
+    /// Instantiates the type variables in the types in `t` and substitutes the instances.
+    pub fn define_tree(&mut self, t: TNodeId) -> Result<(), Refusal> {
+        self.define_tree_by(t, &mut |typer, tpe| typer.fully_defined(tpe))
     }
 
     /// Instantiates the type variables made from the `fresh`th on in the types in `t` and
@@ -96,16 +96,5 @@ impl Typer<'_> {
             self.define_tree_by(c, define)?;
         }
         Ok(())
-    }
-
-    fn defined_type(&mut self, t: TypeId, force: bool) -> Result<TypeId, Refusal> {
-        if force {
-            return self.fully_defined(t);
-        }
-        let t = self.zonk(t);
-        match self.is_fully_defined(t) {
-            true => Ok(t),
-            false => Err(Refusal::gap("type variable open at a transparent inline call")),
-        }
     }
 }

@@ -8,7 +8,7 @@ use super::super::Typer;
 use super::candidates::Candidate;
 use super::eligibility::cannot_fit;
 use rustc_hash::FxHashMap;
-use tasty::{SymbolId, TypeId, TypeVars};
+use tasty::{NameId, SymbolId, TypeId, TypeVars};
 
 /// The implicits found per package, class, import and view, and which cannot fit expected types.
 #[derive(Default)]
@@ -24,6 +24,8 @@ pub struct ImplicitMemos {
     /// Whether conversion method `.0` cannot take an argument of type `.1` by their classes, once
     /// asked for (dotty's `eligibleCache` of a view).
     pub view_params: FxHashMap<(SymbolId, TypeId), bool>,
+    /// Whether a conversion method gives a class without a member of a name (`gives_other_member`).
+    pub view_results: FxHashMap<(SymbolId, NameId), bool>,
     /// The answers of `cannot_fit` by implicit and expected type.
     misfits: FxHashMap<(SymbolId, FitKey), bool>,
 }

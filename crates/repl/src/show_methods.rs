@@ -1,11 +1,9 @@
 //! A method `<name>$show: Any` per value of an input, whose result the REPL prints.
 
+use names::nme::REPL_SHOW_SUFFIX;
 use syntax::ast::flags::LAZY;
 use syntax::ast::{Ast, NodeId, Tree};
 use syntax::names::{Name, Names, is_var_pattern_name};
-
-/// The suffix of the show methods' names.
-pub const SUFFIX: &str = "$show";
 
 /// The definitions of the show methods of the non-lazy values `stats` define, as source text.
 pub fn source(ast: &Ast, names: &Names, stats: &[NodeId]) -> String {
@@ -23,7 +21,7 @@ pub fn source(ast: &Ast, names: &Names, stats: &[NodeId]) -> String {
         .into_iter()
         .map(|n| {
             let n = names.text(n);
-            format!("def `{n}{SUFFIX}`: _root_.scala.Any = `{n}`\n")
+            format!("def `{n}{REPL_SHOW_SUFFIX}`: _root_.scala.Any = `{n}`\n")
         })
         .collect()
 }

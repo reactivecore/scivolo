@@ -326,6 +326,7 @@ fn lower_with_rules<R>(
     l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
     phases::restore_context_results(&mut l);
+    phases::restore_outer_ctors(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();

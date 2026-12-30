@@ -40,6 +40,8 @@ mod refs;
 mod singletons;
 mod stability;
 mod third;
+mod uncaptured;
+pub mod union_members;
 mod unions;
 mod var_prefixes;
 mod walk;
@@ -69,6 +71,15 @@ pub trait TypeVars {
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool;
     /// The lower and upper bound of `v`.
     fn bounds(&self, v: VarId) -> (TypeId, TypeId);
+    /// Gives the upper bound of `v` without the variables that are ordered above it (dotty's
+    /// `bounds` of a `TypeParamRef`).
+    fn type_bound_above(&self, _u: &Universe, v: VarId) -> Vec<TypeId> {
+        vec![self.bounds(v).1]
+    }
+    /// Tells whether `v` is ordered below `w`, also through other variables (dotty's `isLess`).
+    fn is_ordered_below(&self, _u: &Universe, _v: VarId, _w: VarId) -> bool {
+        false
+    }
     /// Gives the upper bound of the type parameter `v` was made for, without what the constraint
     /// added since (dotty's `ParamRef.underlying`), as `Any` for the `A` of `def f[A](x: A)`.
     fn declared_hi(&self, v: VarId) -> TypeId {
@@ -83,6 +94,12 @@ pub trait TypeVars {
     /// of an inline match or quote pattern do, so a comparison with the GADT constraint frozen
     /// may only consult them.
     fn gadt_symbols(&self) -> bool {
+        false
+    }
+    /// Tells whether a wildcard inside a type argument, as in `Option[List[? <: Int]]`, is compared
+    /// with a type by the bounds of its type parameter alone, as while typing, else also by its own
+    /// (dotty's `compareCaptured`, which captures any wildcard after the typer).
+    fn uncaptured_in_args(&self) -> bool {
         false
     }
     fn mark(&self) -> Mark;
@@ -230,9 +247,6 @@ pub struct Cmp<'a> {
     approx: gadt_narrow::Approx,
     /// The legacy match case whose captures the comparison constrains (dotty's `caseLambda`).
     legacy: Option<match_types::CaseLambda>,
-    /// The parameter bounds of the binding types whose bodies are being compared, by the common
-    /// binder of their parameters.
-    compared_bounds: Vec<(Binder, Vec<TypeId>)>,
     /// The binders of the parameters of the method types whose results are being compared.
     compared_methods: Vec<Binder>,
     /// Whether type parameters fit any type (dotty's `Mode.TypevarsMissContext`).
@@ -243,6 +257,8 @@ pub struct Cmp<'a> {
     gadt_needed: bool,
     /// The left-hand type of the outermost comparison or the last fresh one (dotty's `leftRoot`).
     left_root: Option<TypeId>,
+    /// Whether the comparison is of parts of type arguments.
+    in_args: bool,
 }
 
 /// How many steps computing atoms and `Nothing`-ness may take in one comparison.
@@ -269,12 +285,12 @@ impl<'a> Cmp<'a> {
             frozen_gadt: false,
             approx: gadt_narrow::Approx::default(),
             legacy: None,
-            compared_bounds: Vec::new(),
             compared_methods: Vec::new(),
             assumes_params: false,
             hidden_gadt: None,
             gadt_needed: false,
             left_root: None,
+            in_args: false,
         }
     }
 

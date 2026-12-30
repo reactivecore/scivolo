@@ -28,7 +28,8 @@ impl Lifter {
         let owner = self.ctx.owner;
         let sym = t.syms.define(t.u, t.names, &text, Kind::Val, owner, f::SYNTHETIC);
         t.defined_unique(name, sym, t.tpd.span(expr));
-        t.u.set_info(sym, tpe);
+        let info = t.with_open_upper(tpe);
+        t.u.set_info(sym, info);
         t.constraint.define_lifted(sym);
         t.syms.closure_syms.push(sym);
         t.change_owners(expr, owner, sym);

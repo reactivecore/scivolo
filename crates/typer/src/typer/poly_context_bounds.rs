@@ -3,6 +3,7 @@
 //! Context bounds of polymorphic functions as evidence parameters (dotty's `elimContextBounds`
 //! of a `PolyFunction`, `addEvidenceParams` of a `PolyFunctionApply`).
 
+use super::poly_evidence::Evidence;
 use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -11,9 +12,6 @@ use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{Attrs, List, NodeId, Span, TName, Tree};
 use tasty::{Kind, Type, TypeId};
-
-/// An evidence parameter: its name and its context bound.
-type Evidence = (TName, NodeId);
 
 /// Where the evidence of a polymorphic function goes (dotty's `fitEvidenceParams`).
 pub enum Fit {
@@ -26,39 +24,6 @@ pub enum Fit {
 }
 
 impl Typer<'_> {
-    /// Type parameters `targs` without their context bounds, and the evidence of those bounds,
-    /// named by the bound or `evidence$N` (dotty's `desugarContextBounds`).
-    pub fn poly_evidence(&mut self, targs: List) -> (List, Vec<Evidence>) {
-        let (mut evidence, mut seen) = (Vec::new(), 0);
-        let items = self.ast.items(targs).to_vec();
-        let mut mapped = Vec::new();
-        for &t in &items {
-            let Tree::TypeDef { name, rhs, mods } = *self.ast.tree(t) else {
-                mapped.push(t);
-                continue;
-            };
-            let Tree::ContextBounds { bounds, cx_bounds } = *self.ast.tree(rhs) else {
-                mapped.push(t);
-                continue;
-            };
-            for bound in self.ast.items(cx_bounds).to_vec() {
-                let name = match *self.ast.tree(bound) {
-                    Tree::ContextBoundTypeTree { own_name, .. } if !self.text(own_name.name).is_empty() => {
-                        own_name
-                    }
-                    _ => {
-                        seen += 1;
-                        TName { name: self.name(&format!("evidence${seen}")), is_type: false }
-                    }
-                };
-                evidence.push((name, bound));
-            }
-            mapped.push(self.ast.derived(t, Tree::TypeDef { name, rhs: bounds, mods }));
-        }
-        let targs = if mapped == items { targs } else { self.ast.list(&mapped) };
-        (targs, evidence)
-    }
-
     /// Where `evidence` goes among parameters `vparams` (dotty's `fitEvidenceParams`).
     pub fn evidence_fit(&self, evidence: &[Evidence], vparams: List) -> Fit {
         let names: Vec<TName> = evidence.iter().map(|&(n, _)| n).collect();
@@ -182,14 +147,14 @@ impl Typer<'_> {
 
     /// `(using params) ?=> body` (dotty's `makeContextualFunction`).
     fn contextual_closure(&mut self, params: &[Evidence], body: NodeId) -> NodeId {
-        let params: Vec<NodeId> = params
-            .iter()
-            .map(|&(name, tpt)| {
-                let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN.or(f::PARAM)));
-                self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods })
-            })
-            .collect();
+        let params: Vec<NodeId> = params.iter().map(|&p| self.given_param(p)).collect();
         let args = self.ast.list(&params);
         self.ast.node(Tree::Function { args, body, mods: None, wildcard: false })
+    }
+
+    /// The parameter `using name: tpt` of evidence `(name, tpt)`.
+    pub fn given_param(&mut self, (name, tpt): Evidence) -> NodeId {
+        let mods = self.ast.mods(Modifiers::with_flags(f::GIVEN.or(f::PARAM)));
+        self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods })
     }
 }

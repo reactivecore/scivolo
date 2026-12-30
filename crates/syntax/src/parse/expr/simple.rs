@@ -25,7 +25,7 @@ impl Parser<'_> {
             Token::Identifier | Token::BackquotedIdent | Token::This | Token::Super => self.simple_ref(),
             Token::Uscore => {
                 let start = self.s.skip_token();
-                let name = TName { name: self.fresh_name("_$"), is_type: false };
+                let name = TName { name: self.fresh_name(names::name_kinds::WILDCARD_PARAM), is_type: false };
                 let tpt = self.type_tree();
                 let mods = self.mods_with(flags::SYNTHETIC_TERM_PARAM);
                 let param = self.ast.node(Tree::ValDef { name, tpt, rhs: None, mods });
@@ -140,7 +140,7 @@ impl Parser<'_> {
     fn lambda_param_after_colon(&mut self, t: NodeId) -> NodeId {
         let Tree::Ident { name } = *self.ast.tree(t) else { return t };
         let text = self.s.names.text(name.name);
-        if text.starts_with("_$")
+        if text.starts_with(names::name_kinds::WILDCARD_PARAM)
             && self
                 .placeholder_params
                 .last()

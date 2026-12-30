@@ -23,6 +23,7 @@ pub use not_found::summoned_not_found_text;
 pub use unsynthesized::summoned_unsynthesized_text;
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
+use super::super::skolem_unions::joined_skolems;
 use super::super::{Pt, Refusal, Typer, state::TyperMark};
 use super::misfits::{NOT_FOUND, OTHER_ELEMENTS, TOO_UNSPECIFIC};
 use super::search::AMBIGUOUS;
@@ -131,7 +132,9 @@ impl ImplicitClause {
     /// tree where the search of an argument, outside any other, finds none or several. Fails
     /// where a search meets a construct outside the subset, where it finds none for a type the
     /// typer does not evaluate (`has_unevaluated_op`), and for a missing or ambiguous
-    /// argument while another search is open, whose candidate then does not fit.
+    /// argument while another search is open, whose candidate then does not fit. The result of a
+    /// candidate has new skolems for unions of equal types, so it fits no type with the old ones,
+    /// as `N[List[s.St]]` with `s = if c then of(1) else of(2)`.
     fn applied(self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let before = TyperMark::trial(t);
         let mut found: Vec<Option<TNodeId>> = Vec::new();
@@ -182,7 +185,11 @@ impl ImplicitClause {
         before.commit();
         let args: Vec<TNodeId> = found.into_iter().flatten().collect();
         let result = t.types().without_false_deps_in(self.result, (self.binder, &self.params), self.meth);
-        let result = self.substituted(t, result, &types);
+        let mut result = self.substituted(t, result, &types);
+        if self.depth > 0 {
+            result = t.zonk(result);
+            result = joined_skolems(t.u, result);
+        }
         Ok(t.build().apply(self.tree, &args, result, self.span))
     }
 

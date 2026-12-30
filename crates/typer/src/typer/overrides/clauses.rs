@@ -4,6 +4,7 @@
 //! `compareMethod` and `comparePoly` do.
 
 use super::super::Typer;
+use super::overriding_aliases::conforms_after_typer;
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId};
 
 /// A parameter clause of a method type.
@@ -63,7 +64,7 @@ fn bounds_contain(t: &mut Typer<'_>, (ia, ib): (TypeId, TypeId)) -> bool {
     let (Some((lo_a, hi_a)), Some((lo_b, hi_b))) = (split_bounds(t, ia), split_bounds(t, ib)) else {
         return true;
     };
-    t.conforms(lo_a, lo_b) && t.conforms(hi_b, hi_a)
+    conforms_after_typer(t, lo_a, lo_b) && conforms_after_typer(t, hi_b, hi_a)
 }
 
 /// The lower and upper bound of type member or parameter info `info`, those of a higher-kinded

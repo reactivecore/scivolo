@@ -193,7 +193,7 @@ crates/typer/src/tpd/print/types/mod.rs	fn-lines	tpe
 crates/typer/src/tpd/tree.rs	fn-lines	fields
 crates/typer/src/typer/adapt.rs	fn-lines	adapt
 crates/typer/src/typer/anon_classes.rs	fn-lines	typed_anon_class
-crates/typer/src/typer/apply.rs	fn-lines	typed_call
+crates/typer/src/typer/apply.rs	fn-lines	apply_to_args
 crates/typer/src/typer/apply_insertion.rs	fn-lines	with_apply
 crates/typer/src/typer/assign.rs	fn-lines	typed_assign
 crates/typer/src/typer/avoid/map.rs	fn-lines	at
@@ -219,7 +219,6 @@ crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
 crates/typer/src/typer/implicits/synthesis/manifests.rs	fn-lines	manifest_of
 crates/typer/src/typer/implicits/synthesis/mirrors/sources.rs	fn-lines	reduced_source
 crates/typer/src/typer/implicits/views/conversions.rs	fn-lines	applied_conversion
-crates/typer/src/typer/implicits/views/qualifier.rs	fn-lines	qualifier_view
 crates/typer/src/typer/inline_accessors/accessor_defs.rs	fn-lines	accessor_def
 crates/typer/src/typer/inline_accessors/passing_defs.rs	fn-lines	passing_def
 crates/typer/src/typer/inline_accessors/retained.rs	fn-lines	body_retainer
@@ -240,7 +239,6 @@ crates/typer/src/typer/overrides/result_conformance.rs	fn-lines	results_conform
 crates/typer/src/typer/parents.rs	fn-lines	parent_types
 crates/typer/src/typer/poly_context_bounds.rs	pub-tuple	poly_value_without_context_bounds
 crates/typer/src/typer/poly_function_values.rs	fn-lines	typed_poly_function
-crates/typer/src/typer/poly_functions.rs	fn-lines	typed_poly_function_type
 crates/typer/src/typer/refined_types.rs	fn-lines	typed_refined_type
 crates/typer/src/typer/refinement_members.rs	fn-lines	term_refinement
 crates/typer/src/typer/seen_from.rs	fn-lines	normalized_as

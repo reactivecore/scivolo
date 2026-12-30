@@ -3,12 +3,13 @@
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //! Substituting the instances of type variables.
 
+use super::skolem_unions::map_union_parts;
 use super::type_ops::TypeOps;
 use crate::constraint::Constraint;
 use tasty::{Kind, Type, TypeId, TypeVars, Universe};
 
 /// `t` with the type variables that have instances in `constraint` replaced by them once, a
-/// skolem keeping its identity; with `keep`, a variable applied to arguments whose instance is a
+/// skolem keeping its identity and, of a union, equal parts; with `keep`, a variable applied to arguments whose instance is a
 /// type lambda stays, its arguments substituted. A value selected on a path that changes is the
 /// member of its name there, as `c.in` for `?A.in` and `?A := c.type`.
 fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, keep: bool) -> TypeId {
@@ -17,7 +18,7 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
         match node {
             Type::Var(v) => c.instance(v).inspect(|_| *changed = true),
             Type::Skolem(b, info) => {
-                let info = substituted(u, c, info, changed, keep);
+                let info = map_union_parts(u, info, &mut |u, x| substituted(u, c, x, changed, keep));
                 Some(u.intern_type(Type::Skolem(b, info)))
             }
             Type::Applied(tycon, args) if keep && lambda_instance(u, c, tycon).is_some() => {

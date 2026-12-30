@@ -3,7 +3,7 @@
 //! Selections `qual.name` (dotty's `typedSelect`).
 
 use super::implicits::{Goal, QualifierView, Viewed};
-use super::late_views::Chosen;
+use super::late_views::{Chosen, Retried};
 use super::overloads::{NO_APPLICABLE, NO_SIZE};
 use super::source_splices::STAGING_REFERENCE;
 use super::{Pt, Typer, not_a_member::MEMBER_NOT_FOUND};
@@ -64,9 +64,6 @@ impl Typer<'_> {
             self.tpd.get_mut(qual).span = self.ast.span(id);
             return qual;
         }
-        if name.is_type && self.is_aliased_param_member(qual, &text) {
-            return self.unsupported(id, "type member a parameter refines as an alias");
-        }
         if self.is_signature_polymorphic_call(qual) {
             if text != nme::AS_INSTANCE_OF {
                 self.signature_polymorphic_selected(qual);
@@ -79,7 +76,7 @@ impl Typer<'_> {
         }
         let (mut converted, mut widened, mut tupled, mut defined, mut healed, mut lifted) =
             (false, false, false, false, false, false);
-        let (mut completed, mut deferred, mut instantiated, mut retried) = (false, None, false, false);
+        let (mut completed, mut instantiated, viewed) = (false, false, forced.is_some());
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
@@ -89,7 +86,7 @@ impl Typer<'_> {
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }
-            if syms.is_empty() && !instantiated {
+            if syms.is_empty() {
                 instantiated = true;
                 if self.instantiates_selected(qual) {
                     continue;
@@ -104,26 +101,12 @@ impl Typer<'_> {
             if syms.is_empty() && self.needs_joint_member(qual_tpe, &text, name.is_type) {
                 return self.unsupported(id, "intersection member of an intersected type");
             }
-            let late = forced.is_none() && !retried && !name.is_type && self.late_views.is_call(id);
-            if late && !syms.is_empty() {
-                deferred = self.deferred_view((qual, qual_tpe), &syms, &text, pt, ctx);
-            }
             if !syms.is_empty()
-                && !retried
                 && !name.is_type
-                && let Some(view) = match forced.take() {
-                    Some(view) => Some(view),
-                    None => match (self.shaped_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
-                        .or_else(|| self.named_args_view(qual, (qual_tpe, &syms), &text, pt, ctx))
-                    {
-                        Some(view) => Some(view),
-                        None if late => None,
-                        None => self.qualifier_view(qual, (qual_tpe, &syms), &text, pt, ctx),
-                    },
-                }
+                && let Some(view) = forced.take()
             {
                 match view {
-                    QualifierView::Converted(q) => (qual, converted, retried) = (q, true, true),
+                    QualifierView::Converted(q) => (qual, converted) = (q, true),
                     QualifierView::Implicit(c) => {
                         return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                     }
@@ -146,7 +129,7 @@ impl Typer<'_> {
                     return self.extension_or_view_select(id, qual, name, pt, ctx);
                 }
                 if let Ok(Some(Viewed::Converted(q))) = self.viewed(qual, Goal::Member(&text), ctx) {
-                    (qual, converted, deferred) = (q, true, None);
+                    (qual, converted) = (q, true);
                     continue;
                 }
             }
@@ -192,7 +175,10 @@ impl Typer<'_> {
                 {
                     return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                 }
-                return self.extension_or_view_select(id, qual, name, pt, ctx);
+                match self.extension_select_or_define(id, qual, name, pt, ctx) {
+                    Some(call) => return call,
+                    None => continue,
+                }
             }
             match self.viewed(qual, self.selection_goal(id, &text, pt), ctx) {
                 Ok(None) if !healed && self.gadt.narrowing(self.u) => {
@@ -217,13 +203,11 @@ impl Typer<'_> {
             }
             converted = true;
         };
-        if let Some(d) = deferred {
-            self.late_views.defer(id, d);
-        }
         if let Some(error) = self.unstable_type_prefix(id, (qual, qual_tpe), name, syms.is_empty(), ctx) {
             return error;
         }
         let qual_tpe = self.type_selection_prefix(qual_tpe, name);
+        let qual_tpe = self.with_open_upper(qual_tpe);
         if let Some(projection) = self.refined_projection(id, qual, qual_tpe, name) {
             return projection;
         }
@@ -238,7 +222,18 @@ impl Typer<'_> {
             return structural.unwrap_or_else(|| self.unsupported(id, MEMBER_NOT_FOUND));
         }
         let syms = self.accessible_or_inherited(syms, qual_tpe, &text, ctx);
-        let sym = match self.chosen_or_viewed(id, (&syms, qual_tpe), pt, ctx) {
+        let chosen = match pt {
+            Pt::Fun(proto) if syms.len() > 1 && !viewed => {
+                let (syms, name_text, span) = (syms.clone(), text.clone(), self.ast.span(id));
+                let selection = Retried { qual, prefix: qual_tpe, syms, name: name_text, span, ctx };
+                self.chosen_or_viewed((id, name), selection, proto)
+            }
+            _ => {
+                let chosen = self.choose_reference(id, (&syms, Some(qual_tpe)), pt, ctx);
+                chosen.map_or_else(Chosen::Unchosen, Chosen::Sym)
+            }
+        };
+        let sym = match chosen {
             Chosen::Sym(sym) => self.jdk_inherited(sym),
             Chosen::Unchosen(e)
                 if matches!(e.what, NO_APPLICABLE | NO_SIZE) && !(converted || widened || tupled) =>
@@ -246,7 +241,7 @@ impl Typer<'_> {
                 return self.unmatched_select((id, qual), (&syms, qual_tpe), &text, (pt, ctx), e.what);
             }
             Chosen::Unchosen(e) => return self.unchosen(id, e.what, pt),
-            Chosen::Viewed => return self.typed_select(id, qualifier, name, pt, ctx),
+            Chosen::Viewed(viewed) => return viewed,
         };
         if let Some(error) = self.inaccessible_constructor(id, sym, qual_tpe, ctx) {
             return error;

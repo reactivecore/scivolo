@@ -6,6 +6,7 @@
 mod classes;
 mod conversions;
 mod param_classes;
+mod result_classes;
 mod values;
 
 pub use classes::cannot_fit;

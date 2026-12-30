@@ -10,6 +10,7 @@ pub(crate) mod class_param;
 mod map;
 mod match_type;
 mod select;
+mod variable;
 
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::{Pt, Refusal, Typer};

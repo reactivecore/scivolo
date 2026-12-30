@@ -71,9 +71,14 @@ fn dealias_drop_non_module_refs(t: &mut Typer, scrut: TypeId) -> TypeId {
     }
 }
 
-/// The class of `t`, completed (dotty's `classSymbol`).
+/// The class of `t`, completed; of an intersection, that of the side whose class derives from the
+/// other's (dotty's `classSymbol`).
 pub fn class_of(t: &mut Typer, tpe: TypeId) -> Option<SymbolId> {
     let tpe = if t.u.is_singleton(tpe) { t.u.widen(tpe) } else { tpe };
+    if let Type::And(a, b) = *t.u.ty(tpe) {
+        let (a, b) = (class_of(t, a)?, class_of(t, b)?);
+        return if t.u.derives_from(a, b) { Some(a) } else { t.u.derives_from(b, a).then_some(b) };
+    }
     let c = t.u.class_symbol(tpe).filter(|&c| t.u.is_class(c))?;
     t.complete(c);
     Some(c)

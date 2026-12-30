@@ -44,16 +44,27 @@ impl Typer<'_> {
         self.u.intern_type(Type::Refined(outer, name, info))
     }
 
-    /// Whether the refinements of `refined` over `unrefined` all refine terms.
-    pub fn only_term_refinements(&mut self, mut refined: TypeId, unrefined: TypeId) -> bool {
-        while refined != unrefined {
-            let Type::Refined(p, _, info) = *self.u.ty(refined) else { return false };
-            if matches!(self.u.ty(info), Type::Alias(_) | Type::Bounds(..)) {
-                return false;
-            }
-            refined = p;
+    /// Strips the refinements of `tpe`, those behind aliases between them too, as of
+    /// `type T = S { type Q = Int }` in `T { type P = Int }`.
+    pub fn without_aliased_refinements(&mut self, tpe: TypeId) -> TypeId {
+        let mut tpe = self.u.dealias(tpe);
+        while let Type::Refined(parent, ..) = *self.u.ty(tpe) {
+            tpe = self.u.dealias(parent);
         }
-        true
+        tpe
+    }
+
+    /// Simplifies an expected type that is an intersection of which one operand conforms to the
+    /// other to that operand, as `S & M` with `trait M extends S` to `M` (dotty's `simplified`); a
+    /// parameter type compared with an argument's in overload resolution is not simplified.
+    pub fn narrower_operand(&mut self, tpe: TypeId) -> TypeId {
+        let dealiased = self.u.dealias(tpe);
+        let Type::And(a, b) = *self.u.ty(dealiased) else { return tpe };
+        match (self.conforms(a, b), self.conforms(b, a)) {
+            (true, _) => self.narrower_operand(a),
+            (_, true) => self.narrower_operand(b),
+            _ => tpe,
+        }
     }
 
     /// Replaces the wildcard arguments of `parent`, an application of class `c`, by their lower

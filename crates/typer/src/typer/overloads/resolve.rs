@@ -18,8 +18,9 @@ impl Resolution {
     /// Chooses the alternative of `alts` that the arguments of `proto` select: of those they
     /// apply to without implicit conversions, else of those they apply to with them, the most
     /// specific one; a tie is broken by the next argument clause, by the alternatives without
-    /// default arguments, then by the expected result type, else the application is ambiguous
-    /// (dotty's `resolveOverloaded1`).
+    /// default arguments, then by the expected result type, else the application is ambiguous;
+    /// so is one of several alternatives to an erroneous argument, as `1 + missing` (dotty's
+    /// `resolveOverloaded1`).
     pub fn resolve_overloaded(
         self,
         t: &mut Typer,
@@ -32,6 +33,9 @@ impl Resolution {
         let Some((&first, rest)) = applicable.split_first() else {
             return Err(NO_APPLICABLE.into());
         };
+        if !rest.is_empty() && t.unusable_for_inference(Pt::Fun(proto)) {
+            return Err(Unchosen { what: AMBIGUOUS, ambiguous: Some(applicable) });
+        }
         let mut best = first;
         for &alt in rest {
             if self.compare_alts(t, (alt, best), views, ctx).ok_or(UNDECIDED)? > 0 {

@@ -84,7 +84,7 @@ impl Typer<'_> {
             }
         }
         let text = self.text(name.name);
-        if text.starts_with("_$") {
+        if text.starts_with(names::name_kinds::WILDCARD_PARAM) {
             let msg = "Use of `_` for lambda in quoted pattern. Use explicit lambda instead or use `$_` to match any term.";
             self.warning_at(span, msg);
         } else if !name.is_type && !span.is_synthetic() && text != nme::ANON_FUN && text.starts_with('$') {

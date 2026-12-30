@@ -14,7 +14,7 @@ impl Typer<'_> {
         if self.u.java_sources().is_none_or(|sources| sources.files().is_empty()) {
             return;
         }
-        let ctx = ctx.with_mode(ctx.mode.with(Mode::PARENT_TYPE));
+        let ctx = ctx.with_mode(ctx.mode.with(Mode::PENDING_CLASSES));
         let mut written = Vec::new();
         for &parent in parents {
             let tpt = self.parent_tpt(parent);

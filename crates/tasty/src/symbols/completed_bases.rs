@@ -22,6 +22,13 @@ impl Universe {
         self.linearizations.completed.contains(&c)
     }
 
+    /// Tells whether class `c` or one of its base classes is defined by a source and has no parents
+    /// yet.
+    pub fn has_base_without_parents(&mut self, c: SymbolId) -> bool {
+        self.linearization(c);
+        self.linearizations.without_parents.contains_key(&c)
+    }
+
     /// Records that nothing is left to complete for the base classes of `c`, found to be `bases`,
     /// unless they are others now. Forgotten once a class gets parents, a type member another
     /// info, or a package a source or Java definition, as the `Fac` a parent `Fac.Delegate` names.

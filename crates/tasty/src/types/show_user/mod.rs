@@ -115,7 +115,7 @@ pub fn paren(own: u8, prec: u8, text: String) -> String {
 
 /// `name`, `_` for a wildcard parameter's synthetic name.
 pub fn simple(name: &str) -> &str {
-    if name.starts_with("_$") { "_" } else { name }
+    if name.starts_with(names::name_kinds::WILDCARD_PARAM) { "_" } else { name }
 }
 
 impl<'u> Printer<'u> {

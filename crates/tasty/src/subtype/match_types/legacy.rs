@@ -57,7 +57,7 @@ impl Cmp<'_> {
             .iter()
             .map(|&name| {
                 let s = self.u.name(name);
-                s == "_" || s.starts_with("_$")
+                s == "_" || s.starts_with(names::name_kinds::WILDCARD_PARAM)
             })
             .collect();
 

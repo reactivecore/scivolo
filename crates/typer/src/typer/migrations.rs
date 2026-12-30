@@ -40,7 +40,10 @@ impl Typer<'_> {
         if !implicit || using {
             return Ok(());
         }
-        if params.first().is_some_and(|&(n, _)| self.u.name(n).starts_with("evidence$")) {
+        if params
+            .first()
+            .is_some_and(|&(n, _)| self.u.name(n).starts_with(names::name_kinds::CONTEXT_BOUND_PARAM))
+        {
             self.context_bound_args(id, !args.is_empty());
         }
         let Some(span) = args.first().map(|&a| self.ast.span(a)).filter(|s| s.exists()) else {

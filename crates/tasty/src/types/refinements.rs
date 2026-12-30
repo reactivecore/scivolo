@@ -4,6 +4,7 @@
 //! their refinements.
 
 use super::{Binder, NameId, Type, TypeId};
+use crate::subtype::union_members::shared_alias;
 use crate::{Kind, SymbolId, Universe};
 use names::nme;
 
@@ -68,6 +69,7 @@ impl Universe {
                         _ => met.or(outer),
                     };
                 }
+                Type::Or(a, b, _) if outer.is_none() => return shared_alias(self, (a, b), name),
                 _ if bounded.contains(&t) => return outer,
                 _ => {
                     bounded.push(t);

@@ -18,7 +18,8 @@ impl Cmp<'_> {
     pub fn var_constructor_above(&mut self, a: TypeId, var: TypeId, args: &[TypeId]) -> bool {
         let Some(v) = self.u.var(var).filter(|&v| self.can_constrain(v)) else { return false };
         let widened = self.u.widen(a);
-        if self.unify_constructor(var, args, widened, true) {
+        if self.below_known_constructor(v, args, widened) || self.unify_constructor(var, args, widened, true)
+        {
             return true;
         }
         let Some(class) = self.u.class_symbol(widened) else { return false };
@@ -32,6 +33,21 @@ impl Cmp<'_> {
             }
         }
         false
+    }
+
+    /// Tells whether `a`, which contains type variables, is below the lower bound of constructor
+    /// `v` applied to `args`, without constraining: `Int => (Int, ?A)` below `?F[?A]` for
+    /// `?F >: [X] =>> Int => (Int, X)`, as the application of an instantiated variable is reduced
+    /// before it is compared; dotty compares it unreduced, by its constructor.
+    fn below_known_constructor(&mut self, v: VarId, args: &[TypeId], a: TypeId) -> bool {
+        let (lo, _) = self.vars.bounds(v);
+        if self.u.lambda(lo).is_none() {
+            return false;
+        }
+        self.u.has_var(a) && {
+            let applied = self.apply(lo, args);
+            self.recur_fresh_frozen(a, applied)
+        }
     }
 
     /// `v[args] <: b` for variable constructor `v` without instance: `v` below the constructor

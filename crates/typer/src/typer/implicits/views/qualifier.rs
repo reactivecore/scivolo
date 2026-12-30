@@ -1,20 +1,22 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
+//   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! A view on the qualifier of an application whose method does not apply to the arguments
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
-use super::super::super::overloads::ArgMatch;
+use super::super::super::late_views::Retried;
+use super::super::super::overloads::{ArgTypes, unknown_param_function};
 use super::super::super::{Pt, Typer, state::TyperMark};
 use super::super::divergence::THROUGH_CONVERSION;
-use super::member_fits::{constrain_by_member, value_viewed_apply, value_without_apply};
-use super::plain_args::is_retypable_arg;
+use super::member_fits::constrain_by_member;
 use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
+use syntax::ast::NodeId;
 use syntax::config::Features;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{SymbolId, TypeId};
 
 /// How a selection whose members do not apply to the arguments is retried.
 pub enum QualifierView {
@@ -27,82 +29,89 @@ pub enum QualifierView {
 }
 
 impl Typer<'_> {
-    /// Decides how selection `qual.name` is retried when none of `syms`, its members as seen
-    /// from `prefix`, applies to the literal or path arguments of `pt`, as `1.max("a")`: as an
-    /// extension call if one in scope takes `qual`, else on `qual` converted to have a member
-    /// `name` that takes the arguments, or, if the only one of `syms` takes them as a tuple, that
-    /// takes their tuple, as `Box(1).pair(3, 4)` for `def pair(x: Int)` beside a view's
-    /// `def pair(x: Int, y: Int)`; `None` otherwise.
-    pub fn qualifier_view(
-        &mut self,
-        qual: TNodeId,
-        (prefix, syms): (TypeId, &[SymbolId]),
-        name: &str,
-        pt: Pt,
-        ctx: Ctx,
-    ) -> Option<QualifierView> {
-        let Pt::Fun(proto) = pt else { return None };
-        let args = self.viewed_args((prefix, syms), name, proto, ctx)?;
-        let arg_ctx = self.protos[proto].ctx;
-        let kept = self.kept_typed_args(proto, &args);
-        let kept_at = |i: usize| kept.as_ref().and_then(|k| k[i]);
-        if !self.args_retypable(proto, kept.is_some())
-            || !args.iter().enumerate().all(|(i, &a)| kept_at(i).is_some() || is_retypable_arg(self.ast, a))
+    /// Decides how `retried`, a selection called with the arguments of `proto` that failed, is
+    /// typed again: as an extension call if an extension method in scope takes its qualifier, else
+    /// on the qualifier converted to have a member of its name that takes the arguments, as
+    /// `1.max(big)` with `big: BigInt`, or, if its only member takes them as a tuple, that takes
+    /// their tuple, as `Box(1).pair(3, 4)` for `def pair(x: Int)` beside a view's `def pair(x: Int,
+    /// y: Int)`, unless the call failed for an error inside that tuple. `None` if a member may take
+    /// the arguments, also converted ones, if one has an error of its own, or if there is no view.
+    /// A reference to several alternatives fits no member, so only an extension method may take one
+    /// (dotty's `TestApplication.argOK`).
+    ///
+    /// The arguments the call did not keep typed are typed without an expected type and stay typed
+    /// for the call that follows, but functions with parameters of unknown types; if those kept
+    /// find no view, all are typed again that way (docs/upstream-bugs.md, 40).
+    pub fn qualifier_view(&mut self, retried: Retried, proto: usize) -> Option<QualifierView> {
+        let Retried { qual, prefix, syms, name, ctx, .. } = retried;
+        self.late_views.alone.clear();
+        let tuple_errs = std::mem::take(&mut self.late_views.tuple_errs);
+        if self.functions_err_inside((prefix, &syms), proto, ctx) || !self.args_retypable(proto) {
+            return None;
+        }
+        let (args, untupled) = match self.untupled_args(proto, &syms) {
+            Some(elems) => (elems, true),
+            None => (self.protos[proto].args.clone(), false),
+        };
+        let kept = self.protos[proto].typed.is_some();
+        let types = match untupled {
+            true => self.explored_types(&args, proto)?,
+            false => match self.typed_alone(proto) {
+                Ok(types) => {
+                    self.late_views.alone.clear();
+                    types
+                }
+                Err(errors) => {
+                    self.late_views.alone = errors;
+                    return None;
+                }
+            },
+        };
+        let overloaded = args.iter().any(|&a| self.is_kept_overloaded(proto, a));
+        if !overloaded
+            && self.members_take((&syms, prefix), ArgTypes { proto, types: &types, all: !untupled }, ctx)
         {
             return None;
         }
-        let names = self.name_mark();
-        let tried = self.forgetting_definitions(&args, |t| {
-            t.explored(|t| {
-                let (mut types, mut typed_args) = (Vec::new(), Vec::new());
-                for (i, &a) in args.iter().enumerate() {
-                    let typed = kept_at(i).unwrap_or_else(|| t.unexpected_arg(a, arg_ctx));
-                    let tpe = t.zonk(t.tpd.tpe(typed));
-                    let tpe = kept_at(i).and_then(|_| t.empty_method_result(tpe)).unwrap_or(tpe);
-                    let info = t.method_info(tpe).unwrap_or(tpe);
-                    if kept_at(i).is_none() && matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. })
-                    {
-                        return (true, types);
-                    }
-                    types.push(tpe);
-                    typed_args.push(typed);
-                }
-                let adapted = match syms {
-                    [s] => constants_adapted(t, *s, prefix, &typed_args, &types),
-                    _ => types.clone(),
-                };
-                let applies = |t: &mut Typer<'_>, s, views| {
-                    t.applicable(s, Some(prefix), &adapted, views, ArgMatch::CompatibleCap, arg_ctx)
-                };
-                let direct = syms.iter().any(|&s| applies(t, s, false) == Some(true));
-                let fits = direct
-                    || syms.iter().any(|&s| {
-                        applies(t, s, true).unwrap_or_else(|| {
-                            !value_without_apply(t, s, prefix)
-                                || syms.len() == 1 && value_viewed_apply(t, s, prefix, ctx)
-                        })
-                    });
-                (fits, types)
-            })
-        });
-        let (fits, types) = tried.result;
-        if fits {
-            self.restore_names(names);
-        }
-        if fits || !tried.diags.is_empty() {
-            return None;
-        }
-        if self.extension_visible(name, ctx) && !self.extensions_reject(qual, name, Pt::Any, ctx) {
+        if self.extension_visible(&name, ctx) && !self.extensions_reject(qual, &name, Pt::Any, ctx) {
             return Some(QualifierView::Extension);
         }
-        let all_args = args == self.protos[proto].args;
-        let dual = tupled_dual(self, syms, types.clone(), ctx);
+        if overloaded {
+            let view = self.converted_for(qual, &name, (proto, !untupled), (&types, false), ctx);
+            return view.filter(|v| matches!(v, QualifierView::Implicit(_)));
+        }
+
+        let dual = tupled_dual(self, &syms, types.clone(), ctx);
         let tupled = dual.len() != types.len();
-        if tupled && let Some(q) = self.converted_for(qual, name, (proto, all_args), (&types, false), ctx) {
+        if tupled && let Some(q) = self.converted_for(qual, &name, (proto, !untupled), (&types, false), ctx) {
             return Some(q);
         }
-        let converted = self.converted_for(qual, name, (proto, all_args), (&dual, tupled), ctx);
-        converted.or_else(|| kept.and_then(|_| self.converted_retyped(qual, name, (proto, &args), ctx)))
+        if !(tupled && tuple_errs)
+            && let Some(q) = self.converted_for(qual, &name, (proto, !untupled), (&dual, tupled), ctx)
+        {
+            return Some(q);
+        }
+        if !kept || args.iter().any(|&a| unknown_param_function(self, a).is_some()) {
+            return None;
+        }
+        self.drop_typed_args(proto);
+        let types = self.typed_alone(proto).ok()?;
+        self.converted_for(qual, &name, (proto, true), (&types, false), ctx)
+    }
+
+    /// Gives the types of `args`, the elements of the tuple argument of `proto`, typed speculatively
+    /// without expected types; `None` if that reports an error or a refusal.
+    fn explored_types(&mut self, args: &[NodeId], proto: usize) -> Option<Vec<TypeId>> {
+        let ctx = self.protos[proto].ctx;
+        let names = self.name_mark();
+        let tried = self.forgetting_definitions(args, |t| {
+            t.explored(|t| {
+                let types = args.iter().map(|&a| t.type_alone((proto, a), ctx).map(|(_, tpe)| tpe));
+                types.collect::<Option<Vec<TypeId>>>()
+            })
+        });
+        self.restore_names(names);
+        tried.result.filter(|_| tried.diags.is_empty() && tried.clean)
     }
 
     /// Finds `qual` converted to have a member `name` that applies to arguments of `types`, those
@@ -110,7 +119,7 @@ impl Typer<'_> {
     /// value with an extension method `name` for `qual`, whatever its arguments; a member that
     /// takes them untupled constrains their types (dotty's `tryExtensionOrConversion`). The type
     /// variables of `qual` are instantiated first, `St[?A]` of `St(1).m("a")` to `St[Int]`.
-    pub fn converted_for(
+    fn converted_for(
         &mut self,
         qual: TNodeId,
         name: &str,
@@ -158,25 +167,4 @@ fn tupled_dual(t: &mut Typer<'_>, syms: &[SymbolId], types: Vec<TypeId>, ctx: Ct
         Some(class) => vec![crate::defn::applied(t.u, class, types)],
         None => types,
     }
-}
-
-/// Gives `types`, those of constant arguments `args` that convert to their parameter of `alt`
-/// as that parameter's type (dotty's `adaptConstant` of an argument of a single alternative).
-fn constants_adapted(
-    t: &mut Typer<'_>,
-    alt: SymbolId,
-    prefix: TypeId,
-    args: &[TNodeId],
-    types: &[TypeId],
-) -> Vec<TypeId> {
-    let params = t.param_types(alt, Some(prefix), true).map_or_else(Vec::new, |(p, _)| p);
-    let mut adapted = types.to_vec();
-    for ((&a, &p), ty) in args.iter().zip(&params).zip(&mut adapted) {
-        if let Some(c) = t.constant_of(a)
-            && t.convert_constant(&c, p).is_some()
-        {
-            *ty = p;
-        }
-    }
-    adapted
 }

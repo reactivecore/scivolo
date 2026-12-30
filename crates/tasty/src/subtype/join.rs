@@ -153,6 +153,9 @@ impl Universe {
                     return self.or_base_classes(widened);
                 }
                 let (parent, _) = self.without_refinements(widened);
+                if let Some(upper) = self.opaque_upper(parent) {
+                    return self.or_base_classes(upper);
+                }
                 let c = self.class_symbol(parent)?;
                 let b = self.defn();
                 if c == b.null && self.null_mode().explicit {
