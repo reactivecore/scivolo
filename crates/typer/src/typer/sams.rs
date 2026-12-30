@@ -26,11 +26,10 @@ pub type SamClause = (tasty::Binder, Vec<tasty::NameId>, SymbolId);
 pub type SamParent = (TypeId, SamClause);
 
 /// A type `dealiased` whose class has a single abstract method `method`: the type without its
-/// term refinements, whether it has any, and its base type of the class.
+/// refinements and its base type of the class.
 pub struct SamBase {
     pub dealiased: TypeId,
     pub unrefined: TypeId,
-    pub term_refined: bool,
     pub parent: TypeId,
     pub method: SymbolId,
 }
@@ -56,14 +55,9 @@ impl Typer<'_> {
 
     /// `sam_shape` of a method of any number of parameters.
     pub fn sam_type(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
-        let Some(SamBase { dealiased, unrefined, term_refined, parent, method }) = self.sam_base(t)? else {
-            return Ok(None);
-        };
-        if term_refined && !self.u.is_subtype(parent, dealiased) {
-            return Ok(None);
-        }
-        let parent =
-            if !term_refined && unrefined != dealiased && parent == unrefined { dealiased } else { parent };
+        let Some(base) = self.sam_base(t)? else { return Ok(None) };
+        let Some(parent) = self.refined_sam_parent(&base) else { return Ok(None) };
+        let method = base.method;
         let info = self.u.member_info(parent, method);
         let info = self.u.with_refined_aliases(info, parent);
         let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
@@ -101,7 +95,7 @@ impl Typer<'_> {
         let parent = self.u.base_type(unrefined, class).ok_or(OUTSIDE)?;
         self.complete(method);
         let parent = self.without_wildcard_args(parent, class, method);
-        Ok(Some(SamBase { dealiased, unrefined, term_refined, parent, method }))
+        Ok(Some(SamBase { dealiased, unrefined, parent, method }))
     }
 
     /// Tells whether single abstract method type `parent`, a `Sam`'s, is a Java class, from a

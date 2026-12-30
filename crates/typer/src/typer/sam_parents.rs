@@ -4,16 +4,17 @@
 //! `SAMType.samParent`).
 
 use super::Typer;
+use super::sams::SamBase;
 use tasty::{Binding, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Determines the declared parameter and result types of the single abstract method of `t`,
-    /// of `n` parameters, where `t` refines the method's class by terms its base type of the
+    /// of `n` parameters, where `t` refines the method's class by members its base type of the
     /// class lacks, as `Function0[Int]{ def foo(): Int }`: dotty's `SAMType` takes them as seen
     /// from the `NoType` its `samParent` gives, `R` for the result of `() => 42`.
     pub fn unrelated_sam_parts(&mut self, t: TypeId, n: usize) -> Option<(Vec<TypeId>, TypeId)> {
         let base = self.sam_base(t).ok()??;
-        if !base.term_refined || self.u.is_subtype(base.parent, base.dealiased) {
+        if self.refined_sam_parent(&base).is_some() {
             return None;
         }
         let info = self.u.info(base.method);
@@ -22,6 +23,32 @@ impl Typer<'_> {
             return None;
         }
         Some((params.iter().map(|&(_, p)| p).collect(), result))
+    }
+
+    /// Determines the type a function value of the refined type `base` describes gets: its parent
+    /// with the alias refinements; `None` where that lacks a refinement, as `u` of
+    /// `S { def u: Int }` (dotty's `samParent`).
+    pub fn refined_sam_parent(&mut self, base: &SamBase) -> Option<TypeId> {
+        let &SamBase { dealiased, unrefined, parent, .. } = base;
+        let parent = self.with_alias_refinements(parent, dealiased, unrefined);
+        (unrefined == dealiased || self.u.is_subtype(parent, dealiased)).then_some(parent)
+    }
+
+    /// Adds to `parent`, the base type of a single abstract method's class, the aliases among the
+    /// refinements of `refined` over `unrefined` that name a member of it, as `type Q = Int` of
+    /// `S { type Q = Int }` where `S` declares `Q` (`withRefinements` of dotty's `samParent`).
+    fn with_alias_refinements(&mut self, parent: TypeId, refined: TypeId, unrefined: TypeId) -> TypeId {
+        let refined = self.u.dealias(refined);
+        if refined == unrefined {
+            return parent;
+        }
+        let Type::Refined(outer, name, info) = *self.u.ty(refined) else { return parent };
+        let member = self.u.name(name).to_owned();
+        if !matches!(self.u.ty(info), Type::Alias(_)) || self.type_members(parent, &member).is_empty() {
+            return parent;
+        }
+        let outer = self.with_alias_refinements(parent, outer, unrefined);
+        self.u.intern_type(Type::Refined(outer, name, info))
     }
 
     /// Whether the refinements of `refined` over `unrefined` all refine terms.

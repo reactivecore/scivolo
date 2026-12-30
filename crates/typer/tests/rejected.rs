@@ -3820,6 +3820,20 @@ fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on
 }
 
 #[test]
+fn functions_against_a_method_type_refined_by_a_member_it_lacks_are_errors() {
+    let traits = "trait S { def go(a: Int): Int }\ntrait R { type Q; def go(a: Int): Int }\n\
+                  def f(x: Int): Int = x\n";
+    for required in ["S { type Q }", "S { type Q = Int }", "R { type Q <: String }"] {
+        for function in ["f", "x => x"] {
+            let text = format!("{traits}def t(s: {required}): Int = 1\ndef u = t({function})\n");
+            let refused = outcome(&text).expect_err(&text);
+            assert!(refused.starts_with("Found: "), "{refused} for {text}");
+        }
+    }
+    check(&[], &[&format!("{traits}def t(s: R {{ type Q = Int }}): Int = 1\ndef u = t(f) + t(x => x)\n")]);
+}
+
+#[test]
 fn mismatches_showing_values_or_objects_dotty_prints_otherwise_are_plain_e007_errors() {
     let refused = PLAIN_MISMATCH;
     check(
