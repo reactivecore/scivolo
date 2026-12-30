@@ -6,8 +6,8 @@
 
 use super::meaning::{meaning, refined_meaning};
 use super::refs::Meaning;
-use crate::Universe;
-use crate::types::{Type, TypeId};
+use crate::types::{NameId, Type, TypeId};
+use crate::{MAX_STEPS, Universe};
 
 impl Universe {
     /// Determines the bounds of `t`, a type member selected on a union, where it is abstract, as
@@ -27,6 +27,39 @@ impl Universe {
             Meaning::Abstract(lo, hi) => Some((lo, hi)),
             _ => None,
         }
+    }
+}
+
+/// Finds the alias that both `p` and `q`, the sides of a union of values, give type member `name`,
+/// one of them at least by a refinement, as `Int` for the `R` of two values of `G { type R = Int }`.
+pub fn shared_alias(u: &mut Universe, (p, q): (TypeId, TypeId), name: NameId) -> Option<TypeId> {
+    if !joins_refinements(u, p, q) {
+        return None;
+    }
+    let (on_p, on_q) = (u.refinement_named(p, name), u.refinement_named(q, name));
+    let info = on_p.or(on_q).filter(|&i| matches!(u.ty(i), Type::Alias(_)))?;
+    let [on_p, on_q] = [p, q].map(|side| {
+        let member = u.intern_type(Type::TypeRef(side, name));
+        u.dealias(member)
+    });
+    let Type::Alias(alias) = *u.ty(info) else { return None };
+    (on_p == on_q && u.dealias(alias) == on_p).then_some(info)
+}
+
+/// Finds the two sides of the union that `prefix` is, or that it is a value of, as `u` of
+/// `val u: g1.type | g2.type`.
+pub fn union_parts(u: &mut Universe, prefix: TypeId) -> Option<(TypeId, TypeId)> {
+    let mut t = prefix;
+    for _ in 0..MAX_STEPS {
+        if !u.is_singleton(t) {
+            break;
+        }
+        t = u.widen_once(t)?;
+        t = u.dealias(t);
+    }
+    match *u.ty(t) {
+        Type::Or(p, q, _) => Some((p, q)),
+        _ => None,
     }
 }
 

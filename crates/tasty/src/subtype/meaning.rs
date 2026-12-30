@@ -1,7 +1,7 @@
 //! What a type symbol or a refinement-only type member stands for through a prefix.
 
 use super::refs::Meaning;
-use super::union_members::{joined, joins_refinements};
+use super::union_members::{joined, joins_refinements, union_parts};
 use crate::types::{NameId, Type, TypeId};
 use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
 
@@ -46,7 +46,7 @@ impl Universe {
 
 /// What type member `name` stands for by a refinement of `prefix`'s type.
 pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option<Meaning> {
-    if let Type::Or(p, q, _) = *u.ty(prefix)
+    if let Some((p, q)) = union_parts(u, prefix)
         && joins_refinements(u, p, q)
         && let (Some(on_p), Some(on_q)) = (refined_meaning(u, p, name), refined_meaning(u, q, name))
         && let Some(joined) = joined(u, on_p, on_q)
@@ -125,7 +125,7 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
         return Meaning::Unknown;
     }
-    if let Some(Type::Or(p, q, _)) = prefix.filter(|_| member).map(|p| *u.ty(p))
+    if let Some((p, q)) = prefix.filter(|_| member).and_then(|p| union_parts(u, p))
         && joins_refinements(u, p, q)
     {
         let (on_p, on_q) = (meaning(u, s, Some(p)), meaning(u, s, Some(q)));

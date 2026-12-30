@@ -2136,6 +2136,7 @@ pub const PROGRAMS: &[Program] = &[
         "boundpatterns",
         "patterns on abstract and opaque types that take their element types from the bounds",
     ),
+    program("unionpathmembers", "unionpathmembers", "type members of values that are one of two"),
     program("unionsignatures", "unionsignatures", "signatures of methods taking unions of opaque types"),
     program(
         "classparentcycles",
