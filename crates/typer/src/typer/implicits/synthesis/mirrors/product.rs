@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/SymUtils.scala
 //   compiler/src/dotty/tools/dotc/typer/Synthesizer.scala
 //! The product mirrors of case classes and singletons (dotty's `productMirror`): the companion,
-//! the singleton or an anonymous class, cast to the mirror type.
+//! the singleton, a `TupleMirror` or an anonymous class, cast to the mirror type.
 
 use super::formal::MirrorCore;
 use super::sources::MirrorSource;
@@ -72,6 +72,7 @@ impl MirrorSynthesis {
                     _ => tree,
                 }
             }
+            None if t.is_tuple_class(cls, elems.len()) => self.tuple_mirror(t, elems.len())?,
             None => self.anonymous(t, mono, false)?,
         };
         self.cast(t, mirror, cast)

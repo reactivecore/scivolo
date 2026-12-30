@@ -202,7 +202,7 @@ impl Typer<'_> {
         let mut before_elems = None;
         for (i, &a) in positional.iter().enumerate().filter(|&(_, &a)| Some(a) != seq_arg) {
             before_elems = before_elems.or((i == params.len()).then(|| self.before_harmonic()));
-            let mut formal = self.from_java_object(meth, formals[i.min(formals.len() - 1)]);
+            let mut formal = self.java_formal(meth, i, formals[i.min(formals.len() - 1)]);
             if param_dependent {
                 formal = self.dependent_formal(formal, clause, &typed_args);
             }
@@ -263,7 +263,7 @@ impl Typer<'_> {
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {
-                    let elem = self.from_java_object(meth, varargs.elem);
+                    let elem = self.java_formal(meth, params.len(), varargs.elem);
                     let pre = pretyped.as_ref().and_then(|typed| typed[arg_ids.len() - 1]);
                     self.named_sequence_arg(a, pre, elem, ctx)
                 }

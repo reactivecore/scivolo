@@ -50,10 +50,16 @@ impl Typer<'_> {
     /// Tells whether the call of `f` with a named argument no parameter takes may be typed on its
     /// qualifier viewed, as `l.m(q = 3)` with an extension `m(q: Int)` beside the member
     /// `m(x: Int)`: an extension `m` is visible, or a view of the qualifier gives a member or an
-    /// extension `m` (dotty's `tryWithImplicitOnQualifier`).
+    /// extension `m`; not with explicit type arguments (dotty's `tryInsertImplicitOnQualifier`).
     pub fn named_args_may_view(&mut self, f: TNodeId, ctx: Ctx) -> bool {
         let fun = match *self.tpd.tree(f) {
-            T::TypeApply { fun, .. } => fun,
+            T::TypeApply { fun, args } => {
+                let args = self.tpd.items(args);
+                if !args.iter().all(|&a| matches!(self.tpd.tree(a), T::TypeTree { inferred: true })) {
+                    return false;
+                }
+                fun
+            }
             _ => f,
         };
         let T::Select { qualifier, name, .. } = *self.tpd.tree(fun) else { return false };

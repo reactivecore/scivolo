@@ -1393,9 +1393,7 @@ the release binaries, run from the repository root:
     - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
       `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
     - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.0; 3.10.1 prints `1`.
-    - **scivolo**: no — `scivolo-jvm` refuses it (`the JVM backend does not support Ident on the
-      JVM` at 9:4), the VM too (`the lowering does not support a selection of a value that is not
-      a field` at 9:7; #1496).
+    - **scivolo**: no — prints `1` on the JVM and the VM (`tests/jvm/packageobjectvars`).
 
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).

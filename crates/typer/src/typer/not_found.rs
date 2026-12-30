@@ -7,7 +7,6 @@ use super::imported_proxies::CONSTRUCTOR_PROXY;
 use super::{RefusalKind, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
-use names::nme;
 use syntax::ast::children::Child;
 use syntax::ast::{Ast, NodeId, TName};
 use syntax::config::Features;
@@ -40,14 +39,12 @@ impl Typer<'_> {
 
     /// `MissingIdent` for `id` named `name`, the function of an application to arguments if
     /// `applied`; refused in a pattern or an extractor, which an alias may still type or dotty
-    /// reports otherwise, in a constructor, from whose arguments dotty reports a member of the
-    /// class as inaccessible, under capture checking, whose capture sets name types, and where
+    /// reports otherwise, under capture checking, whose capture sets name types, and where
     /// dotty may still find the name.
     fn missing(&mut self, id: NodeId, name: TName, applied: bool, ctx: Ctx) -> TNodeId {
         let text = self.text(name.name).to_owned();
         if ctx.mode.is(Mode::PATTERN)
             || ctx.mode.is(Mode::EXTRACTOR)
-            || self.u.symbol(ctx.owner).name == nme::CONSTRUCTOR
             || self.feature_enabled(Features::CAPTURE_CHECKING, "experimental.captureChecking", ctx)
             || self.after_refusal()
         {

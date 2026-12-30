@@ -305,6 +305,11 @@ pub fn illegal_unroll_placement(text: String) -> Message {
     message(IllegalUnrollPlacement, "Declaration", false, text)
 }
 
+/// `SymbolIsNotAValue` for a package or Java class shown as `shown`.
+pub fn not_a_value(shown: &str) -> Message {
+    message(SymbolIsNotAValue, "Type", false, format!("{shown} is not a value"))
+}
+
 /// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by
 /// `hint`.
 pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Message {

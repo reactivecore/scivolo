@@ -8,14 +8,18 @@ use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Whether script class `c` may have members its declarations lack: one its self type
+    /// Whether script class `c` may have members its declarations lack: one its given self type
     /// declares, or one an export clause in it defines, or would if it were not refused.
     pub fn has_undeclared_members(&self, c: SymbolId) -> bool {
         let tree = self.syms.def_trees.get(&c).filter(|&t| self.syms.by_tree.get(t) == Some(&c));
         let Some(&tree) = tree else { return false };
         let Tree::TypeDef { rhs, .. } = *self.ast.tree(tree) else { return false };
         let Tree::Template { self_, .. } = *self.ast.tree(rhs) else { return false };
-        self_.is_some_and(|s| !self.is_module_self(c, s))
+        let given = |s| match *self.ast.tree(s) {
+            Tree::ValDef { tpt, .. } => self.ast.span(tpt).start() != self.ast.span(tpt).end(),
+            _ => false,
+        };
+        self_.is_some_and(|s| given(s) && !self.is_module_self(c, s))
             || self.ast.exists_subtree(rhs, &|ast, n| matches!(ast.tree(n), Tree::Export { .. }))
     }
 

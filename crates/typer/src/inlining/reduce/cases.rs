@@ -165,6 +165,7 @@ impl Reducer<'_, '_> {
     /// (dotty's `errorTree` of `typedMatchFinish`, `cannot reduce inline match`).
     pub fn no_case(&mut self, m: TNodeId) -> TNodeId {
         let text = match self.implicit {
+            _ if self.undecided => "cannot reduce the match: a guard is not a constant value",
             true => "cannot reduce summonFrom: no pattern matches",
             false => "cannot reduce inline match: no case matches the scrutinee",
         };

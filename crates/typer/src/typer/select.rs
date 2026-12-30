@@ -12,7 +12,6 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
 use syntax::names::Name;
-use tasty::SymbolId;
 
 /// The term member a qualifier is selected for.
 pub struct SelectedMember {
@@ -84,11 +83,9 @@ impl Typer<'_> {
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
-            let syms: Vec<SymbolId> = self
-                .type_members_in(qual_tpe, &text, ctx)
-                .into_iter()
-                .filter(|&s| self.u.is_type_symbol(s) == name.is_type)
-                .collect();
+            let mut syms = self.type_members_in(qual_tpe, &text, ctx);
+            syms.retain(|&s| self.u.is_type_symbol(s) == name.is_type);
+            self.retain_root_members(qual, &mut syms);
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }
@@ -279,14 +276,16 @@ impl Typer<'_> {
             return self.unsupported(id, what);
         }
         if let Err(what) = self.check_value(sym, name, pt, ctx) {
-            let Some(object) = self.package_object_value(sym, ctx) else { return self.unsupported(id, what) };
+            let Some(object) = self.package_object_value(sym, ctx) else {
+                return self.refused_value(id, sym, what);
+            };
             let mode = ctx.mode.with(Mode::QUALIFIER);
             let path = self.typed_select(id, qualifier, name, Pt::Any, ctx.with_mode(mode));
             let span = self.ast.span(id);
             return self.build().select(path, object, span);
         }
         let new = matches!(self.tpd.tree(qual), T::New { .. });
-        if let Err(what) = self.check_protected_path(sym, qual_tpe, new, ctx) {
+        if let Err(what) = self.check_protected_path((id, sym), qual_tpe, new, ctx) {
             return self.unsupported(id, what);
         }
         if let Some(projection) = self.typed_projection(id, (qualifier, qual), qual_tpe, (sym, name)) {

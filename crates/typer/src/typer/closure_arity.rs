@@ -24,8 +24,9 @@ impl Typer<'_> {
         Some(self.error(id, super::errors::wrong_number_of_parameters(expected)))
     }
 
-    /// Tells whether the parameter type of function type `pt` is no class type, so that it may be a
-    /// tuple the typer does not see, as `Tuple.InverseMap[T, Option]`.
+    /// Tells whether the parameter type of function type `pt` is no class type or named tuple of
+    /// known elements, so that it may be a tuple the typer does not see, as
+    /// `Tuple.InverseMap[T, Option]`.
     fn may_take_tuple(&mut self, pt: Pt) -> bool {
         let Pt::Type(p) = pt else { return false };
         let p = self.var_upper(p);
@@ -34,7 +35,7 @@ impl Typer<'_> {
         let formal = self.zonk(formals[0]);
         let formal = self.u.widen(formal);
         let formal = self.u.dealias(formal);
-        self.types().direct_class(formal).is_none()
+        self.types().direct_class(formal).is_none() && self.named_tuple_parts(formal).is_none()
     }
 
     /// Counts the parameters of the function or single abstract method type in `pt`, or in the upper bound

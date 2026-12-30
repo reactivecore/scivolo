@@ -39,7 +39,7 @@ impl ImportInfo {
 
     /// Whether a member named `name` is imported by a wildcard: not renamed by a selector
     /// (dotty's `isWildcardImport` and `excluded`).
-    fn wildcard_imports(&self, name: &str) -> bool {
+    pub fn wildcard_imports(&self, name: &str) -> bool {
         let renamed = self.selectors.iter().any(|s| s.name == name && s.rename != s.name);
         (self.has(nme::WILDCARD) || self.has("")) && name != nme::CONSTRUCTOR && !renamed
     }

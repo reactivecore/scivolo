@@ -7565,6 +7565,18 @@ class Counter extends Mutable:
     ]);
 }
 
+/// An `update def` stands in a class extending `Stateful`, as `Mutable` classes do (#1097).
+#[test]
+fn update_methods_outside_stateful_classes() {
+    let header = "//> using options -language:experimental.captureChecking,experimental.separationChecking\n";
+    let class =
+        |parent: &str| format!("{header}class C{parent}:\n  var n = 0\n  update def inc(): Unit = n += 1\n");
+    check(
+        &[(&class(""), "Update method inc must be declared in a class extending the `Stateful` trait.")],
+        &[&class(" extends caps.Mutable")],
+    );
+}
+
 /// A wildcard argument nested in an argument of a path's type is not captured on the path, also
 /// when the path's type has the wildcard's class as a base class (E007).
 #[test]
@@ -8250,4 +8262,220 @@ object Ids:
     };
     check_codes(&[(&program("Ids.Id"), &[(8, "shown\n")])]);
     check(&[], &[&program("Int")]);
+}
+
+/// A type that is missing in a class with a self alias, in an anonymous class or as a parent is
+/// reported as such (E006), a parent then also as no class type in the code of `typeCheckErrors`
+/// (#1623, #1642).
+#[test]
+fn missing_types_of_classes_with_self_aliases_and_of_parents() {
+    let anonymous = "trait FK[F[_], G[_]] { def apply[A](fa: F[A]): G[A] }
+class Tup[F[_], G[_], A]
+class C[F[_]] {
+  type Id[A] = A
+  private val k = new FK[Tup[Id, Id, Missing], Id] { def apply[A](fa: Tup[Id, Id, A]) = ??? }
+}
+";
+    check_codes(&[
+        ("trait Alt[F[_]] { self =>\n  def compose[G[_]]: Alt[Missing] = ???\n}\n", &[(6, "Missing")]),
+        (anonymous, &[(6, "Missing")]),
+        ("class C extends Missing { val a = 1 }\n", &[(6, "Missing")]),
+        ("class B(x: Any)\nclass C extends B(foo) { val foo = 1 }\n", &[(6, "foo")]),
+    ]);
+}
+
+/// Nothing but the root package is named `_root_`, whose members are packages only (#1380, #1511).
+#[test]
+fn the_root_package_is_not_defined_and_has_no_classes() {
+    check_codes(&[
+        ("object O { def f() = { val `_root_` = 1; 2 } }\n", &[(0, "_root_`")]),
+        ("class C { def _root_ = 1 }\n", &[(0, "_root_")]),
+        ("class C(_root_ : Int)\n", &[(0, "_root_")]),
+        ("class Foo\nval a = new _root_.Foo\n", &[(8, "_root_")]),
+        ("object Foo { def x = 1 }\nval a = _root_.Foo.x\n", &[(8, ".Foo.x")]),
+    ]);
+    check(
+        &[],
+        &["package p { class Foo }\nclass Q { val f = new _root_.p.Foo; val g = _root_.scala.List(1) }\n"],
+    );
+}
+
+/// A package and a Java class are no values (E119, #895).
+#[test]
+fn packages_and_java_classes_are_no_values() {
+    check_codes(&[
+        ("def f(x: java.util.concurrent.TimeUnit.type) = 1\n", &[(119, "TimeUnit")]),
+        ("val a = scala.collection\n", &[(119, "collection")]),
+    ]);
+}
+
+/// The `ordinal` of an enum is not defined by the user nor inherited (#1604).
+#[test]
+fn enums_do_not_define_their_ordinal() {
+    check(
+        &[
+            (
+                "enum E { case X, Y; def ordinal: Int ?=> String = \"o\" }\n",
+                "the ordinal method of enum class E can not be defined by the user",
+            ),
+            (
+                "trait T { def ordinal: Int = 1 }\nenum E extends T { case X, Y }\n",
+                "enum class E can not inherit the concrete ordinal method of trait T",
+            ),
+        ],
+        &["trait T { def ordinal: Int }\nenum E extends T { case X, Y }\n"],
+    );
+}
+
+/// A function of a named tuple counts its parameters as one of a tuple does (E086, #1523).
+#[test]
+fn functions_of_named_tuples_with_a_wrong_number_of_parameters() {
+    let rows = "val rows = List((a = 42, b = \"x\"), (a = 1, b = \"y\"))\n";
+    check_codes(&[(&format!("{rows}val r = rows.map((p, q, r) => p)\n"), &[(86, "=> p")])]);
+    check(&[], &[&format!("{rows}val r = rows.map((p, q) => p)\n")]);
+}
+
+/// A Java method's parameter of a type parameter takes no number where that is `Object`, one declared
+/// `Object` does (#995).
+#[test]
+fn java_type_parameters_given_as_object_take_no_numbers() {
+    check_codes(&[
+        ("val a = java.util.Arrays.asList[Object](1)\n", &[(7, "1)")]),
+        ("val a = java.util.stream.Stream.of[Object](1, 2)\n", &[(7, "1,"), (7, "2)")]),
+        ("val a = java.util.Objects.requireNonNull[Object](1)\n", &[(7, "1)")]),
+    ]);
+    let accepted = "val l = new java.util.ArrayList[Any]; val a = l.add(1); val b = l.contains(1)
+val c = java.util.Arrays.asList[Any](1, \"a\"); val d = java.util.Arrays.asList(1, \"a\")
+val e = java.util.Objects.equals(1, 1); val f = java.util.Arrays.asList[Object](\"a\")
+";
+    check(&[], &[accepted]);
+}
+
+/// A call with explicit type arguments and a named argument its method lacks is not tried on a
+/// converted receiver (#1489).
+#[test]
+fn named_arguments_after_type_arguments_do_not_convert() {
+    let program = |call: &str| {
+        format!(
+            "import scala.language.implicitConversions
+class A {{ def n[T](x: Int): String = \"A.n\" }}
+class B {{ def n[T](y: Int): String = \"B.n\" }}
+implicit def toB(a: A): B = B()
+val r = {call}
+"
+        )
+    };
+    let direct = program("A().n[Int](y = 1)");
+    if universe().is_some() {
+        assert!(outcome(&direct).is_err_and(|e| !e.contains("does not support")), "{:?}", outcome(&direct));
+    }
+}
+
+/// A type path does not go through a value selected from `super` (#1614).
+#[test]
+fn type_paths_through_values_of_super() {
+    let classes = "class I[T]
+trait A { type T }
+object c extends A { type T = Int }
+class Base { val p: c.type = c; type V = Int }
+";
+    let path = format!("{classes}class Sub extends Base {{ val b: I[super.p.T] = I() }}\n");
+    let direct = format!("{classes}class Sub extends Base {{ val b: I[super.V] = I() }}\n");
+    check(&[(&path, "super may be not be used on value p")], &[&direct]);
+}
+
+/// A variable, a by-name parameter and a call are no arguments of a parameter bounded by
+/// `Singleton` (E007); a value and a variable of a singleton type are (#1123).
+#[test]
+fn variables_do_not_conform_to_singleton() {
+    let id = "def id[T <: Singleton](x: T): T = x\n";
+    check_codes(&[
+        (&format!("{id}def f = {{ var v = \"s\"; id(v) }}\n"), &[(7, "v) }")]),
+        (&format!("{id}def f(v: => String) = id(v)\n"), &[(7, "v)\n")]),
+        (&format!("{id}def f = id(\"a\".length)\n"), &[(7, "\"a\"")]),
+    ]);
+    let accepted = format!(
+        "{id}object O {{ val o = new Object; var w: o.type = o; def f(a: Int) = {{ id(a); id(w); id(3); id(O) }} }}\n"
+    );
+    check(&[], &[&accepted]);
+}
+
+/// A pattern that strict equality forbids is reported at its start (E172, #1403).
+#[test]
+fn patterns_not_comparable_are_reported_at_their_start() {
+    let program = "import scala.language.strictEquality
+enum Col { case R, G }
+def f(x: Col) = x match { case Col.R => 1; case _ => 2 }
+";
+    check_codes(&[(program, &[(172, "Col.R")])]);
+}
+
+/// An `inline if` on a condition and an inline match with a guard that are no constants are errors at
+/// the call (#1481).
+#[test]
+fn inline_conditions_that_are_not_constant() {
+    let is = "inline def is(inline b: Boolean): String = inline if b then \"y\" else \"n\"\n";
+    let guard = "inline def g(inline x: Int, y: Int): String = inline x match { case z if y > 1 => \"a\"; case _ => \"b\" }\n";
+    check(
+        &[
+            (
+                &format!("{is}def k = 2\nval a = is(k == 2)\n"),
+                "Cannot reduce `inline if` because its condition is not a constant value",
+            ),
+            (
+                &format!("{guard}def f(y: Int) = g(1, y)\n"),
+                "cannot reduce the match: a guard is not a constant",
+            ),
+        ],
+        &[&format!("{is}{guard}val a = is(1 == 1) + g(1, 2)\n")],
+    );
+}
+
+/// A refined type is no class type to extend (E170, #937), directly or through an alias, unless
+/// `modularity` is enabled.
+#[test]
+fn refined_types_are_no_parents() {
+    let classes = "trait A { type T; def x = 1 }\ntype B = A { type T = Int }\n";
+    let direct = format!("{classes}class C extends (A {{ def x: Int }})\n");
+    let alias = format!("{classes}class C extends B;\n");
+    check_codes(&[(&direct, &[(170, "(A {")]), (&alias, &[(170, "B;")])]);
+    check(&[], &[&format!("import language.experimental.modularity\n{classes}class C extends B\n")]);
+}
+
+/// A result of a JDK method of a wrong type is a mismatch (E007, #706).
+#[test]
+fn results_of_jdk_methods_of_a_wrong_type() {
+    check_codes(&[("def h(x: Thread): Int = x.getState\n", &[(7, "x.getState")])]);
+}
+
+/// A member of an experimental object is reported at the object (#700).
+#[test]
+fn uses_of_experimental_objects_are_reported_at_the_object() {
+    let program = "import scala.annotation.experimental
+@experimental class Marked
+object Marked:
+  def f: Int = 1
+def use: Int = Marked.f
+";
+    let at = program.rfind("Marked");
+    if universe().is_some() {
+        assert_eq!(error_codes(program), [(None, at)]);
+    }
+}
+
+/// An inline method of a trait that reads a protected member of its self type in another package has
+/// no class for the accessor (#1287).
+#[test]
+fn protected_members_without_a_host_for_their_accessor() {
+    let fact = "package a { class Fact { protected def factory: String = \"f\" } }\n";
+    let program = |body: &str| format!("{fact}package b {{ trait Snip {{ outer: a.Fact => {body} }} }}\n");
+    check(
+        &[(
+            &program("inline def direct(n: Int): String = outer.factory + n"),
+            "illegal access to protected method factory in class Fact from trait Snip",
+        )],
+        &[&format!(
+            "{fact}package b {{ class Sub extends a.Fact {{ outer => inline def direct = outer.factory }} }}\n"
+        )],
+    );
 }

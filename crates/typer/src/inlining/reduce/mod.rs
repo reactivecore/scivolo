@@ -13,7 +13,6 @@ mod projections;
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{List, TNodeId, Tree as T};
-use crate::typer::Refusal;
 use names::nme;
 use rustc_hash::{FxHashMap, FxHashSet};
 use tasty::{SymbolId, TypeId};
@@ -35,9 +34,6 @@ pub struct Reducer<'r, 'a> {
     /// Whether a guard did not fold to a constant.
     undecided: bool,
 }
-
-/// The refusal of an inline match with a guard that does not fold to a constant.
-const UNDECIDED_GUARD: Refusal = Refusal::gap("inline match with a guard that does not reduce");
 
 impl Inlining<'_> {
     /// Inline match `m` of retyped selector `sel`, none for a `summonFrom`, and `cases`, owned by
@@ -109,9 +105,6 @@ impl Reducer<'_, '_> {
         reduced: Option<(Vec<TNodeId>, TNodeId)>,
     ) -> Result<TNodeId, Unsupported> {
         let Some((bindings, rhs)) = reduced else {
-            if self.undecided {
-                return Err((self.i.tpd.span(m), UNDECIDED_GUARD).into());
-            }
             return Ok(self.no_case(m));
         };
         let rhs = self.drop_synthetic_ascription(rhs)?;

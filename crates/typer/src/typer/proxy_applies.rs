@@ -112,8 +112,10 @@ impl Typer<'_> {
         }
         let shown = format!("object {text}");
         if let Some(&SelectedMember { member: (name, _), select }) = self.selected_members.get(&id) {
-            let missing = not_a_member(self.text(name), false, &shown, "");
-            return Some(self.error(select, missing));
+            let name = self.text(name).to_owned();
+            if self.class_members(self.defn.object, &name).is_empty() {
+                return Some(self.error(select, not_a_member(&name, false, &shown, "")));
+            }
         }
         Some(self.error(id, phantom_symbol_not_value(&shown)))
     }

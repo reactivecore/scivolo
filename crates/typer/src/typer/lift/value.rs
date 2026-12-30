@@ -43,8 +43,12 @@ impl Lifter {
         t.build().ident(sym, reference, Span::at(span.point()))
     }
 
-    /// Whether `expr` stays in place (dotty's `noLift`).
+    /// Whether `expr` stays in place (dotty's `noLift`), as a package outside quotes does, which is
+    /// no value.
     fn no_lift(&self, t: &mut Typer, expr: TNodeId) -> bool {
+        if self.ctx.staging == 0 && t.u.package_of(t.tpd.tpe(expr)).is_some() {
+            return true;
+        }
         if self.complex { t.is_pure_path(expr) } else { t.is_pure_expr(expr) }
     }
 }

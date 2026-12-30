@@ -43,8 +43,13 @@ impl MirrorSynthesis {
             elems: Some((elem_types, elem_labels)),
         };
         let cast = self.mirror_type(t, core)?;
-        let arity = t.build().literal(Constant::Int(elems.len() as i32), self.at);
-        let created = self.new_with_args(t, "scala.runtime.TupleMirror", &[arity])?;
+        let created = self.tuple_mirror(t, elems.len())?;
         self.cast(t, created, cast)
+    }
+
+    /// Builds `new scala.runtime.TupleMirror(arity)` (dotty's `newTupleMirror`).
+    pub fn tuple_mirror(self, t: &mut Typer<'_>, arity: usize) -> Result<TNodeId, Refusal> {
+        let arity = t.build().literal(Constant::Int(arity as i32), self.at);
+        self.new_with_args(t, "scala.runtime.TupleMirror", &[arity])
     }
 }
