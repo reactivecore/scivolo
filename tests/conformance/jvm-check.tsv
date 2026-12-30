@@ -427,6 +427,7 @@ jvm/opaqueunions	same
 jvm/opaquevalueclasses	differ	Test$.class	redundant casts in a local lazy value of a generic value class (cosmetic)
 jvm/opaquevaluejoins	scalac failed		compiles against its lib
 jvm/opaquevarargs	differ	Use$.class	numbers of inline proxies in debug names (cosmetic)
+jvm/openinlinecalls	same		
 jvm/openselectedmembers	same		
 jvm/opentyconvars	same		
 jvm/outertypetests	same		
