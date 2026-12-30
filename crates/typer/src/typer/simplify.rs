@@ -41,12 +41,33 @@ impl Typer<'_> {
     /// `simplified_inferred`, keeping `@uncheckedVariance` annotations if `keep_unchecked`
     /// (dotty's `SimplifyKeepUnchecked`).
     pub fn simplified_inferred_as(&mut self, t: TypeId, keep_unchecked: bool) -> TypeId {
+        let t = self.normalized_inferred(t);
+        simplify(self.u, t, keep_unchecked)
+    }
+
+    /// Reduces the match types and folds the compile-time operations of `t`, as `normalize_all`
+    /// does; a reduction that reaches its own type again is outside the subset.
+    fn normalized_inferred(&mut self, t: TypeId) -> TypeId {
         let mut cyclic = false;
         let t = normalize_outside(self.u, t, &mut Vec::new(), &mut cyclic);
         if cyclic {
             self.unsupported_at(syntax::ast::Span::NONE, "recursive match type reduction");
         }
-        simplify(self.u, t, keep_unchecked)
+        t
+    }
+
+    /// Simplifies `t`, an inferred type whose type variables were instantiated after it was
+    /// simplified, but its unions, whose parts stay as they are (dotty does not simplify a type
+    /// that `fullyDefinedType` has made fully defined).
+    pub fn simplified_defined(&mut self, t: TypeId, keep_unchecked: bool) -> TypeId {
+        let t = self.normalized_inferred(t);
+        self.u.map_type(t, &mut |u, part| match *u.ty(part) {
+            Type::Or(..) => None,
+            _ => {
+                let has_union = u.any_part(part, &mut |u, p| matches!(u.ty(p), Type::Or(..)));
+                (!has_union).then(|| simplify(u, part, keep_unchecked))
+            }
+        })
     }
 }
 

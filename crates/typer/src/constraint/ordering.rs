@@ -1,0 +1,112 @@
+// Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
+//! Bounds passed on along the ordering of the variables, which the bounds hold as variables.
+
+use super::Constraint;
+use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, Universe, VarId};
+
+impl Constraint {
+    /// Adds `hi`, an upper bound of `v`, to each variable without instance that has `v` among the
+    /// parts of its upper bound (dotty's `addBoundTransitively`); false if unsatisfiable.
+    pub fn below_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool {
+        if hi == ANY || self.is_open_var(u, hi) || self.instance(v).is_some() {
+            return true;
+        }
+        let below: Vec<VarId> = self.pending.iter().map(|&w| VarId(w)).filter(|&w| w != v).collect();
+        below.into_iter().all(|w| {
+            let above = self.open_parts(u, self.vars[w.0 as usize].hi, false);
+            !above.contains(&v) || self.propagated(u, w, hi, false)
+        })
+    }
+
+    /// Checks whether uninstantiated variable `a` is bounded by `b`, also through other variables, as
+    /// `?T <: ?A` and `?A <: ?B` for `m(get(of(1)), "a")` with `def m[A, B >: A](a: A, b: B)`: `b` an
+    /// intersection operand of the upper bound of `a` or of a variable above it, or one of these a
+    /// union operand of `b`'s lower bound (dotty's `isLess`).
+    pub fn is_less(&self, u: &Universe, a: VarId, b: VarId) -> bool {
+        let mut above = vec![a];
+        let mut next = 0;
+        while next < above.len() {
+            let hi = self.bounds(above[next]).1;
+            for w in self.open_parts(u, hi, false) {
+                if !above.contains(&w) && !self.is_declared_upper_var(u, above[next], w) {
+                    above.push(w);
+                }
+            }
+            next += 1;
+        }
+
+        let below = self.open_parts(u, self.bounds(b).0, true);
+        above[1..].contains(&b)
+            || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(u, b, w))
+    }
+
+    /// Joins `lo`, the lower bound of `v`, with the variables below `v`, the newest first, as `String | ?A` of `?C` for
+    /// `m(Cat(), co("a"))` with `def m[A <: An, C >: A](a: A, c: Co[C])`, but for those that stand for
+    /// the value of a parameter, whose bounds `v` has too (dotty's `fullLowerBound`).
+    pub fn full_lower_bound(&mut self, u: &mut Universe, v: VarId, lo: TypeId) -> TypeId {
+        let others =
+            self.pending_from(0).filter(|&w| w != v && !self.is_dependent(w) && self.is_less(u, w, v));
+        let below: Vec<VarId> = others.collect();
+        below.into_iter().rev().fold(lo, |lo, w| {
+            let var = u.intern_type(Type::Var(w));
+            u.lub_in(lo, var, self)
+        })
+    }
+
+    /// Determines the upper bound of `v` without the variables above it, `Any` if there is no other
+    /// part; a variable that is a declared bound stays (dotty's `nonParamBounds`).
+    pub fn type_above(&self, u: &mut Universe, v: VarId) -> TypeId {
+        let ordered = |p: &TypeId| u.var(*p).is_some_and(|w| !self.is_declared_upper_var(u, v, w));
+        let parts: Vec<TypeId> = u.operands(self.bounds(v).1, false);
+        let parts: Vec<TypeId> = parts.into_iter().filter(|p| !ordered(p)).collect();
+        parts.into_iter().reduce(|a, b| u.intern_type(Type::And(a, b))).unwrap_or(ANY)
+    }
+
+    /// Finds the variables without instance among the operands of `t`, a union if `union` else an
+    /// intersection, those that are the instance of another included.
+    pub fn open_parts(&self, u: &Universe, t: TypeId, union: bool) -> Vec<VarId> {
+        u.operands(t, union).into_iter().filter_map(|p| self.unified(u, p)).collect()
+    }
+
+    /// Finds the variable without instance that `t` is, also as the instance of others.
+    fn unified(&self, u: &Universe, t: TypeId) -> Option<VarId> {
+        self.settled_var(u, u.var(t)?)
+    }
+
+    /// Finds the variable without instance that `v` is or stands for as the instance of others.
+    pub fn settled_var(&self, u: &Universe, mut v: VarId) -> Option<VarId> {
+        while let Some(instance) = self.instance(v) {
+            v = u.var(instance)?;
+        }
+        Some(v)
+    }
+
+    /// Splits lower bound `lo` of `v` into the variables without instance `add_declared_lower_var`
+    /// added and the union of its other parts, `Nothing` if there are none.
+    pub fn split_declared(&self, u: &mut Universe, v: VarId, lo: TypeId) -> (Vec<VarId>, TypeId) {
+        let declared = |c: &Self, u: &Universe, p| {
+            u.var(p).filter(|&w| c.is_open_var(u, p) && c.is_declared_lower_var(u, v, w))
+        };
+        let parts = u.operands(lo, true);
+        let vars: Vec<VarId> = parts.iter().filter_map(|&p| declared(self, u, p)).collect();
+        if vars.is_empty() {
+            return (vars, lo);
+        }
+        let rest: Vec<TypeId> = parts.into_iter().filter(|&p| declared(self, u, p).is_none()).collect();
+        (vars, rest.into_iter().reduce(|a, b| u.lub(a, b)).unwrap_or(NOTHING))
+    }
+
+    /// Adds variable `w`, a declared lower bound of a variable of upper bound `hi`, as a declared
+    /// lower bound to the variables without instance among the parts of `hi`, and the other parts
+    /// as upper bounds to `w` (dotty's `addOneBound`, which compares `w` as a type); false if
+    /// unsatisfiable.
+    pub fn below_declared(&mut self, u: &mut Universe, w: VarId, hi: TypeId) -> bool {
+        let lo = u.intern_type(Type::Var(w));
+        u.operands(hi, false).into_iter().all(|part| match u.var(part) {
+            Some(above) if above == w => true,
+            Some(above) if self.is_open_var(u, part) => self.add_declared_lower_var(u, above, w),
+            _ => self.satisfiable(u, lo, part),
+        })
+    }
+}

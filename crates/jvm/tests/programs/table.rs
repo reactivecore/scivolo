@@ -1725,6 +1725,11 @@ pub const PROGRAMS: &[Program] = &[
         "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
     ),
     program(
+        "cyclicbranchgivens",
+        "cyclicbranchgivens",
+        "givens for a type member of the calls in the branches of an if, which dotty refuses (upstream bug 204)",
+    ),
+    program(
         "pathmembers",
         "pathmembers",
         "dependent results that name a type member on a longer path of the argument (#1466)",
@@ -1939,6 +1944,106 @@ pub const PROGRAMS: &[Program] = &[
         "inlineequality",
         "inlineequality",
         "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
+    ),
+    program(
+        "aliasedcallmembers",
+        "aliasedcallmembers",
+        "givens for a type member of a call typed by an applied alias of a refinement (#1579, #1609)",
+    ),
+    program(
+        "callmemberinlines",
+        "callmemberinlines",
+        "transparent inline calls whose result is a type member of a call typed by an applied alias (#1579)",
+    ),
+    program(
+        "boundedconstructors",
+        "boundedconstructors",
+        "type constructor parameters bounded from below by those of the call before (#1579)",
+    ),
+    program(
+        "earlierclausebounds",
+        "earlierclausebounds",
+        "type parameters bounded by one of an earlier clause that is settled first (#1579)",
+    ),
+    program(
+        "suitesofgivens",
+        "suitesofgivens",
+        "repeated arguments typed by members of givens that take another given's environment (#1579)",
+    ),
+    program(
+        "checkedcodes",
+        "checkedcodes",
+        "errors of one checked code after another in an inline method (#1579)",
+    ),
+    program(
+        "macrovaluetypes",
+        "macrovaluetypes",
+        "values a macro defines with the type of an expression, a type member (#1579, #1640)",
+    ),
+    program(
+        "joinedbranchmembers",
+        "joinedbranchmembers",
+        "type members of a value that is one of two branches, of one type or of two (#1532, #1534, #1627, #1638)",
+    ),
+    program(
+        "joinedresultmembers",
+        "joinedresultmembers",
+        "joins of two results that are type members of the arguments (#1532, #1533)",
+    ),
+    program(
+        "joineddependentcalls",
+        "joineddependentcalls",
+        "joins of calls whose type arguments are type members of each other's arguments (#1579)",
+    ),
+    program(
+        "dependentresultgivens",
+        "dependentresultgivens",
+        "givens for results that are type members of an argument (#1465, #1475, #1506, #1526, #1527, #1528, #1626)",
+    ),
+    program(
+        "refiningparams",
+        "refiningparams",
+        "type members that a parameter's refinement makes an alias of a type parameter (#1639)",
+    ),
+    program(
+        "summonedcontextfunctions",
+        "summonedcontextfunctions",
+        "`summon` of a context function type (#1597)",
+    ),
+    program(
+        "openselectedmembers",
+        "openselectedmembers",
+        "members of a value typed by a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
+        "callmembergivens",
+        "callmembergivens",
+        "the implicit scope of a type member of a call whose type argument is open (#1579)",
+    ),
+    program(
+        "laterclausebounds",
+        "laterclausebounds",
+        "type parameters bounded by one of an earlier clause of a union type (#1579)",
+    ),
+    program(
+        "declaredunionbounds",
+        "declaredunionbounds",
+        "type parameters with a union as declared lower bound (#1579)",
+    ),
+    program(
+        "boundedcallmembers",
+        "boundedcallmembers",
+        "type arguments of methods whose type parameters bound each other (#1579)",
+    ),
+    program(
+        "joinedcallmembers",
+        "joinedcallmembers",
+        "type members of different types as invariant arguments, which dotty refuses (#1579, upstream bug 204)",
+    ),
+    program(
+        "aftertyperadapts",
+        "aftertyperadapts",
+        "context functions and companions in the code of `typeChecks` in an inline method (#1610)",
     ),
     program(
         "objectparents",

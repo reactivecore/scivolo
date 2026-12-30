@@ -128,7 +128,7 @@ impl Typer<'_> {
             Some(def) => def,
             None if self.u.symbol(meth).tree.is_some() => {
                 let def = crate::unpickle::inline_def(self.u, &mut self.tpd, self.names, meth)?;
-                self.define_tree(def, true)?;
+                self.define_tree(def)?;
                 self.inline_defs.insert(meth, InlineDef::Defined(def));
                 def
             }
@@ -162,7 +162,7 @@ impl Typer<'_> {
             }
             None => return Ok(None),
         };
-        self.define_tree(def, true)?;
+        self.define_tree(def)?;
         self.inline_defs.insert(meth, InlineDef::Defined(def));
         Ok(Some(def))
     }

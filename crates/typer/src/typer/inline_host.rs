@@ -157,7 +157,7 @@ impl Host for Typer<'_> {
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
-                Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
+                Ok(t) => self.define_tree(t).map(|()| Some(t)),
                 Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
                 Err(r) => Err(self.refused_search(r, ctx)),
             }));

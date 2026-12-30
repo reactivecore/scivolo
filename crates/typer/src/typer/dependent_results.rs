@@ -105,6 +105,7 @@ impl Typer<'_> {
         let types: Vec<TypeId> = before.iter().map(|&a| self.tpd.tpe(a)).collect();
         let formal = applied_result(self.u, formal, clause, method, &types);
         self.complete_type_members(formal);
+        self.join_selected_unions(formal);
         formal
     }
 
@@ -158,7 +159,8 @@ impl Typer<'_> {
         let param = |u: &tasty::Universe, part: TypeId| clause_param(u, part, (binder, &names), method);
         let result = substituted(self.u, t, &param, &singletons);
         self.complete_type_members(result);
-        Some((result, singletons))
+        self.join_selected_unions(result);
+        Some(self.joined_but_last(result, singletons))
     }
 
     /// `t` zonked, an uninstantiated type variable as its upper bound, a type member a

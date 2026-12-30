@@ -53,8 +53,9 @@ impl Typer<'_> {
             let object_bounded = java_object || of_java && self.is_exactly_any(hi);
             let hi = if java_object { ANY } else { hi };
             let var = self.u.var(arg).filter(|_| fresh);
-            if var.is_some() {
+            if let Some(v) = var {
                 self.constraint.declare(self.u, arg, lo.unwrap_or(NOTHING), hi);
+                self.constraint.declare_upper_vars(self.u, v, hi, args);
                 if let Some(tparams) = &tparams {
                     self.constraint.set_origin(self.u, arg, tparams[i]);
                 }
@@ -114,7 +115,13 @@ impl Typer<'_> {
                     }
                     true
                 }
-                _ => within(t, lo, arg),
+                (v, _) => {
+                    let conforms = within(t, lo, arg);
+                    if let Some(v) = v {
+                        t.constraint.keep_declared_union(t.u, v, lo);
+                    }
+                    conforms
+                }
             };
             let below = (upper || outside.is_some()) && lo.is_some_and(|lo| !lower(self, lo));
             if !upper || below {

@@ -26,17 +26,24 @@ impl Typer<'_> {
     /// `id` typed against context function type `pt` as `(contextual$1: A, …) ?=> id` (dotty's
     /// `makeContextualFunction`, the check of `typedUnadapted` with `isApplyProto`), the annotations of
     /// parameter types at the parameters of the function type as written, without positions for
-    /// one from elsewhere; `None` where dotty types `id` as it is.
+    /// one from elsewhere; `None` where dotty types `id` as it is, as in the
+    /// inlining phase.
     pub fn contextual_function(&mut self, id: NodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Pt::Type(p) = pt else { return None };
-        if ctx.mode.is(Mode::PATTERN)
+        if ctx.after_typer
+            || ctx.mode.is(Mode::PATTERN)
             || self.shared_trees.ahead.get(&id).is_some_and(|e| e.iter().any(|&(o, _)| o == ctx.owner))
             || !self.is_term_tree(id)
             || self.is_contextual_closure(id)
         {
             return None;
         }
-        let (ifpt, formals) = match self.expected_context_function(p) {
+        self.wrapped_contextual(id, p, ctx)
+    }
+
+    /// Types `(contextual$1: A, …) ?=> id` against `pt`; `None` if that is no context function type.
+    pub fn wrapped_contextual(&mut self, id: NodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
+        let (ifpt, formals) = match self.expected_context_function(pt) {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
@@ -125,7 +132,7 @@ impl Typer<'_> {
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its
     /// parameter types (dotty's `asContextFunctionType`); `Err` for one the subset leaves out.
-    fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
+    pub fn as_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
         let t = self.var_upper(t);
         let d = self.u.dealias(t);
         if let Some((params, _)) = self.context_function_parts(d) {

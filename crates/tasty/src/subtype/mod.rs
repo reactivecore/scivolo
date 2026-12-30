@@ -39,6 +39,7 @@ mod refined_members;
 mod refs;
 mod singletons;
 mod third;
+mod union_members;
 mod unions;
 mod var_prefixes;
 mod walk;

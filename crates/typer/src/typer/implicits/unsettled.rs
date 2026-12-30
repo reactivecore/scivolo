@@ -5,6 +5,7 @@
 //! place, ones too unspecific to search; variables settled by their bounds.
 
 use super::super::type_ops::TypeOps;
+use super::super::wild_approx::selected_prefix;
 use tasty::{Type, TypeId, TypeVars, Universe, VarId};
 
 /// What the search looks for in place of `tpe` (dotty's `wildApprox`): the upper bound of an
@@ -36,7 +37,7 @@ pub fn var_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId) -> Option<TypeId> {
         .then(|| ty.u.intern_type(Type::Applied(hi, args)))
 }
 
-/// `tpe` with its type variables whose bounds are equal up to aliases instantiated to them, or
+/// `tpe` with its type variables whose bounds hold one type only instantiated to it, or
 /// to their upper bound if their lower bound is not normal and both normalize alike, dealiased
 /// with their annotations kept, and so those of the instances (dotty's `replaceSingletons`).
 pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
@@ -50,7 +51,12 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
                 let inst = ty.u.replacement(hi);
                 ty.constraint.instantiate(v, inst);
                 changed = true;
-            } else if lo == hi || dealiased_parts(ty, lo) == dealiased_parts(ty, hi) {
+            } else if lo == hi
+                || dealiased_parts(ty, lo) == dealiased_parts(ty, hi)
+                || is_singleton(ty, lo, hi)
+            {
+                let lo = ty.zonk(lo);
+                let lo = ty.simplified(lo);
                 let inst = ty.u.replacement(lo);
                 ty.constraint.instantiate(v, inst);
                 changed = true;
@@ -64,7 +70,17 @@ pub fn determined(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     tpe
 }
 
-/// `tpe` zonked with the aliases among its parts dealiased, also those of an alias's right-hand
+/// Tells whether bounds `lo` and `hi`, neither of them a type variable, hold one type only (dotty's
+/// `hi frozen_<:< lo` in `replaceSingletons`); not for the conflicting bounds of `t` in
+/// `case _: Foo[t]` with `trait Foo[X >: Any <: Nothing]`, which is no type variable in dotty.
+fn is_singleton(ty: &mut TypeOps<'_>, lo: TypeId, hi: TypeId) -> bool {
+    let bounded = lo != tasty::NOTHING && hi != tasty::ANY && ty.u.var(lo).or(ty.u.var(hi)).is_none();
+    bounded
+        && ty.u.is_subtype_frozen_in(hi, lo, ty.constraint)
+        && ty.u.is_subtype_frozen_in(lo, hi, ty.constraint)
+}
+
+/// Dealiases `tpe` zonked and the aliases among its parts, also those of an alias's right-hand
 /// side.
 fn dealiased_parts(ty: &mut TypeOps<'_>, tpe: TypeId) -> TypeId {
     let tpe = ty.zonk(tpe);
@@ -101,9 +117,13 @@ pub fn is_underspecified(ty: &mut TypeOps<'_>, tpe: TypeId) -> bool {
 
 /// Determines the upper bound of `tpe` where it is made of uninstantiated type variables, as
 /// `T`, `T & A`, `T | A` or `F[A]`, with that of each variable in its place; `None` if it is not,
-/// and `Any` for a variable met again among `seen` (the bound of dotty's `wildApprox`).
-fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) -> Option<TypeId> {
+/// and `Any` for a variable met again among `seen` and for a member selected on a variable, as `x.St`
+/// for argument `x: S { type St = A }` of `def q(s: S): In[s.St]` (the bound of dotty's `wildApprox`).
+pub fn open_upper_bound(ty: &mut TypeOps<'_>, tpe: TypeId, seen: &mut Vec<VarId>) -> Option<TypeId> {
     let tpe = ty.zonk(tpe);
+    if selected_prefix(ty.u, tpe).is_some() {
+        return Some(tasty::ANY);
+    }
     match *ty.u.ty(tpe) {
         Type::Var(v) if seen.contains(&v) => Some(tasty::ANY),
         Type::Var(v) => {

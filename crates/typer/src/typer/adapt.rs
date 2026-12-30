@@ -57,6 +57,11 @@ impl Typer<'_> {
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
             let fits = self.constrain_applied_result(meth, info, pt);
+            if matches!(fits, Ok(false))
+                && let Some(closure) = self.expanded_contextual(tree, pt, ctx)
+            {
+                return closure;
+            }
             if candidate && matches!(fits, Ok(false)) {
                 self.unsupported_at(span, OTHER_TYPE);
                 return tree;
@@ -136,6 +141,9 @@ impl Typer<'_> {
                 return ascribed;
             }
             return self.gadt_adapted_simplified(tree, pt);
+        }
+        if self.types().is_inferred_from(pt, tpe) {
+            return tree;
         }
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);

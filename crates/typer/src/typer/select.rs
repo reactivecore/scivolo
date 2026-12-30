@@ -56,9 +56,6 @@ impl Typer<'_> {
             self.tpd.get_mut(qual).span = self.ast.span(id);
             return qual;
         }
-        if name.is_type && self.is_aliased_param_member(qual, &text) {
-            return self.unsupported(id, "type member a parameter refines as an alias");
-        }
         if self.is_signature_polymorphic_call(qual) {
             if text != nme::AS_INSTANCE_OF {
                 self.signature_polymorphic_selected(qual);
@@ -83,7 +80,7 @@ impl Typer<'_> {
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }
-            if syms.is_empty() && !instantiated {
+            if syms.is_empty() {
                 instantiated = true;
                 if self.instantiates_selected(qual) {
                     continue;
@@ -172,7 +169,10 @@ impl Typer<'_> {
                 {
                     return self.implicit_extension_select(id, qual, c, name, pt, ctx);
                 }
-                return self.extension_or_view_select(id, qual, name, pt, ctx);
+                match self.extension_select_or_define(id, qual, name, pt, ctx) {
+                    Some(call) => return call,
+                    None => continue,
+                }
             }
             match self.viewed(qual, self.selection_goal(id, &text, pt), ctx) {
                 Ok(None) if !healed && self.gadt.narrowing(self.u) => {
@@ -201,6 +201,7 @@ impl Typer<'_> {
             return error;
         }
         let qual_tpe = self.type_selection_prefix(qual_tpe, name);
+        let qual_tpe = self.with_open_upper(qual_tpe);
         if let Some(projection) = self.refined_projection(id, qual, qual_tpe, name) {
             return projection;
         }
