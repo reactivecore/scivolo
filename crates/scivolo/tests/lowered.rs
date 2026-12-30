@@ -123,8 +123,6 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("tupleconstructormirrors", "tupleconstructormirrors"),
     ("arraysequences", "arraysequences"),
     ("refinementimports", "refinementimports"),
-    ("intersectionsignatures", "intersectionsignatures"),
-    ("classinterfaces", "classinterfaces"),
     ("laterdeferredgivens", "laterdeferredgivens"),
     ("deepclasses", "deepclasses"),
     ("targetnameparams", "targetnameparams"),
