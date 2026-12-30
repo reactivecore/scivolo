@@ -306,6 +306,7 @@ mod shown_prefix;
 mod shown_types;
 mod signature_polymorphic;
 pub(crate) mod simplify;
+pub(crate) mod skolem_unions;
 mod small_tuples;
 pub(crate) mod source_files;
 mod source_splices;

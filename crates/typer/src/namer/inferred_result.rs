@@ -5,6 +5,7 @@
 
 use crate::ctx::Ctx;
 use crate::typer::deskolemize::deskolemized;
+use crate::typer::skolem_unions::has_repeated_union;
 use crate::typer::{Pt, Refusal, Typer, Widen};
 use syntax::ast::{NodeId, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
@@ -51,6 +52,12 @@ impl Typer<'_> {
         };
         self.typed_ahead(rhs, typed, ctx);
         let mut tpe = self.unit_dealiased(self.tpd.tpe(typed));
+        if matches!(self.u.ty(tpe), Type::Or(..)) {
+            let zonked = self.zonk(tpe);
+            if has_repeated_union(self.u, zonked) {
+                tpe = deskolemized(self.u, zonked);
+            }
+        }
         let inline_param = self.syms.flags.get(&sym).is_some_and(|fl| fl.is(syntax::ast::flags::INLINE));
         if inherited.is_none()
             && let Some(d) = default.filter(|_| exact && !by_name && !inline_param)

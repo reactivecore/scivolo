@@ -141,6 +141,9 @@ impl Typer<'_> {
             }
             return self.gadt_adapted_simplified(tree, pt);
         }
+        if self.types().is_inferred_from(pt, tpe) {
+            return tree;
+        }
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);
         }

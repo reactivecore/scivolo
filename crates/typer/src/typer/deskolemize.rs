@@ -2,6 +2,8 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Types without skolems.
 
+use super::skolem_unions::{has_repeated_union, without_repeated_parts};
+use super::type_ops::TypeOps;
 use tasty::approx::{self, Approx};
 use tasty::{Kind, NOTHING, Type, TypeId, Universe};
 
@@ -14,13 +16,31 @@ pub fn deskolemized(u: &mut Universe, t: TypeId) -> TypeId {
     if has_skolem(u, t) { deskolemized_at(u, t, 1).hi() } else { t }
 }
 
+impl TypeOps<'_> {
+    /// Checks whether `t` is the type inferred for a definition whose right-hand side has type
+    /// `rhs`, which has a skolem of a union: it conforms to the inferred type, but the skolem
+    /// hides it, as in `val z = get(if c then of(1) else of(2))`.
+    pub fn is_inferred_from(&mut self, t: TypeId, rhs: TypeId) -> bool {
+        let rhs = self.zonk(rhs);
+        if !has_repeated_union(self.u, rhs) {
+            return false;
+        }
+        let approximated = deskolemized(self.u, rhs);
+        approximated == t || matches!(self.u.ty(rhs), Type::Or(..)) && self.u.is_subtype(approximated, t)
+    }
+}
+
 fn deskolemized_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
     if let Some(alias) = alias_on_skolem(u, t) {
         return deskolemized_at(u, alias, v);
     }
     match *u.ty(t) {
         Type::Skolem(_, info) => {
-            let hi = deskolemized_at(u, info, 1);
+            let info = if v > 0 { without_repeated_parts(u, info) } else { info };
+            let hi = match *u.ty(info) {
+                Type::Or(..) if !has_skolem(u, info) => Approx::Exact(info),
+                _ => deskolemized_at(u, info, 1),
+            };
             approx::range(u, Approx::Exact(NOTHING), hi, v)
         }
         _ => approx::map_over(u, t, v, &mut deskolemized_at),
@@ -31,6 +51,9 @@ fn deskolemized_at(u: &mut Universe, t: TypeId, v: i8) -> Approx {
 fn alias_on_skolem(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     let (Type::Sym(Some(p), _) | Type::TypeRef(p, _)) = *u.ty(t) else { return None };
     let Type::Skolem(_, info) = *u.ty(p) else { return None };
+    if without_repeated_parts(u, info) != info {
+        return None;
+    }
     let s = match *u.ty(t) {
         Type::Sym(_, s) => s,
         Type::TypeRef(_, name) => u.resolve(p, name, true)?,

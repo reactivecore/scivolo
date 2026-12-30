@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //! Instantiating type variables (dotty's `instanceType`).
 
+use super::skolem_unions::joined_skolems;
 use super::{Refusal, Typer, Widen};
 use tasty::{Type, TypeId, TypeVars, VarId};
 
@@ -85,6 +86,21 @@ impl Typer<'_> {
                 self.instantiate_var(value, true)?;
             }
         }
+        if self.u.class_args(inst).is_some() {
+            self.open_vars(inst).into_iter().for_each(|w| self.join_value(w));
+        }
         Ok(())
+    }
+
+    /// Instantiates `v` to a new skolem if it stands for an argument that is a union whose parts
+    /// became equal, as the `s` of `In[s.St]`, the instance of `X` in
+    /// `id(q(if c then of(1) else of(2)))` for `def q(s: S): In[s.St]`: dotty maps that instance
+    /// where it joins it with the type of the argument.
+    fn join_value(&mut self, v: VarId) {
+        let lo = self.zonk(self.constraint.bounds(v).0);
+        let joined = joined_skolems(self.u, lo);
+        if joined != lo && matches!(self.u.ty(lo), Type::Skolem(..)) {
+            self.constraint.replace(self.u, v, joined);
+        }
     }
 }

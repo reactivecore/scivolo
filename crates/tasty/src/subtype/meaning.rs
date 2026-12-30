@@ -46,6 +46,7 @@ impl Universe {
 /// What type member `name` stands for by a refinement of `prefix`'s type.
 pub fn refined_meaning(u: &mut Universe, prefix: TypeId, name: NameId) -> Option<Meaning> {
     if let Type::Or(p, q, _) = *u.ty(prefix)
+        && joins_refinements(u, p, q)
         && let (Some(on_p), Some(on_q)) = (refined_meaning(u, p, name), refined_meaning(u, q, name))
         && let Some(joined) = joined(u, on_p, on_q)
     {
@@ -112,6 +113,20 @@ pub fn meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning
     }
 }
 
+/// Tells whether the join of `p` and `q` keeps the refinements both have: not if both are classes
+/// with refinements, as `G { type R = Int } | G { type R = Int }`, which join to `G`, but if one is
+/// a value (dotty's `approximateOr`, which widens a value and drops the part below the other
+/// before it intersects the base classes).
+fn joins_refinements(u: &mut Universe, p: TypeId, q: TypeId) -> bool {
+    [p, q].into_iter().any(|t| {
+        let mut t = u.dealias(t);
+        while let Type::Refined(parent, ..) = *u.ty(t) {
+            t = u.dealias(parent);
+        }
+        u.class_args(t).is_none() && !u.is_class_by_path(t)
+    })
+}
+
 /// Determines what a type member of a union of values stands for that both give an alias, `on_p`
 /// and `on_q`: the alias if it is the same, as `Int` for the `R` of two values of
 /// `G { type R = Int }`, else a type between the intersection and the union of the two (dotty's
@@ -135,7 +150,9 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
     if member && prefix.is_some_and(|p| u.is_hidden_private(s, p)) {
         return Meaning::Unknown;
     }
-    if let Some(Type::Or(p, q, _)) = prefix.filter(|_| member).map(|p| *u.ty(p)) {
+    if let Some(Type::Or(p, q, _)) = prefix.filter(|_| member).map(|p| *u.ty(p))
+        && joins_refinements(u, p, q)
+    {
         let (on_p, on_q) = (meaning(u, s, Some(p)), meaning(u, s, Some(q)));
         if let Some(joined) = joined(u, on_p, on_q) {
             return joined;
