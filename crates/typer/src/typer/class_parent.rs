@@ -46,8 +46,9 @@ impl Typer<'_> {
         out
     }
 
-    /// Finds the class parent of `cls`, whose definition is typed, again if it was provisional when
-    /// `cls` was completed (dotty's `ensureCorrectSuperClass`); tells whether it is final now.
+    /// Finds the class parent of `cls`, whose definition is typed or whose class parent another class
+    /// takes, again if it was provisional when `cls` was completed (dotty's
+    /// `ensureCorrectSuperClass`); tells whether it is final now.
     pub fn ensure_correct_superclass(&mut self, cls: SymbolId) -> bool {
         if !self.provisional_superclasses.contains(&cls) {
             return true;
@@ -61,7 +62,8 @@ impl Typer<'_> {
         !self.provisional_superclasses.contains(&cls)
     }
 
-    /// The class `sym` is or, for a trait, the class its first parent leads to.
+    /// The class `sym` is or, for a trait, the class its first parent leads to, found again where a
+    /// trait on the way has a provisional one.
     fn real_class_parent(&mut self, sym: Option<SymbolId>) -> SymbolId {
         let Some(sym) = sym.filter(|&s| self.u.is_class(s)) else {
             return self.defn.object;
@@ -70,6 +72,7 @@ impl Typer<'_> {
             return sym;
         }
         self.complete(sym);
+        self.ensure_correct_superclass(sym);
         let first = self.u.parents(sym).first().copied();
         let parent = first.and_then(|p| self.u.class_symbol(p));
         match parent {

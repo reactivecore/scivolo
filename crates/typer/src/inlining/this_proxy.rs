@@ -37,8 +37,9 @@ impl Expansion<'_, '_> {
     }
 
     /// The classes and proxies of the `this`es the call needs, innermost first, their bindings
-    /// put after the `$proxyN` of the arguments: none if local, a static object's without opaque types or called inside its
-    /// class, nor for its class if the body does not refer to its `this` and the prefix is idempotent.
+    /// put after the `$proxyN` of the arguments: none if local, a static object's without opaque
+    /// types or called inside its class, nor for its class if the body does not refer to its `this`
+    /// and the prefix is idempotent.
     pub fn bind_this(
         &mut self,
         fun: TNodeId,
