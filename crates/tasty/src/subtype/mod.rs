@@ -38,6 +38,7 @@ mod refined_and;
 mod refined_members;
 mod refs;
 mod singletons;
+mod stability;
 mod third;
 mod unions;
 mod var_prefixes;

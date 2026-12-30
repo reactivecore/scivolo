@@ -210,8 +210,8 @@ impl Universe {
         (self.is_bottom(b) && self.is_subtype(b, a)).then_some(a)
     }
 
-    /// Whether `t` is of class `Nothing` or `Null` (dotty's `isBottomTypeAfterErasure`).
-    fn is_bottom(&mut self, t: TypeId) -> bool {
+    /// Determines whether `t` is of class `Nothing` or `Null` (dotty's `isBottomTypeAfterErasure`).
+    pub fn is_bottom(&mut self, t: TypeId) -> bool {
         let widened = self.widen(t);
         let (c, d) = (self.class_symbol(widened), self.defn());
         c.is_some_and(|c| c == d.nothing || c == d.null)

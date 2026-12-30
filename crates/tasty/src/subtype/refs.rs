@@ -84,20 +84,6 @@ impl Cmp<'_> {
         !matches!(self.u.ty(t), Type::Method { .. } | Type::Poly { .. } | Type::Bounds(..) | Type::ByName(_))
     }
 
-    /// Whether `t` is a path or a constant.
-    pub fn is_stable(&mut self, t: TypeId) -> bool {
-        match *self.u.ty(t) {
-            Type::TermRef(..)
-            | Type::This(_)
-            | Type::Constant(..)
-            | Type::Str(_)
-            | Type::RecThis(_)
-            | Type::Skolem(..) => true,
-            Type::Sym(_, s) => matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param),
-            _ => false,
-        }
-    }
-
     /// The symbol a path or a `this` refers to.
     pub fn path_symbol(&mut self, t: TypeId) -> Option<SymbolId> {
         match *self.u.ty(t) {
