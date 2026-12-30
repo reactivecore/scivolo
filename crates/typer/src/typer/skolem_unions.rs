@@ -1,10 +1,61 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Substituters.scala
+//   compiler/src/dotty/tools/dotc/core/SymDenotations.scala
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Skolems of unions whose parts became equal, as `(?1 : W[T] | W[T])` for the argument
+//! Skolems of unions: their parts joined, and those whose parts became equal, as `(?1 : W[T] | W[T])` for the argument
 //! `if c then of(1) else of(2)`.
 
+use super::Typer;
 use tasty::{Type, TypeId, Universe};
+
+impl Typer<'_> {
+    /// Constrains the type variables of each union that `t` selects a member on through a skolem
+    /// so that its parts join, as `T1` and `T2` for `d(if c then of(1) else of(2))` with
+    /// `def of[T](t: T): S { type St = T }` and `def d(s: S)(using N[s.St])` (dotty's
+    /// `withPrefix`, which looks the member up by `ClassDenotation.findMember`).
+    pub fn join_selected_unions(&mut self, t: TypeId) {
+        let mut unions = Vec::new();
+        self.u.for_each_part(t, &mut |u, part| {
+            let pre = u.type_ref(part).map(|(pre, _)| pre).or_else(|| u.sym_ref(part)?.0);
+            if let Some(Type::Skolem(_, on)) = pre.map(|pre| *u.ty(pre))
+                && matches!(u.ty(on), Type::Or(..))
+                && !unions.contains(&on)
+            {
+                unions.push(on);
+            }
+        });
+        for union in unions.into_iter().filter(|&on| self.u.has_var(on)).collect::<Vec<_>>() {
+            // The join itself is not used, only what it constrains.
+            let _ = self.widen_union(union);
+        }
+    }
+
+    /// Replaces the skolems of unions with equal parts in result `t` and in `singletons`, which
+    /// were substituted in it, by those of the joined unions, but the one of the last argument
+    /// unless `t` is a method type (dotty's `safeSubstParams`, which substitutes one parameter
+    /// after the other and so maps the skolems of those before).
+    pub fn joined_but_last(&mut self, t: TypeId, mut singletons: Vec<TypeId>) -> (TypeId, Vec<TypeId>) {
+        let kept = usize::from(!matches!(self.u.ty(t), Type::Method { .. }));
+        let joining = singletons.len().saturating_sub(kept);
+        let mut joined = Vec::new();
+        for s in &mut singletons[..joining] {
+            let old = self.zonk(*s);
+            let new = joined_skolems(self.u, old);
+            if new != old {
+                joined.push((old, new));
+                *s = new;
+            }
+        }
+        if joined.is_empty() {
+            return (t, singletons);
+        }
+        let zonked = self.zonk(t);
+        let replaced = self.u.map_type(zonked, &mut |_, part| {
+            joined.iter().find(|&&(old, _)| old == part).map(|&(_, new)| new)
+        });
+        (replaced, singletons)
+    }
+}
 
 /// Maps the parts of union `t` by `f`, a part that is a union in the same way, keeping a union of
 /// equal parts.

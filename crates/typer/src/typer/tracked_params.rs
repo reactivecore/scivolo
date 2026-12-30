@@ -5,8 +5,8 @@
 
 use super::Typer;
 use crate::ctx::Ctx;
-use syntax::ast::flags as f;
 use syntax::ast::Attrs;
+use syntax::ast::flags as f;
 use syntax::config::Features;
 use tasty::{Kind, SymbolId, Type, TypeId};
 

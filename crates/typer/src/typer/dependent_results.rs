@@ -10,7 +10,6 @@ use super::dependent_params::{
     mentions_params_except, singleton_args,
 };
 use super::param_substitution::substituted;
-use super::skolem_unions::joined_skolems;
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, TypeVars};
@@ -148,32 +147,6 @@ impl Typer<'_> {
         self.complete_type_members(result);
         self.join_selected_unions(result);
         Some(self.joined_but_last(result, singletons))
-    }
-
-    /// Replaces the skolems of unions with equal parts in result `t` and in `singletons`, which
-    /// were substituted in it, by those of the joined unions, but the one of the last argument
-    /// unless `t` is a method type (dotty's `safeSubstParams`, which substitutes one parameter
-    /// after the other and so maps the skolems of those before).
-    fn joined_but_last(&mut self, t: TypeId, mut singletons: Vec<TypeId>) -> (TypeId, Vec<TypeId>) {
-        let kept = usize::from(!matches!(self.u.ty(t), Type::Method { .. }));
-        let joining = singletons.len().saturating_sub(kept);
-        let mut joined = Vec::new();
-        for s in &mut singletons[..joining] {
-            let old = self.zonk(*s);
-            let new = joined_skolems(self.u, old);
-            if new != old {
-                joined.push((old, new));
-                *s = new;
-            }
-        }
-        if joined.is_empty() {
-            return (t, singletons);
-        }
-        let zonked = self.zonk(t);
-        let replaced = self.u.map_type(zonked, &mut |_, part| {
-            joined.iter().find(|&&(old, _)| old == part).map(|&(_, new)| new)
-        });
-        (replaced, singletons)
     }
 
     /// `t` zonked, an uninstantiated type variable as its upper bound, a type member a

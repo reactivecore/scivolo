@@ -1978,7 +1978,32 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "macrovaluetypes",
         "macrovaluetypes",
-        "a value a macro defines with the type of an expression, a type member of a given (#1579)",
+        "values a macro defines with the type of an expression, a type member (#1579, #1640)",
+    ),
+    program(
+        "joinedbranchmembers",
+        "joinedbranchmembers",
+        "type members of a value that is one of two branches, of one type or of two (#1532, #1534, #1627, #1638)",
+    ),
+    program(
+        "joinedresultmembers",
+        "joinedresultmembers",
+        "joins of two results that are type members of the arguments (#1532, #1533)",
+    ),
+    program(
+        "joineddependentcalls",
+        "joineddependentcalls",
+        "joins of calls whose type arguments are type members of each other's arguments (#1579)",
+    ),
+    program(
+        "dependentresultgivens",
+        "dependentresultgivens",
+        "givens for results that are type members of an argument (#1465, #1475, #1506, #1526, #1527, #1528, #1626)",
+    ),
+    program(
+        "refiningparams",
+        "refiningparams",
+        "type members that a parameter's refinement makes an alias of a type parameter (#1639)",
     ),
     program(
         "openselectedmembers",

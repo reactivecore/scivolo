@@ -119,6 +119,7 @@ jvm/declaredunionbounds	same
 jvm/deepenedviews	same		
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
+jvm/dependentresultgivens	same		
 jvm/dependentusing	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
@@ -254,7 +255,10 @@ jvm/jdkproxies	same
 jvm/jdkreferences	same		
 jvm/jdkroots	same		
 jvm/jdkstatics	same		
+jvm/joinedbranchmembers	same		
 jvm/joinedcallmembers	scalac failed		upstream bug 204 (case 3)
+jvm/joineddependentcalls	same		
+jvm/joinedresultmembers	same		
 jvm/jointmembers	same		
 jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
@@ -496,6 +500,7 @@ jvm/refinementaliases	scalac failed		compiles against its lib
 jvm/refinementparamrefs	same		
 jvm/refinementprojections	same		
 jvm/refinementvariances	same		
+jvm/refiningparams	same		
 jvm/reflectivemacro	same		
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
@@ -561,17 +566,17 @@ jvm/structuralclassmember	same
 jvm/structuralnew	same		
 jvm/structuralopaque	same		
 jvm/structuralpaths	same		
-jvm/suitesofgivens	same		
-jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class summonowners/Macros$.class summonowners/Method$.class	numbers of closure and local methods, names of unused parameters (cosmetic)
 jvm/structuralrecbound	same		
 jvm/structuralvalueclass	differ	structuralvalueclass$.class	upstream bug 61 (case 3)
 jvm/structuralvarargs	same		
 jvm/subset	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/substitutedlambdas	scalac failed		compiles against its lib
+jvm/suitesofgivens	same		
 jvm/summonallmap	same		
 jvm/summonedallinlines	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same		
+jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class summonowners/Macros$.class summonowners/Method$.class	numbers of closure and local methods, names of unused parameters (cosmetic)
 jvm/superaccessors	same		
 jvm/superargclasses	same		
 jvm/superarglocaldefs	same		

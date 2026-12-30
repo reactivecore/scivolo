@@ -1,6 +1,7 @@
 //! What a type symbol or a refinement-only type member stands for through a prefix.
 
 use super::refs::Meaning;
+use super::union_members::{joined, joins_refinements};
 use crate::types::{NameId, Type, TypeId};
 use crate::{ANY, Kind, NOTHING, SymbolId, Universe};
 
@@ -33,25 +34,6 @@ impl Universe {
             Meaning::Abstract(lo, hi) => self.intern_type(Type::Bounds(lo, hi)),
             _ => return None,
         })
-    }
-
-    /// Determines the bounds of `t`, a type member selected on a union, where it is abstract, as
-    /// `A & B` and `A | B` for the `R` of a value of `G { type R = A }` or of one of
-    /// `G { type R = B }` (dotty's `goOr` of `findMember`); `None` for another type.
-    pub fn union_member_bounds(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {
-        let (Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _)) = *self.ty(t) else { return None };
-        if !matches!(self.ty(prefix), Type::Or(..)) {
-            return None;
-        }
-        let selected = match *self.ty(t) {
-            Type::Sym(_, s) => meaning(self, s, Some(prefix)),
-            Type::TypeRef(_, name) => refined_meaning(self, prefix, name)?,
-            _ => return None,
-        };
-        match selected {
-            Meaning::Abstract(lo, hi) => Some((lo, hi)),
-            _ => None,
-        }
     }
 
     /// Checks whether `t`, dealiased, refers to class `c` itself rather than to a type bounded
@@ -130,32 +112,6 @@ pub fn meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meaning
         Kind::Type | Kind::TypeParam => u.remembered_meaning(s, prefix, |u| type_meaning(u, s, prefix)),
         _ => Meaning::Term(s),
     }
-}
-
-/// Tells whether the join of `p` and `q` keeps the refinements both have: not if both are classes
-/// with refinements, as `G { type R = Int } | G { type R = Int }`, which join to `G`, but if one is
-/// a value (dotty's `approximateOr`, which widens a value and drops the part below the other
-/// before it intersects the base classes).
-fn joins_refinements(u: &mut Universe, p: TypeId, q: TypeId) -> bool {
-    [p, q].into_iter().any(|t| {
-        let mut t = u.dealias(t);
-        while let Type::Refined(parent, ..) = *u.ty(t) {
-            t = u.dealias(parent);
-        }
-        u.class_args(t).is_none() && !u.is_class_by_path(t)
-    })
-}
-
-/// Determines what a type member of a union of values stands for that both give an alias, `on_p`
-/// and `on_q`: the alias if it is the same, as `Int` for the `R` of two values of
-/// `G { type R = Int }`, else a type between the intersection and the union of the two (dotty's
-/// `goOr` of `findMember`, which searches the join, whose refinements `mergeRefinedOrApplied` joins).
-fn joined(u: &mut Universe, on_p: Meaning, on_q: Meaning) -> Option<Meaning> {
-    let (Meaning::Alias(on_p), Meaning::Alias(on_q)) = (on_p, on_q) else { return None };
-    if u.dealias(on_p) == u.dealias(on_q) {
-        return Some(Meaning::Alias(on_p));
-    }
-    Some(Meaning::Abstract(u.glb(on_p, on_q), u.lub(on_p, on_q)))
 }
 
 /// What type or type parameter `s` stands for when referred to through `prefix`.

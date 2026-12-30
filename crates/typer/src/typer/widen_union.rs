@@ -62,27 +62,6 @@ impl Typer<'_> {
         Ok(self.selected_qualifier_type(qual, false))
     }
 
-    /// Constrains the type variables of each union that `t` selects a member on through a skolem
-    /// so that its parts join, as `T1` and `T2` for `d(if c then of(1) else of(2))` with
-    /// `def of[T](t: T): S { type St = T }` and `def d(s: S)(using N[s.St])` (dotty's
-    /// `withPrefix`, which looks the member up by `ClassDenotation.findMember`).
-    pub fn join_selected_unions(&mut self, t: TypeId) {
-        let mut unions = Vec::new();
-        self.u.for_each_part(t, &mut |u, part| {
-            let pre = u.type_ref(part).map(|(pre, _)| pre).or_else(|| u.sym_ref(part)?.0);
-            if let Some(Type::Skolem(_, on)) = pre.map(|pre| *u.ty(pre))
-                && matches!(u.ty(on), Type::Or(..))
-                && !unions.contains(&on)
-            {
-                unions.push(on);
-            }
-        });
-        for union in unions.into_iter().filter(|&on| self.u.has_var(on)).collect::<Vec<_>>() {
-            // The join itself is not used, only what it constrains.
-            let _ = self.widen_union(union);
-        }
-    }
-
     fn widen_union_without_null(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
         let t = self.types().widened(t);
         Ok(match *self.u.ty(t) {
