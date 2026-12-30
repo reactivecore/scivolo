@@ -190,9 +190,6 @@ impl Typer<'_> {
         } else {
             self.set_forwarder_info(sym, m, e.path, e.path_method);
             let info = self.u.info(sym);
-            if self.refers_to_private(e.path) && self.mentions(info, e.path) {
-                self.unsupported_at(span, "export forwarder whose type refers to a private path");
-            }
             if self.has_by_name_repeated_param(info) {
                 self.unsupported_at(span, "export of a method with a by-name repeated parameter");
             }
@@ -231,10 +228,5 @@ impl Typer<'_> {
                 _ => return false,
             }
         }
-    }
-
-    /// Whether type `t` has part `part`.
-    fn mentions(&mut self, t: TypeId, part: TypeId) -> bool {
-        self.u.any_part(t, &mut |_, x| x == part)
     }
 }

@@ -49,6 +49,8 @@ pub struct LateForwarder {
     pub forwarder: SymbolId,
     pub path: TypeId,
     pub target: TypeId,
+    /// The span of the export selector that defines the forwarder.
+    pub span: Span,
 }
 
 #[derive(Clone, Default)]
