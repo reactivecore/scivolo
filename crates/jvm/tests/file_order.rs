@@ -93,6 +93,291 @@ fn inline_accessors_have_a_position_in_the_file_of_their_class() {
     }
 }
 
+const MACROS: &str = "import scala.quoted.*
+object Macros {
+  inline def name: String = ${ nameImpl }
+  def nameImpl(using Quotes): Expr[String] = Expr(\"name\")
+}
+";
+
+const RUNTIME: &str = "trait Runtime {
+  final def run[E, A](f: Fiber[E, A]): Unit =
+    Effect.async[E, A] { callback => f.unsafe.addObserver(callback(_)) }
+}
+object Main { def main(args: Array[String]): Unit = println(Macros.name) }
+";
+
+const FIBER: &str = "trait Fiber[E, A] {
+  trait Api { def addObserver(f: Exit[E, A] => Unit): Unit }
+  def unsafe: Api
+}
+";
+
+const EFFECT: &str = "sealed trait Effect[+E, +A] { def z = Macros.name }
+object Effect { def async[E, A](r: (Effect[E, A] => Unit) => Unit): Unit = () }
+sealed trait Exit[+E, +A] extends Effect[E, A] { self => }
+";
+
+#[test]
+fn an_argument_conforms_by_the_parents_of_a_class_in_a_later_file() {
+    let files = [
+        ("Macros.scala", MACROS),
+        ("Runtime.scala", RUNTIME),
+        ("Fiber.scala", FIBER),
+        ("Effect.scala", EFFECT),
+    ];
+    prints_in_orders("parent_order", &files, &[&[0, 1, 2, 3], &[1, 2, 3, 0], &[1, 0, 3, 2]], "name\n");
+}
+
+const FLAGS: &str = "object Uses {
+  def flags(params: List[untpd.ValDef]) = {
+    val a = params.map(p => p.withFlags(1))
+    val b: List[untpd.ValDef] = a
+    b
+  }
+}
+object Main { def main(args: Array[String]): Unit = println(Uses.flags(List(new Trees.ValDef[Trees.Untyped])).length) }
+";
+
+const UNTYPED: &str = "object untpd extends Trees.Instance[Trees.Untyped]
+";
+
+const TREES: &str = "object Trees {
+  type Untyped = Type | Null
+  class Type
+  abstract class Tree[+T <: Untyped] { type ThisTree[+T <: Untyped] <: Tree[T] }
+  abstract class DefTree[+T <: Untyped] extends Tree[T] {
+    type ThisTree[+T <: Untyped] <: DefTree[T]
+    def withFlags(n: Int): ThisTree[Untyped] = this.asInstanceOf[ThisTree[Untyped]]
+  }
+  class ValDef[+T <: Untyped] extends DefTree[T] { type ThisTree[+T <: Untyped] = ValDef[T] }
+  abstract class Instance[T <: Untyped] { type ValDef = Trees.ValDef[T] }
+}
+";
+
+#[test]
+fn an_inferred_result_reads_the_type_member_of_a_class_in_a_later_file() {
+    let files = [("Flags.scala", FLAGS), ("Untyped.scala", UNTYPED), ("Trees.scala", TREES)];
+    prints_in_orders("member_order", &files, THREE_FILES, "1\n");
+}
+
+const NAMES: &str = "object Uses {
+  def names(refs: List[Ref]) = refs.flatMap {
+    case r: TypeRef => Some(r.paramName -> 1)
+    case _ => None
+  }
+  val first = names(List(new TypeRef)).find((n: TypeName, _: Int) => n.isType)
+}
+object Main { def main(args: Array[String]): Unit = println(Uses.first.isDefined) }
+";
+
+const TYPES: &str = "abstract class Name
+class TypeName extends Name { def isType = true }
+abstract class Lambda { type ThisName <: Name; def name: ThisName }
+class TypeLambda extends Lambda { type ThisName = TypeName; def name = new TypeName }
+abstract class Ref { type L <: Lambda; val binder: L; def paramName: binder.ThisName = binder.name }
+class TypeRef extends Ref { type L = TypeLambda; val binder = new TypeLambda }
+";
+
+#[test]
+fn an_inferred_result_reads_the_overriding_value_of_a_class_in_a_later_file() {
+    let files = [("Names.scala", NAMES), ("Types.scala", TYPES)];
+    prints_in_orders("value_order", &files, &[&[0, 1], &[1, 0]], "true\n");
+}
+
+const SIZES: &str = "object Uses {
+  def size(ref: Ref) = ref match {
+    case r: TypeRef => r.paramName.size + 1
+    case _ => 0
+  }
+}
+object Main { def main(args: Array[String]): Unit = println(Uses.size(new TypeRef(new TypeLambda))) }
+";
+
+const LAMBDAS: &str = "abstract class Name { def size: Any }
+class TypeName extends Name { def size: Int = 1 }
+abstract class Lambda { type ThisName <: Name; def name: ThisName }
+class TypeLambda extends Lambda { type ThisName = TypeName; def name = new TypeName }
+abstract class Ref { type L <: Lambda; val binder: L; def paramName: binder.ThisName = binder.name }
+class TypeRef(val binder: TypeLambda) extends Ref { type L = TypeLambda }
+";
+
+#[test]
+fn a_selection_finds_the_member_of_the_type_a_class_in_a_later_file_gives() {
+    let files = [("Sizes.scala", SIZES), ("Lambdas.scala", LAMBDAS)];
+    prints_in_orders("selection_order", &files, &[&[0, 1], &[1, 0]], "2\n");
+}
+
+const OVERLOADS: &str = "object Uses {
+  def over(n: Any) = \"any\"
+  def over(n: TypeName) = \"type name\"
+  def kinds(refs: List[TypeRef]) = refs.map(r => r.paramName).map(n => over(n))
+  def kind(r: TypeRef) = over(r.paramName)
+  def size(r: TypeRef) = { val n = r.paramName; n.size.toString }
+}
+object Main {
+  def main(args: Array[String]): Unit = {
+    val r = new TypeRef(new TypeLambda)
+    println((Uses.kinds(List(r)), Uses.kind(r), Uses.size(r)))
+  }
+}
+";
+
+#[test]
+fn an_overload_is_chosen_by_the_type_a_class_in_a_later_file_gives() {
+    let files = [("Overloads.scala", OVERLOADS), ("Lambdas.scala", LAMBDAS)];
+    let expected = "(List(type name),type name,1)\n";
+    prints_in_orders("overload_order", &files, &[&[0, 1], &[1, 0]], expected);
+}
+
+const PATTERN: &str = "import ast.*, tpd.*
+
+object Uses {
+  def refined(t: Tree) = t match {
+    case RefinedTypeTree(tpt, refinements) => refinements.length
+    case _ => 0
+  }
+}
+object Main {
+  def main(args: Array[String]): Unit =
+    println(Uses.refined(new Trees.RefinedTypeTree[Trees.Type](null, List(null))))
+}
+";
+
+const TYPED: &str = "package ast
+
+trait Info
+object tpd extends Trees.Instance[Trees.Type] with Info {
+  def RefinedTypeTree(parent: Tree, refinements: List[Tree], cls: ClassSymbol)(using Context): Tree = parent
+}
+";
+
+const INSTANCE: &str = "package ast
+
+class Context
+class ClassSymbol
+object Trees {
+  class Type
+  type Untyped = Type | Null
+  abstract class Tree[+T <: Untyped]
+  case class RefinedTypeTree[+T <: Untyped](tpt: Tree[T], refinements: List[Tree[T]]) extends Tree[T]
+  abstract class Instance[T <: Untyped] {
+    type Tree = Trees.Tree[T]
+    type RefinedTypeTree = Trees.RefinedTypeTree[T]
+  }
+}
+";
+
+#[test]
+fn an_extractor_named_as_a_method_in_a_later_file_is_the_companion_of_the_type() {
+    let files = [("Pattern.scala", PATTERN), ("Typed.scala", TYPED), ("Instance.scala", INSTANCE)];
+    prints_in_orders("extractor_order", &files, THREE_FILES, "1\n");
+}
+
+const ERASING: &str = "import language.experimental.erasedDefinitions
+object Main {
+  def apply(f: (Aliases.Token, Int) => Int) = f(new Aliases.Token, 5)
+  def main(args: Array[String]): Unit = println(apply((x, y) => y + 1))
+}
+";
+
+const TOKEN: &str = "import language.experimental.erasedDefinitions
+object Aliases { type Token = Capability }
+class Capability extends Marker
+trait Marker extends compiletime.Erased
+";
+
+#[test]
+fn a_function_type_has_an_erased_parameter_by_a_class_in_a_later_file() {
+    let files = [("Erasing.scala", ERASING), ("Token.scala", TOKEN)];
+    prints_in_orders("erased_order", &files, &[&[0, 1], &[1, 0]], "6\n");
+}
+
+const REDUCED: &str = "object Main {
+  val text: Matches.Of[Names.S] = \"text\"
+  def number(x: Matches.Of[Names.I]): Int = x
+  def main(args: Array[String]): Unit = println((text, number(1)))
+}
+";
+
+const MATCHES: &str = "object Matches {
+  type Of[X] = X match { case Names.I => Int; case Names.S => String; case List[t] => t }
+}
+";
+
+const CASES: &str = "object Names { type I = Int; type S = String }
+";
+
+#[test]
+fn a_match_type_case_is_the_alias_of_a_later_file_and_binds_no_variable() {
+    let files = [("Reduced.scala", REDUCED), ("Matches.scala", MATCHES), ("Cases.scala", CASES)];
+    prints_in_orders("match_order", &files, THREE_FILES, "(text,1)\n");
+}
+
+const DEFAULTS: &str = "trait Defaults {
+  val size = 1
+
+
+  val name = \"defaults\"
+}
+";
+
+const FENCED: &str = "object Main extends Defaults {
+  def main(args: Array[String]): Unit =
+    println(name + size)
+}
+";
+
+#[test]
+fn the_release_fence_has_a_line_in_the_file_of_its_class() {
+    let files = [("Defaults.scala", DEFAULTS), ("Fenced.scala", FENCED)];
+    writes_the_same_in_both_orders("fence_order", files, "defaults1\n", "Main$.class");
+}
+
+const CREATING: &str = "object Main {
+  def main(args: Array[String]): Unit = println(new Box(1).content)
+}
+";
+
+const CREATED: &str = "class Box[T](val content: T)
+";
+
+#[test]
+fn the_class_of_a_new_is_eta_expanded_in_tasty_before_the_file_of_the_class() {
+    let files = [("Creating.scala", CREATING), ("Created.scala", CREATED)];
+    writes_the_same_in_both_orders("new_order", files, "1\n", "Main.tasty");
+}
+
+/// Each order of three files.
+const THREE_FILES: &[&[usize]] = &[&[0, 1, 2], &[0, 2, 1], &[1, 0, 2], &[1, 2, 0], &[2, 0, 1], &[2, 1, 0]];
+
+/// Checks that `files`, each a name and its code, compiled in each of `orders` print `expected`.
+fn prints_in_orders(test: &str, files: &[(&str, &str)], orders: &[&[usize]], expected: &str) {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = root.join("tmp/jvm-test").join(test);
+    std::fs::create_dir_all(&dir).expect("the test directory");
+    for (name, code) in files {
+        std::fs::write(dir.join(name), code).expect("a source file");
+    }
+
+    for order in orders {
+        let files: Vec<PathBuf> = order.iter().map(|&i| dir.join(files[i].0)).collect();
+        let printed = compiled_and_run(&root, &dir.join("out"), &files);
+        assert!(printed.is_none_or(|p| p == expected), "{order:?}");
+    }
+}
+
+/// Checks that `files`, each a name and its code, compiled in both orders print `expected` and
+/// that the file `output` they are compiled to is the same.
+fn writes_the_same_in_both_orders(test: &str, files: [(&str, &str); 2], expected: &str, output: &str) {
+    let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tmp/jvm-test").join(test).join("out");
+    let [first, second] = [[0, 1], [1, 0]].map(|order| {
+        prints_in_orders(test, &files, &[&order], expected);
+        std::fs::read(out.join(output)).expect("an output file")
+    });
+    assert!(first == second, "{output} differs");
+}
+
 /// Compiles `files` in their order into `out` and runs `Main`; what it prints, `None` without java.
 fn compiled_and_run(root: &Path, out: &Path, files: &[PathBuf]) -> Option<String> {
     let _ = std::fs::remove_dir_all(out);

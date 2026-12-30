@@ -4,7 +4,7 @@
 
 use super::Typer;
 use tasty::tags::PRIVATE;
-use tasty::{Kind, SymbolId, Type, Universe};
+use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Whether concrete `m` of a base class replaces abstract `o` found before it in class `c`.
@@ -35,12 +35,22 @@ impl Typer<'_> {
                         true => self.concrete_replaces(c, d, m),
                         false => !self.concrete_replaces(c, m, d),
                     };
-                if hides && self.same_member(site, m, d) {
+                if hides && self.is_same_completed(site, m, d) {
                     return true;
                 }
             }
         }
         false
+    }
+
+    /// Whether members `m` and `d` of `site` are the same one (`same_member`) by their types,
+    /// completed for it as dotty's `mapInherited` forces them: `implicit def c(x: Int)` hides no
+    /// `implicit def c(x: String)` of a trait defined later.
+    fn is_same_completed(&mut self, site: TypeId, m: SymbolId, d: SymbolId) -> bool {
+        for s in [m, d].into_iter().filter(|&s| self.is_pending(s)).collect::<Vec<_>>() {
+            self.complete(s);
+        }
+        self.completing_types(|t| t.same_member(site, m, d))
     }
 
     /// Checks whether `this` of class `c` has another member in place of `d`, a member of one of

@@ -65,7 +65,7 @@ impl Typer<'_> {
         let syms: Vec<SymbolId> = defs.iter().filter_map(|&d| self.tpd.sym(d)).collect();
         let original = self.tpd.get(tree).tpe.map(|t| self.zonk(t));
         let tpe = original.map(|t| {
-            let avoided = Avoid::new(&syms, &[]).at(self, t, 1);
+            let avoided = Avoid::new(&syms, &[]).run(self, t, 1);
             match avoided {
                 Some(a) if self.refers_to(t, &syms) || self.types().var_bounds_refer_to(t, &syms) => {
                     self.normalized(a.hi())
@@ -92,7 +92,7 @@ impl Typer<'_> {
         if lifted.is_empty() {
             return Ok(inst);
         }
-        match Avoid::new(&lifted, &[]).at(self, inst, if from_below { 1 } else { -1 }) {
+        match Avoid::new(&lifted, &[]).run(self, inst, if from_below { 1 } else { -1 }) {
             Some(a) => Ok(if from_below { a.hi() } else { a.lo() }),
             None => Err(Refusal::gap("type variable instantiated to a type with a lifted value")),
         }
@@ -131,7 +131,7 @@ impl Typer<'_> {
             let leveled = !matches!(pt, Pt::Any) || self.leveled_out_of(tpe, locals);
             return leveled.then_some(expr);
         }
-        let avoided = Avoid::new(locals, opaque).at(self, tpe, 1)?.hi();
+        let avoided = Avoid::new(locals, opaque).run(self, tpe, 1)?.hi();
         let mut avoided = self.normalized(avoided);
         if let Pt::Type(p) = pt
             && let p = self.zonk(p)

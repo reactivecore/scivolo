@@ -40,7 +40,7 @@ impl Constraint {
             }
         });
         if oldest != self.vars[i].avoided {
-            self.log.push((i, self.vars[i]));
+            self.log_change(i);
             self.vars[i].avoided = oldest;
         }
     }

@@ -292,6 +292,26 @@ object Main { def main(x: Array[String]): Unit =
     }
 }
 
+/// A search past `-Ximplicit-search-limit` that a `NotGiven` accepts refuses its file also beside a
+/// suspended one.
+#[test]
+fn searches_past_the_limit_are_refused_beside_a_suspended_file() {
+    let limited = "class A; class B; class C; class R
+given a: A = A()
+given b: B = B()
+given c(using A, B): C = C()
+given r(using C): R = R()
+val x = summon[scala.util.NotGiven[R]]
+";
+    let dir = write_sources("limit", &[("M.scala", MACROS), ("T.scala", CALLER), ("A.scala", limited)]);
+    let mut run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    run.current_dir(&dir).args(["--no-javac", "--scalac-option=-Ximplicit-search-limit:2", "-d", "."]);
+    let run = run.args(["M.scala", "T.scala", "A.scala"]).output().expect("running scivolo-jvm");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    assert!(stderr.contains("does not support implicit search over -Ximplicit-search-limit"), "{stderr}");
+}
+
 /// The warnings of a suspended file and of those using it come once.
 #[test]
 fn warnings_of_suspended_files_come_once() {

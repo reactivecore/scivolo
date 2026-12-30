@@ -43,7 +43,7 @@ impl Typer<'_> {
 
     /// Types `(contextual$1: A, …) ?=> id` against `pt`; `None` if that is no context function type.
     pub fn wrapped_contextual(&mut self, id: NodeId, pt: TypeId, ctx: Ctx) -> Option<TNodeId> {
-        let (ifpt, formals) = match self.as_context_function(pt) {
+        let (ifpt, formals) = match self.expected_context_function(pt) {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
@@ -134,6 +134,12 @@ impl Typer<'_> {
             t = self.zonk(t);
         }
         t
+    }
+
+    /// The context function type expected type `t` is, its alias completed, as `L.C` of
+    /// `(summon[Int]: L.C)` before `object L` (dotty's `typedUnadapted` for each term).
+    fn expected_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
+        self.completing_types(|typer| typer.as_context_function(t))
     }
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its

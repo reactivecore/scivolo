@@ -22,7 +22,7 @@ pub enum ClassOrigin {
 
 /// The roles of class path entries other than the library's: the JDK's jars, the jar compiled in
 /// the same run, the classes of an earlier run.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct ClassPathRoles {
     /// Whether javalib's members that JDK 17 lacks are left out where only the JDK API's are seen.
     pub jdk_17_view: bool,

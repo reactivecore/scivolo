@@ -3,11 +3,11 @@
 Status: proposed (spike, #281) · Date: 2026-12-11
 
 ## Context
-ADR 0147 runs code generation and output writing on universe forks; typing, inlining and macro
-expansion stay on one thread. On a cross-built web application under sbt, a clean
+A compiler run types and generates its files on one thread and only writes them on several
+(ADR 0216). On a cross-built web application under sbt, a clean
 `Test/compile` takes 25–29 s with any thread count against dotty's 12 s. Its units spend most of
 their time in typing bodies, inlining and the macro VM (main/jvm: 7.8 s, of it 3.7 s inlining
-and 2.7 s in 1,201 macro calls). Moving those stages onto forks needs the typer's state split
+and 2.7 s in 1,201 macro calls). Running those stages on threads needs the typer's state split
 from the universe, many MRs of work.
 
 ## Decision
@@ -15,8 +15,7 @@ from the universe, many MRs of work.
   **experimental and opt-in**, runs the program N times with `--file-group K/N`. Files are dealt
   by size, the largest first, each to the group with the fewest bytes so far
   (`FileGroup::members`, the one place both the stubbing and the output take the groups from).
-- **It departs from ADR 0147**, which keeps one universe and output independent of the schedule:
-  each process has a universe of its own. The output files are those of one process (`just
+- **Each process has a universe of its own.** The output files are those of one process (`just
   par-check`); what may differ is in the Consequences.
 - **The processes agree on names.** A name numbered in the order the unit's bodies are typed gets
   another number where bodies are left out, and a class that implements a trait of another
@@ -80,8 +79,8 @@ from the universe, many MRs of work.
 - **One process** where the output is a jar, javac runs after the compile, `scivolo-js` links,
   or under `--leave-out-refused` and `--scala2-report`; at most one process per Scala file.
 - **Not taken:**
-  - typing and macros on universe forks (ADR 0147's next stages): the same speed-up without
-    N parses and indexes, but many MRs;
+  - typing and macros on threads, each on a fork of the universe (ADR 0216): the same speed-up
+    without N parses and indexes, but many MRs;
   - parsing once and passing the trees to the processes: parsing is a small share of a run, and
     the trees would need a serial form;
   - skipping the other files' bodies instead of stubbing them: lowering needs trait setters,

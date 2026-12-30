@@ -13,6 +13,7 @@ mod lambda_params;
 mod levels;
 mod ordering;
 mod selected;
+mod state;
 mod unify;
 mod valid_bounds;
 mod wildcards;
@@ -20,6 +21,7 @@ mod wildcards;
 use attempt::Fate;
 use levels::At;
 pub use levels::Site;
+use state::{Change, States};
 use tasty::{ANY, Changes, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 pub use unify::meet;
 
@@ -44,7 +46,8 @@ pub struct Constraint {
     /// The ids of the pending variables.
     pending: std::collections::BTreeSet<u32>,
     /// The entries changed since a mark, their previous states.
-    log: Vec<(usize, Entry)>,
+    log: Vec<Change>,
+    states: States,
     /// How many satisfiability checks are in progress, one inside another.
     checks: u32,
     /// How many checks the outermost check in progress, or the last one, has started, itself
@@ -137,14 +140,14 @@ impl Constraint {
     /// Instantiates `v` to `t`.
     pub fn instantiate(&mut self, v: VarId, t: TypeId) {
         let i = v.0 as usize;
-        self.log.push((i, self.vars[i]));
+        self.log_change(i);
         self.vars[i].instance = Some(t);
         self.pending.remove(&v.0);
     }
 
     fn set(&mut self, v: VarId, lo: TypeId, hi: TypeId) {
         let i = v.0 as usize;
-        self.log.push((i, self.vars[i]));
+        self.log_change(i);
         self.vars[i].lo = lo;
         self.vars[i].hi = hi;
     }
@@ -330,7 +333,7 @@ impl TypeVars for Constraint {
     fn harden(&mut self, v: VarId) {
         let i = v.0 as usize;
         if self.vars[i].instance.is_none() && !self.vars[i].hard && !self.propagating {
-            self.log.push((i, self.vars[i]));
+            self.log_change(i);
             self.vars[i].hard = true;
         }
     }
@@ -398,7 +401,7 @@ impl TypeVars for Constraint {
 
     fn rollback(&mut self, m: Mark) {
         while self.log.len() > m.0 {
-            let (i, e) = self.log.pop().expect("a logged entry");
+            let Change { var: i, before: e, .. } = self.log.pop().expect("a logged entry");
             let instantiated = self.vars[i].instance.is_some();
             self.vars[i] = e;
             if instantiated != e.instance.is_some() {
@@ -409,7 +412,7 @@ impl TypeVars for Constraint {
 
     fn changes_since(&self, m: Mark) -> Changes {
         let mut before: Vec<(usize, Entry)> = Vec::new();
-        for &(i, e) in &self.log[m.0..] {
+        for &Change { var: i, before: e, .. } in &self.log[m.0..] {
             if !before.iter().any(|&(j, _)| j == i) {
                 before.push((i, e));
             }
@@ -428,7 +431,7 @@ impl TypeVars for Constraint {
             unreachable!("changes of this constraint")
         };
         for (i, e) in *entries {
-            self.log.push((i, self.vars[i]));
+            self.log_change(i);
             self.vars[i] = e;
             self.sync_pending(i);
         }

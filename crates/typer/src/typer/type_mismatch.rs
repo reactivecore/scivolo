@@ -39,7 +39,8 @@ impl Typer<'_> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
         let found = self.zonk(found);
-        let parts = [self.type_parts(found), self.type_parts(pt)].concat();
+        let widened = self.u.widen(found);
+        let parts = [self.type_parts(widened), self.type_parts(pt)].concat();
         if self.diags.has_errors() && parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Error)) {
             return Some(self.error_tree(span));
         }
@@ -53,7 +54,6 @@ impl Typer<'_> {
             self.reported_pt(found, pt).filter(|r| checked || !self.is_context_function_type(r.pt))?;
         let (pt, clause) = (reported.pt, reported.clause);
 
-        let widened = self.u.widen(found);
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let unspecific = self.too_unspecific(widened, pt);

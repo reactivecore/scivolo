@@ -1,4 +1,4 @@
-//! Tasks of a compiler run on a fixed number of worker threads (ADR 0147).
+//! Tasks of a compiler run on a fixed number of worker threads (ADR 0216).
 
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};

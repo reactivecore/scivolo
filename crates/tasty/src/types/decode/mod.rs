@@ -10,18 +10,18 @@ pub use annotations::reference_nodes;
 pub use defs::param_tree_clauses;
 
 use super::{AnnotationTree, Binder, HeldAnnotation, NameId, Type, TypeId, Types};
-use crate::shared_map::SharedMap;
 use crate::tags::*;
 use crate::{Ast, FileId, NodeId, SymbolId};
 use names::nme;
+use rustc_hash::FxHashMap;
 
 /// What decoding a type of one file reads, and the arena it adds to.
 pub struct Decoder<'a> {
     file: FileId,
     ast: &'a Ast,
     names: &'a [String],
-    by_tree: &'a SharedMap<(FileId, NodeId), SymbolId>,
-    packages: &'a SharedMap<String, SymbolId>,
+    by_tree: &'a FxHashMap<(FileId, NodeId), SymbolId>,
+    packages: &'a FxHashMap<String, SymbolId>,
     types: &'a mut Types,
     /// How many types are being decoded, one inside another.
     depth: u32,
@@ -44,8 +44,8 @@ const MAX_DEPTH: u32 = 512;
 impl<'a> Decoder<'a> {
     pub fn new(
         (file, ast, names): (FileId, &'a Ast, &'a [String]),
-        by_tree: &'a SharedMap<(FileId, NodeId), SymbolId>,
-        packages: &'a SharedMap<String, SymbolId>,
+        by_tree: &'a FxHashMap<(FileId, NodeId), SymbolId>,
+        packages: &'a FxHashMap<String, SymbolId>,
         types: &'a mut Types,
     ) -> Self {
         Self {

@@ -2016,6 +2016,21 @@ pub const PROGRAMS: &[Program] = &[
         "context functions and companions in the code of `typeChecks` in an inline method (#1610)",
     ),
     program(
+        "objectparents",
+        "objectparents",
+        "a trait whose class parent takes the trait as type argument, beside an object of its name (#1621)",
+    ),
+    program(
+        "laterclassaliases",
+        "laterclassaliases",
+        "an overload and a member found by type members of classes defined later (#1621)",
+    ),
+    program(
+        "laterexpectedtypes",
+        "laterexpectedtypes",
+        "literals, functions and implicit views typed by aliases defined later (#1621)",
+    ),
+    program(
         "objectboundviews",
         "objectboundviews",
         "numbers not boxed for type variables bounded by `AnyRef` (#1594, #994)",

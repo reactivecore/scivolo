@@ -1,9 +1,8 @@
 //! The types, kinds, flags, names and members lowering gives symbols, kept apart from typing's.
 
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::TypeId;
 use crate::{Flags, Kind, SymbolId, Universe};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 
 /// Which types, kinds, flags and members the symbols have.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -29,28 +28,27 @@ pub struct OtherPhase {
     target: Option<String>,
 }
 
-/// What lowering gives symbols apart from typing, and the view the symbols are seen in; a fork
-/// copies it as one value.
-#[derive(Clone, Default)]
+/// What lowering gives symbols apart from typing, and the view the symbols are seen in.
+#[derive(Default)]
 pub struct PhaseViews {
     /// The type lowering gives each symbol whose type it changes, such as a trait constructor
     /// without parameters (dotty's denotation after `Mixin`); other views keep the declared one.
-    pub lowered_infos: SharedMap<SymbolId, TypeId>,
+    pub lowered_infos: FxHashMap<SymbolId, TypeId>,
     /// The kind, flags and name of each symbol whose kind, flags or name lowering changes, such
     /// as a library trait's parameter made its accessor, as typing has them while lowering and
     /// the reverse.
-    pub other_phase: SharedMap<SymbolId, OtherPhase>,
+    pub other_phase: FxHashMap<SymbolId, OtherPhase>,
     /// Which types, kinds, flags and members the symbols have.
     pub view: SymbolView,
     /// The class and package members entered in the `Transforms` view or later.
-    pub transformed: SharedSet<SymbolId>,
+    pub transformed: FxHashSet<SymbolId>,
     /// The declarations with the transforms' members of each owner they are hidden from while
     /// typing.
-    pub typer_hidden: SharedMap<SymbolId, Vec<SymbolId>>,
+    pub typer_hidden: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The owners lifted local classes had before lifting.
-    pub owners_before_lifting: SharedMap<SymbolId, SymbolId>,
+    pub owners_before_lifting: FxHashMap<SymbolId, SymbolId>,
     /// The methods lifted out of terms into classes.
-    pub lifted: SharedSet<SymbolId>,
+    pub lifted: FxHashSet<SymbolId>,
 }
 
 impl Universe {
@@ -65,7 +63,7 @@ impl Universe {
     /// Gives `sym` kind `kind` and flags `flags` while lowering; typing keeps its own.
     pub fn set_lowered_kind(&mut self, sym: SymbolId, kind: Kind, flags: Flags) {
         self.keep_typed(sym);
-        let s = self.symbols.get_mut(sym);
+        let s = &mut self.symbols[sym.0 as usize];
         s.kind = kind;
         s.flags = flags;
         self.lowered_changed(sym);
@@ -74,15 +72,15 @@ impl Universe {
     /// Gives `sym` name `name` while lowering; typing keeps its own.
     pub fn set_lowered_name(&mut self, sym: SymbolId, name: &str) {
         self.keep_typed(sym);
-        self.symbols.get_mut(sym).name = name.to_owned();
+        self.symbols[sym.0 as usize].name = name.to_owned();
         self.lowered_changed(sym);
     }
 
     /// Gives `sym` the run-time name `target` while lowering; typing keeps its own.
     pub fn set_lowered_target(&mut self, sym: SymbolId, target: &str) {
         self.keep_typed(sym);
-        self.symbols.get_mut(sym).target = Some(target.to_owned());
-        self.targeted.extend(self.symbols.get(sym).owner);
+        self.symbols[sym.0 as usize].target = Some(target.to_owned());
+        self.targeted.extend(self.symbols[sym.0 as usize].owner);
         self.lowered_changed(sym);
     }
 
@@ -100,7 +98,7 @@ impl Universe {
         let s = self.symbol(sym);
         let (name, target) = (s.name.clone(), s.target.clone());
         let typed = OtherPhase { kind: s.kind, flags: s.flags, name, target };
-        self.phases.other_phase.get_or_insert_with(sym, || typed);
+        self.phases.other_phase.entry(sym).or_insert(typed);
     }
 
     /// Drops what is known about the members of `sym`'s owner.
@@ -134,7 +132,7 @@ impl Universe {
     fn swap_other_phase(&mut self) {
         let swapped: Vec<SymbolId> = self.phases.other_phase.keys().copied().collect();
         for sym in swapped {
-            let s = self.symbols.get_mut(sym);
+            let s = &mut self.symbols[sym.0 as usize];
             let other = self.phases.other_phase.get_mut(&sym).expect("a symbol lowering changed");
             std::mem::swap(&mut s.kind, &mut other.kind);
             std::mem::swap(&mut s.flags, &mut other.flags);
@@ -158,7 +156,7 @@ impl Universe {
             if typed.len() == all.len() {
                 continue;
             }
-            self.symbols.get_mut(owner).decls = typed;
+            self.symbols[owner.0 as usize].decls = typed;
             self.phases.typer_hidden.insert(owner, all);
             self.decls_changed(owner);
         }
@@ -174,7 +172,7 @@ impl Universe {
             all.retain(|d| self.phases.transformed.contains(d) || typed.contains(d));
             let known: FxHashSet<SymbolId> = all.iter().copied().collect();
             all.extend(self.symbol(owner).decls.iter().copied().filter(|d| !known.contains(d)));
-            self.symbols.get_mut(owner).decls = all;
+            self.symbols[owner.0 as usize].decls = all;
             self.decls_changed(owner);
         }
     }

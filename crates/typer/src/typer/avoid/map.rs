@@ -8,6 +8,11 @@ use crate::typer::approx::{self, Approx};
 use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Avoid<'_> {
+    /// Approximates `tpe` as `at` does, reading completed definitions (`Typer::completing`).
+    pub fn run(self, t: &mut Typer, tpe: TypeId, v: i8) -> Option<Approx> {
+        t.completing(|t| self.at(t, tpe, v))
+    }
+
     /// Approximates `tpe` by types that no longer mention the definitions going out of scope:
     /// from above where the type occurs covariantly (`v` 1), from below contravariantly, by both
     /// where invariantly. Gives up on a type that mentions an opaque type whose bounds are

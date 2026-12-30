@@ -70,7 +70,7 @@ impl Resolution {
                 }
             };
             let value = t.proto_normalized((result, Some(original)), pt, follow, 8)?;
-            match t.u.is_necessary_subtype_in(value, pt, &mut t.constraint) {
+            match t.necessarily_conforms(value, pt) {
                 true => Some(true),
                 false => t.compatible(value, pt, views, ctx),
             }

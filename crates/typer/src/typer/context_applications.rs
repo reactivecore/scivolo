@@ -5,6 +5,7 @@
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
+use tasty::TypeId;
 
 impl Typer<'_> {
     /// Expands `tree`, a method with a `using` clause, to a closure of context function type `pt`, as
@@ -50,12 +51,8 @@ impl Typer<'_> {
             return None;
         }
         let tpe = self.tpd.tpe(tree);
-        let wide = self.u.widen(tpe);
-        if self.context_function_parts(wide).is_none() {
-            let wide = self.u.dealias(wide);
-            if self.dependent_context_function(wide).is_none() {
-                self.erased_context_function(wide)?;
-            }
+        if !self.completing_types(|t| t.takes_context_arguments(tpe)) {
+            return None;
         }
         let tree = self.inlined_transparent(tree, Pt::Any, ctx).unwrap_or(tree);
         let span = self.tpd.span(tree);
@@ -72,6 +69,16 @@ impl Typer<'_> {
             self.tpd.get_mut(t).span = span;
         }
         Some(applied)
+    }
+
+    /// Whether a value of type `t` is one of a context function type, an alias of it dealiased.
+    fn takes_context_arguments(&mut self, t: TypeId) -> bool {
+        let wide = self.u.widen(t);
+        if self.context_function_parts(wide).is_some() {
+            return true;
+        }
+        let wide = self.u.dealias(wide);
+        self.dependent_context_function(wide).is_some() || self.erased_context_function(wide).is_some()
     }
 
     /// Whether `t` applies an extension method to its receiver only, written as a selection `x.m`

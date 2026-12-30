@@ -3,6 +3,7 @@
 use crate::Lower;
 use crate::phases::walk::class_defs;
 use rustc_hash::FxHashMap;
+use syntax::ast::Span;
 use syntax::source::Offset;
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
@@ -52,6 +53,12 @@ impl Lower<'_> {
     /// Determines the index of the file of the unit that offset `at` lies in.
     fn file_at(&self, at: Offset) -> usize {
         self.files.starts.partition_point(|&s| s <= at)
+    }
+
+    /// Tells whether `span` lies in the file of the unit that class `class` is defined in.
+    pub fn is_in_file_of(&self, span: Span, class: SymbolId) -> bool {
+        let span = span.in_own_source().without_inlined_call();
+        span.exists() && self.file_at(span.start()) == self.file_of(class)
     }
 
     /// Converts offset `at` of the unit to its offset in its own file.

@@ -266,8 +266,10 @@ jvm/lambdaparamgivens	same
 jvm/lambdaresultoverrides	same		
 jvm/latecompanionimplicits	same		
 jvm/latequalifierviews	same		
+jvm/laterclassaliases	same		
 jvm/laterclauseapply	same		
-jvm/laterclausebounds	same		
+jvm/laterclausebounds	same
+jvm/laterexpectedtypes	same
 jvm/laterextractoroverloads	same		
 jvm/latergivens	same		
 jvm/laterselfaliases	same		
@@ -373,6 +375,7 @@ jvm/nullsingletoncasts	same
 jvm/numericoverany	same		
 jvm/numericviews	same		
 jvm/objectboundviews	same		
+jvm/objectparents	same		
 jvm/objects	same		
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		

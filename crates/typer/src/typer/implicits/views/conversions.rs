@@ -41,7 +41,7 @@ impl ViewSearch<'_> {
         let reported = t.diags.items.len();
         let tried = self.applied_conversion(t, c);
         if tried.is_err() {
-            t.diags.items.truncate(reported);
+            t.retract_diags(reported);
         }
         tried
     }
@@ -52,8 +52,8 @@ impl ViewSearch<'_> {
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
-        t.history.count_try()?;
         let span = t.tpd.span(tree);
+        t.count_try(span)?;
         let fun = macro_candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
@@ -78,7 +78,7 @@ impl ViewSearch<'_> {
             let value = t.wildcard_result(result, Some(c.sym));
             let value = if t.is_context_function_type(pt) { value } else { t.context_result(value) };
             if t.speculatively(|t| t.conforms(value, pt)).0 {
-                t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
+                t.necessarily_conforms(value, pt);
             }
         }
         let arg_tpe = t.tpd.tpe(tree);
@@ -112,7 +112,7 @@ impl ViewSearch<'_> {
                 if !fits {
                     return Err(TO_OTHER);
                 }
-                t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
+                t.necessarily_conforms(value, pt);
             }
             let formals: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
             let locked = std::mem::replace(&mut t.locked_vars, from);

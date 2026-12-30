@@ -90,6 +90,9 @@ impl<S: SyntheticMembers> Units<S> {
             true => self.without_suspended(&mut typer, typed, files),
             false => (typed, Vec::new()),
         };
+        if self.refused.is_empty() && !typer.diags.has_errors() {
+            self.refused.extend(typer.take_search_ended_early());
+        }
         if let Some(first) = self.refused.first().cloned() {
             if typer.diags.has_errors() {
                 self.errors = typer.diags;

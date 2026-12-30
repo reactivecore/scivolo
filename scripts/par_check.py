@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Output of scivolo-jvm and scivolo-js the same for any thread and process count (ADR 0147,
+"""Output of scivolo-jvm and scivolo-js the same for any thread and process count (ADR 0216,
 ADR 0158, #281).
 
 Usage: scripts/par_check.py [compiler]

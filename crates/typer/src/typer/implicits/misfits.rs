@@ -18,6 +18,9 @@ pub const NOT_FOUND: Refusal = Refusal::misfit("no implicit argument").reported_
 /// candidate fails as by an ambiguity (dotty's `TooUnspecific`).
 pub const TOO_UNSPECIFIC: Refusal =
     Refusal::misfit("implicit argument of an underspecified type").reported_as(MISSING_GIVEN);
+/// The failure of every further candidate once a search tried too many; it ends a ranking without a
+/// result (dotty's `ImplicitSearchTooLargeFailure`).
+pub const SEARCH_TOO_LARGE: Refusal = Refusal::misfit("implicit search too large");
 /// The failure of a view candidate that is no conversion.
 pub const NOT_CONVERSION: Refusal = Refusal::misfit("not a conversion");
 /// The failure of a conversion that does not take the tree.
@@ -40,13 +43,14 @@ pub const OTHER_ELEMENTS: Refusal =
 pub const SCALA2_MACRO: Refusal = Refusal::misfit("implicit Scala 2 macro");
 
 /// The misfits, each the failure of one candidate.
-pub const MISFITS: [Refusal; 13] = [
+pub const MISFITS: [Refusal; 14] = [
     OTHER_TYPE,
     INACCESSIBLE,
     DIVERGING,
     NOT_IMPLICIT,
     NOT_FOUND,
     TOO_UNSPECIFIC,
+    SEARCH_TOO_LARGE,
     NOT_CONVERSION,
     CONVERSION_OF_OTHER_TYPE,
     CONVERSION_TO_OTHER_TYPE,

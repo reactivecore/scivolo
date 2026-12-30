@@ -8,10 +8,11 @@ use super::type_ops::TypeOps;
 use tasty::{Binding, Kind, NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// The type of the method `fun_tpe` refers to, as seen from its prefix; remembered unless the
-    /// universe changes, finding it reports a construct or makes a binder.
+    /// The type of the method `fun_tpe` refers to, as seen from its prefix, read from completed
+    /// definitions; remembered unless the universe changes, finding it reports a construct, makes
+    /// a binder or reads a definition not completed yet.
     pub fn method_info(&mut self, fun_tpe: TypeId) -> Option<TypeId> {
-        let stamp = |t: &Self| (t.u.generation(), t.u.binders_made(), t.reports);
+        let stamp = |t: &Self| (t.u.generation(), t.u.binders_made(), t.reports, t.u.placeholder_reads());
         let before = stamp(self);
         if self.method_infos.0 != before.0 {
             self.method_infos = (before.0, Default::default());
@@ -19,7 +20,7 @@ impl Typer<'_> {
         if let Some(&info) = self.method_infos.1.get(&fun_tpe) {
             return info;
         }
-        let info = self.method_info_found(fun_tpe);
+        let info = self.completing(|typer| typer.method_info_found(fun_tpe));
         if stamp(self) == before {
             self.method_infos.1.insert(fun_tpe, info);
         }

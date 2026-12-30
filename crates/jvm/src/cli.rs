@@ -64,7 +64,7 @@ pub struct Cli {
     pub scala2_report: bool,
     #[command(flatten)]
     pub timings: TimingOutputs,
-    /// The number of threads of the run; the output is the same for any number (ADR 0147).
+    /// The number of threads of the run; the output is the same for any number (ADR 0216).
     /// Default: `-Ybackend-parallelism`'s, else 1.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     pub threads: Option<u16>,
