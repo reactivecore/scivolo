@@ -1990,4 +1990,9 @@ pub const PROGRAMS: &[Program] = &[
         "usingresults",
         "a value applied after the `using` arguments of the call that gives it (#1632)",
     ),
+    program(
+        "repeateddependents",
+        "repeateddependents",
+        "dependent result types of methods with repeated parameters (#1628)",
+    ),
 ];

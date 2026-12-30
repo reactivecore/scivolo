@@ -128,6 +128,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("boundedmembers", "boundedmembers"),
     ("opaqueclassinlines", "opaqueclassinlines"),
     ("usingresults", "usingresults"),
+    ("repeateddependents", "repeateddependents"),
 ];
 
 #[test]

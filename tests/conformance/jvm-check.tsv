@@ -493,6 +493,7 @@ jvm/relaxedselectables	same
 jvm/renamedgivens	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
 jvm/reorderedtraitargs	same		
+jvm/repeateddependents	same		
 jvm/repeatedfunctions	same		
 jvm/repeatedmacro	differ	rm/Use$.class	number in the name of an inline proxy, debug information only (case 1)
 jvm/repeatedtrees	differ	Steps.class	names of the parameters of closure methods
