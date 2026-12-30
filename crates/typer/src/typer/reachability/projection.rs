@@ -88,15 +88,20 @@ impl Typer<'_> {
         Projected::Prod(Prod { tpe, fun, args })
     }
 
-    /// Gives the intersection `t` without its singleton types, as `Int` for `x.type & Int`; another
-    /// type unchanged.
+    /// Gives the intersection `t` without its singleton types, as `Int` for `x.type & Int`, and the
+    /// type of a value for its singleton type, but for an object's or enum case's; another type
+    /// unchanged.
     pub fn without_singletons(&mut self, mut t: TypeId) -> TypeId {
         while let Type::And(a, b) = *self.u.ty(t)
             && let Some(other) = [(a, b), (b, a)].into_iter().find(|&(s, _)| self.u.is_singleton(s))
         {
             t = self.dealiased(other.1);
         }
-        t
+        if !self.is_term_ref(t) || self.is_unique_value_ref(t) {
+            return t;
+        }
+        let widened = self.u.widen(t);
+        self.dealiased(widened)
     }
 
     /// Projects alternatives `trees` to the union of their types if each is a typed pattern or

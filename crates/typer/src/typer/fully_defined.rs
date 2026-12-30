@@ -44,12 +44,15 @@ impl Typer<'_> {
         fails
     }
 
-    /// Gives parameter type `t` of a function value expected as function type `pt` with the variables
-    /// in it instantiated, those that occur invariantly in `pt`, also by the bounds of others,
+    /// Gives parameter type `t` of a function value with the variables in it instantiated,
+    /// those that occur invariantly by `variances`, the variances in the expected function type,
     /// improved (`instantiate_improved`); a variable the improvement makes is left open.
-    pub fn fully_defined_formal(&mut self, t: TypeId, pt: Option<TypeId>) -> Result<TypeId, Refusal> {
-        let improved = pt.map(|pt| self.types().variances(pt, None, 0)).unwrap_or_default();
-        self.fully_defined_improved(t, IfBottom::Flip, 0..self.constraint.count(), improved)
+    pub fn fully_defined_formal(
+        &mut self,
+        t: TypeId,
+        variances: &FxHashMap<u32, i8>,
+    ) -> Result<TypeId, Refusal> {
+        self.fully_defined_improved(t, IfBottom::Flip, 0..self.constraint.count(), variances)
     }
 
     /// `fully_defined`, the variables made before the `fresh`th left open.
@@ -63,7 +66,7 @@ impl Typer<'_> {
         bottom: IfBottom,
         vars: Range<usize>,
     ) -> Result<TypeId, Refusal> {
-        self.fully_defined_improved(t, bottom, vars, FxHashMap::default())
+        self.fully_defined_improved(t, bottom, vars, &FxHashMap::default())
     }
 
     fn fully_defined_improved(
@@ -71,7 +74,7 @@ impl Typer<'_> {
         t: TypeId,
         bottom: IfBottom,
         vars: Range<usize>,
-        mut variances: FxHashMap<u32, i8>,
+        variances: &FxHashMap<u32, i8>,
     ) -> Result<TypeId, Refusal> {
         for _ in 0..MAX_ROUNDS {
             let t = self.zonk(t);
@@ -91,7 +94,6 @@ impl Typer<'_> {
                     self.instantiate_var_as(v, false, true)?;
                 }
             }
-            variances = walk.variances;
         }
         Err(Refusal::gap("type variables"))
     }
@@ -107,7 +109,7 @@ impl Typer<'_> {
     /// `R` of `(R, B)` in `Fun[R1, (R, B)]` with `R1 <: R` for `class Fun[-R, +A]`. An alias counts as
     /// what it stands for, unless `walk.aliases` or it is applied to arguments and stands for a match
     /// type, as `Elem[C]` (dotty's `IsFullyDefinedAccumulator.apply`).
-    fn define_parts(&mut self, t: TypeId, variance: i8, walk: &mut Walk) -> Result<(), Refusal> {
+    fn define_parts(&mut self, t: TypeId, variance: i8, walk: &mut Walk<'_>) -> Result<(), Refusal> {
         if !self.u.has_var(t) {
             return Ok(());
         }
@@ -170,13 +172,13 @@ impl Typer<'_> {
 }
 
 /// The state of `define_parts`.
-struct Walk {
+struct Walk<'v> {
     bottom: IfBottom,
     /// The variables to instantiate.
     vars: Range<usize>,
     /// The variances of variables in the expected type of a function value whose parameters `t` is
     /// for: an invariant one has an improved instance (dotty's `canImprove`).
-    variances: FxHashMap<u32, i8>,
+    variances: &'v FxHashMap<u32, i8>,
     /// Whether aliases are walked as written, with the arguments they drop.
     aliases: bool,
     /// The variables to instantiate from above last (dotty's `toMaximize`).

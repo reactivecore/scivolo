@@ -30,7 +30,7 @@ impl Typer<'_> {
         };
         self.u.var(var).is_some_and(|v| {
             self.constraint.instance(v).is_none()
-                && self.constraint.bounds(v).0 != tasty::NOTHING
+                && self.constraint.has_lower_bound(v, self.constraint.bounds(v).0)
                 && self.instantiate_var(v, true).is_ok()
                 && self.constraint.instance(v).is_some()
         })

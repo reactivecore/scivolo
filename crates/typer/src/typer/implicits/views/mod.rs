@@ -10,6 +10,7 @@ pub(super) mod conversions;
 mod deepened;
 mod extension_containers;
 mod extension_or_view;
+mod extension_usings;
 mod extension_views;
 mod fallback;
 mod goal;

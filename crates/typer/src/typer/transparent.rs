@@ -74,13 +74,17 @@ impl Typer<'_> {
     /// member of an argument with the same meaning, as `s.St` for `ig(s: S): s.St`: the variables
     /// in it stay those of the argument until the member is resolved.
     fn keep_member_type(&mut self, call: TNodeId, inlined: TNodeId) {
-        if !self.selects_open_member(call) {
+        let members = self.open_members(call);
+        if members.is_empty() {
             return;
         }
-        let (called, expanded) = (self.tpd.tpe(call), self.tpd.tpe(inlined));
-        let (called, expanded) = (self.zonk(called), self.zonk(expanded));
-        if self.conforms(expanded, called) && self.conforms(called, expanded) {
-            self.tpd.get_mut(inlined).tpe = Some(called);
+        let expanded = self.zonk(self.tpd.tpe(inlined));
+        let called = self.zonk(self.tpd.tpe(call));
+        for selected in std::iter::once(called).chain(members) {
+            if self.conforms(expanded, selected) && self.conforms(selected, expanded) {
+                self.tpd.get_mut(inlined).tpe = Some(selected);
+                return;
+            }
         }
     }
 

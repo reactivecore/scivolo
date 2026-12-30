@@ -108,7 +108,9 @@ impl Constraint {
 
     /// `t`, a lower bound of `v` if `lower` else an upper one, without `v`, also as the instance
     /// of another variable or as what a type member selected on one stands for, among the parts of
-    /// its unions and intersections, as `?5 | Int` for `?5` (dotty's `validBoundFor`).
+    /// its unions and intersections, as `?5 | Int` for `?5`; a value of type `v`
+    /// among those of a lower bound counts as `v` (dotty's `validBoundFor`, and `sanitize` in
+    /// `addOneBound`).
     pub fn without_self(&self, u: &mut Universe, t: TypeId, v: VarId, lower: bool) -> TypeId {
         let (a, b) = match *u.ty(t) {
             Type::Var(x) if x == v => return if lower { NOTHING } else { ANY },
@@ -126,6 +128,14 @@ impl Constraint {
                 }
                 let without = self.without_self(u, alias, v, lower);
                 return if without != alias { without } else { t };
+            }
+            Type::Sym(..) | Type::TermRef(..) if lower => {
+                let widened = u.widen(t);
+                if widened == t || !u.has_var(widened) {
+                    return t;
+                }
+                let without = self.without_self(u, widened, v, lower);
+                return if without != widened { without } else { t };
             }
             _ => return t,
         };

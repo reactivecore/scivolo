@@ -758,7 +758,16 @@ pub const PROGRAMS: &[Program] = &[
         "bynamedivergence",
         "a by-name search that instantiates the outer goal for the candidates after it",
     ),
-    program("openinlinecalls", "openinlinecalls", "calls whose type selects a type member of an argument of open type"),
+    program(
+        "openinlinecalls",
+        "openinlinecalls",
+        "calls whose type selects a type member of an argument of open type",
+    ),
+    program(
+        "dependentusingextensions",
+        "dependentusingextensions",
+        "using arguments of an extension method that decide the type parameters of later ones",
+    ),
     program(
         "improvedinstances",
         "improvedinstances",

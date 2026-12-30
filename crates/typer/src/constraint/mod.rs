@@ -33,6 +33,9 @@ struct Entry {
     instance: Option<TypeId>,
     /// Whether a hard union was added as a lower bound (dotty's hard variable).
     hard: bool,
+    /// Whether the lower bound `Nothing` counts as one, also passed on from a variable below (dotty's
+    /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
+    bottom_bounded: bool,
     at: At,
     /// The oldest local symbol defined after the variable that a lower bound referred to and
     /// adding it avoided.
@@ -83,9 +86,6 @@ pub struct Constraint {
     passed_upper_vars: rustc_hash::FxHashMap<u32, Vec<PassedBound>>,
     /// The variables `above_at` made above a variable.
     avoided_above: rustc_hash::FxHashMap<u32, Vec<VarId>>,
-    /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
-    /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
-    bottom_bounded: rustc_hash::FxHashSet<u32>,
     /// The variables that stand for a parameter of a method in its expected result.
     dependents: rustc_hash::FxHashSet<u32>,
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
@@ -136,7 +136,16 @@ impl Constraint {
 
     /// `fresh` where the variables made `at` were made.
     fn fresh_at(&mut self, u: &mut Universe, at: At) -> TypeId {
-        self.vars.push(Entry { lo: NOTHING, hi: ANY, instance: None, hard: false, at, avoided: None });
+        let open = Entry {
+            lo: NOTHING,
+            hi: ANY,
+            instance: None,
+            hard: false,
+            bottom_bounded: false,
+            at,
+            avoided: None,
+        };
+        self.vars.push(open);
         self.fates.push(Fate::Open);
         self.pending.insert(self.vars.len() as u32 - 1);
         u.intern_type(Type::Var(VarId(self.vars.len() as u32 - 1)))
@@ -305,11 +314,9 @@ impl TypeVars for Constraint {
         }
         let lo = self.unapplied_nothing(u, lo);
         let lo = self.without_self(u, lo, v, true);
-        if u.has_var(lo) {
-            let widened = u.widen(lo);
-            if self.open_vars_in(u, widened).contains(&v) {
-                return false;
-            }
+        let widened = u.widen(lo);
+        if u.has_var(widened) && self.open_vars_in(u, widened).contains(&v) {
+            return false;
         }
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
@@ -348,6 +355,7 @@ impl TypeVars for Constraint {
         if incoming_union && !self.propagating {
             self.vars[v.0 as usize].hard = true;
         }
+        self.pass_bottoms(u, raw, v);
         true
     }
 
@@ -399,8 +407,10 @@ impl TypeVars for Constraint {
             && self.below_upper(u, v, added);
         if !ok {
             self.rollback(mark);
+            return false;
         }
-        ok
+        self.pass_bottom(u, v, added);
+        true
     }
 
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {

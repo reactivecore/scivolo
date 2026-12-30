@@ -187,10 +187,12 @@ impl Typer<'_> {
 
     /// Determines whether match selector `sel` is annotated `@unchecked` itself, as `(q: @unchecked)`, so
     /// that its cases are not checked; the `@unchecked` of the type of `val q: T @unchecked` is not
-    /// `q`'s (dotty's `sel.tpe.hasAnnotation`).
+    /// `q`'s, but that of a by-name parameter `x: => T @unchecked` is (dotty's `sel.tpe.hasAnnotation`).
     pub fn is_ascribed_unchecked(&mut self, sel: TNodeId) -> bool {
         let tpe = self.tpd.tpe(sel);
-        self.is_unchecked(tpe)
+        let info = self.u.sym_of(tpe).map(|s| self.u.info(s));
+        let value = info.and_then(|i| self.u.by_name(i));
+        self.is_unchecked(value.unwrap_or(tpe))
     }
 
     /// Whether `p` is annotated `@unchecked`, which dotty's `replaceP` makes a wildcard.

@@ -7,17 +7,16 @@ use super::super::super::{Pt, Refusal, Typer};
 use super::super::attempts::CANDIDATE_OUTSIDE;
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
-use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
+use super::super::misfits::{NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
-use super::fallback::{receiver_clause, receiver_takes, receiver_type};
+use super::fallback::{receiver_takes, receiver_type};
 use super::ranked::within_selection;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::dependent_params::mentions_params;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{Binder, Binding, SymbolId, Type, TypeId, VarId};
+use tasty::{Binding, SymbolId, Type};
 
 /// The refusal of an implicit method whose result would hold the extension method.
 const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit method");
@@ -173,89 +172,5 @@ impl ViewSearch<'_> {
             return self.using_args_exist(t, (binder, result), method, of_receiver);
         }
         Err(OTHER_TYPE)
-    }
-
-    /// Checks that extension method `name` of `container` may serve call `proto`: what follows a
-    /// `using` clause after its receiver, a method as its function, conforms to the type expected of
-    /// the call or has the member selected of it, so that no `run(using N)(f: Int => Int): String`
-    /// serves `val s: String = a.run(f)` (dotty's `adapt` with a deepened `FunProto`, its
-    /// `constrainResult`).
-    pub fn call_result_fits(
-        &self,
-        t: &mut Typer<'_>,
-        container: Candidate,
-        name: &str,
-        proto: usize,
-    ) -> bool {
-        let value = t.ref_type(container.prefix, container.sym);
-        let info = t.method_info(value).unwrap_or(value);
-        let stripped = t.strip_implicit(info);
-        let value = if stripped == info { value } else { stripped };
-        let methods = extension_members(t, value, name).unwrap_or_default();
-        let [method] = methods[..] else { return true };
-        let (pt, member) = (t.protos[proto].pt, t.protos[proto].member);
-
-        let (fits, clean) = t.speculatively(|t| {
-            let selected = t.ref_type(Some(value), method);
-            let info = t.method_info(selected).unwrap_or(selected);
-            let Some(rest) = receiver_clause(t, method, info).and_then(|c| c.rest) else { return true };
-            let rest = if t.u.poly(rest).is_some() { t.poly_instance(rest, method, false) } else { rest };
-            if t.u.method(rest).is_none_or(|m| !m.implicit) {
-                return true;
-            }
-            let Some((selected, _)) = member else {
-                return t.constrain_applied_result(Some(method), rest, pt).unwrap_or(true);
-            };
-            let applied = t.strip_implicit(rest);
-            let Some(clause) = t.u.method(applied) else { return true };
-            let mut parts = clause.param_types();
-            parts.push(clause.result);
-            let selected = t.text(selected).to_owned();
-            let function = t.function_of_kind(parts, false);
-            function.is_ok_and(|f| !t.type_members(f, &selected).is_empty())
-        });
-        fits || !clean
-    }
-
-    /// Checks that implicit arguments exist for the using clause `result` after the receiver
-    /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
-    /// `given Ops[List]`, unless the call passes them or type arguments; a parameter whose type
-    /// mentions a value parameter of `method` is not checked, nor may one be missing if `method` has
-    /// default arguments. The type variables `of_receiver`, in the receiver's type, are instantiated
-    /// first, as `T` of `extension [T](x: Expr[T]) def value(using FromExpr[T])`. One of an open type is ambiguous where several givens fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
-    fn using_args_exist(
-        &self,
-        t: &mut Typer<'_>,
-        (binder, result): (Binder, TypeId),
-        method: SymbolId,
-        of_receiver: Vec<VarId>,
-    ) -> Result<(), Refusal> {
-        let unchecked = match self.goal {
-            Goal::Call(_, proto) => t.protos[proto].using,
-            Goal::TypeApplied(_) => true,
-            _ => false,
-        };
-        if unchecked {
-            return Ok(());
-        }
-        let result = if t.u.poly(result).is_some() { t.poly_instance(result, method, false) } else { result };
-        let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
-        let (inner, formals) = (clause.binder, clause.param_types());
-        t.instantiate_vars_in(&of_receiver, &formals)?;
-        let at = t.tpd.span(self.tree).start_pos();
-        for formal in formals {
-            let dependent =
-                [binder, inner].into_iter().any(|b| mentions_params(t.u, formal, b, Some(method)));
-            if dependent {
-                continue;
-            }
-            let defined = t.types().is_fully_defined(formal);
-            match t.implicit_exists(formal, at, self.ctx, 1) {
-                Ok(false) if !t.has_defaults(method) => return Err(NOT_FOUND),
-                Err(r) if defined || r == AMBIGUOUS => return Err(r),
-                Ok(_) | Err(_) => {}
-            }
-        }
-        Ok(())
     }
 }

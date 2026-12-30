@@ -33,6 +33,7 @@ impl Constraint {
         let (lo, hi) = (self.without_self(u, lo, kept, true), self.without_self(u, hi, kept, false));
         self.set(kept, lo, hi);
         self.vars[kept.0 as usize].hard |= er.hard;
+        self.vars[kept.0 as usize].bottom_bounded |= er.bottom_bounded;
         let ok = hi == ANY || held || self.satisfiable(u, lo, hi);
         if !ok {
             self.rollback(mark);

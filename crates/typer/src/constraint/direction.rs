@@ -31,7 +31,7 @@ impl Constraint {
     pub fn fresh_bottom_bounded(&mut self, u: &mut Universe) -> TypeId {
         let t = self.fresh(u);
         if let Some(v) = u.var(t) {
-            self.bottom_bounded.insert(v.0);
+            self.vars[v.0 as usize].bottom_bounded = true;
         }
         t
     }
@@ -48,9 +48,9 @@ impl Constraint {
     }
 
     /// Determines whether lower bound `lo` of `v` counts as one: other than exactly `Nothing`, or
-    /// `v` made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
+    /// `v` or a variable below it made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
     pub fn has_lower_bound(&self, v: VarId, lo: TypeId) -> bool {
-        lo != NOTHING || self.bottom_bounded.contains(&v.0)
+        lo != NOTHING || self.vars[v.0 as usize].bottom_bounded
     }
 
     /// The declared lower bound of `v`, `Nothing` if it has none.

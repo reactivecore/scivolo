@@ -981,6 +981,11 @@ def unchecked(e: E) =
   val v: E @unchecked = e
   v match { case E.P | E.Q => 1 }
 def ascribed(e: E) = (e: @unchecked) match { case E.P | E.Q => 1 }
+def byName(e: => E @unchecked) = e match { case E.P | E.Q => 1 }
+object One { def unapply(s: String): Some[Int] = Some(1) }
+def extracted(t: String, u: t.type & String) = u match
+  case One(i) => 1
+  case _ => 2
 ";
-    check(text, &["13:7 E030", "17:18 E029", "22:7 E121", "25:2 E029"]);
+    check(text, &["13:7 E030", "17:18 E029", "22:7 E121", "25:2 E029", "31:7 E121"]);
 }

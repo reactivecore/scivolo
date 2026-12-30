@@ -8,6 +8,7 @@ object Sh extends Lo:
   given Sh[None.type] = new { def s = "None" }
   given Sh[Option[Nothing]] = new { def s = "Option[Nothing]" }
   given Sh[String | Option[Nothing]] = new { def s = "String | Option[Nothing]" }
+  given [A] => (a: Sh[A]) => Sh[List[Option[A]]] = new { def s = s"List[Option[${a.s}]]" }
   given Sh[Some[Int]] = new { def s = "Some[Int]" }
 
 // The variables of a function argument's parameters, one below the other.
@@ -20,6 +21,9 @@ def same[A, B >: A](x: A, y: B)(f: B => B): B = f(y)
 def sameOf[A, B >: A](x: List[A], y: B)(f: B => B)(using s: Sh[B]): String = s.s
 def of[A](a: A)(using s: Sh[A]): String = s.s
 def constructor[F[+_], A, B >: A](f: F[A])(g: F[B] => B): (F[B], B) = (f, g(f))
+
+def step[A](a: A)(f: A => A): A = f(a)
+def below[A, B <: List[A]](x: A, y: B)(f: (B, A) => B)(using a: Sh[A], b: Sh[B]): String = a.s + ", " + b.s
 
 @main def improvedinstances(): Unit =
   println(pair(Some(1), "a")(p => p._2))
@@ -36,3 +40,13 @@ def constructor[F[+_], A, B >: A](f: F[A])(g: F[B] => B): (F[B], B) = (f, g(f))
   println(List(Nil, Nil).fold(Nil)(_ ++ _))
   println(of(List("a").fold(None)((a, b) => a)))
   println(List("a").fold(None)((a, b) => Option.empty))
+  // The bound of the fresh variable reaches the ones above it.
+  println(of(step(Nil)(x => x.map(identity))))
+  println(of(step(Nil)(x => x.flatMap(y => y))))
+  val r = List(1, 2).foldLeft(None)((acc, x) => acc.flatMap(y => Some(y)))
+  val q: Option[Int] = r
+  println(q)
+  println(below(None, List(None))((b, a) => b))
+  // A parameter whose type is a variable bounds that variable.
+  println(step(Nil)(x => x.foldRight(Nil)((a, b) => a :: b)))
+  println(List(1).foldRight(Nil)((y, x) => x.foldRight(Nil)((a, b) => a :: b)))

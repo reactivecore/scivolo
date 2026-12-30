@@ -6,20 +6,21 @@
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
+use rustc_hash::FxHashMap;
 use syntax::ast::flags as f;
 use syntax::ast::{NodeId, Tree};
 use tasty::{Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// The type tree of parameter `p` declared with `tpt`, or `callee`, its type from the callee,
-    /// or from `formal`, its type in the expected function type `pt` (`@ErasedParam` kept only if
+    /// or from `formal`, its type in the expected function type (`@ErasedParam` kept only if
     /// `p` is an erased parameter of an eta-expansion), its variables instantiated,
-    /// those invariant in `pt` improved (`fully_defined_formal`), a repeated `T*` as `Seq[T]`;
+    /// those invariant by `variances`, of the expected type, improved (`fully_defined_formal`), a repeated `T*` as `Seq[T]`;
     /// `Ok(None)` if `p` has none, `Err` the refusal.
     pub fn closure_param_tpt(
         &mut self,
         (p, tpt): (NodeId, NodeId),
-        (formal, pt): (Option<TypeId>, Pt),
+        (formal, variances): (Option<TypeId>, &FxHashMap<u32, i8>),
         callee: Option<TypeId>,
         ctx: Ctx,
     ) -> Result<Option<TNodeId>, TNodeId> {
@@ -40,14 +41,25 @@ impl Typer<'_> {
         let synthetic_erased = flags.is(f::ERASED) && flags.is(f::SYNTHETIC);
         let formal = if synthetic_erased { formal } else { self.without_erased_param(formal) };
         let formal = self.u.bounds(formal).map_or(formal, |(lo, _)| lo);
-        let pt = if let Pt::Type(pt) = pt { Some(pt) } else { None };
-        let formal = match self.fully_defined_formal(formal, pt) {
+        let formal = match self.fully_defined_formal(formal, variances) {
             Ok(t) if !self.has_proto_wildcard(t) => t,
             Ok(_) => return Err(self.unsupported(p, "parameter type left open by the expected type")),
             Err(what) => return Err(self.unsupported(p, what)),
         };
         let formal = self.seq_of_repeated(formal);
         Ok(Some(self.type_tree(formal, self.ast.span(p).end_pos(), true)))
+    }
+
+    /// Determines the variances at which the type variables of expected type `pt` of a function value
+    /// with parameters `params` occur in it, before any parameter type is made fully defined; none
+    /// if all are declared (dotty's `tvmap` in `typedFunctionValue`).
+    pub fn formal_variances(&mut self, params: &[NodeId], pt: Pt) -> FxHashMap<u32, i8> {
+        match pt {
+            Pt::Type(pt) if params.iter().any(|&p| self.is_untyped_param(p)) => {
+                self.types().variances(pt, None, 0)
+            }
+            _ => FxHashMap::default(),
+        }
     }
 
     /// Replaces the wildcards in result type `t` of an expected function type by fresh type

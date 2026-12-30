@@ -10,7 +10,7 @@ impl Typer<'_> {
     /// Instantiates the type arguments of `call` (dotty's `isFullyDefined` with
     /// `ForceDegree.flipBottom` on `callTypeArgs`), the type variables of its implicit arguments and
     /// those of its other arguments, unless its type selects a member of one
-    /// (`selects_open_member`), then substitutes the instances in its types.
+    /// (`open_members`), then substitutes the instances in its types.
     pub fn define_call_types(&mut self, call: TNodeId) -> Result<(), Refusal> {
         let (mut t, mut implicit_args) = (call, Vec::new());
         loop {
@@ -41,26 +41,57 @@ impl Typer<'_> {
             }
             self.define_tree(a)?;
         }
-        if self.selects_open_member(call) {
+        if !self.open_members(call).is_empty() {
             return Ok(());
         }
         self.define_tree(call)
     }
 
-    /// Determines whether the type of `call` selects a type member of an argument whose type has a
-    /// type variable without instance, as `s.St` of `ig(of(1))` for `ig(s: S): s.St`; its
-    /// expansion keeps the variable open, as dotty's does.
-    pub fn selects_open_member(&mut self, call: TNodeId) -> bool {
+    /// Finds the type members of arguments in the type of `call` whose variables stay open in its
+    /// expansion, as `s.St` of `ig(of(1))` for `ig(s: S): s.St`: those of an argument whose type
+    /// has a type variable without instance, unless the argument has a type argument inferred
+    /// before, as `of(Some(1))` has that of `Some`, for which dotty's expansion no longer knows the
+    /// argument (its `SkolemizedArgs`).
+    pub fn open_members(&mut self, call: TNodeId) -> Vec<TypeId> {
         let tpe = self.zonk(self.tpd.tpe(call));
         if !self.u.has_var(tpe) {
-            return false;
+            return Vec::new();
         }
-        self.u.any_part(tpe, &mut |u, part| match *u.ty(part) {
-            Type::TypeRef(prefix, _) | Type::Sym(Some(prefix), _) => {
-                matches!(u.ty(prefix), Type::Skolem(..))
+        let (mut members, mut unknown) = (Vec::new(), Vec::new());
+        self.u.for_each_part(tpe, &mut |u, part| {
+            if let Type::TypeRef(prefix, _) | Type::Sym(Some(prefix), _) = *u.ty(part)
+                && let Type::Skolem(_, value) = *u.ty(prefix)
+            {
+                members.push((part, value));
             }
-            _ => false,
-        })
+        });
+
+        let mut t = call;
+        while let T::Apply { fun, args } | T::TypeApply { fun, args } = *self.tpd.tree(t) {
+            for a in self.tpd.items(args).to_vec() {
+                if matches!(self.tpd.tree(t), T::Apply { .. }) && self.has_settled_type_arg(a) {
+                    let tpe = self.zonk(self.tpd.tpe(a));
+                    unknown.push(self.u.widen(tpe));
+                }
+            }
+            t = fun;
+        }
+        members.retain(|(_, value)| !unknown.contains(value));
+        members.into_iter().map(|(member, _)| member).collect()
+    }
+
+    /// Checks whether `t` contains an inferred type argument that is no type variable without
+    /// instance.
+    fn has_settled_type_arg(&mut self, t: TNodeId) -> bool {
+        if let T::TypeApply { args, .. } = *self.tpd.tree(t) {
+            for a in self.tpd.items(args).to_vec() {
+                let tpe = self.zonk(self.tpd.tpe(a));
+                if matches!(self.tpd.tree(a), T::TypeTree { inferred: true }) && self.u.var(tpe).is_none() {
+                    return true;
+                }
+            }
+        }
+        self.tpd.children(t).into_iter().any(|c| self.has_settled_type_arg(c))
     }
 
     /// Whether a type in `t` has a type variable without instance whose bound widens to an alias

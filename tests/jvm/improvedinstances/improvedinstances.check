@@ -12,3 +12,9 @@ None
 List()
 String | Option[Nothing]
 None
+List[Nothing]
+List[Nothing]
+None
+Option[Nothing], List[Option[other]]
+List()
+List()

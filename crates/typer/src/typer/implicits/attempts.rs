@@ -23,6 +23,32 @@ impl Typer<'_> {
         self.search_succeeds(ImplicitSearch::new(pt, at, ctx, depth, Vec::new()))
     }
 
+    /// Finds an implicit argument of type `pt` at `at` in `ctx` and keeps what finding it constrains;
+    /// `None`, and nothing changed, if there is none.
+    pub fn implicit_found(
+        &mut self,
+        pt: TypeId,
+        at: Span,
+        ctx: Ctx,
+        depth: u32,
+    ) -> Result<Option<TNodeId>, Refusal> {
+        let before = TyperMark::trial(self);
+        let result = self.implicit_arg(pt, at, ctx, depth);
+        let clean = !before.reports.recorded(self);
+        match result {
+            Ok(arg) if clean => {
+                before.commit();
+                return Ok(Some(arg));
+            }
+            _ => before.abandon_search(self),
+        }
+        match result {
+            _ if !clean => Err(NESTED_OUTSIDE),
+            Err(r) if !r.is_misfit() => Err(r),
+            _ => Ok(None),
+        }
+    }
+
     /// Whether `search` finds an argument, the constraint unchanged.
     pub fn search_succeeds(&mut self, search: ImplicitSearch) -> Result<bool, Refusal> {
         self.trial_succeeds(|t| search.run(t))

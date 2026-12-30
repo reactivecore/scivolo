@@ -134,6 +134,7 @@ jvm/dependentimplicitlambdas	same
 jvm/dependentresultgivens	differ	dependentresultgivens$package$.class	`map` called through Seq, not List (cosmetic)
 jvm/dependentoverloads	same		
 jvm/dependentusing	same		
+jvm/dependentusingextensions	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
 jvm/divergentlambdas	scalac failed		compiles against its lib

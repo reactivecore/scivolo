@@ -41,6 +41,34 @@ impl Constraint {
             || below.into_iter().any(|w| above.contains(&w) && !self.is_declared_lower_var(u, b, w))
     }
 
+    /// Passes on that the lower bound `Nothing` of `v` counts as one to the variables without
+    /// instance among the parts of `hi`, its upper bound, and those above them (dotty's `addLess`,
+    /// which adds the lower bound of `v` to them).
+    pub fn pass_bottom(&mut self, u: &Universe, v: VarId, hi: TypeId) {
+        if !self.vars[v.0 as usize].bottom_bounded {
+            return;
+        }
+        for w in self.open_parts(u, hi, false) {
+            let above: Vec<VarId> =
+                self.pending_from(0).filter(|&a| a == w || self.is_less(u, w, a)).collect();
+            for a in above {
+                self.log_change(a.0 as usize);
+                self.vars[a.0 as usize].bottom_bounded = true;
+            }
+        }
+    }
+
+    /// Passes on, as `pass_bottom`, what counts for the variables among the parts of lower bound
+    /// `lo` of `v`.
+    pub fn pass_bottoms(&mut self, u: &mut Universe, lo: TypeId, v: VarId) {
+        if u.has_var(lo) {
+            let above = u.intern_type(Type::Var(v));
+            for w in self.open_parts(u, lo, true) {
+                self.pass_bottom(u, w, above);
+            }
+        }
+    }
+
     /// Joins `lo`, the lower bound of `v`, with the variables below `v`, the newest first, as
     /// `String | ?A` of `?C` for `m(Cat(), co("a"))` with `def m[A <: An, C >: A](a: A, c: Co[C])`,
     /// but for those that stand for the value of a parameter, whose bounds `v` has too. One made in
