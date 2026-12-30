@@ -91,7 +91,11 @@ impl TypeOps<'_> {
     fn collect_variances(&mut self, t: TypeId, v: i8, out: &mut FxHashMap<u32, i8>) {
         let t = self.zonk(t);
         let Some(var) = self.u.var(t) else {
-            let parts = self.u.parts_at(t, v);
+            let signs = self.applied_var_variances(t);
+            let parts = match signs {
+                Some(signs) => self.u.parts_at_args(t, v, &signs),
+                None => self.u.parts_at(t, v),
+            };
             return parts.into_iter().for_each(|(x, v)| self.collect_variances(x, v, out));
         };
         if let Some(inst) = self.constraint.instance(var) {
@@ -100,6 +104,17 @@ impl TypeOps<'_> {
         if self.constraint.is_pending(var) {
             add_variance(out, var.0, v);
         }
+    }
+
+    /// Gives the variances that type constructor variable `?F` declares for its parameters, if `t`
+    /// applies one without instance, as `?B` of `?F[?B]` for `F[+_]` is covariant.
+    fn applied_var_variances(&mut self, t: TypeId) -> Option<Vec<i8>> {
+        let tycon = self.u.applied(t).map(|(tycon, _)| tycon)?;
+        let tycon = self.zonk(tycon);
+        let var = self.u.var(tycon)?;
+        let hi = self.constraint.declared_hi(var);
+        let binder = self.u.lambda(hi)?.binder;
+        self.u.declared_variances(binder)
     }
 }
 

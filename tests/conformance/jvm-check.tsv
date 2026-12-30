@@ -676,6 +676,7 @@ jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unionpathmembers	same		
 jvm/unionprefixes	scalac failed		compiles against its lib
 jvm/unionsignatures	same		
+jvm/unionsofconstructors	same		
 jvm/unionvarargs	scalac failed		dotty crashes, upstream bug 200 (case 3)
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
