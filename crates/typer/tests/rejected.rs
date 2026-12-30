@@ -3820,6 +3820,24 @@ fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on
 }
 
 #[test]
+fn a_type_pattern_against_a_union_of_related_classes_knows_only_what_both_need() {
+    let classes = "class Box[T](var v: T)\nobject IntBox extends Box[Int](1)\n";
+    for body in [
+        "f[T](u: Box[T] | IntBox.type): T = u match { case b: Box[t] => b.v }",
+        "f[T](u: Box[T] | IntBox.type, x: T): Unit = u match { case b: Box[t] => b.v = x }",
+    ] {
+        let refused = outcome(&format!("{classes}def {body}\n")).expect_err(body);
+        assert!(refused.starts_with("Found: "), "{refused} for {body}");
+    }
+    check(
+        &[],
+        &[&format!(
+            "{classes}def f[T](u: Box[T] | IntBox.type): Any = u match {{ case b: Box[t] => b.v }}\n"
+        )],
+    );
+}
+
+#[test]
 fn functions_against_a_method_type_refined_by_a_member_it_lacks_are_errors() {
     let traits = "trait S { def go(a: Int): Int }\ntrait R { type Q; def go(a: Int): Int }\n\
                   def f(x: Int): Int = x\n";
