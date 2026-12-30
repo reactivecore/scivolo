@@ -184,10 +184,7 @@ impl Typer<'_> {
             v.elem = self.dependent_formal(v.elem, clause, fixed);
         }
         let result = match dependent {
-            true if lifted_result == Some(None) => {
-                let lifted = self.lifted_dependent_result(f, meth, &typed_args);
-                lifted.filter(|&(r, _)| self.u.method(r).is_none())
-            }
+            true if lifted_result == Some(None) => self.lifted_dependent_result(f, meth, &typed_args),
             true => {
                 let fixed = &typed_args[..typed_args.len().min(params.len())];
                 let known = if aligned.is_none() { &typed_args[..] } else { &[] };
