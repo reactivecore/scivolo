@@ -5,11 +5,13 @@ trait Shown[A] { def text: String }
 trait LowShown { given other: [A] => Shown[A] = new Shown[A] { def text = "other" } }
 object Shown extends LowShown:
   given Shown[Int | Cat | Dog] = new { def text = "members" }
+  given Shown[Option[Nothing]] = new { def text = "option" }
 
 def shown[A](x: List[A])(using s: Shown[A]): String = s.text
 
 def widened[F[+_], A, B >: A](x: F[A], y: B): F[B] = x
 def widened3[F[+_], A, B >: A, C >: B](x: F[A], y: B, z: C): F[C] = x
+def mapped[F[+_], A, B >: A](x: F[A], y: F[A] => B): List[B] = List(y(x))
 def invariant[F[_], A, B >: A](x: F[A], y: B): (F[A], B) = (x, y)
 
 @main def unionsofconstructors(): Unit =
@@ -25,3 +27,4 @@ def invariant[F[_], A, B >: A](x: F[A], y: B): (F[A], B) = (x, y)
   println(v)
   val (w, x) = invariant(List(1), if c then 2 else 3)
   println(w.head + x)
+  println(shown(mapped(Some(None), q => None)))

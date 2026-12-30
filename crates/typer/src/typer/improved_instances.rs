@@ -10,11 +10,11 @@ use tasty::{ANY, NOTHING, Type, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Instantiates each type variable of parameter type `formal` that occurs invariantly in the
-    /// expected function type `pt` and is instantiated from below to its fully defined instance
+    /// expected function type `pt`, also by the bounds of its variables, and is instantiated from below to its fully defined instance
     /// with each covariant `Nothing` replaced by a fresh variable, if that is below its upper
     /// bound. `xs.foldLeft(Nil)((ys, y) => y :: ys)` so types `ys` as `List[?]`, not `List[Nothing]`.
     pub fn improve_invariant_vars(&mut self, formal: TypeId, pt: TypeId) {
-        let variances = self.types().occurrence_variances(pt);
+        let variances = self.types().variances(pt, None, 0);
         for v in self.open_vars(formal) {
             if variances.get(&v.0) != Some(&0) || self.constraint.instance(v).is_some() {
                 continue;
