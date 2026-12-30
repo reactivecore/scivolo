@@ -38,7 +38,7 @@ impl Inlining<'_> {
         if params.len() != items.len() {
             return Ok(());
         }
-        let params = self.applied_formals(&params, clause, self.tpd.sym(fun), &items);
+        let params = self.applied_formals(&params, clause, self.method_of(fun), &items);
 
         let last = items.last().copied();
         let repeated = params.last().and_then(|&p| self.repeated_param_elem(p));
@@ -134,6 +134,15 @@ impl Inlining<'_> {
     ) -> Vec<TypeId> {
         let types: Vec<TypeId> = args.iter().map(|&a| self.tpd.tpe(a)).collect();
         params.iter().map(|&(_, p)| applied_result(self.u, p, clause, method, &types)).collect()
+    }
+
+    /// Finds the method that `fun` refers to, also applied to type arguments, as `Ov.gen[Int]`, or to
+    /// earlier clauses.
+    fn method_of(&self, mut fun: TNodeId) -> Option<SymbolId> {
+        while let T::TypeApply { fun: inner, .. } | T::Apply { fun: inner, .. } = *self.tpd.tree(fun) {
+            fun = inner;
+        }
+        self.tpd.sym(fun)
     }
 
     /// Gives the element type of repeated parameter type `p`, by-name or not.

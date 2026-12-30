@@ -97,7 +97,7 @@ impl Resolution {
         }
 
         let n = t.protos[proto].args.len();
-        let chosen = match self.by_size(t, &methods, n)?[..] {
+        let chosen = match self.by_size(t, &methods, n)[..] {
             [] => return Err(NO_SIZE.into()),
             [s] => s,
             ref fitting => self.resolve_overloaded(t, fitting, proto)?,
@@ -106,24 +106,17 @@ impl Resolution {
     }
 
     /// Finds the methods of `methods` whose first clause may take `n` arguments (dotty's
-    /// `narrowBySize`); refuses several where the parameter types of one depend on each other.
-    fn by_size(self, t: &mut Typer, methods: &[SymbolId], n: usize) -> Result<Vec<SymbolId>, Refusal> {
+    /// `narrowBySize`).
+    fn by_size(self, t: &mut Typer, methods: &[SymbolId], n: usize) -> Vec<SymbolId> {
         let mut fitting = Vec::new();
-        let mut dependent = false;
         for &s in methods {
             let info = t.u.info(s);
             let Some((_, ps)) = t.u.param_clauses(info).into_iter().next() else { continue };
-            if !size_fits(t, s, &ps, n) {
-                continue;
+            if size_fits(t, s, &ps, n) {
+                fitting.push(s);
             }
-            fitting.push(s);
-            let method = t.u.strip_poly(info);
-            let Some(binder) = t.u.method(method).map(|m| m.binder) else { continue };
-            dependent |= ps.iter().any(|&p| {
-                t.u.any_part(p, &mut |u, part| u.param_ref(part).is_some_and(|(b, _)| b == binder))
-            });
         }
-        if dependent && fitting.len() > 1 { Err(DEPENDENT) } else { Ok(fitting) }
+        fitting
     }
 }
 

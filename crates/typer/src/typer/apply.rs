@@ -147,7 +147,7 @@ impl Typer<'_> {
             params.iter().map(|&(_, p)| p).chain(repeated).map(|p| self.u.by_name(p).unwrap_or(p)).collect();
         let clause = ((binder, &names[..]), meth);
         let applied = self.applied_params(f, meth);
-        let param_dependent = match self.param_dependent(&formals, clause, &applied, pretyped.is_none()) {
+        let param_dependent = match self.param_dependent(&formals, clause, &applied) {
             Ok(dependent) => dependent,
             Err(what) => return self.unsupported(id, what),
         };

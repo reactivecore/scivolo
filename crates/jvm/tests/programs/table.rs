@@ -2012,4 +2012,9 @@ pub const PROGRAMS: &[Program] = &[
         "wildcardarguments",
         "wildcards within type arguments, as givens and overloads see them",
     ),
+    program(
+        "dependentoverloads",
+        "dependentoverloads",
+        "overloaded methods whose parameter types name an earlier parameter (#1525)",
+    ),
 ];
