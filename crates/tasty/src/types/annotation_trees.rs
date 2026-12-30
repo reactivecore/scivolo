@@ -2,7 +2,6 @@
 //! with a tree is told from the same type with another tree or none.
 
 use super::{Type, TypeId, TypeList, Types};
-use crate::shared::Layer;
 use crate::{FileId, NodeId};
 use rustc_hash::FxHashMap;
 
@@ -22,27 +21,11 @@ pub struct HeldAnnotation {
     pub refs: TypeList,
 }
 
-/// The annotated types that carry an annotation tree, by type and annotation (ADR 0147: a layer of
-/// a table shared with forks).
-#[derive(Clone, Default)]
+/// The annotated types that carry an annotation tree, by type and annotation.
+#[derive(Default)]
 pub struct AnnotationTrees {
     held: FxHashMap<TypeId, HeldAnnotation>,
     ids: FxHashMap<(Type, HeldAnnotation), TypeId>,
-}
-
-impl Layer for AnnotationTrees {
-    fn count(&self) -> u32 {
-        0
-    }
-
-    fn is_empty(&self) -> bool {
-        self.ids.is_empty()
-    }
-
-    fn absorb(&mut self, above: Self) {
-        self.held.extend(above.held);
-        self.ids.extend(above.ids);
-    }
 }
 
 impl Types {
@@ -51,13 +34,12 @@ impl Types {
     /// identity.
     pub fn annotated_with(&mut self, t: Type, annotation: HeldAnnotation) -> TypeId {
         let key = (t, annotation);
-        if let Some(id) = self.annotation_trees.find(|layer, _| layer.ids.get(&key).copied()) {
+        if let Some(&id) = self.annotation_trees.ids.get(&key) {
             return id;
         }
         let id = self.push_unshared(t);
-        let top = self.annotation_trees.top();
-        top.ids.insert(key, id);
-        top.held.insert(id, annotation);
+        self.annotation_trees.ids.insert(key, id);
+        self.annotation_trees.held.insert(id, annotation);
         id
     }
 
@@ -75,7 +57,7 @@ impl Types {
     /// Returns the annotation annotated type `annotated` holds, `None` if it was made without a
     /// tree.
     pub fn held_annotation(&self, annotated: TypeId) -> Option<HeldAnnotation> {
-        self.annotation_trees.find(|layer, _| layer.held.get(&annotated).copied())
+        self.annotation_trees.held.get(&annotated).copied()
     }
 
     /// The references of the annotation annotated type `annotated` holds.

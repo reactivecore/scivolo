@@ -6,7 +6,7 @@
 
 use super::applicability::{ArgMatch, rigid_param_types};
 use super::named::applicable_to_proto;
-use super::tupled_args::TUPLED_TYPE_PARAM;
+use super::tupled_args::takes_tuple;
 use super::{MODIFIED_FUNCTION, Member, Resolution, UNDECIDED};
 use crate::typer::{Refusal, Typer};
 use syntax::ast::flags;
@@ -16,13 +16,13 @@ use tasty::{ANY, NOTHING, SymbolId, TypeId};
 impl Resolution {
     /// Narrows `alts`, each with the type it is a member of, to those that apply to the shapes of
     /// the arguments of `proto` if one is a function without parameter types, as `x => x` has the
-    /// shape `Any => Nothing`, else keeps them all (dotty's `narrowByShapes`).
+    /// shape `Any => Nothing`, by `arg_match`, else keeps them all (dotty's `narrowByShapes`).
     pub fn narrow_by_shapes(
         self,
         t: &mut Typer,
         alts: &[Member],
         proto: usize,
-        views: bool,
+        (views, arg_match): (bool, ArgMatch),
     ) -> Result<Vec<Member>, Refusal> {
         let (args, ctx) = (t.protos[proto].args.clone(), t.protos[proto].ctx);
         if !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
@@ -35,14 +35,13 @@ impl Resolution {
                 continue;
             }
             let a = unblocked_all(t.ast, a);
-            let tupled = Self::tupled_arg(t, a, i, alts)?;
+            let tupled = takes_tuple(t, (a, i), alts, ctx)?;
             shapes.push(type_shape(t, a, tupled)?);
         }
 
         let mut narrowed = Vec::new();
         for &(alt, prefix) in alts {
-            let fits =
-                applicable_to_proto(t, alt, prefix, (proto, &shapes), views, ArgMatch::CompatibleCap, ctx);
+            let fits = applicable_to_proto(t, alt, prefix, (proto, &shapes), views, arg_match, ctx);
             if fits.ok_or(UNDECIDED)? {
                 narrowed.push((alt, prefix));
             }
@@ -53,55 +52,16 @@ impl Resolution {
     /// Checks whether the shapes of the arguments of `proto` exclude all methods `alts`, as
     /// `_ + 1` excludes `def w[T](x: String)`, leaving only the `apply` members of parameterless
     /// alternatives' results (dotty's `narrowByShapes` over the alternatives `applyMembers`
-    /// expands).
+    /// expands), leading implicit clauses not compared (`applied_members`). `x => x` does not
+    /// exclude a member that takes a `PartialFunction`.
     pub fn shapes_exclude(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Result<bool, Refusal> {
         let args = t.protos[proto].args.clone();
         if alts.is_empty() || !args.iter().any(|&a| unknown_param_function(t, a).is_some()) {
             return Ok(false);
         }
-        Ok(self.narrow_by_shapes(t, &self.members(alts), proto, false)?.is_empty())
-    }
-
-    /// Checks whether function argument `arg` at position `i` takes its parameters as one tuple:
-    /// no alternative of `alts` takes a function of as many parameters there and one takes a
-    /// function of a tuple of that many (dotty's `normArg` with `ptIsCorrectProduct`), as
-    /// `(a, b) => a + b` against `((Int, Int)) => Int`.
-    fn tupled_arg(t: &mut Typer, arg: NodeId, i: usize, alts: &[Member]) -> Result<bool, Refusal> {
-        let Tree::Function { args, .. } = *t.ast.tree(arg) else { return Ok(false) };
-        let params = t.ast.items(args).to_vec();
-        if params.len() < 2 {
-            return Ok(false);
-        }
-
-        let mut unary = Vec::new();
-        for &(alt, prefix) in alts {
-            let ps = formal_at(t, alt, i, prefix).map_or_else(Vec::new, |f| t.function_params(f));
-            if ps.len() == params.len() {
-                return Ok(false);
-            }
-            if let [p] = ps[..] {
-                unary.push((alt, p));
-            }
-        }
-
-        for (alt, p) in unary {
-            let p = t.zonk(p);
-            if t.u.sym_of(p).is_some_and(|s| t.u.symbol(s).owner == Some(alt)) {
-                return Err(TUPLED_TYPE_PARAM);
-            }
-            if params.iter().any(|&q| !t.is_untyped_param(q)) {
-                return Err(Refusal::gap("tupled function argument with parameter types"));
-            }
-            let p = t.fully_defined(p)?;
-            let tpe = t.u.dealias(p);
-            if let Some((tycon, n)) = t.u.applied(tpe).map(|(c, elems)| (c, elems.len()))
-                && n == params.len()
-                && t.u.is_class_named(tycon, &format!("{}{n}", crate::defn::TUPLE))
-            {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+        let members = self.applied_members(t, alts, proto);
+        let callable = (false, ArgMatch::Callable);
+        Ok(!members.is_empty() && self.narrow_by_shapes(t, &members, proto, callable)?.is_empty())
     }
 }
 
@@ -145,14 +105,15 @@ pub fn unblocked_all(ast: &Ast, mut arg: NodeId) -> NodeId {
 }
 
 /// Gives the shape of argument `arg` as a type, a function of several parameters taking one
-/// tuple if `tupled` (dotty's `typeShape`).
+/// tuple if `tupled`, whose result is then not compared, as its body is a block that binds the
+/// parameters (dotty's `typeShape` of `makeTupledFunction`).
 fn type_shape(t: &mut Typer, arg: NodeId, tupled: bool) -> Result<TypeId, Refusal> {
     match *t.ast.tree(arg) {
         Tree::Function { args, body, .. } => {
             let contextual = closure_kind(t, arg)?;
             let n = if tupled { 1 } else { t.ast.items(args).len() };
             let mut parts = vec![ANY; n];
-            parts.push(type_shape(t, body, false)?);
+            parts.push(if tupled { NOTHING } else { type_shape(t, body, false)? });
             Ok(t.function_of_kind(parts, contextual)?)
         }
         Tree::Match { selector: None, .. } => Ok(t.partial_function_of(ANY, NOTHING)?),

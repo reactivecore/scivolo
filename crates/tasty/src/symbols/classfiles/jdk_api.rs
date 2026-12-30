@@ -1,7 +1,7 @@
 //! The members of the library's JDK classes as the JDK's class files declare them (ADR 0118).
 
 use super::super::{Kind, SymbolId, Universe};
-use super::class::is_deprecated;
+use super::annotation::is_deprecated;
 use super::descriptor_erasure;
 use super::javalib::library_owners;
 use super::method_type::method_type;
@@ -117,7 +117,8 @@ impl Universe {
         if self.is_jdk_parented(c) {
             self.enter_jdk_members(c);
         }
-        if self.jdk_class_of(c).is_some() || self.loaders.java_release.is_some() {
+        let hides_newer = self.loaders.java_release.is_some() && self.full_name_starts_with(c, "java");
+        if self.jdk_class_of(c).is_some() || hides_newer {
             let decls = self.symbol(c).decls.iter();
             let names: Vec<String> = decls.map(|&d| self.symbol(d).name.clone()).collect();
             for name in &names {

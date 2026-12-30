@@ -18,7 +18,7 @@ const ANSWER: &str = "  ";
 const CURSOR: &str = "@@";
 
 /// The files out of this stage's scope, and why.
-const SKIPPED_FILES: [(&str, &str); 4] = [
+const SKIPPED_FILES: &[(&str, &str)] = &[
     ("scope.tab", "scope completion (stage 4)"),
     ("imports.tab", "import completion (stage 4)"),
     ("types.tab", "type-position completion (stage 4)"),
@@ -26,7 +26,7 @@ const SKIPPED_FILES: [(&str, &str); 4] = [
 ];
 
 /// The entries out of this stage's scope in the other files, by file and input, and why.
-const SKIPPED: [(&str, &str, &str); 8] = [
+const SKIPPED: &[(&str, &str, &str)] = &[
     ("members.tab", "x.hea@@x", "JLine's typo fallback, off while labels are missed (stage 5)"),
     ("members.tab", "x.ma@@q", "JLine's typo fallback, off while labels are missed (stage 5)"),
     ("members.tab", "_root_.@@", "the root package: dotty's classpath and the JDK (stage 4)"),
@@ -226,7 +226,7 @@ fn run() -> Result<(), String> {
 
 /// Inputs whose output a completion, or a `:type` command, before them must not change: a look
 /// at a definition binds no name.
-const UNCHANGED: [(&str, &str); 5] = [
+const UNCHANGED: &[(&str, &str)] = &[
     ("val yy = x.toSt", "yz"),
     ("val zz = 1; x.toSt", "zz"),
     (":type val yy = 1", "yz"),

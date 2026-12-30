@@ -60,7 +60,7 @@ impl<'a> Typer<'a> {
         let mut outer: Option<(u32, Prec, Option<SymbolId>)> = None;
         let within_opaques = self.within_opaques(ctx.owner);
         for mut refs in chain.into_iter().rev() {
-            if within_opaques && refs.owner.is_some() {
+            if within_opaques {
                 refs.cands.retain(|&c| self.eligible_in_scope(c, refs.owner, eligible));
             }
             let level = match outer {
@@ -128,7 +128,8 @@ fn combined<'a>(
     own.filter(|&(c, _)| !named_in(t, c, &shadowed) || named_in(t, c, &names)).chain(kept_outer).collect()
 }
 
-/// The implicits level `l` makes visible, if any; the outermost level, the root package, has
+/// The implicits level `l` makes visible, if any, those of a block or parameter list the last
+/// defined first (dotty's `implicitDecls`); the outermost level, the root package, has
 /// none, the empty package's being those of its package clause's level. A package's are seen
 /// through the package, those of a package object enclosing `ctx` through its `this`; an
 /// import's not selectable through its qualifier are left out (dotty's `isAccessible`).
@@ -140,6 +141,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
             let owner = entries.first().and_then(|&(_, s)| t.u.symbol(s).owner);
             let cands = entries
                 .into_iter()
+                .rev()
                 .filter(|&(_, s)| t.u.symbol(s).is_implicit())
                 .map(|(_, sym)| Candidate::new(sym, None))
                 .collect();
@@ -170,7 +172,7 @@ fn level_refs(t: &mut Typer<'_>, l: LevelId, ctx: Ctx) -> Result<Option<Refs>, R
         }
         Level::Members(_) => return Ok(None),
         &Level::Import(i) => {
-            let mut cands = imported_implicits(t, i)?;
+            let mut cands = imported_implicits(t, i, ctx)?;
             cands.retain(|c| c.prefix.is_none_or(|p| t.is_selectable(c.sym, p, ctx)));
             let Some(info) = t.import_info(i) else { return Ok(None) };
             let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.name.is_empty());

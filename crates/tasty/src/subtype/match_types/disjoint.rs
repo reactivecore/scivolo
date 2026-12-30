@@ -80,7 +80,8 @@ impl Cmp<'_> {
     }
 
     /// `t`'s disjointness boundary ⌈t⌉: class types, unique values, unions, intersections and
-    /// lambdas as they are, a type parameter with GADT bounds through its GADT upper bound, others
+    /// lambdas as they are, a type parameter with GADT bounds through its GADT upper bound, a type
+    /// variable through its declared upper bound, not what the constraint added to it, others
     /// through their supertype; a capture applied, as `f[t]`, through its upper bound applied.
     fn boundary(&mut self, mut t: TypeId) -> TypeId {
         for _ in 0..MAX_STEPS {
@@ -118,7 +119,7 @@ impl Cmp<'_> {
                         None => {
                             let args = self.u.types_of(args).to_vec();
                             let tycon = match *self.u.ty(tycon) {
-                                Type::Var(v) if self.vars.instance(v).is_none() => self.vars.bounds(v).1,
+                                Type::Var(v) if self.vars.instance(v).is_none() => self.vars.declared_hi(v),
                                 _ => tycon,
                             };
                             match self.applied_super_type(tycon, &args) {
@@ -133,7 +134,10 @@ impl Cmp<'_> {
                 }
                 Type::Var(v) => match self.vars.instance(v) {
                     Some(i) => i,
-                    None => self.vars.bounds(v).1,
+                    None => {
+                        let hi = self.vars.declared_hi(v);
+                        self.normal(hi)
+                    }
                 },
                 Type::This(_) | Type::Skolem(..) | Type::Super(..) => match self.u.widen_once(t) {
                     Some(w) => self.normal(w),

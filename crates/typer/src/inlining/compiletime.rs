@@ -71,7 +71,7 @@ impl Inlining<'_> {
             ("summonInline", _, Some(t)) => {
                 let (tpe, at) = (self.tpd.tpe(t), self.tpd.span(t).start_pos());
                 match self.summon_open(tpe, at)? {
-                    Some(found) => self.outside_expansion(|i| i.transform(found, owner))?,
+                    Some(found) => self.placed_argument(found, owner)?,
                     None => self.missing_summoned(tpe, at, span)?,
                 }
             }
@@ -121,11 +121,13 @@ impl Inlining<'_> {
         self.tpd.node(T::Literal { value }, span, Some(tpe), None)
     }
 
-    /// `Some(c)` for the constant `c` of type argument `t`.
+    /// Makes `Some(c)` for the constant `c` of type argument `t`, `None` if it has none.
     fn const_value_opt(&mut self, t: TNodeId, span: Span) -> Result<TNodeId, Unsupported> {
         let tpe = self.tpd.tpe(t);
         let Some(value) = self.const_value(tpe) else {
-            return Err((span, "constValueOpt of a type that is not constant").into());
+            let none = self.scala_member("None", Kind::Val).ok_or((span, "None"))?;
+            let none = crate::defn::type_ref(self.u, none);
+            return Ok(self.singleton(none, span).ok_or((span, "None"))?);
         };
         let some = self.scala_member("Some", Kind::Class).ok_or((span, crate::defn::SOME))?;
         let ctor = self

@@ -125,6 +125,18 @@ fn reports_the_warnings_of_files_with_errors() {
     }
 }
 
+/// Lambdas of several parameters over named tuples call the collection's methods, not the
+/// deprecated `IterableOnceExtensionMethods` (#1499).
+#[test]
+fn reports_no_deprecation_for_lambdas_over_named_tuples() {
+    let source = root().join("tests/jvm/namedtuplelambdas/namedtuplelambdas.scala");
+    let text = std::fs::read_to_string(source).expect("the program");
+    let (run, records, _, _) =
+        report("named-tuple-lambdas", &["--scalac-option=-deprecation"], &[("N.scala", &text)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(!records.iter().any(|r| r[0] == "problem"), "{records:?}");
+}
+
 #[test]
 fn reports_the_warnings_of_the_parser() {
     let warned = "trait A\ntrait B\nclass C {\n  private[this] val a: Int = 1\n  \
@@ -362,6 +374,34 @@ fn prints_the_warning_of_a_primitive_cast_that_always_fails() {
     assert!(records.iter().any(|r| r[0] == "problem" && r[1] == "warning" && r[8] == message), "{records:?}");
 }
 
+/// A file refused for type errors prints the warnings of the phases that ran before, as dotty
+/// prints them beside its errors (#1340).
+#[test]
+fn prints_the_warnings_of_a_file_refused_as_a_whole() {
+    let test = "class A\nclass B\nobject Main {\n  \
+                def f(x: Int) = { 1; x }\n  \
+                def g(x: Any) = x match { case _: List[String] => 1; case _ => 2 }\n  \
+                def h(x: A) = x match { case _: B => 1; case _ => 2 }\n}\n";
+    let (run, _, out, _) = report("refused-warnings", &[], &[("Main.scala", test)]);
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let unchecked = "the type test for List[String] cannot be checked at runtime \
+                     because its type arguments can't be determined from Any";
+    let printed = [
+        "warning:4:20: A pure expression does nothing in statement position".to_owned(),
+        "warning:6:31: Unreachable case".to_owned(),
+        format!("warning:5:33: {unchecked}"),
+        "type errors:6:31: Unreachable case".to_owned(),
+    ];
+    // A line is `LEVEL: FILE:LINE:COLUMN: message`, the path of FILE that of the run.
+    let without_file = |l: &str| match l.split_once(": ").zip(l.split_once("Main.scala")) {
+        Some(((level, _), (_, at))) => format!("{level}{at}"),
+        None => l.to_owned(),
+    };
+    assert_eq!(stderr.lines().map(without_file).collect::<Vec<String>>(), printed, "{stderr}");
+    assert!(!out.exists());
+}
+
 #[test]
 fn reports_syntax_errors_in_their_file_and_errors_of_later_typings() {
     let first = "object First:\n  val n: Int = 1\n";
@@ -417,6 +457,28 @@ fn refuses_warnings_under_fatal_warnings() {
     assert_eq!(severities, ["warning", "error"], "{records:?}");
     assert_eq!(records.last().map(|r| r[8].as_str()), Some(lower::WERROR));
     assert!(!out.exists());
+}
+
+/// A method reference for an interface of the JDK that its class file marks `@FunctionalInterface`
+/// is no warning, one for another interface is (#1544).
+#[test]
+fn warns_of_references_for_interfaces_not_functional() {
+    let text = "import java.time.temporal.{Temporal, TemporalAdjuster}
+class T:
+  def next(t: Temporal): Temporal = t
+  def size(s: String): Int = 1
+  val adjuster: TemporalAdjuster = next
+  val filter: java.nio.file.DirectoryStream.Filter[String] = _.isEmpty
+  val handler: Thread.UncaughtExceptionHandler = report
+  def report(t: Thread, e: Throwable): Unit = ()
+  val comparable: Comparable[String] = size
+";
+    let (run, records, _, _) = report("functional-interfaces", &[], &[("T.scala", text)]);
+    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    let warnings: Vec<_> = records.iter().filter(|r| r[0] == "problem").map(|r| (&*r[3], &*r[8])).collect();
+    let expected = "method size is eta-expanded even though Comparable[String] does not have the \
+                    @FunctionalInterface annotation.";
+    assert_eq!(warnings, [("9", expected)], "{records:?}");
 }
 
 #[test]

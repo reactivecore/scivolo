@@ -32,7 +32,7 @@ impl Cmp<'_> {
                 Some(n2) => self.third_try_named(a, b, n2),
                 None => self.fourth_try(a, b),
             },
-            Type::Var(v) => self.var_above(a, b, v),
+            Type::Var(v) => self.assumes_params || self.var_above(a, b, v),
             Type::Flexible(hi) => {
                 let lo = self.u.or_null(hi);
                 self.recur(a, lo)
@@ -47,7 +47,8 @@ impl Cmp<'_> {
                 Type::Lambda { binder: b1, params: p1, result: r1 } => {
                     let (p1, p2) = (self.u.params_of(p1).to_vec(), self.u.params_of(p2).to_vec());
                     self.variances_conform(a, b, b2)
-                        && (self.compare_binders((b1, &p1, r1), (b2, &p2, r2)) || self.fourth_try(a, b))
+                        && (self.compare_binders((b1, &p1, r1), (b2, &p2, r2), Self::recur_fresh)
+                            || self.fourth_try(a, b))
                 }
                 _ => match self.eta_expand(a) {
                     Some(eta) => self.recur(eta, b) || self.fourth_try(a, b),
@@ -59,13 +60,7 @@ impl Cmp<'_> {
                 None => self.below_union(a, b, x, y),
             },
             Type::Method { .. } => self.compare_methods(a, b),
-            Type::Poly { binder: b2, params: p2, result: r2 } => match *self.u.ty(a) {
-                Type::Poly { binder: b1, params: p1, result: r1 } => {
-                    let (p1, p2) = (self.u.params_of(p1).to_vec(), self.u.params_of(p2).to_vec());
-                    self.compare_binders((b1, &p1, r1), (b2, &p2, r2))
-                }
-                _ => false,
-            },
+            Type::Poly { .. } => self.compare_polys(a, b),
             Type::ByName(r2) => match *self.u.ty(a) {
                 Type::ByName(r1) => self.recur_fresh(r1, r2),
                 Type::Method { params, result, .. } if self.u.params_of(params).is_empty() => {
@@ -81,7 +76,8 @@ impl Cmp<'_> {
                 _ => false,
             },
             Type::Param(..) => {
-                self.compared_param_bounds(b).is_some_and(|(lo, _)| self.recur(a, lo))
+                self.is_assumed_param(b)
+                    || self.compared_param_bounds(b).is_some_and(|(lo, _)| self.recur(a, lo))
                     || self.fourth_try(a, b)
             }
             _ => self.fourth_try(a, b),

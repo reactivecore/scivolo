@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Literals and their types (dotty's `typedLiteral`).
 
+use super::gadt_cast::unannotated;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
@@ -12,7 +13,7 @@ use syntax::ast::tree::NumberKind;
 use syntax::ast::{Attrs, NodeId, TName, Tree};
 use syntax::config::Features;
 use syntax::diag::{ErrorMessageId, Message};
-use tasty::{Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 /// Makes dotty's warning on a constant of type `from` converted to type `to` with a loss of
 /// precision (`LossyWideningConstantConversion`).
@@ -33,7 +34,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> TNodeId {
         let target = match pt {
-            Pt::Type(t) => self.u.class_symbol(t).map(|c| self.u.full_name(c)),
+            Pt::Type(t) => self.referenced_class(t).map(|c| self.u.full_name(c)),
             _ => None,
         };
         let primitive = matches!(
@@ -89,6 +90,16 @@ impl Typer<'_> {
             Err(msg) => return self.error(id, msg),
         };
         self.typed_literal(id, value, ctx)
+    }
+
+    /// The class `t` is a reference to, through aliases and annotations, not one that only bounds `t`, as
+    /// `Double` an `opaque type Percent <: Double` (dotty's `isRef`).
+    fn referenced_class(&mut self, t: TypeId) -> Option<SymbolId> {
+        let t = self.zonk(t);
+        let t = self.u.dealias(t);
+        let t = unannotated(self.u, t);
+        let t = self.u.dealias(t);
+        self.types().direct_class(t)
     }
 
     /// Number literal `id` as `fromDigits` of the given `FromDigits` instance for `pt`, in a

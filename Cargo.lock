@@ -951,6 +951,7 @@ version = "0.3.5"
 dependencies = [
  "clap",
  "mimalloc",
+ "nix",
  "scivolo-classfile",
  "scivolo-libs",
  "scivolo-lower",

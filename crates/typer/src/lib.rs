@@ -30,6 +30,7 @@ pub mod stubbed_bodies;
 mod suspended_files;
 mod suspended_readers;
 mod symbols;
+mod synthetic_members;
 pub mod timings;
 pub mod timings_json;
 pub mod tpd;
@@ -48,12 +49,13 @@ use tpd::{TNodeId, Tpd};
 
 pub use completion::Request;
 pub use defn::selected_package_object;
-pub use finish::SyntheticMembers;
 pub use source_units::SourceUnit;
+pub use synthetic_members::SyntheticMembers;
 pub use typer::effective_constructors::effective_constructor_info;
 pub use typer::source_files::SourceFiles;
 pub use typer::type_apply::instantiate_poly;
 pub use typer::type_prefix::unstable_type_witness;
+pub use typer::unique_names::MetUniques;
 pub use typer::widening::widens_to;
 pub use typer::{
     RETAINED_BODY, Recorded, Refusal, RefusalKind, Typer, approx, fold_binop, fold_unop, fully_simplified,
@@ -87,8 +89,9 @@ pub struct Typed {
     /// The first refusal of a check dotty makes after `PrepJSInterop`, if `Units::late_refusals`
     /// let it wait: the unit is refused unless `PrepJSInterop` reports errors.
     pub late_refusal: Option<(Span, String)>,
-    /// Where and why the files left out of the unit were suspended, if `Units::keeps_suspended`
-    /// let the others compile without them.
+    /// Where and why files of the unit were suspended, if `Units::keeps_suspended` let the others
+    /// compile without them. `root` still holds the trees of those the others may refer to, their
+    /// macro calls unexpanded, so that the lowering learns what it makes of their classes.
     pub suspended: Vec<Recorded>,
     /// The TASTy of the top-level classes of the suspended files that could be pickled, which
     /// declares them to a macro runner that lowers TASTy before they compile.
@@ -137,6 +140,8 @@ pub struct Units<S = ()> {
     /// The group of the next unit's files this process compiles; the other files' bodies are
     /// left out (`stubbed_bodies`).
     pub file_group: Option<syntax::config::FileGroup>,
+    /// How the processes of the run agree on the numbers of `$N$` names.
+    pub names_exchange: Option<syntax::config::NamesExchange>,
     /// The SemanticDB occurrences of the unit being finished, `Typed::semanticdb`.
     occurrences: Vec<semanticdb::Occurrences>,
     /// Whether the refusals of checks dotty makes after `PrepJSInterop` wait in
@@ -152,6 +157,11 @@ pub struct Units<S = ()> {
     own_file_suspensions: usize,
     /// The outlines of the unit being finished, `Typed::outlines`.
     outlines: Vec<pickle::Pickled>,
+    /// The files of the unit being finished that were suspended while typed and whose declarations
+    /// their later run may change, by index; none unless only suspensions refuse files so far.
+    undeclared: Option<Vec<usize>>,
+    /// The `$N$` names an earlier run of the next unit met; those met so far once it is typed.
+    pub met_uniques: MetUniques,
     /// The type errors of the last unit if it was refused for a construct it does not support.
     pub errors: Diagnostics,
     /// The time spent indexing, typing bodies, pickling and finishing the units so far.

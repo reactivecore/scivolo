@@ -9,33 +9,31 @@ pub use read::{enter, java_class};
 use super::super::{SymbolId, Universe, encode, module_class_name};
 use super::java_sources::JavaSources;
 use crate::defn::{SCALA_NATIVE, SCALA_NATIVE_DIR};
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::types::NameId;
 use classfile::{ACC_MODULE, ClassInfo};
 use pickles::{Completed, scala2_class};
-use rustc_hash::FxHashSet;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 /// The Java class files of the jars and the Java sources: the jar of each class by internal
 /// name, each class read once, the refusals of the classes read but refused (Scala 2 class files
 /// and members refused, Java sources' classes of a name not found), the lookups that found one,
-/// and the Scala 2 pickles (ADR 0128). A clone shares what is read so far with the original
-/// (ADR 0147).
-#[derive(Clone, Default)]
+/// and the Scala 2 pickles (ADR 0128).
+#[derive(Default)]
 pub struct JavaClasses {
-    jars: SharedMap<String, usize>,
+    jars: FxHashMap<String, usize>,
     /// The indices of the jars read.
     read_jars: Vec<usize>,
     sources: JavaSources,
-    read: SharedMap<String, Option<Arc<ClassInfo>>>,
-    refused: SharedMap<String, String>,
+    read: FxHashMap<String, Option<Arc<ClassInfo>>>,
+    refused: FxHashMap<String, String>,
     refused_lookups: RefusedLookups,
     /// The Scala 2 pickles read and not entered yet, by internal name.
-    pickles: SharedMap<String, Vec<u8>>,
+    pickles: FxHashMap<String, Vec<u8>>,
     /// The refusals of the members of Scala 2 classes not entered, by class and name.
-    refused_members: SharedMap<(SymbolId, NameId), String>,
+    refused_members: FxHashMap<(SymbolId, NameId), String>,
     /// The classes entered from Scala 2 pickles.
-    pickled: SharedSet<SymbolId>,
+    pickled: FxHashSet<SymbolId>,
     /// How many Scala 2 pickles are being entered, one entering the next.
     depth: usize,
     /// The Scala 2 pickles entered while another was.
@@ -43,7 +41,7 @@ pub struct JavaClasses {
 }
 
 /// The lookups that found a refused class: how many, and the last one's refusal.
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct RefusedLookups {
     count: usize,
     last: String,
@@ -98,7 +96,6 @@ impl Universe {
                 self.loaders.java_stubs.remove(&s);
             }
         }
-        let jars = SharedMap::from(jars);
         self.loaders.java_classes =
             Some(JavaClasses { jars, read_jars: read.to_vec(), ..JavaClasses::default() });
         self.loaders.class_file_misses.clear();

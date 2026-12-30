@@ -15,7 +15,7 @@ use syntax::ast::{NodeId, TName, Tree};
 use tasty::{TypeId, TypeVars};
 
 /// How many nested context function results or variable bounds are followed.
-const MAX_NESTING: u32 = 32;
+pub const MAX_NESTING: u32 = 32;
 
 impl Typer<'_> {
     /// Whether parameter `p` is a `given` one.
@@ -36,7 +36,7 @@ impl Typer<'_> {
         {
             return None;
         }
-        let (ifpt, formals) = match self.as_context_function(p) {
+        let (ifpt, formals) = match self.expected_context_function(p) {
             Ok(found) => found?,
             Err(what) => return Some(self.unsupported(id, what)),
         };
@@ -117,18 +117,6 @@ impl Typer<'_> {
         !matches!(self.as_context_function(t), Ok(None))
     }
 
-    /// `t` with context function types replaced by their results, repeatedly (dotty's
-    /// `normalize` of a value type).
-    pub fn context_result(&mut self, mut t: TypeId) -> TypeId {
-        for _ in 0..MAX_NESTING {
-            match self.context_function_parts(t) {
-                Some((_, result)) => t = result,
-                None => break,
-            }
-        }
-        t
-    }
-
     /// `t`, or the upper bound of the uninstantiated type variable it is, transitively (dotty's
     /// `underlyingApplied`, and `decomposeProtoFunction` for a `TypeParamRef`).
     pub fn var_upper(&mut self, t: TypeId) -> TypeId {
@@ -139,6 +127,12 @@ impl Typer<'_> {
             t = self.zonk(t);
         }
         t
+    }
+
+    /// The context function type expected type `t` is, its alias completed, as `L.C` of
+    /// `(summon[Int]: L.C)` before `object L` (dotty's `typedUnadapted` for each term).
+    fn expected_context_function(&mut self, t: TypeId) -> Result<Option<(TypeId, Vec<TypeId>)>, Refusal> {
+        self.completing_types(|typer| typer.as_context_function(t))
     }
 
     /// The context function type `t` is, a type variable's upper bound, dealiased, with its

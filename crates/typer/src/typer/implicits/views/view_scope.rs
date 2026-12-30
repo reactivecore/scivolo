@@ -9,15 +9,21 @@ use super::{Goal, ViewSearch};
 use tasty::{Kind, Type, TypeId};
 
 impl ViewSearch<'_> {
-    /// Collects the implicit scope of a view of `from`, widened, to the goal, without conversions
-    /// that fit only inside the opaque types around the search, with the containers of extension
-    /// methods in the scope of `from`; fails when the scope holds an extension method of
-    /// the selected name itself (dotty's `ViewProto` of `argument.tpe.widen`).
-    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId) -> Result<ImplicitScope, Refusal> {
+    /// Collects the implicit scope of a view of `from`, widened, to the goal and of the types
+    /// `args` of the arguments its member is called with, with the containers
+    /// of extension methods in that of `from`, those that are eligible outside the opaque types
+    /// around the search; fails when the scope holds an extension method of the selected name itself
+    /// (dotty's `ViewProto` of `argument.tpe.widen`).
+    pub fn scope(&self, t: &mut Typer<'_>, from: TypeId, args: &[TypeId]) -> Result<ImplicitScope, Refusal> {
         let from = t.u.widen(from);
         let mut scope = ImplicitScope::of(t, from)?;
-        if let Goal::Conform(pt) = self.goal {
-            for c in t.implicit_scope(pt)? {
+        let targets = match self.goal {
+            Goal::Conform(pt) => vec![pt],
+            Goal::Applied(_, proto) => proto.arg_types().to_vec(),
+            _ => args.to_vec(),
+        };
+        for target in targets {
+            for c in t.implicit_scope(target)? {
                 scope.add_implicit(t.u, c);
             }
         }
@@ -29,8 +35,13 @@ impl ViewSearch<'_> {
         {
             return Err(Refusal::gap("extension method in the implicit scope"));
         }
+        let eligibility = self.eligibility(t);
         if t.within_opaques(self.ctx.owner) {
-            scope.implicits.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+            for group in [&mut scope.implicits, &mut scope.containers] {
+                group.retain(|&c| {
+                    t.eligible_in_scope(c, None, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())
+                });
+            }
         }
         Ok(scope)
     }

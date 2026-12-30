@@ -84,7 +84,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
             return;
         }
     }
-    let Some(s) = l.tpd.sym(t).filter(|_| is_pure(l, t)) else { return };
+    let Some(s) = l.tpd.sym(t).filter(|_| is_pure_with_by_name(l, t)) else { return };
     if !is_constant_value(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
         return;
     }
@@ -98,7 +98,7 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
 
 /// `t` with references to terms and by-name types replaced by their underlying types, as seen
 /// from their prefixes (dotty's `widenTermRefExpr`).
-fn term_ref_underlying(l: &mut Lower, mut t: TypeId) -> TypeId {
+pub fn term_ref_underlying(l: &mut Lower, mut t: TypeId) -> TypeId {
     for _ in 0..MAX_REFS {
         let next = match *l.u.ty(t) {
             Type::ByName(r) => Some(r),
@@ -132,7 +132,7 @@ fn is_constant_op(l: &Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) -> bool {
         while let Tree::Typed { expr, .. } = *l.tpd.tree(a) {
             a = expr;
         }
-        is_literal(l, a) || is_pure(l, a) && !through(l, a, inits)
+        is_literal(l, a) || is_pure_with_by_name(l, a) && !through(l, a, inits)
     };
     let (fun, args) = match *l.tpd.tree(t) {
         Tree::Apply { fun, args } => (fun, l.tpd.items(args).to_vec()),
@@ -208,7 +208,7 @@ pub fn literal(u: &Universe, t: TypeId) -> Option<Tree> {
 }
 
 /// The constant of constant type `t`, if the syntax has one for it.
-fn constant(u: &Universe, t: TypeId) -> Option<Constant> {
+pub fn constant(u: &Universe, t: TypeId) -> Option<Constant> {
     Some(match *u.ty(t) {
         Type::Constant(TRUEconst, _) => Constant::Boolean(true),
         Type::Constant(FALSEconst, _) => Constant::Boolean(false),

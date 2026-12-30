@@ -55,9 +55,24 @@ impl TypeOps<'_> {
         vars
     }
 
-    /// Whether `t` is `Any` (dotty's `isExactlyAny`).
+    /// Whether `t` is `Any`, not an alias of it such as `s.St` of `s: S { type St = Any }`
+    /// (dotty's `isExactlyAny`).
     pub fn is_exactly_any(&mut self, t: TypeId) -> bool {
-        t == ANY || self.u.class_symbol(t) == Some(self.u.defn().any)
+        let sym = match *self.u.ty(t) {
+            Type::TypeRef(..) => self.u.resolve_ref(t),
+            _ => self.u.sym_of(t),
+        };
+        t == ANY || sym == Some(self.u.defn().any)
+    }
+
+    /// Whether `t` is `Any`, not an alias of it, or a type lambda with such a result, as the upper
+    /// bound `[_] =>> Any` of `F[_]`, which is no bound (dotty's `isTopOfSomeKind`).
+    pub fn is_top_of_some_kind(&mut self, t: TypeId) -> bool {
+        let dealiased = self.u.dealias(t);
+        match self.u.lambda(dealiased).map(|l| l.result) {
+            Some(result) => self.is_top_of_some_kind(result),
+            None => self.is_exactly_any(t),
+        }
     }
 
     pub fn ref_type(&mut self, prefix: Option<TypeId>, sym: SymbolId) -> TypeId {
@@ -159,9 +174,8 @@ impl Typer<'_> {
         TypeOps { u: self.u, constraint: &mut self.constraint }
     }
 
-    /// Whether `a` conforms to `b`, constraining type variables; a failed comparison that read the
-    /// info of a script member not completed yet is repeated after completing it
-    /// (`conforms_completing`).
+    /// Tells whether `a` conforms to `b`, constraining type variables; a comparison that read a
+    /// definition not completed yet is repeated after completing it (`conforms_completing`).
     pub fn conforms(&mut self, a: TypeId, b: TypeId) -> bool {
         self.conforms_completing(a, b)
     }
@@ -225,6 +239,10 @@ impl Typer<'_> {
 
     pub fn context_function_parts(&mut self, t: TypeId) -> Option<(Vec<TypeId>, TypeId)> {
         self.types().context_function_parts(t)
+    }
+
+    pub fn context_result(&mut self, t: TypeId) -> TypeId {
+        self.types().context_result(t)
     }
 
     pub fn has_proto_wildcard(&mut self, t: TypeId) -> bool {

@@ -32,7 +32,9 @@ impl Unpickler<'_> {
         match matching[..] {
             [s] => Ok(s),
             [] => Err("selection of an unknown member read from TASTy"),
-            _ => super::concrete::merged(self.u, prefix, &matching)
+            _ => self
+                .u
+                .merged_member(prefix, &matching)
                 .ok_or("selection of an overloaded member read from TASTy"),
         }
     }

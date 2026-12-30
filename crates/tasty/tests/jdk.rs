@@ -240,7 +240,7 @@ fn methods_of_javalib_classes_are_those_of_jdk_21() {
 
 /// The top-level classes public in JDK 21 whose javalib classes declare parents of other base
 /// classes than the JDK's class files.
-const JAVALIB_PARENTS_DIFFER: [&str; 20] = [
+const JAVALIB_PARENTS_DIFFER: &[&str] = &[
     "java.lang.Module",
     "java.lang.Throwable",
     "java.lang._Enum",

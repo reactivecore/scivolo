@@ -16,12 +16,12 @@ impl Cmp<'_> {
         }
         match *self.u.ty(b) {
             Type::Error => true,
-            Type::Var(v) => match self.vars.instance(v) {
+            Type::Var(v) => match self.settled_instance(v) {
                 Some(t) => self.recur(a, t),
                 None => self.second_try(a, b),
             },
             Type::Wildcard(bounds) => match bounds.map(|t| *self.u.ty(t)) {
-                Some(Type::Bounds(_, hi)) => self.recur(a, hi),
+                Some(Type::Bounds(_, hi)) => self.below_wildcard(a, hi),
                 _ => true,
             },
             Type::Annotated(p, _) => self.recur(a, p),
@@ -37,6 +37,12 @@ impl Cmp<'_> {
             Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => self.compare_named(a, b),
             _ => self.second_try(a, b),
         }
+    }
+
+    /// Tells whether `a` conforms to a wildcard of upper bound `hi`; `Any`, the bound of a type
+    /// variable of any kind, admits type constructors as well.
+    fn below_wildcard(&mut self, a: TypeId, hi: TypeId) -> bool {
+        hi == crate::ANY || self.recur(a, hi)
     }
 
     fn compare_named(&mut self, a: TypeId, b: TypeId) -> bool {
@@ -103,9 +109,9 @@ impl Cmp<'_> {
                 }
                 self.third_try(a, b)
             }
-            Type::Var(v) => match self.vars.instance(v) {
+            Type::Var(v) => match self.settled_instance(v) {
                 Some(t) => self.recur(t, b),
-                None => self.var_below(a, v, b),
+                None => self.assumes_params || self.var_below(a, v, b),
             },
             Type::Wildcard(bounds) => match bounds.map(|t| *self.u.ty(t)) {
                 Some(Type::Bounds(lo, _)) => self.recur(lo, b),
@@ -117,6 +123,7 @@ impl Cmp<'_> {
                 None => self.union_below(x, y, soft, b),
             },
             Type::Annotated(p, _) => self.recur(p, b),
+            Type::Param(..) => self.is_assumed_param(a) || self.third_try(a, b),
             Type::Match { .. } => match self.reduced(a) {
                 Some(r) => self.recur(r, b),
                 None => self.third_try(a, b),

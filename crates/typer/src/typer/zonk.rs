@@ -5,11 +5,12 @@
 
 use super::type_ops::TypeOps;
 use crate::constraint::Constraint;
-use tasty::{Type, TypeId, TypeVars, Universe};
+use tasty::{Kind, Type, TypeId, TypeVars, Universe};
 
 /// `t` with the type variables that have instances in `constraint` replaced by them once, a
 /// skolem keeping its identity; with `keep`, a variable applied to arguments whose instance is a
-/// type lambda stays, its arguments substituted.
+/// type lambda stays, its arguments substituted. A value selected on a path that changes is the
+/// member of its name there, as `c.in` for `?A.in` and `?A := c.type`.
 fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, keep: bool) -> TypeId {
     u.map_type(t, &mut |u, part| {
         let node = *u.ty(part);
@@ -28,6 +29,11 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
                     .collect();
                 Some(u.intern_applied(tycon, &args))
             }
+            Type::Sym(Some(prefix), s) if u.symbol(s).kind == Kind::Val && u.has_var(prefix) => {
+                let on = substituted(u, c, prefix, changed, keep);
+                let s = if on == prefix { s } else { u.reselected(on, s) };
+                Some(u.intern_type(Type::Sym(Some(on), s)))
+            }
             _ => None,
         }
     })
@@ -35,11 +41,63 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
 
 /// The most rounds of substituting instances that `zonked` runs: an instance refers to variables
 /// instantiated in turn, as deep as the nesting of the calls that inferred them.
-const MAX_INSTANCE_ROUNDS: usize = 256;
+pub const MAX_INSTANCE_ROUNDS: usize = 256;
 
 /// `t` with instantiated type variables replaced by their instances, normalized; with `keep`, an
 /// application of a variable instantiated to a type lambda unreduced.
-pub fn zonked(u: &mut Universe, c: &Constraint, mut t: TypeId, keep: bool) -> TypeId {
+pub fn zonked(u: &mut Universe, c: &Constraint, t: TypeId, keep: bool) -> TypeId {
+    zonked_within(u, c, t, keep, 0)
+}
+
+/// `zonked` within `depth` instances. The type arguments of a class are zonked one by one: the
+/// class stays whatever they become.
+fn zonked_within(u: &mut Universe, c: &Constraint, t: TypeId, keep: bool, depth: usize) -> TypeId {
+    if let Some(v) = u.var(t)
+        && depth < MAX_INSTANCE_ROUNDS
+    {
+        return c.instance(v).map_or(t, |inst| zonked_within(u, c, inst, keep, depth + 1));
+    }
+    if let Some(applied) = u.class_args(t) {
+        return u.map_class_args(t, applied, &mut |u, a| zonked_within(u, c, a, keep, depth));
+    }
+    match reduced_application(u, c, t) {
+        Some(reduced) if !keep && depth < MAX_INSTANCE_ROUNDS => {
+            zonked_within(u, c, reduced, keep, depth + 1)
+        }
+        _ => zonked_in_rounds(u, c, t, keep),
+    }
+}
+
+/// Reduces `t`, the application of a type variable instantiated to a class or to a type lambda of
+/// one, as `?F[A]` for `?F := [X] =>> (Int, X)` to `(Int, A)`.
+pub fn reduced_application(u: &mut Universe, c: &Constraint, t: TypeId) -> Option<TypeId> {
+    let Type::Applied(tycon, args) = *u.ty(t) else { return None };
+    let mut inst = c.instance(u.var(tycon)?)?;
+    for _ in 0..MAX_INSTANCE_ROUNDS {
+        let Some(next) = u.var(inst).and_then(|v| c.instance(v)) else { break };
+        inst = next;
+    }
+    let of_class = match u.lambda(inst).map(|l| l.result) {
+        Some(body) => u.class_args(body).is_some() && is_of_classes(u, body),
+        None => u.is_class_by_path(inst) && !u.is_nothing_ref(inst),
+    };
+    if !of_class {
+        return None;
+    }
+    let args = u.types_of(args).to_vec();
+    let applied = u.intern_applied(inst, &args);
+    Some(u.beta_reduced(applied))
+}
+
+/// Tells whether `t` consists of classes, applied to arguments, parameters and type variables.
+fn is_of_classes(u: &Universe, t: TypeId) -> bool {
+    match u.class_args(t) {
+        Some((_, args)) => u.types_of(args).iter().all(|&a| is_of_classes(u, a)),
+        None => matches!(u.ty(t), Type::Param(..) | Type::Local(..) | Type::Var(_)) || u.is_class_by_path(t),
+    }
+}
+
+fn zonked_in_rounds(u: &mut Universe, c: &Constraint, mut t: TypeId, keep: bool) -> TypeId {
     for _ in 0..MAX_INSTANCE_ROUNDS {
         let mut changed = false;
         let next = substituted(u, c, t, &mut changed, keep);
@@ -84,5 +142,56 @@ impl TypeOps<'_> {
     /// type lambda unreduced (dotty's tree types keep the `TypeVar`).
     pub fn zonk_kept(&mut self, t: TypeId) -> TypeId {
         zonked(self.u, self.constraint, t, true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tasty::{ANY, NOTHING, Symbol};
+
+    /// The class `name` without prefix.
+    fn class(u: &mut Universe, name: &str) -> TypeId {
+        let s = u.define(Symbol {
+            name: name.into(),
+            kind: Kind::Class,
+            owner: None,
+            flags: Default::default(),
+            target: None,
+            is_extern: false,
+            name_kind: Default::default(),
+            decls: Vec::new(),
+            tree: None,
+        });
+        u.intern_type(Type::Sym(None, s))
+    }
+
+    #[test]
+    fn a_type_zonked_by_its_arguments_is_the_one_zonked_in_rounds() {
+        let (mut c, mut u) = (Constraint::default(), Universe::empty());
+        let u = &mut u;
+        let (pair, list) = (class(u, "Pair"), class(u, "List"));
+        let [a, b, f, g, open]: [TypeId; 5] = std::array::from_fn(|_| c.fresh(u));
+        let binder = u.fresh_binder();
+        let x = u.intern_type(Type::Param(binder, 0));
+        let body = u.intern_applied(pair, &[b, x]);
+        let bounds = u.intern_type(Type::Bounds(NOTHING, ANY));
+        let name = u.intern_name("X");
+        let params = u.intern_params(&[(name, bounds)]);
+        let lambda = u.intern_type(Type::Lambda { binder, params, result: body });
+        let of_open = u.intern_applied(list, &[open]);
+        for (v, inst) in [(a, of_open), (b, a), (f, lambda), (g, list)] {
+            let v = u.var(v).expect("a variable");
+            c.instantiate(v, inst);
+        }
+
+        let (f_a, g_b) = (u.intern_applied(f, &[a]), u.intern_applied(g, &[b]));
+        let t = u.intern_applied(pair, &[f_a, g_b]);
+        let list_of = u.intern_applied(list, &[of_open]);
+        let both = u.intern_applied(pair, &[of_open, of_open]);
+        let expected = u.intern_applied(pair, &[both, list_of]);
+        assert_eq!(zonked(u, &c, t, false), expected);
+        assert_eq!(zonked_in_rounds(u, &c, t, false), expected);
+        assert_eq!(zonked(u, &c, t, true), zonked_in_rounds(u, &c, t, true));
     }
 }

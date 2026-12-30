@@ -3,7 +3,7 @@ mod sources;
 
 use clap::Parser;
 use lower::output::{Lowered, nir_with_tasty};
-use lower::{Backend, Isolated, Options};
+use lower::{Backend, Isolated, MetUniques, Options};
 use macros::{Macros, VmMacros};
 use std::path::PathBuf;
 use syntax::source::SourceFile;
@@ -146,7 +146,13 @@ fn main() {
             let lowered = |nir| Lowered { nir, tasty: Vec::new(), unpickled: Vec::new() };
             (nir.map(|(nir, diags)| (lowered(nir), diags)), Vec::new())
         }
-        many => match lower::compile_isolated(&mut open, many, cfg, macros, (backend, nir_with_tasty)) {
+        many => match lower::compile_isolated(
+            &mut open,
+            many,
+            (cfg, &MetUniques::default()),
+            macros,
+            (backend, nir_with_tasty),
+        ) {
             Ok(Isolated { out, diags, refused, typings, .. }) => {
                 if leave_out_refused {
                     eprintln!("typings: {typings}");

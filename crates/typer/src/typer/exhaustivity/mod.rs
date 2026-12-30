@@ -77,8 +77,8 @@ impl Exhaustivity {
         if !checkable::is_checked_selector(t, sel) {
             return;
         }
-        let mut check = Exhaustivity::default();
-        let Ok(uncovered) = check.uncovered(t, sel, cases) else { return };
+        let uncovered = t.completing_types(|t| Exhaustivity::default().uncovered(t, sel, cases));
+        let Ok(uncovered) = uncovered else { return };
         if uncovered.is_empty() {
             return;
         }

@@ -37,11 +37,11 @@ impl UnapplyPattern {
         if !tried.clean {
             return Err(Refusal::gap("extractor type alias outside the subset"));
         }
-        if tried.erred() || t.u.referenced_alias(tpe).is_none() {
+        if tried.erred() || t.completing(|t| t.u.referenced_alias(tpe)).is_none() {
             return Ok(None);
         }
 
-        let Some((prefix, module)) = companion(t, tpe) else { return Ok(None) };
+        let Some((prefix, module)) = t.completing(|t| companion(t, tpe)) else { return Ok(None) };
         let module_tpe = t.ref_type(prefix, module);
         let typed = t.ref_(prefix, module, module_tpe, span, ctx);
         let splice = t.ast.node(Tree::TypeTree);
@@ -74,6 +74,7 @@ fn companion(t: &mut Typer<'_>, tpe: TypeId) -> Option<(Option<TypeId>, SymbolId
     if t.u.symbol(class).kind != Kind::Class {
         return None;
     }
+    t.complete(class);
     let module = t.u.companion_module(class)?;
     Some((seen_prefix(t, prefix, module), module))
 }

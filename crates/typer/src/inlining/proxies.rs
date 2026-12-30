@@ -49,7 +49,10 @@ impl Expansion<'_, '_> {
             flags = flags.with(INLINE);
         }
         let base = i.u.symbol(p).name.clone();
-        let name = i.fresh_name(&base, name_kinds::INLINE_BINDER);
+        let name = match inline {
+            true => i.dropped_name(&base, name_kinds::INLINE_BINDER),
+            false => i.fresh_name(&base, name_kinds::INLINE_BINDER),
+        };
         let text = i.names.text(name).to_owned();
         let kind = if by_name { Kind::Def } else { Kind::Val };
         let name_kind = i.names.name_kind(&text);

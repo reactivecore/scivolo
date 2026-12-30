@@ -3,10 +3,11 @@
 //! `PreDenotation.asSeenFrom` cache), what named types stand for (dotty's
 //! `NamedType.lastDenotation`) and the infos refinements give members.
 
+use super::placeholder_reads::PlaceholderReads;
 use super::{Modes, SymbolId, Universe};
-use crate::shared_map::SharedMap;
 use crate::subtype::Meaning;
 use crate::types::{NameId, TypeId};
+use rustc_hash::FxHashMap;
 use std::fmt::Debug;
 use std::hash::Hash;
 
@@ -14,16 +15,15 @@ use std::hash::Hash;
 const CHECKED_HIT_INTERVAL: u64 = 4;
 
 /// The results found in one context, by the modes they were computed in and their arguments.
-#[derive(Clone)]
 pub struct ContextMemo<K, V> {
     context: Option<MemoContext>,
-    found: SharedMap<(Modes, K), Found<V>>,
+    found: FxHashMap<(Modes, K), Found<V>>,
     hits: u64,
 }
 
 impl<K, V> Default for ContextMemo<K, V> {
     fn default() -> Self {
-        ContextMemo { context: None, found: SharedMap::default(), hits: 0 }
+        ContextMemo { context: None, found: FxHashMap::default(), hits: 0 }
     }
 }
 
@@ -34,23 +34,13 @@ pub struct Dependencies {
     pub comparison_owner: Option<SymbolId>,
     /// How often a result asked for the comparison owner (`read_comparison_owner`).
     pub owner_reads: u64,
-    /// The symbols other than classes and packages whose info was read before it was set, while
-    /// `with_placeholder_reads` watches.
-    pub placeholder_reads: Option<Vec<SymbolId>>,
+    /// The reads of definitions not completed yet.
+    pub placeholder_reads: PlaceholderReads,
     /// Whether a remembered result is being computed again to check it (debug builds).
     pub checking_memo: bool,
 }
 
-impl Dependencies {
-    /// Returns a copy for a fork of the universe: the same owner, reads and check, no placeholder
-    /// reads watched.
-    pub fn fork(&self) -> Self {
-        Dependencies { placeholder_reads: None, ..*self }
-    }
-}
-
 /// A result and the comparison owner it holds for, `None` if it holds for every owner.
-#[derive(Clone)]
 struct Found<V> {
     value: V,
     owner: Option<Option<SymbolId>>,
@@ -76,18 +66,21 @@ struct MemoEffects {
     opaque_lifts: u64,
     base_type_cuts: u64,
     refinement_cuts: u64,
+    resolution_cuts: u64,
     reductions: (u32, bool),
+    placeholder_reads: u64,
 }
 
 /// Runs `compute` for `key`, or gets what it gave for `key` in the same context and modes, kept
 /// in the memo `memo` selects. A result is kept when computing it left the context and modes as
 /// they were, made no binder, skolem or opaque lift, took no match type reduction, cut no base
-/// type short and took no type member without its refinement (`refinement_cuts`), no refused
+/// type or resolution short (`resolution_cuts`), took no type member without its refinement
+/// (`refinement_cuts`) and read no definition not completed yet (`placeholder_reads`), no refused
 /// reduction, alias or comparison is recorded (`reductions_exhausted`, `aliases_exhausted`,
-/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's
-/// `baseTypeOf` skipping `record` while `gadt.isNarrowing`); none is kept or used while a
-/// resolution, a reduction or a `wildcard_param_alias` is in progress. A result whose computation
-/// asked for the comparison owner (`read_comparison_owner`) is used only under the same owner, the
+/// `subtypes_exhausted`) and no GADT bound is narrowed (dotty's `baseTypeOf` skipping `record`
+/// while `gadt.isNarrowing`); none is kept or used while a reduction or a
+/// `wildcard_param_alias` is in progress. A result whose computation asked for the
+/// comparison owner (`read_comparison_owner`) is used only under the same owner, the
 /// others under any. A debug build computes every `CHECKED_HIT_INTERVAL`th result it gets again
 /// and panics if the two differ.
 pub fn remembered<K: Hash + Eq + Clone, V: Clone + PartialEq + Debug>(
@@ -160,9 +153,10 @@ fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl 
     if u.dependencies.checking_memo {
         return;
     }
-    let (before, reads, budgets) = (effects(u), u.dependencies.owner_reads, u.budgets);
+    let (reads, budgets) = (u.dependencies.owner_reads, u.budgets);
     let (gadt, cyclic, placeholders) =
-        (u.gadt.clone(), u.cyclic_base_class, u.dependencies.placeholder_reads.clone());
+        (u.gadt.clone(), u.cyclic_base_class, std::mem::take(&mut u.dependencies.placeholder_reads));
+    let before = effects(u);
     u.dependencies.checking_memo = true;
     let again = compute(u);
     u.dependencies.checking_memo = false;
@@ -174,7 +168,7 @@ fn check_again<V: PartialEq + Debug>(u: &mut Universe, value: &V, compute: impl 
 }
 
 fn context(u: &Universe) -> Option<MemoContext> {
-    let free = u.resolving == 0 && u.reducing == 0 && u.wildcard_aliasing.is_empty();
+    let free = u.reducing == 0 && u.wildcard_aliasing.is_empty();
     free.then_some(MemoContext { generation: u.generation, opaque_aliases: u.outside.opaque_aliases.len() })
 }
 
@@ -187,7 +181,9 @@ fn effects(u: &Universe) -> MemoEffects {
         opaque_lifts: u.budgets.opaque_lifts,
         base_type_cuts: u.budgets.base_type_cuts,
         refinement_cuts: u.budgets.refinement_cuts,
+        resolution_cuts: u.budgets.resolution_cuts,
         reductions: (u.budgets.reductions_left, u.budgets.reductions_exhausted),
+        placeholder_reads: u.dependencies.placeholder_reads.count,
     }
 }
 

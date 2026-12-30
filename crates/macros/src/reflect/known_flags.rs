@@ -8,7 +8,7 @@ use tasty::{Kind, SymbolId};
 impl Host {
     /// Determines whether `flags` gives all of dotty's flags of `s`: those of a method or constructor
     /// of a Java class, those of a class read from the class path's TASTy, and those
-    /// of a value, parameter or method but a constructor of Scala 3 code, from TASTy or source.
+    /// of a value, parameter, method or constructor of Scala 3 code, from TASTy or source.
     /// Not known is the `StableRealizable` of a value or parameter where trees that may use it as
     /// a path go untyped: those of an earlier run of the suspended files for its definitions, any
     /// other file's bodies under `--file-group`.
@@ -20,9 +20,6 @@ impl Host {
         let java_class = |o: SymbolId| self.u.is_from_classfile(o) && !self.u.symbol(o).flags.has(OBJECT);
         if kind == Kind::Def && owner.is_some_and(java_class) {
             return Ok(true);
-        }
-        if self.u.is_constructor(s) {
-            return Ok(owner.is_some_and(|o| self.is_java_class(o)));
         }
         if kind == Kind::Class {
             return Ok(self.is_class_path_tasty(s));

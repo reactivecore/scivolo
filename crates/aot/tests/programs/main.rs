@@ -97,7 +97,8 @@ fn macro_calls_of_a_library_jar_expand() {
 }
 
 /// Three files, each calling macros of the one before, one of them in a macro implementation,
-/// print what Scala Native's executable of dotty's three runs prints (#1138).
+/// and one whose class extends a trait of the second (#1500), print what Scala Native's executable
+/// of dotty's three runs prints (#1138).
 #[test]
 fn macros_called_in_their_run_expand_in_later_runs() {
     check_expanded("samerunmacro", &[]);

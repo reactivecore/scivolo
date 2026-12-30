@@ -20,6 +20,18 @@ pub struct Args {
     defined: Option<HashSet<SymbolId>>,
 }
 
+impl Args {
+    /// Whether `s` is among the symbols collected as defined in an argument.
+    pub fn defines(&self, s: SymbolId) -> bool {
+        self.defined.as_ref().is_some_and(|d| d.contains(&s))
+    }
+
+    /// Whether `t` is an expression passed to the macro.
+    pub fn is_root(&self, t: TNodeId) -> bool {
+        self.roots.contains(&t)
+    }
+}
+
 impl Host {
     /// The value `macro` of type `Any` that owns the splice (dotty's `Splicer.splice`).
     pub fn macro_owner(&mut self) -> SymbolId {
@@ -55,7 +67,7 @@ impl Host {
             }
             self.made.args.defined = Some(defined);
         }
-        self.made.args.defined.as_ref().is_some_and(|d| d.contains(&s))
+        self.made.args.defines(s)
     }
 
     /// Finds owner `o` of `s` as dotty's macros see it: the macro owner if `s` is an outermost

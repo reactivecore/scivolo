@@ -89,10 +89,11 @@ pub fn compile_with(
     };
     typed.diags.preceded_by(&parsed);
     let sources = (Sources::one(source), cfg);
-    let unit = (typed.root, Waiting::of(&mut typed, &mut units));
+    let unit = (typed.root, Waiting::of(&mut typed, &mut units, Vec::new()));
     let trees = (&mut typed.tpd, &mut typed.diags);
     let lowered = lower_sources(u, trees, unit, (p.s.names, &mut p.fresh), sources);
     if typed.diags.has_errors() {
+        typed.diags.drop_hidden();
         return Err(Refusal { diags: typed.diags, ..Refusal::new("type errors".into()) });
     }
     let files = lowered.map_err(|e| {
@@ -130,7 +131,7 @@ pub fn lower(
     (names, fresh): (&mut Names, &mut FreshNames),
     source: &SourceFile,
 ) -> crate::Result<Vec<NirFile>> {
-    let unit = (typed.root, Waiting::of(typed, units));
+    let unit = (typed.root, Waiting::of(typed, units, Vec::new()));
     let trees = (&mut typed.tpd, &mut Diagnostics::default());
     lower_sources(u, trees, unit, (names, fresh), (Sources::one(source), Config::default()))
 }

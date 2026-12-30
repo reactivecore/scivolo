@@ -92,7 +92,7 @@ impl<'p> Body<'p> {
     /// at or above it.
     pub fn operand(&mut self, at: i32, slots: i32, o: Operand) {
         self.forget(at);
-        if slots > 0 && self.code.live() {
+        if slots > 0 {
             self.operands.push((at, slots, o));
         }
     }

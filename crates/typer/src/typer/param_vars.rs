@@ -56,7 +56,7 @@ impl Typer<'_> {
         if !self.types().refers_to_unannotated(lo, params) {
             return false;
         }
-        let Some(avoided) = Avoid::new(params, &[]).at(self, lo, 1) else { return true };
+        let Some(avoided) = Avoid::new(params, &[]).run(self, lo, 1) else { return true };
         let avoided = avoided.hi();
         !self.u.is_subtype_untrusted_in(lo, avoided, &mut self.constraint)
     }
@@ -74,7 +74,7 @@ impl Typer<'_> {
             let direction = self.constraint.direction(self.u, v);
             if direction <= 0 && self.constraint.has_lower_bound(v, lo) {
                 self.instantiate_var(v, true)?;
-            } else if direction >= 0 && !self.is_any(hi) && self.u.var(hi).is_none() {
+            } else if direction >= 0 && !self.is_no_upper_bound(hi) && self.u.var(hi).is_none() {
                 self.instantiate_var(v, false)?;
             }
             instantiated |= self.constraint.instance(v).is_some();
@@ -82,10 +82,10 @@ impl Typer<'_> {
         Ok(instantiated)
     }
 
-    /// Whether `t` is `Any` or `AnyKind`.
-    fn is_any(&mut self, t: TypeId) -> bool {
+    /// Whether `t` is `Any`, a type lambda with that result, or `AnyKind`.
+    fn is_no_upper_bound(&mut self, t: TypeId) -> bool {
         let any_kind = self.u.defn().any_kind;
-        self.is_exactly_any(t) || self.u.class_symbol(t) == Some(any_kind)
+        self.types().is_top_of_some_kind(t) || self.u.class_symbol(t) == Some(any_kind)
     }
 
     /// The type variables inferred type arguments in `tree`'s prefixes bind.

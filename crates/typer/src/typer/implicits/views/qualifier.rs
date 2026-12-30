@@ -5,11 +5,11 @@
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
 use super::super::super::overloads::ArgMatch;
-use super::super::super::{Pt, Typer};
+use super::super::super::{Pt, Typer, state::TyperMark};
 use super::super::divergence::THROUGH_CONVERSION;
-use super::member_fits::{constrain_by_member, member_applies};
+use super::member_fits::{constrain_by_member, value_viewed_apply, value_without_apply};
 use super::plain_args::is_retypable_arg;
-use super::{Goal, ViewSearch, Viewed};
+use super::{Goal, Viewed};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
@@ -21,7 +21,7 @@ pub enum QualifierView {
     /// As a call of the extension methods in scope.
     Extension,
     /// As a call of an extension method of this implicit value or companion object.
-    Implicit(super::super::candidates::Candidate),
+    Implicit(TNodeId),
     /// On the qualifier converted.
     Converted(TNodeId),
 }
@@ -60,7 +60,8 @@ impl Typer<'_> {
                     let tpe = t.zonk(t.tpd.tpe(typed));
                     let tpe = kept_at(i).and_then(|_| t.empty_method_result(tpe)).unwrap_or(tpe);
                     let info = t.method_info(tpe).unwrap_or(tpe);
-                    if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) {
+                    if kept_at(i).is_none() && matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. })
+                    {
                         return (true, types);
                     }
                     types.push(tpe);
@@ -75,9 +76,12 @@ impl Typer<'_> {
                 };
                 let direct = syms.iter().any(|&s| applies(t, s, false) == Some(true));
                 let fits = direct
-                    || syms
-                        .iter()
-                        .any(|&s| applies(t, s, true).unwrap_or_else(|| !value_without_apply(t, s, prefix)));
+                    || syms.iter().any(|&s| {
+                        applies(t, s, true).unwrap_or_else(|| {
+                            !value_without_apply(t, s, prefix)
+                                || syms.len() == 1 && value_viewed_apply(t, s, prefix, ctx)
+                        })
+                    });
                 (fits, types)
             })
         });
@@ -95,17 +99,17 @@ impl Typer<'_> {
         let dual = tupled_dual(self, syms, types.clone(), ctx);
         let tupled = dual.len() != types.len();
         if tupled && let Some(q) = self.converted_for(qual, name, (proto, all_args), (&types, false), ctx) {
-            return Some(QualifierView::Converted(q));
+            return Some(q);
         }
         let converted = self.converted_for(qual, name, (proto, all_args), (&dual, tupled), ctx);
-        let converted =
-            converted.or_else(|| kept.and_then(|_| self.converted_retyped(qual, name, (proto, &args), ctx)));
-        converted.map(QualifierView::Converted)
+        converted.or_else(|| kept.and_then(|_| self.converted_retyped(qual, name, (proto, &args), ctx)))
     }
 
     /// Finds `qual` converted to have a member `name` that applies to arguments of `types`, those
-    /// of `proto` if `all_args`, else of some of them, as one tuple if `tupled`; a member that
-    /// takes them untupled constrains their types.
+    /// of `proto` if `all_args`, else of some of them, as one tuple if `tupled`, or an implicit
+    /// value with an extension method `name` for `qual`, whatever its arguments; a member that
+    /// takes them untupled constrains their types (dotty's `tryExtensionOrConversion`). The type
+    /// variables of `qual` are instantiated first, `St[?A]` of `St(1).m("a")` to `St[Int]`.
     pub fn converted_for(
         &mut self,
         qual: TNodeId,
@@ -113,48 +117,34 @@ impl Typer<'_> {
         (proto, all_args): (usize, bool),
         (types, tupled): (&[TypeId], bool),
         ctx: Ctx,
-    ) -> Option<TNodeId> {
-        let types = types.to_vec();
-        let view_proto = self.applied_view_proto(proto, types.clone(), all_args);
+    ) -> Option<QualifierView> {
+        self.defined_fail_bottom(self.tpd.tpe(qual));
+        let view_proto = self.applied_view_proto(proto, types.to_vec(), all_args);
         let goal = Goal::Applied(name, &view_proto);
-        let tried = self.explored(|t| match t.viewed(qual, goal, ctx) {
-            Ok(Some(Viewed::Converted(q))) => Ok(Some(member_applies(t, q, name, &types, ctx))),
-            Ok(None) => Ok(Some(false)),
-            Err(what) if what == THROUGH_CONVERSION => Err(what),
-            _ => Ok(None),
-        });
-        let converted = match tried.result {
-            Err(what) => {
-                self.unsupported_at(self.tpd.span(qual), what);
+        let before = TyperMark::trial(self);
+        let found = self.viewed(qual, goal, ctx);
+        match found {
+            Ok(Some(view)) if !before.reports.recorded(self) => {
+                before.commit();
+                Some(match view {
+                    Viewed::Extension(container) => QualifierView::Implicit(container),
+                    Viewed::Converted(q) => {
+                        if !tupled {
+                            constrain_by_member(self, q, name, &view_proto, ctx);
+                        }
+                        QualifierView::Converted(q)
+                    }
+                })
+            }
+            _ => {
+                before.abandon(self);
+                if found.is_err_and(|what| what == THROUGH_CONVERSION) {
+                    self.unsupported_at(self.tpd.span(qual), THROUGH_CONVERSION);
+                }
                 None
             }
-            _ if !tried.clean => None,
-            Ok(Some(true)) => match self.viewed(qual, goal, ctx) {
-                Ok(Some(Viewed::Converted(q))) => Some(q),
-                _ => None,
-            },
-            Ok(Some(false)) => ViewSearch::new(qual, goal, ctx).arg_scope_view(self, name, &types),
-            Ok(None) => None,
-        };
-        if let Some(q) = converted
-            && !tupled
-        {
-            constrain_by_member(self, q, name, &types, ctx);
         }
-        converted
     }
-}
-
-/// Whether member `s` of `prefix` is a value or a method without parameters whose type has no
-/// `apply`, which no arguments apply to, as `def end: Int` beside `def end(i: Int)` for
-/// `m.end(g)` (dotty's `isApplicableType` of a value).
-fn value_without_apply(t: &mut Typer<'_>, s: SymbolId, prefix: TypeId) -> bool {
-    if !t.is_nullary(s) && t.u.symbol(s).kind != tasty::Kind::Val {
-        return false;
-    }
-    let info = t.u.member_info(prefix, s);
-    let result = t.u.by_name(info).unwrap_or_else(|| t.u.result_type(info));
-    t.u.class_symbol(result).is_some() && t.non_private_members(result, nme::APPLY).is_empty()
 }
 
 /// Gives argument types `types` as the one type of their tuple if the only one of `syms` takes

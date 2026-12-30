@@ -75,7 +75,7 @@ impl Universe {
                         let mut params = params.filter(|&d| self.symbol(d).kind == Kind::TypeParam);
                         let param = params.nth(n);
                         if let Some(p) = param {
-                            self.symbols.get_mut(p).tree = Some((file, e.tree));
+                            self.symbols[p.0 as usize].tree = Some((file, e.tree));
                         }
                         param.map_or(Entered::Skipped, Entered::Merged)
                     }
@@ -116,7 +116,7 @@ impl Universe {
         if kind == Kind::Class && flags.has(OBJECT) && (flags.has(PRIVATE) || flags.has(PRIVATEqualified)) {
             self.remove_terms(d);
         }
-        self.symbols.get_mut(d).flags = flags.without(PRIVATE).without(PRIVATEqualified);
+        self.symbols[d.0 as usize].flags = flags.without(PRIVATE).without(PRIVATEqualified);
         Entered::Merged(d)
     }
 
@@ -160,7 +160,7 @@ impl Universe {
 
     /// Moves the last declaration of `owner` to index `at`.
     fn move_last_decl(&mut self, owner: SymbolId, at: usize) {
-        self.symbols.get_mut(owner).decls[at..].rotate_right(1);
+        self.symbols[owner.0 as usize].decls[at..].rotate_right(1);
     }
 
     fn define_declared(&mut self, owner: SymbolId, kind: Kind, file: FileId, e: &Entry) -> SymbolId {

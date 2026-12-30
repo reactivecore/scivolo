@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Downloads the library jars the VM loads (Scala Native's) and the frontend reads (the Scala
-# standard library's TASTy), the standard library's sources (`just lib-compile scalalib`) and the
+# standard library's TASTy), the standard library's sources (`just lib-compile scalalib`), the
 # Scala.js libraries scivolo-js links against (and the 1.22.0 ones crates/sjsir's round trip
-# reads), from Maven Central into ref/libs and checks their sha256.
+# reads) and what `just instructions` compiles, from Maven Central into ref/libs and checks their
+# sha256.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")/.." && pwd)/ref/libs
 mkdir -p "$dir"
@@ -38,4 +39,7 @@ c79eb3cecabac4b6a04ea38c97049f655ab717ee6a8a0dfdae93e52203b95756 org/scala-js/sc
 47734f950e92ccfb51ec6383ff7e86e8b24a0be290d1e7c244ea0ef1693c2b36 org/scala-js/scalajs-test-interface_2.13/1.23.0/scalajs-test-interface_2.13-1.23.0.jar
 aedc43bf2c51e66bc6c6ff2bd5ab0a7829788b6b601ca7271b0cf79cf5fb9caf org/scala-js/scalajs-javalib/1.22.0/scalajs-javalib-1.22.0.jar
 b2d2299545962a3b8ae9e9e04dcc2a158a6ee3fbae9117ef3348a118a5192ede org/scala-js/scalajs-library_2.13/1.22.0/scalajs-library_2.13-1.22.0.jar
+ec82dfca6c5963ef0fe578fc497921da25be654ba537b0fada3069571df6e8f8 org/scala-lang/tasty-core_3/3.9.0/tasty-core_3-3.9.0-sources.jar
+04a4d1a6df374a5d03f1a0ac7048dcfd60be5c4032c42355032117c375b7f647 com/lihaoyi/upickle-core_3/4.4.3/upickle-core_3-4.4.3-sources.jar
+39658649f90b631a4fd63187724f16ba8a045e1b10a513528f34517fb2edf98b com/lihaoyi/geny_3/1.1.1/geny_3-1.1.1.jar
 EOF

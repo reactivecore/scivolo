@@ -10,7 +10,8 @@ use tasty::TypeId;
 impl Inlining<'_> {
     /// Answers question `asked` of a macro: an implicit search, an argument found placed at the
     /// start of the outermost call (dotty's `Implicits.search` in `QuotesImpl`), the children
-    /// of a sealed class, or a definition completed.
+    /// of a sealed class, a definition completed, the method an overloaded call is of, or the
+    /// type of a function value.
     pub fn answer(&mut self, asked: &Question) -> Result<Answer, Unsupported> {
         let at = self.outermost_span;
         let search = match asked {
@@ -25,8 +26,18 @@ impl Inlining<'_> {
                 self.host.complete_for_macro(lent, s);
                 return Ok(Answer::Completed);
             }
+            Question::Overloaded(call) => {
+                let ctx = self.ctx.map(|c| self.phase_ctx(c));
+                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+                let chosen = self.host.overloaded(lent, call, (at, ctx));
+                return Ok(Answer::Chosen(chosen.map_err(|r| Unsupported::from((at, r)))?));
+            }
+            &Question::Sam { function, formal } => {
+                let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
+                return Ok(Answer::Sam(self.host.sam_for_macro(lent, function, formal)));
+            }
         };
-        match self.summon_ignoring(search.pt, at, (&search.ignored, &search.locals), true) {
+        match self.summon_as(search, at, true) {
             Ok(Some(f)) => {
                 self.tpd.get_mut(f).span = Span::at(at.start());
                 Ok(Answer::Found(f))

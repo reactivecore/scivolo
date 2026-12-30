@@ -60,6 +60,14 @@ impl Cmp<'_> {
         result
     }
 
+    /// `recur_fresh` without extending the constraint (dotty's `isSubTypeWhenFrozen`).
+    pub fn recur_fresh_frozen(&mut self, a: TypeId, b: TypeId) -> bool {
+        let frozen = std::mem::replace(&mut self.frozen, true);
+        let result = self.recur_fresh(a, b);
+        self.frozen = frozen;
+        result
+    }
+
     /// Runs `f` with the GADT constraint frozen (dotty's `inFrozenGadt`).
     pub fn in_frozen_gadt<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
         let saved = std::mem::replace(&mut self.frozen_gadt, true);

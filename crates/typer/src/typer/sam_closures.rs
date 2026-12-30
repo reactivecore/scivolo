@@ -56,12 +56,41 @@ impl Typer<'_> {
         Ok(fits.is_some())
     }
 
-    /// Function value `tree` typed as single abstract method type `pt` if it does not conform but
-    /// fits the method (dotty's `toSAM`).
+    /// Function value `tree`, also one after statements, typed as single abstract method type `pt`
+    /// if it does not conform but fits the method (dotty's `blockEndingInClosure`, `toSAM`).
     pub fn to_sam(&mut self, tree: TNodeId, pt: TypeId) -> Option<TNodeId> {
-        let T::Block { stats, expr } = *self.tpd.tree(tree) else { return None };
-        let T::Closure { env, meth, tpt: None } = *self.tpd.tree(expr) else { return None };
-        let tpe = self.tpd.tpe(tree);
+        let T::Block { expr: mut end, .. } = *self.tpd.tree(tree) else { return None };
+        while let T::Block { expr, .. } = *self.tpd.tree(end) {
+            end = expr;
+        }
+        let T::Closure { env, tpt: None, .. } = *self.tpd.tree(end) else { return None };
+        if !self.tpd.items(env).is_empty() {
+            return None;
+        }
+        let parent = self.sam_parent(self.tpd.tpe(tree), pt)?;
+        Some(self.closure_of(tree, parent))
+    }
+
+    /// Function value `tree` with its closure given type `parent`.
+    fn closure_of(&mut self, tree: TNodeId, parent: TypeId) -> TNodeId {
+        let span = self.tpd.span(tree);
+        match *self.tpd.tree(tree) {
+            T::Block { stats, expr } => {
+                let expr = self.closure_of(expr, parent);
+                self.build().block(stats, expr, span)
+            }
+            T::Closure { env, meth, .. } => {
+                let tpt = Some(self.type_tree(parent, span.start_pos(), false));
+                self.tpd.node(T::Closure { env, meth, tpt }, span, Some(parent), None)
+            }
+            _ => tree,
+        }
+    }
+
+    /// Determines the type a function value of type `tpe` gets where a `pt` is expected: that of
+    /// the single abstract method of `pt`; `None` if `tpe` conforms to `pt` or does not fit the
+    /// method (dotty's `toSAM`).
+    pub fn sam_parent(&mut self, tpe: TypeId, pt: TypeId) -> Option<TypeId> {
         if self.u.is_subtype(tpe, pt) {
             return None;
         }
@@ -73,14 +102,6 @@ impl Typer<'_> {
         let mut parts = sam.params;
         parts.push(sam.result);
         let fun = self.function_of(parts).ok()?;
-        if !self.conforms(tpe, fun) {
-            return None;
-        }
-        let parent = sam.parent;
-        let span = self.tpd.span(expr);
-        let tpt = Some(self.type_tree(parent, span.start_pos(), false));
-        let closure = self.tpd.node(T::Closure { env, meth, tpt }, span, Some(parent), None);
-        let span = self.tpd.span(tree);
-        Some(self.build().block(stats, closure, span))
+        self.conforms(tpe, fun).then_some(sam.parent)
     }
 }

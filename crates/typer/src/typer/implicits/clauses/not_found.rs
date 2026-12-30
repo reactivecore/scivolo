@@ -32,7 +32,7 @@ impl ImplicitClause {
         formal: TypeId,
         place: &str,
     ) -> Option<String> {
-        self.not_found_text_shown(t, (param, place), formal, |t| t.message_text(formal))
+        self.not_found_text_shown(t, (param, place), formal, |t| t.given_text(formal))
     }
 
     /// `not_found_text` with `formal` shown by `shown` where no `implicitNotFound` message
@@ -70,12 +70,6 @@ impl ImplicitClause {
             Some(found) => found,
             None => Custom::None,
         }
-    }
-
-    /// Tells whether parameter `param` or type `formal` has an `implicitNotFound` message that
-    /// `not_found_text` cannot show.
-    pub fn has_unshown_message(&self, t: &mut Typer<'_>, param: &str, formal: TypeId) -> bool {
-        matches!(self.custom_message(t, param, formal), Custom::Unknown)
     }
 
     /// The `implicitNotFound` message of parameter `param`, else of type `formal`.

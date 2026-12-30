@@ -39,7 +39,7 @@ impl Vm {
         let sig = StrId(self.world.pool.strings.intern(sig.into()));
         let quote_host = self.world.top(HOST);
         let id = self.world.member(quote_host, "D6exprIdL17scala.quoted.ExpriEO");
-        self.expansion((host, true), args, move |vm, quote_host, values| {
+        self.expansion(host, args, move |vm, quote_host, values| {
             let target = vm.module(module)?;
             let f = vm.virtual_method(target, sig)?;
             let returned = vm.call(f, &[&[target as u64], values].concat())?;
@@ -61,7 +61,7 @@ impl Vm {
         let ctor = self.world.member(class, ctor);
         let quote_host = self.world.top(HOST);
         let annotate = self.world.member(quote_host, ANNOTATE);
-        self.expansion((host, false), args, move |vm, quote_host, values| {
+        self.expansion(host, args, move |vm, quote_host, values| {
             let cls = vm.link(class)?;
             let annotation = vm.alloc_object(cls) as u64;
             vm.call_global(ctor, &[&[annotation], values].concat())?;
@@ -73,10 +73,10 @@ impl Vm {
     }
 
     /// What `call` answers on the `QuoteHost` module and the values of `args` in a run of the main
-    /// thread, `host` serving its quotes; with `can_park` the run may park in an implicit search.
+    /// thread, `host` serving its quotes; the run may park in a question to the typer.
     fn expansion(
         &mut self,
-        (host, can_park): (Box<dyn QuoteHost>, bool),
+        host: Box<dyn QuoteHost>,
         args: &[MacroArg],
         call: impl FnOnce(&mut Vm, u64, &[u64]) -> Flow<u32> + 'static,
     ) -> (Box<dyn QuoteHost>, Result<u32, VmError>) {
@@ -91,7 +91,7 @@ impl Vm {
         let out = Rc::new(Cell::new(0));
         let result = out.clone();
         let (number, args) = (self.quotes.count, args.to_vec());
-        self.quotes.current = Expansion { args, number, result: out.clone(), can_park, ..Default::default() };
+        self.quotes.current = Expansion { args, number, result: out.clone(), ..Default::default() };
         self.quotes.host = Some(host);
         let quote_host = self.world.top(HOST);
         let made_args = self.world.member(quote_host, "D4argsLAL16java.lang.Object_EO");

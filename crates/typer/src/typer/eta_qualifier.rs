@@ -26,7 +26,7 @@ impl Typer<'_> {
         let sym = self.tpd.sym(tree)?;
         let prefix = self.tpd.tpe(qualifier);
         let cap = ArgMatch::CompatibleCap;
-        let (applies, _, _) = self.speculatively(|t| t.applicable(sym, Some(prefix), params, true, cap, ctx));
+        let (applies, _) = self.speculatively(|t| t.applicable(sym, Some(prefix), params, true, cap, ctx));
         if applies != Some(false) {
             return None;
         }

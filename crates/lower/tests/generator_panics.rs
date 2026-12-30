@@ -44,8 +44,14 @@ fn a_panic_generating_a_class_refuses_its_file() {
     };
     let mut open = || Universe::open(&jars).unwrap();
     let backend = (lower::Backend::Native, generate);
-    let isolated = lower::compile_isolated(&mut open, &sources, Config::from_options(&[]), None, backend)
-        .unwrap_or_else(|r| panic!("{}", r.what));
+    let isolated = lower::compile_isolated(
+        &mut open,
+        &sources,
+        (Config::from_options(&[]), &lower::MetUniques::default()),
+        None,
+        backend,
+    )
+    .unwrap_or_else(|r| panic!("{}", r.what));
     let refused: Vec<&str> = isolated.refused.iter().map(|r| r.file.as_str()).collect();
     assert_eq!(refused, ["boom.scala"]);
     let what = &isolated.refused[0].refusal.what;

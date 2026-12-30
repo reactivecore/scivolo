@@ -18,6 +18,8 @@ pub struct SourceFiles {
     pub current: usize,
     /// The files whose members' bodies are left out (`stubbed_bodies`), in increasing order.
     pub stubbed: Vec<usize>,
+    /// Whether typing asked something the left-out bodies may answer (`java_children`).
+    pub needs_all_bodies: bool,
     /// The files that write capture syntax (`record_capture_syntax`), once recorded.
     pub capture_syntax: Option<FxHashSet<usize>>,
 }
@@ -26,6 +28,11 @@ impl SourceFiles {
     /// Determines the index of the source file that offset `at` lies in.
     pub fn file_at(&self, at: Offset) -> usize {
         self.starts.partition_point(|&s| s <= at)
+    }
+
+    /// Determines whether another process compiles file `file`, whose members' bodies are left out.
+    pub fn is_left_out(&self, file: usize) -> bool {
+        self.stubbed.binary_search(&file).is_ok()
     }
 
     /// Determines the offset source file `file` starts at.

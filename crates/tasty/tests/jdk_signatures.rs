@@ -10,7 +10,7 @@ use testprograms::{NATIVE_LIBRARY, library};
 
 /// The methods whose types differ from the JDK's though their erasures are the same: those of the
 /// buffers, which javalib types by a type member, and wildcards `? >: Object` of `Properties`.
-const TYPES_DIFFER: [&str; 14] = [
+const TYPES_DIFFER: &[&str] = &[
     "java.nio.Buffer.array",
     "java.nio.ByteBuffer.put",
     "java.nio.CharBuffer.put",

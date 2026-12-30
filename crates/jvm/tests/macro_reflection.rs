@@ -291,6 +291,79 @@ Nil []
     }
 }
 
+/// `Flags.show` of the constructors of Scala classes, read from source and TASTy, gives dotty's
+/// flags: the primary constructor is `StableRealizable` if constructing the class runs no code of
+/// it or, but for a trait, of its base classes (#1447).
+#[test]
+fn flags_show_of_constructors() {
+    let mac = "package lib
+import scala.quoted.*
+object M:
+  inline def ctors[T]: String = ${ ctorsImpl[T] }
+  def ctorsImpl[T: Type](using Quotes): Expr[String] =
+    import quotes.reflect.*
+    val c = TypeRepr.of[T].typeSymbol
+    val second = c.declarations.filter(s => s.isClassConstructor && s != c.primaryConstructor)
+    Expr((c.primaryConstructor :: second).map(_.flags.show).mkString(\"; \"))
+";
+    let classes = "class Params(val name: String, x: Int = 3)
+class Init(val name: String) { println(name) }
+class Field { val x = 1 }
+class LazyField { lazy val x = 1 }
+class Method { def x = 1; type T = Int; import scala.math.* }
+class Inner { object O }
+abstract class Abs { val x: Int }
+class Second(x: Int) { def this() = this(1) }
+class Hidden private (x: Int)
+class Child extends Params(\"a\")
+class ChildField extends Field
+class ChildLater extends Later
+trait Tr { def f = 1 }
+trait TrField { val x = 1 }
+trait TrChild extends TrField
+class WithTr extends Tr
+class WithTrField extends TrField
+case class Cc(a: Int)
+class Later { println(3) }
+";
+    let method = "Flags.Method";
+    let stable = "Flags.Method | Flags.StableRealizable";
+    let dotty = [
+        ("Params", stable),
+        ("Init", method),
+        ("Field", method),
+        ("LazyField", method),
+        ("Method", stable),
+        ("Inner", method),
+        ("Abs", stable),
+        ("Second", "Flags.Method | Flags.StableRealizable; Flags.Method"),
+        ("Hidden", "Flags.Method | Flags.Private | Flags.StableRealizable"),
+        ("Child", method),
+        ("ChildField", method),
+        ("ChildLater", method),
+        ("Tr", stable),
+        ("TrField", method),
+        ("TrChild", stable),
+        ("WithTr", stable),
+        ("WithTrField", method),
+        ("Cc", stable),
+        ("Later", method),
+    ];
+    let (mut calls, mut expected) = (Vec::new(), String::new());
+    for prefix in ["", "lib."] {
+        for (class, flags) in dotty {
+            calls.push(format!("\"{prefix}{class}: \" + lib.M.ctors[{prefix}{class}]"));
+            expected += &format!("{prefix}{class}: {flags}\n");
+        }
+    }
+    let call = format!("List({}).mkString(\"\\n\")", calls.join(", "));
+    let tasty = format!("package lib\n{classes}");
+    let lib = [("M.scala", mac), ("C.scala", &tasty)];
+    if let Some(out) = printed_beside("macro-flags-constructors", &lib, classes, &call) {
+        assert_eq!(out, expected);
+    }
+}
+
 /// Macros that show the flags of the symbols their argument names by full name, of `$isInstanceOf$`
 /// and `$asInstanceOf$` of `Any`, and of the declarations of a class but its constructor.
 const FULL_FLAGS: &str = "package lib

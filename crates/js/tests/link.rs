@@ -1,5 +1,5 @@
 //! `scivolo-js --link` linking tests/programs/moderate in both modes, tests/js/users/paramforwarding
-//! and tests/js/jsmodule as CommonJS and ES modules, and scala-cli `--js`
+//! and contextbridges, tests/js/jsmodule as CommonJS and ES modules, and scala-cli `--js`
 //! compiling tests/jvm/tastylib/user.scala against scivolo-js's output of its library.
 
 use std::path::{Path, PathBuf};
@@ -96,6 +96,19 @@ fn js_classes_keep_parameters_passed_to_their_superclass() {
     assert_prints(&out, "main.js", "tests/js/users/paramforwarding.check");
 }
 
+/// A program whose classes implement methods with context function results by flattened ones, also
+/// of 23 context parameters, and call one by `super`.
+const CONTEXT_BRIDGES: &str = "tests/js/users/contextbridges.scala";
+
+#[test]
+fn bridges_of_context_function_results_return_closures() {
+    if !can_link(&[]) {
+        return;
+    }
+    let out = compile(&["--link", "fast"], &[CONTEXT_BRIDGES], "link-contextbridges");
+    assert_prints(&out, "main.js", "tests/js/users/contextbridges.check");
+}
+
 #[test]
 fn linked_programs_run_in_fast_and_full_mode() {
     if !can_link(&[]) {
@@ -110,15 +123,18 @@ fn linked_programs_run_in_fast_and_full_mode() {
     }
 }
 
-/// Three files, each calling macros of the one before, one of them in a macro implementation.
-const SAME_RUN_MACROS: [&str; 3] = [
+/// Three files, each calling macros of the one before, one of them in a macro implementation, and
+/// one whose class extends a trait of the second.
+const SAME_RUN_MACROS: [&str; 4] = [
     "tests/aot/samerunmacro/Base.scala",
     "tests/aot/samerunmacro/Chained.scala",
+    "tests/aot/samerunmacro/Kept.scala",
     "tests/aot/samerunmacro/Main.scala",
 ];
 
 /// Files calling macros of their run compile after the files that define them, as dotty suspends
-/// them, with the Scala.js IR of all runs (#1138).
+/// them, with the Scala.js IR of all runs (#1138), and the class of a file that calls none gets the
+/// members of its suspended trait (#1500).
 #[test]
 fn macros_called_in_their_run_expand_in_later_runs() {
     let out = compile(&[], &SAME_RUN_MACROS, "same-run-macros");
@@ -130,6 +146,30 @@ fn macros_called_in_their_run_expand_in_later_runs() {
     }
     let out = compile(&["--link", "fast"], &SAME_RUN_MACROS, "link-same-run-macros");
     assert_prints(&out, "main.js", "tests/aot/samerunmacro/samerunmacro.check");
+}
+
+/// The export error of a file suspended for a macro of the run is reported, and that alone.
+#[test]
+fn export_errors_of_suspended_files_are_reported() {
+    let mac =
+        "import scala.quoted.*\nobject M { inline def m: Int = ${ i }; def i(using Quotes) = Expr(3) }\n";
+    let suspended = "import scala.scalajs.js.annotation.JSExportTopLevel
+trait T1 { val x = 3 }
+object Bad { val k = M.m; @JSExportTopLevel(\"a b\") def f = 1 }
+";
+    let dir = root().join("tmp/js-test/suspended-error");
+    std::fs::create_dir_all(&dir).expect("a test directory");
+    let files = [("M.scala", mac), ("T.scala", suspended), ("A.scala", "class E1 extends T1\n")];
+    let paths = files.map(|(file, text)| {
+        std::fs::write(dir.join(file), text).expect("a source");
+        format!("tmp/js-test/suspended-error/{file}")
+    });
+    let run = scivolo(&[], &paths.each_ref().map(String::as_str), &dir.join("out"));
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(!run.status.success(), "{stderr}");
+    let error = "T.scala:3:27: You may not export a getter or a setter to the top level";
+    assert_eq!(stderr.matches(error).count(), 1, "{stderr}");
+    assert!(!stderr.contains("the lowering does not support"), "{stderr}");
 }
 
 /// `scivolo-js --link fast --module-kind` links tests/js/jsmodule, a program without `main` that

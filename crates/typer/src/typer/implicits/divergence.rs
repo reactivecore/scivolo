@@ -9,7 +9,7 @@ use super::candidates::Candidate;
 use super::measures::Measure;
 use super::search::ImplicitSearch;
 use super::views::ViewProto;
-use tasty::{Binder, Type, TypeId};
+use tasty::{Binder, Type, TypeId, Universe};
 
 /// The refusal of a divergence check that a conversion's prototype leaves open.
 pub const THROUGH_CONVERSION: Refusal = Refusal::gap("divergence check through a conversion");
@@ -109,7 +109,37 @@ fn equivalent(t: &mut Typer<'_>, a: Candidate, b: Candidate) -> bool {
     let (ta, tb) = (t.types().ref_type(a.prefix, a.sym), t.types().ref_type(b.prefix, b.sym));
     let ta = t.method_info(ta).unwrap_or(ta);
     let tb = t.method_info(tb).unwrap_or(tb);
-    same_signature(&mut t.types(), ta, tb)
+    !classes_differ(t.u, ta, tb) && same_signature(&mut t.types(), ta, tb)
+}
+
+/// Tells whether method or value types `a` and `b` have other clauses or, at one place of their
+/// signatures, types of two classes, so that `same_signature` need not compare them.
+fn classes_differ(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
+    let (pa, ra, pb, rb) = match (*u.ty(a), *u.ty(b)) {
+        (
+            Type::Poly { params: pa, result: ra, .. } | Type::Method { params: pa, result: ra, .. },
+            Type::Poly { params: pb, result: rb, .. } | Type::Method { params: pb, result: rb, .. },
+        ) => (pa, ra, pb, rb),
+        (Type::Poly { .. } | Type::Method { .. }, _) | (_, Type::Poly { .. } | Type::Method { .. }) => {
+            return true;
+        }
+        _ => return of_two_classes(u, a, b),
+    };
+    let n = u.params_of(pa).len();
+    n != u.params_of(pb).len()
+        || (0..n).any(|i| of_two_classes(u, u.params_of(pa)[i].1, u.params_of(pb)[i].1))
+        || classes_differ(u, ra, rb)
+}
+
+/// Tells whether `a` and `b` are types of two classes, applied or not, that have no type in common:
+/// not of a tuple's, as `(A, B)` is `A *: B *: EmptyTuple`.
+fn of_two_classes(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
+    let class = |t| {
+        let tycon = u.applied(t).map_or(t, |(tycon, _)| tycon);
+        let class = u.sym_of(tycon).filter(|&s| u.is_class(s))?;
+        (!u.symbol(class).name.starts_with("Tuple")).then_some(class)
+    };
+    matches!((class(a), class(b)), (Some(a), Some(b)) if a != b)
 }
 
 /// Whether method or value types `a` and `b` are the same, their parameters matched by position.

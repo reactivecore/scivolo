@@ -10,12 +10,15 @@ mod avoid;
 mod direction;
 mod lambda_params;
 mod levels;
+mod state;
 mod unify;
+mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
 use levels::At;
 pub use levels::Site;
+use state::{Change, States};
 use tasty::{ANY, Changes, Mark, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 pub use unify::meet;
 
@@ -40,7 +43,8 @@ pub struct Constraint {
     /// The ids of the pending variables.
     pending: std::collections::BTreeSet<u32>,
     /// The entries changed since a mark, their previous states.
-    log: Vec<(usize, Entry)>,
+    log: Vec<Change>,
+    states: States,
     /// How many satisfiability checks are in progress, one inside another.
     checks: u32,
     /// How many checks the outermost check in progress, or the last one, has started, itself
@@ -67,15 +71,13 @@ pub struct Constraint {
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,
+    /// The variables that stand for a parameter of a method in its expected result.
+    dependents: rustc_hash::FxHashSet<u32>,
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
     /// upper bound `Any` stands for `FromJavaObject`.
     java_object_bounded: rustc_hash::FxHashSet<u32>,
     /// The type parameter each variable of a method's type parameter stands for.
     origins: rustc_hash::FxHashMap<u32, SymbolId>,
-    /// The variables whose bound changes `watched_changes` counts.
-    watched: rustc_hash::FxHashSet<u32>,
-    /// How many times the bounds of a watched variable changed.
-    watched_changes: u32,
     /// The tree being typed.
     site: levels::Site,
     /// The symbols that count as defined where another symbol was (dotty's `nestingLevel` of an
@@ -133,29 +135,16 @@ impl Constraint {
     /// Instantiates `v` to `t`.
     pub fn instantiate(&mut self, v: VarId, t: TypeId) {
         let i = v.0 as usize;
-        self.log.push((i, self.vars[i]));
+        self.log_change(i);
         self.vars[i].instance = Some(t);
         self.pending.remove(&v.0);
     }
 
     fn set(&mut self, v: VarId, lo: TypeId, hi: TypeId) {
         let i = v.0 as usize;
-        self.log.push((i, self.vars[i]));
-        if (self.vars[i].lo, self.vars[i].hi) != (lo, hi) && self.watched.contains(&v.0) {
-            self.watched_changes += 1;
-        }
+        self.log_change(i);
         self.vars[i].lo = lo;
         self.vars[i].hi = hi;
-    }
-
-    /// Counts the changes of the bounds of `v` from now on in `watched_changes`.
-    pub fn watch(&mut self, v: VarId) {
-        self.watched.insert(v.0);
-    }
-
-    /// How many times the bounds of a watched variable changed, not undone by `rollback`.
-    pub fn watched_changes(&self) -> u32 {
-        self.watched_changes
     }
 
     /// Starts an implicit argument search, also one nested in another.
@@ -284,12 +273,14 @@ impl TypeVars for Constraint {
 
     fn add_lower(&mut self, u: &mut Universe, v: VarId, lo: TypeId) -> bool {
         let e = self.vars[v.0 as usize];
-        if let Some(t) = e.instance {
-            return self.satisfiable(u, lo, t);
+        if e.instance.is_some() {
+            let v = u.intern_type(Type::Var(v));
+            return self.satisfiable(u, lo, v);
         }
         if u.var(lo) == Some(v) {
             return true;
         }
+        let lo = self.unapplied_nothing(u, lo);
         let lo = self.without_self(u, lo, v, true);
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
@@ -317,7 +308,7 @@ impl TypeVars for Constraint {
             let lub = u.lub(e.lo, lo);
             (lub, lub)
         };
-        if self.propagating && lo == e.lo && self.is_open_var(u, e.hi) {
+        if self.propagating && lo == e.lo && u.has_var(e.hi) {
             return true;
         }
         if !self.add_bound(u, v, (lo, true), e.hi, (lo, e.hi), unchecked) {
@@ -332,15 +323,16 @@ impl TypeVars for Constraint {
     fn harden(&mut self, v: VarId) {
         let i = v.0 as usize;
         if self.vars[i].instance.is_none() && !self.vars[i].hard && !self.propagating {
-            self.log.push((i, self.vars[i]));
+            self.log_change(i);
             self.vars[i].hard = true;
         }
     }
 
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool {
         let e = self.vars[v.0 as usize];
-        if let Some(t) = e.instance {
-            return self.satisfiable(u, t, hi);
+        if e.instance.is_some() {
+            let v = u.intern_type(Type::Var(v));
+            return self.satisfiable(u, v, hi);
         }
         if u.var(hi) == Some(v) || self.is_above_java_object(u, v, hi) {
             return true;
@@ -376,6 +368,10 @@ impl TypeVars for Constraint {
         (e.lo, e.hi)
     }
 
+    fn declared_hi(&self, v: VarId) -> TypeId {
+        self.declared_upper(v).unwrap_or(ANY)
+    }
+
     fn frozen(&self) -> bool {
         false
     }
@@ -386,7 +382,7 @@ impl TypeVars for Constraint {
 
     fn rollback(&mut self, m: Mark) {
         while self.log.len() > m.0 {
-            let (i, e) = self.log.pop().expect("a logged entry");
+            let Change { var: i, before: e, .. } = self.log.pop().expect("a logged entry");
             let instantiated = self.vars[i].instance.is_some();
             self.vars[i] = e;
             if instantiated != e.instance.is_some() {
@@ -397,7 +393,7 @@ impl TypeVars for Constraint {
 
     fn changes_since(&self, m: Mark) -> Changes {
         let mut before: Vec<(usize, Entry)> = Vec::new();
-        for &(i, e) in &self.log[m.0..] {
+        for &Change { var: i, before: e, .. } in &self.log[m.0..] {
             if !before.iter().any(|&(j, _)| j == i) {
                 before.push((i, e));
             }
@@ -416,7 +412,7 @@ impl TypeVars for Constraint {
             unreachable!("changes of this constraint")
         };
         for (i, e) in *entries {
-            self.log.push((i, self.vars[i]));
+            self.log_change(i);
             self.vars[i] = e;
             self.sync_pending(i);
         }

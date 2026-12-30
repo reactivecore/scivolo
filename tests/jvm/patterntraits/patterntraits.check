@@ -1,3 +1,6 @@
 dispatcher
 shutdown
 3
+(1,x,y2,3,z,4,x5,List(o, List(o), o, 6))
+(1,x,y2)
+dispatcherdispatcher7

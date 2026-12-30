@@ -39,9 +39,10 @@ impl Cmp<'_> {
     }
 
     /// Whether argument `x` conforms to `y` at a place of `variance`, each compared as a fresh
-    /// comparison; a wildcard `x` against a type `y` by its bounds, at an invariant place only if
-    /// `captures` and its capture lies within its bounds and `y`'s, else as `captured`, its
-    /// parameter selected on the left-hand path (dotty's `compareCaptured`).
+    /// comparison; a wildcard `x` against a wildcard `y` within the bounds of the parameter, which
+    /// replace a bound taken to fit any type; a wildcard `x` against a type `y` by its bounds, at an
+    /// invariant place only if `captures` and its capture lies within its bounds and `y`'s, else as
+    /// `captured`, its parameter selected on the left-hand type (dotty's `compareCaptured`).
     fn sub_arg(
         &mut self,
         x: TypeId,
@@ -52,6 +53,7 @@ impl Cmp<'_> {
     ) -> bool {
         match (self.written_bounds(x), self.written_bounds(y)) {
             (Some(b1), Some((lo2, hi2))) => {
+                let bounds = bounds.or(self.assumes_params.then_some((NOTHING, ANY)));
                 let (lo1, hi1) = bounds.map_or(b1, |b| self.and_bounds(b1, b));
                 self.recur(lo2, lo1) && self.recur(hi1, hi2)
             }
@@ -67,25 +69,17 @@ impl Cmp<'_> {
             }
             (None, None) => match variance {
                 1 => self.recur(x, y),
-                -1 => self.recur(y, x),
-                _ => self.instantiated(x) == self.instantiated(y) || self.recur(y, x) && self.recur(x, y),
+                -1 => self.recur_fresh(y, x),
+                _ => self.same_instantiated(x, y) || self.recur_fresh(y, x) && self.recur(x, y),
             },
         }
     }
 
-    /// Selects type parameter `p` on the left-hand type of the comparison if that is a path whose
-    /// type has `p`'s class as a base class with the arguments `args`, as `streams.S` of
+    /// Selects type parameter `p` on the left-hand type of the comparison if its wildcards are captured
+    /// (`has_captures`) and its type has `p`'s class as a base class with the arguments `args`, as `streams.S` of
     /// `streams: Streams[? >: T]` (dotty's `compareCaptured` on `leftRoot`).
     fn captured_param(&mut self, p: SymbolId, args: &[TypeId]) -> Option<TypeId> {
-        let root = self.left_root.filter(|&r| self.is_stable(r))?;
-        let member = match *self.u.ty(root) {
-            Type::Sym(_, s) => Some(s),
-            Type::TermRef(..) => self.u.resolve_ref(root),
-            _ => None,
-        };
-        if member.is_some_and(|s| !self.u.is_stable_member(s)) {
-            return None;
-        }
+        let root = self.left_root.filter(|&r| self.has_captures(r))?;
         let class = self.u.symbol(p).owner?;
         let widened = self.u.widen(root);
         let base = self.u.base_type(widened, class)?;
@@ -95,8 +89,34 @@ impl Cmp<'_> {
         Some(self.u.intern_type(Type::Sym(Some(root), p)))
     }
 
+    /// Tells whether `x` and `y` are equal, each instantiated type variable replaced by its instance:
+    /// classes and their arguments compared up to the first difference.
+    fn same_instantiated(&mut self, x: TypeId, y: TypeId) -> bool {
+        if x == y {
+            return true;
+        }
+        match (self.u.class_args(x), self.u.class_args(y)) {
+            (Some((c1, args1)), Some((c2, args2))) => {
+                let n = self.u.types_of(args1).len();
+                c1 == c2
+                    && n == self.u.types_of(args2).len()
+                    && (0..n)
+                        .all(|i| self.same_instantiated(self.u.types_of(args1)[i], self.u.types_of(args2)[i]))
+            }
+            (Some(_), None) if self.is_never_applied(y) => false,
+            (None, Some(_)) if self.is_never_applied(x) => false,
+            _ => self.instantiated(x) == self.instantiated(y),
+        }
+    }
+
+    /// Tells whether `t` is a wildcard or a class without arguments, also with its type variables
+    /// replaced.
+    fn is_never_applied(&self, t: TypeId) -> bool {
+        matches!(self.u.ty(t), Type::Wildcard(_)) || self.u.is_class_by_path(t)
+    }
+
     /// Replaces in `t` each instantiated type variable by its instance.
-    fn instantiated(&mut self, t: TypeId) -> TypeId {
+    pub fn instantiated(&mut self, t: TypeId) -> TypeId {
         let vars = &*self.vars;
         self.u.map_type(t, &mut |u, part| {
             let mut inst = vars.instance(u.var(part)?)?;

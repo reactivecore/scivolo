@@ -56,13 +56,12 @@ pub struct Cli {
     /// files that need them, then fails; for tests and measurements only.
     #[arg(long)]
     pub leave_out_refused: bool,
-    /// The number of threads of the run; the output is the same for any number (ADR 0147).
+    /// The number of threads of the run; the output is the same for any number (ADR 0216).
     /// Default: `-Ybackend-parallelism`'s, else 1.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     pub threads: Option<u16>,
     /// Experimental: the number of processes of the run, each writing the output of a group of
-    /// the files; one when the run links. With more than one, TASTy UUIDs and Zinc's name hashes
-    /// depend on the groups (ADR 0158). Default: 1.
+    /// the files; one when the run links (ADR 0158). Default: 1.
     #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
     pub processes: Option<u16>,
     /// The group `K/N` of the files whose output this process writes, of a run over N processes.

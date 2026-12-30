@@ -33,6 +33,7 @@ pub const ALONE: &[&str] = &[
     "superaccessors",
     "superargclasses",
     "bridgesignatures",
+    "boundclasstags",
     // Their output names their packages.
     "missingargumenterrors",
     "typevarmismatches",
@@ -297,7 +298,11 @@ pub const PROGRAMS: &[Program] = &[
         "valthistype",
         "value class methods returning this type return the underlying value",
     ),
-    program("valtrystash", "valtrystash", "boxed value class arguments are stashed as objects around tries"),
+    program(
+        "valtrystash",
+        "valtrystash",
+        "boxed value class arguments and converted literals are stashed around tries",
+    ),
     program(
         "nestedobjlocals",
         "nestedobjlocals",
@@ -564,6 +569,11 @@ pub const PROGRAMS: &[Program] = &[
         "caseclassplaceholders",
         "caseclassplaceholders",
         "case class companions type placeholder functions",
+    ),
+    program(
+        "contextoverloads",
+        "contextoverloads",
+        "methods whose context function results tell their erased types apart do not clash",
     ),
     program(
         "contextfunctiontags",
@@ -1004,6 +1014,46 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("valuevars", "valuevars.Main", "setters of value class variables store the underlying value"),
     program("aftertypergivens", "aftertypergivens", "givens find themselves in searches after the typer"),
+    program(
+        "checkedscopes",
+        "checkedscopesMain",
+        "the code of `typeChecks` in an inline method sees the caller's givens, members and imports only",
+    ),
+    program(
+        "recursiveinlinegivens",
+        "recursiveinlinegivensMain",
+        "inline givens that need themselves by name refer to themselves after their expansion",
+    ),
+    program(
+        "inheritedopaques",
+        "inheritedopaquesMain",
+        "inline givens of an object that inherits an opaque type are found from an expansion",
+    ),
+    program(
+        "searchowners",
+        "searchownersMain",
+        "a macro given that a search from an expansion finds is owned by the definition around the search",
+    ),
+    program(
+        "summonowners",
+        "summonownersMain",
+        "a macro given that `Expr.summon` finds is owned by the definition of the quote around the splice",
+    ),
+    program(
+        "failingcandidates",
+        "failingcandidatesMain",
+        "inline givens whose expansion fails are no candidates, also below `NotGiven`",
+    ),
+    program(
+        "misfitderivation",
+        "misfitderivationMain",
+        "a derivation that fails for a nested field gives way to the fallback in a macro's search",
+    ),
+    program(
+        "transparentmacrogivens",
+        "transparentmacrogivensMain",
+        "transparent inline givens with a macro body are found after the typer",
+    ),
     program("resultapplies", "resultapplies", "overloads whose results have an `apply`"),
     program("resultapplyoverloads", "Aspects", "a method wins over a polymorphic `apply` of a result"),
     program("capturedbinds", "capturedbinds", "pattern variables of types captured from wildcards"),
@@ -1585,6 +1635,36 @@ pub const PROGRAMS: &[Program] = &[
         "a lambda in an anonymous class of a value class method's local def stays in that class (#1330)",
     ),
     program(
+        "lambdaparamgivens",
+        "lambdaparamgivens",
+        "givens that a type lambda's ignored parameter makes eligible (#1449)",
+    ),
+    program(
+        "opaquepathviews",
+        "opaquepathviews",
+        "conversions of opaque types named by path inside their object (#1406)",
+    ),
+    program(
+        "opaquepathmembers",
+        "opaquepathmembers",
+        "members of opaque types named by path by conversions and given extensions (#1406)",
+    ),
+    program(
+        "convertedqualifiers",
+        "convertedqualifiers",
+        "calls whose qualifier is converted once more for their arguments (#1450)",
+    ),
+    program(
+        "partialmembers",
+        "partialmembers",
+        "functions passed for a partial function or another single abstract method type (#1507)",
+    ),
+    program(
+        "partialhandlers",
+        "partialhandlers",
+        "functions passed for a partial function to members of higher-kinded conversions (#1507)",
+    ),
+    program(
         "etaresultimplicits",
         "etaresultimplicits",
         "implicits of partial applications searched with the expected function result (#1350)",
@@ -1634,4 +1714,255 @@ pub const PROGRAMS: &[Program] = &[
         "unions of sequence types and wildcard arrays passed on to Java varargs (upstream bugs 200, 201)",
     ),
     program("annotatedprefix", "annotatedprefix", "annotated singleton types as prefixes of classes (#1397)"),
+    program(
+        "typemembergivens",
+        "typemembergivens",
+        "givens searched for a type member of an argument (#1436)",
+    ),
+    program(
+        "cyclicmembergivens",
+        "cyclicmembergivens",
+        "givens for a type member that stands for an open type variable (#1436, upstream bug 204)",
+    ),
+    program(
+        "pathmembers",
+        "pathmembers",
+        "dependent results that name a type member on a longer path of the argument (#1466)",
+    ),
+    program(
+        "pathresultargs",
+        "pathresultargs",
+        "calls with a path-dependent result as arguments of generic methods (#1427)",
+    ),
+    program(
+        "boundclasstags",
+        "boundclasstags",
+        "class tags of applied class type parameters and abstract types (#1438)",
+    ),
+    program(
+        "adaptedviews",
+        "adaptedviews",
+        "conversions to context functions and wildcard types, and of wildcard types (#1460, #1461, #1462)",
+    ),
+    program(
+        "givenextensionargs",
+        "givenextensionargs",
+        "extension methods of givens where the arguments do not fit the member (#1454)",
+    ),
+    program(
+        "functionparamgivens",
+        "functionparamgivens",
+        "givens for type members of arguments not settled before the search (#1453)",
+    ),
+    program(
+        "cyclicfunctiongivens",
+        "cyclicfunctiongivens",
+        "givens for functions over a type member of an argument on which dotty overflows (#1453)",
+    ),
+    program("nothingoperands", "nothingoperands", "operands of type Nothing in calls and trys (#1459)"),
+    program(
+        "nothingarrayupdates",
+        "nothingarrayupdates",
+        "elements of type Nothing stored in primitive arrays (#1459, upstream bug 210)",
+    ),
+    program(
+        "refinementparamrefs",
+        "refinementparamrefs",
+        "refinement methods whose types refer to their parameters or to other members (#1474)",
+    ),
+    program(
+        "iarrayspreads",
+        "iarrayspreads",
+        "immutable arrays and arrays of opaque types passed as `xs*`, also to Java varargs (#1429)",
+    ),
+    program(
+        "intersectionimports",
+        "intersectionimports",
+        "givens imported from values of intersection, union and refinement types (#1439)",
+    ),
+    program(
+        "nestedopaqueinlines",
+        "nestedopaqueinlines",
+        "inline methods calling others of their object inside an object with opaque types (#1463)",
+    ),
+    program(
+        "valuecandidates",
+        "valuecandidates",
+        "givens that fit by their declared type or not, and of a body that checks a conversion (#1482, #1484, #1498)",
+    ),
+    program(
+        "eligiblecandidates",
+        "eligiblecandidates",
+        "givens tried only where their types may fit the type searched (#1471)",
+    ),
+    program(
+        "constructorvariances",
+        "constructorvariances",
+        "type constructor variables fit only constructors of their variances (#1471)",
+    ),
+    program(
+        "convertedusings",
+        "convertedusings",
+        "calls with using clauses on qualifiers converted by a conversion (#1450)",
+    ),
+    program(
+        "unseencontainers",
+        "unseencontainers",
+        "extension containers that fit only by what a case knows complete no definition (#1363)",
+    ),
+    program(
+        "namedtuplelambdas",
+        "namedtuplelambdas",
+        "lambdas of several parameters over collections of named and plain tuples (#1499)",
+    ),
+    program(
+        "inversemaplambdas",
+        "inversemaplambdas",
+        "lambdas of several parameters for a function of the tuple a match type gives (#1499)",
+    ),
+    program(
+        "tupledreferences",
+        "tupledreferences",
+        "references to methods of several parameters for a member taking a tuple beside a conversion's (#1544)",
+    ),
+    program(
+        "wildcardtuplelambdas",
+        "wildcardtuplelambdas",
+        "lambdas and method references of several parameters for a wildcard of a tuple (#1545)",
+    ),
+    program(
+        "curriedtuplelambdas",
+        "curriedtuplelambdas",
+        "curried lambdas over tuples for overloaded methods (#1546)",
+    ),
+    program(
+        "pretypedarguments",
+        "pretypedarguments",
+        "arguments of overloaded methods typed against the function type all alternatives take (#1544)",
+    ),
+    program(
+        "blocksams",
+        "blocksams",
+        "blocks that end in a function value for a single abstract method type of an overloaded method (#1544)",
+    ),
+    program(
+        "jdkreferences",
+        "jdkreferences",
+        "method references for interfaces of the JDK, also one not `@FunctionalInterface` (#1544)",
+    ),
+    program(
+        "convertedtupledargs",
+        "convertedtupledargs",
+        "lambdas of several parameters for a member taking a tuple beside a conversion's (#1499)",
+    ),
+    program(
+        "typedtupledargs",
+        "typedtupledargs",
+        "lambdas of several typed parameters for overloads some of which take a tuple (#1499)",
+    ),
+    program(
+        "generictupletry",
+        "generictupletry",
+        "tuples of generic results and a try with handlers (#1551)",
+    ),
+    program(
+        "singletonpaths",
+        "singletonpaths",
+        "dependent results that name a type member behind a member typed as an object's singleton (#1568)",
+    ),
+    program(
+        "opaqueparams",
+        "opaqueparams",
+        "an inherited opaque type for a type parameter erases to its argument (#1578)",
+    ),
+    program(
+        "opaquevalueclasses",
+        "Test",
+        "captured, lazy and matched values of opaque types of value classes are boxed as the class (#1578)",
+    ),
+    program(
+        "matchvargivens",
+        "matchvargivens",
+        "givens over match types of type variables bounded in the search (#1482)",
+    ),
+    program(
+        "opentyconvars",
+        "opentyconvars",
+        "type constructor variables a search leaves without a bound (#1482)",
+    ),
+    program(
+        "candidaterank",
+        "candidaterank",
+        "givens ranked after nested searches fail, find defaults or refer to themselves (#1482)",
+    ),
+    program(
+        "viewrank",
+        "viewrank",
+        "conversions and extension containers ranked together (#1482, #1535, #1536, #1588)",
+    ),
+    program(
+        "candidateorder",
+        "candidateorder",
+        "givens no rule ranks, of blocks, parameters and imports by name, in dotty's order (#1482)",
+    ),
+    program(
+        "misfitviews",
+        "misfitviews",
+        "conversion values and extension containers that fail, beside ones that fit (#1482, #1587)",
+    ),
+    program(
+        "numericviews",
+        "numericviews",
+        "constants that widen to the parameter of a conversion or an extension method (#1587)",
+    ),
+    program(
+        "convertedconstants",
+        "convertedconstants",
+        "constants converted to inline, annotated and indirectly bounded parameters (#1587)",
+    ),
+    program(
+        "numericoverany",
+        "numericoverany",
+        "conversions that take a number by widening beside more general ones (#1591)",
+    ),
+    program(
+        "polyfunctiongivens",
+        "polyfunctiongivens",
+        "givens of polymorphic function types with open bounds (#1589)",
+    ),
+    program(
+        "jointmembers",
+        "jointmembers",
+        "paths through a value and a method of the two sides of an intersection, long paths (#1568)",
+    ),
+    program(
+        "inlineequality",
+        "inlineequality",
+        "`==` on generic values that inlining makes primitive compares as the primitive type (#1578)",
+    ),
+    program(
+        "objectparents",
+        "objectparents",
+        "a trait whose class parent takes the trait as type argument, beside an object of its name (#1621)",
+    ),
+    program(
+        "laterclassaliases",
+        "laterclassaliases",
+        "an overload and a member found by type members of classes defined later (#1621)",
+    ),
+    program(
+        "laterexpectedtypes",
+        "laterexpectedtypes",
+        "literals, functions and implicit views typed by aliases defined later (#1621)",
+    ),
+    program(
+        "objectboundviews",
+        "objectboundviews",
+        "numbers not boxed for type variables bounded by `AnyRef` (#1594, #994)",
+    ),
+    program(
+        "pathcandidates",
+        "pathcandidates",
+        "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
+    ),
 ];

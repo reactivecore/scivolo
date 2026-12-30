@@ -1,0 +1,11 @@
+Ignored companion, Swapped companion, OtherClass outer, Same list
+Constant outer, Identity companion, ToIdentity companion
+Nested companion, NestedOther outer, Partial companion
+Flipped companion, FlippedOther outer, Contravariant outer, Bounded outer
+SameF companion, SameFFits same F, SameFNot outer, SameFNoArgs outer
+SameA companion, TwoArgs companion, Variant outer, VariantFits companion
+Higher outer, HigherIgnored outer, PolyFun companion, PolyFunOther outer
+DependentFun outer, SingletonFun outer, Refined outer
+ToDependentFun outer, ToSingletonFun companion, WildArray companion, WildArg companion
+Views: Ignored companion, Other outer, SameF companion
+SameFFits same F, Value companion

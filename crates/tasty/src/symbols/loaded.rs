@@ -2,10 +2,9 @@
 
 use super::NameKind;
 use super::bodies::BodyInfo;
-use crate::shared::Shared;
 use crate::{Ast, Name, NodeId, Tasty};
 use std::borrow::Cow;
-use std::sync::{Arc, OnceLock};
+use std::cell::OnceCell;
 
 /// A file's trees, and its name table shown as text.
 pub struct Decoded {
@@ -54,11 +53,11 @@ pub struct Loaded {
     pub path: String,
     pub bytes: Cow<'static, [u8]>,
     pub scala2: bool,
-    decoded: OnceLock<Decoded>,
+    decoded: OnceCell<Decoded>,
     /// The trees its symbol table entered and their tags, checked when it is decoded.
     entered: Vec<(NodeId, u8)>,
     /// Its spans and signatures, decoded when a body is first read.
-    body_info: OnceLock<crate::Result<BodyInfo>>,
+    body_info: OnceCell<crate::Result<BodyInfo>>,
 }
 
 impl Loaded {
@@ -69,7 +68,7 @@ impl Loaded {
         scala2: bool,
         entered: Vec<(NodeId, u8)>,
     ) -> Self {
-        let (decoded, body_info) = (OnceLock::new(), OnceLock::new());
+        let (decoded, body_info) = (OnceCell::new(), OnceCell::new());
         Self { path: path.to_owned(), bytes, scala2, decoded, entered, body_info }
     }
 
@@ -125,28 +124,22 @@ impl Loaded {
     }
 }
 
-/// Returns file `file` of the loaded files `files`.
-#[inline]
-pub fn get(files: &Shared<Vec<Arc<Loaded>>>, file: crate::FileId) -> &Loaded {
-    files.get(file.0, |files, i| &*files[i as usize])
-}
-
 impl super::Universe {
     /// Returns loaded file `file`.
     #[inline]
     pub fn loaded(&self, file: crate::FileId) -> &Loaded {
-        get(&self.files, file)
+        &self.files[file.0 as usize]
     }
 
     /// Returns the ids of the loaded files, in the order they were loaded.
     pub fn loaded_ids(&self) -> impl Iterator<Item = crate::FileId> + use<> {
-        (0..self.files.next_id()).map(crate::FileId)
+        (0..self.files.len() as u32).map(crate::FileId)
     }
 
     /// Adds `file` to the loaded files and returns its id.
     pub fn push_loaded(&mut self, file: Loaded) -> crate::FileId {
-        let id = crate::FileId(self.files.next_id());
-        self.files.top().push(Arc::new(file));
+        let id = crate::FileId(self.files.len() as u32);
+        self.files.push(file);
         id
     }
 

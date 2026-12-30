@@ -21,7 +21,7 @@ import sys
 
 import js_programs
 import scala_cli
-from harness import PROGRAMS, ROOT, each, first_line, program_names, run, table, time_limit, top_reasons, update
+from harness import PROGRAMS, ROOT, each_row, first_line, program_names, run, table, time_limit, top_reasons, update
 from js_programs import COMPILED, DETAIL, LINKED, crash, scivolo_js, unsupported
 from versions import SCALA
 
@@ -164,7 +164,7 @@ def write(filter_, new):
 
 def main(filter_, mode, linker, *jars):
     names = program_names(filter_)
-    write(filter_, dict(zip(names, each(lambda n: row(n, mode, linker, jars), names))))
+    write(filter_, each_row(lambda n: row(n, mode, linker, jars), names))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,9 @@
 //! unit's annotations, or suspending their file for a macro implementation or class of the run
 //! (dotty's `CompilationUnit.suspend`).
 
-use super::{RefusalKind, Typer};
+use super::implicits::{CANDIDATE_OUTSIDE, NESTED_OUTSIDE};
+use super::{Refusal, RefusalKind, Typer};
+use crate::ctx::Ctx;
 use crate::inlining::{Annotations, Expanded, Lent, MacroError, MacroRefusal, Macros, SUSPENDED};
 use crate::pickle::post_typer_annotations;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -50,6 +52,14 @@ impl Typer<'_> {
             }
             expanded => expanded,
         }
+    }
+
+    /// Makes the refusal `r` of an implicit search in `ctx` the suspension of its file if a macro of
+    /// a candidate that expanded in the search suspends it.
+    pub fn refused_search(&self, r: Refusal, ctx: Ctx) -> Refusal {
+        let undone = self.undone_unsupported.as_ref().map(|r| r.kind);
+        let of_candidate = ctx.after_typer && matches!(r, CANDIDATE_OUTSIDE | NESTED_OUTSIDE);
+        if of_candidate && undone == Some(RefusalKind::Suspended) { SUSPENDED } else { r }
     }
 
     /// What `run` answers with the unit's annotations typed, as `PostTyper` keeps them if `at`

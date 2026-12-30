@@ -84,7 +84,7 @@ impl Inlining<'_> {
 
     /// `t` widened while it is a by-name type or a reference to a term that is not stable
     /// (dotty's `widenIfUnstable`).
-    fn widen_if_unstable(&mut self, t: TypeId) -> TypeId {
+    pub fn widen_if_unstable(&mut self, t: TypeId) -> TypeId {
         if let Some(r) = self.u.by_name(t) {
             return self.widen_if_unstable(r);
         }

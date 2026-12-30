@@ -2,10 +2,13 @@
 //! errors (dotty's `Inliner` working in the context of the call).
 
 use super::local_implicits::Scope;
-use super::{AnnotationCall, CheckedCall, Expanded, Inlining, MacroCall, MacroError, Reports, Unsupported};
+use super::{
+    AnnotationCall, AroundSearch, CheckedCall, Expanded, Inlining, MacroCall, MacroError, OverloadedCall,
+    Reports, Search, Unsupported,
+};
 use crate::ctx::{self, Ctx};
 use crate::tpd::{TNodeId, Tpd, Tree as T};
-use crate::typer::{FailedInlines, NOT_FOUND, Refusal, RefusalMark};
+use crate::typer::{NOT_FOUND, Refusal, RefusalMark};
 use syntax::ast::Span;
 use syntax::diag::{Level, Message};
 use syntax::names::{FreshNames, Names};
@@ -51,6 +54,11 @@ pub trait Host {
     fn call_ctx(&self, call: TNodeId) -> Option<Ctx>;
     /// `ctx` inside `level`: a scope of locals by name, or the members of a class.
     fn within(&mut self, ctx: Ctx, level: ctx::Level) -> Ctx;
+    /// Makes the context of dotty's inlining phase where the typer's is `ctx`, without the names of
+    /// parameters and local definitions that are no givens or implicits.
+    fn inlining_phase_ctx(&mut self, _lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        ctx
+    }
     /// `ctx` inside an import of typed path `expr` of type `qual`, of selectors `(name, rename,
     /// bound)`.
     fn within_import(
@@ -125,6 +133,10 @@ pub trait Host {
     fn has_errors(&self) -> bool;
     /// Determines the index of the file of the unit that `at` is in.
     fn file_of(&self, at: Span) -> usize;
+    /// Whether the bodies of the file of the unit that `at` is in are left out (`stubbed_bodies`).
+    fn lacks_bodies(&self, _at: Span) -> bool {
+        false
+    }
     /// Determines the line of the source file of the unit that the point of `at` is in, without
     /// its line end, and the column of the point; `None` without that source.
     fn source_line(&self, at: Span) -> Option<(String, usize)>;
@@ -157,6 +169,22 @@ pub trait Host {
     /// Completes `s`, a definition of the run a macro reads before it is typed (dotty's
     /// `SymDenotation.info`).
     fn complete_for_macro(&mut self, _lent: Lent<'_>, _s: SymbolId) {}
+    /// Chooses the method overloaded call `call`, which a macro builds, is of, without implicit
+    /// conversions, for the expansion at `in_call.0` in the context `in_call.1` of its inline call,
+    /// if it is in one; `None` if none or several apply (dotty's `applyOverloaded`).
+    fn overloaded(
+        &mut self,
+        _lent: Lent<'_>,
+        _call: &OverloadedCall,
+        _in_call: (Span, Option<Ctx>),
+    ) -> Result<Option<SymbolId>, Refusal> {
+        Err(Refusal::gap("Select.overloaded outside the typer"))
+    }
+    /// Determines the single abstract method type a function value of type `_function` gets as an
+    /// argument of a parameter of type `_formal`; `None` where it keeps its type (dotty's `toSAM`).
+    fn sam_for_macro(&mut self, _lent: Lent<'_>, _function: TypeId, _formal: TypeId) -> Option<TypeId> {
+        None
+    }
     /// The typed annotations on `s`, a symbol of the unit, in source order.
     fn annotations(&self, s: SymbolId) -> Vec<TNodeId>;
     /// Records `copy` as a fresh copy of symbol `s` and gives it the annotations of `s`.
@@ -168,10 +196,10 @@ pub trait Host {
     fn check_expanded_classes(&mut self, _lent: Lent<'_>, _classes: &[SymbolId], _in: (Span, bool)) {}
     /// The definitions macro annotation call `call` returns (dotty's `MacroAnnotations.callMacro`).
     fn expand_annotation(&mut self, lent: Lent<'_>, call: &AnnotationCall) -> Result<Expanded, MacroError>;
-    /// The inline calls whose expansion failed while an implicit argument found after the typer
-    /// was expanded, which the searches take for failing candidates; `None` where none search.
-    fn failed_inlines(&mut self) -> Option<&mut FailedInlines> {
-        None
+    /// Exchanges the expansion around the implicit search that runs, whose inline candidates
+    /// continue it; `None` for a search of the typer or in the code of `typeChecks`.
+    fn swap_around_search(&mut self, around: Option<Box<AroundSearch>>) -> Option<Box<AroundSearch>> {
+        around
     }
     /// The refusal the typer recorded so far, to restore after a speculative expansion.
     fn refusal_mark(&self) -> Option<RefusalMark> {
@@ -183,8 +211,8 @@ pub trait Host {
 
 impl Inlining<'_> {
     /// Sets the context of outermost call `call` and the implicits around it: the call's own, or
-    /// that of the typer's `Inlined` tree around it with the scopes of the implicits that tree
-    /// defines.
+    /// that of the typer's `Inlined` tree around it, also one whose call it has left, with the
+    /// scopes of the implicits that tree defines.
     pub fn enter_outermost_call(&mut self, call: TNodeId) {
         self.outer_implicits.clear();
         self.outer_scopes.clear();
@@ -192,7 +220,7 @@ impl Inlining<'_> {
             return;
         }
         self.ctx = self.host.call_ctx(call);
-        let outermost = self.typer_calls.first().and_then(|&(_, c)| c);
+        let outermost = self.typer_calls.first().and_then(|&(_, c)| c).or(self.left_call);
         let Some((ctx, around)) = outermost.filter(|_| self.ctx.is_none()) else { return };
         self.ctx = Some(ctx);
         match super::implicit_scopes_at(self.tpd, self.u, (around, call)) {
@@ -208,28 +236,25 @@ impl Inlining<'_> {
     /// An implicit argument of type `pt` at `at` in the context of the outermost call; `Ok(None)`
     /// if there is none. Refused where implicits the expansion defines may take part.
     pub fn summon(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
-        self.summon_ignoring(pt, at, (&[], &[]), true)
+        self.summon_as(&Search::of(pt), at, true)
     }
 
     /// `summon` for a pattern of `summonFrom` or for `summonInline`, the type variables of the outer
     /// calls that the argument found constrains left open (dotty's `InlineReducer.reducePattern`
     /// and `Inlines.searchImplicitOrError`).
     pub fn summon_open(&mut self, pt: TypeId, at: Span) -> Result<Option<TNodeId>, Unsupported> {
-        self.summon_ignoring(pt, at, (&[], &[]), false)
+        self.summon_as(&Search::of(pt), at, false)
     }
 
-    /// `summon` with the candidates `ignored` left out, in the nested scopes, outermost first, of
-    /// the givens and implicits `defined` inside the expansion, its type variables instantiated if
-    /// `force`.
-    pub fn summon_ignoring(
+    /// `summon` of `search`, its type variables instantiated if `force`.
+    pub fn summon_as(
         &mut self,
-        pt: TypeId,
+        search: &Search,
         at: Span,
-        (ignored, defined): (&[SymbolId], &[Vec<SymbolId>]),
         force: bool,
     ) -> Result<Option<TNodeId>, Unsupported> {
-        let ctx = self.search_ctx(pt, at, defined)?;
-        let found = self.found_expanding((pt, ignored), at, (ctx, force))?;
+        let ctx = self.search_ctx(search, at)?;
+        let found = self.searched((search.pt, &search.ignored), at, (ctx, force))?;
         let locals = self.outer_implicits.clone();
         match found {
             _ if locals.is_empty() => Ok(found),
@@ -242,7 +267,7 @@ impl Inlining<'_> {
     /// error tree; refused with local implicits of the expansion or where the host reports nothing
     /// (`Host::missing_summoned`).
     pub fn missing_summoned(&mut self, pt: TypeId, at: Span, span: Span) -> Result<TNodeId, Unsupported> {
-        let ctx = self.search_ctx(pt, at, &[])?;
+        let ctx = self.search_ctx(&Search::of(pt), at)?;
         if !self.outer_implicits.is_empty() {
             return Err((span.focus(), NOT_FOUND).into());
         }
@@ -256,15 +281,15 @@ impl Inlining<'_> {
         Ok(self.error_tree(span))
     }
 
-    /// The context of a search of `pt` at `at` in the outermost call, with the scopes of the
-    /// expansion and the givens and implicits `defined` inside it; refused where implicits the
-    /// expansion defines may take part.
-    fn search_ctx(&mut self, pt: TypeId, at: Span, defined: &[Vec<SymbolId>]) -> Result<Ctx, Unsupported> {
+    /// Makes the context of `search` at `at` in the outermost call, owned by the definition around
+    /// it, with the scopes of the expansion and the givens and implicits defined inside it; refused
+    /// where implicits the expansion defines may take part.
+    fn search_ctx(&mut self, search: &Search, at: Span) -> Result<Ctx, Unsupported> {
         let Some(ctx) = self.ctx else {
             return Err((at, "implicit search without the call's context").into());
         };
         let outer = std::mem::take(&mut self.outer_implicits);
-        let fits_outer = self.may_fit(&outer, pt);
+        let fits_outer = self.may_fit(&outer, search.pt);
         self.outer_implicits = outer;
         if self.local_implicits || fits_outer {
             return Err((at, "implicit search in an inline body with local implicits").into());
@@ -278,13 +303,12 @@ impl Inlining<'_> {
             }
         }
         let mut ctx = self.phase_ctx(ctx);
-        let owner = defined.iter().flatten().next_back().and_then(|&d| self.u.symbol(d).owner);
-        let defined = defined.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
+        let defined = search.locals.iter().filter(|d| !d.is_empty()).map(|d| Scope::Implicits(d.clone()));
         let scopes = self.outer_scopes.iter().chain(&self.scopes).cloned().collect::<Vec<_>>();
         for scope in scopes.into_iter().chain(defined) {
             ctx = self.within_scope(ctx, scope);
         }
-        if let Some(owner) = owner {
+        if let Some(owner) = search.owner.or(self.owner) {
             ctx = ctx.with_owner(owner);
         }
         Ok(ctx)

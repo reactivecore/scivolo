@@ -41,9 +41,7 @@ pub fn report_never(l: &mut Lower, at: Span, why: String, site: Site) {
     if !site.flag_unrelated {
         return;
     }
-    let before = l.warnings.items.len();
-    report_never_now(l, at, why, site.in_match);
-    l.warnings.items[before..].iter_mut().for_each(|d| d.phase = Phase::Erasure);
+    l.reporting_in(Phase::Erasure, |l| report_never_now(l, at, why, site.in_match));
 }
 
 fn report_never_now(l: &mut Lower, at: Span, why: String, in_match: bool) {

@@ -61,9 +61,61 @@ impl Cmp<'_> {
             declared = result;
         }
         let scala2 = m.is_some_and(|m| self.u.erased_as_scala2(m));
-        match (self.u.info_signature(declared, scala2), self.u.info_signature(want, false)) {
-            (Some((p1, _)), Some((p2, _))) => p1 == p2 || self.u.has_var(want),
+        self.consistent_params((declared, scala2), want)
+    }
+
+    /// Tells whether method types `a`, erased as Scala 2 erases if `scala2`, and `b` have the same
+    /// numbers of type parameters and the same erased parameters, as `[A <: Seq[Int]](x: A): A` and
+    /// `[A >: Null <: Seq[Int]](x: A): Any` have, not `[A](x: A): A` and `[A <: Int](x: A): A`; a
+    /// parameter of an open type variable fits any (dotty's `Signature.consistentParams`).
+    pub fn consistent_params(&mut self, (a, scala2): (TypeId, bool), b: TypeId) -> bool {
+        let (a, b) = (self.instantiated(a), self.instantiated(b));
+        match (self.u.info_signature(a, scala2), self.u.info_signature(b, false)) {
+            (Some((p1, _)), Some((p2, _))) => {
+                let (open1, open2) = (self.open_params(a), self.open_params(b));
+                p1.len() == p2.len() && (0..p1.len()).all(|i| p1[i] == p2[i] || open1[i] || open2[i])
+            }
             _ => false,
+        }
+    }
+
+    /// Tells for each part of the parameter signature of method type `t` whether it is open: a
+    /// parameter of an open type variable or a wildcard, of a type parameter bounded by one, or an
+    /// array of one (dotty's `tpnme.Uninstantiated`, consistent with any part).
+    fn open_params(&mut self, mut t: TypeId) -> Vec<bool> {
+        let (mut open, mut bounds) = (Vec::new(), Vec::new());
+        loop {
+            match *self.u.ty(t) {
+                Type::Poly { binder, params, result } => {
+                    bounds.push((binder, self.u.params_of(params).iter().map(|&(_, b)| b).collect()));
+                    open.push(false);
+                    t = result;
+                }
+                Type::Method { params, result, .. } => {
+                    for (_, p) in self.u.params_of(params).to_vec() {
+                        if !self.u.is_erased_param(p) {
+                            let p = self.u.upper_bound(p, &bounds);
+                            open.push(self.is_open(p));
+                        }
+                    }
+                    t = result;
+                }
+                _ => return open,
+            }
+        }
+    }
+
+    /// Tells whether `t` is a type variable or a wildcard, or an array of one.
+    fn is_open(&mut self, t: TypeId) -> bool {
+        let t = self.u.dealias(t);
+        match *self.u.ty(t) {
+            Type::Var(_) | Type::Wildcard(_) => true,
+            Type::Annotated(inner, _) => self.is_open(inner),
+            _ => match self.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec())) {
+                Some((tycon, args)) if self.u.var(tycon).is_some() => !args.is_empty(),
+                Some((_, args)) => self.u.is_array(t) && args.iter().all(|&a| self.is_open(a)),
+                None => false,
+            },
         }
     }
 

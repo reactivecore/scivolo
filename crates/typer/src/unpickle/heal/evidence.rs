@@ -115,7 +115,7 @@ pub fn import_evidence(
 }
 
 /// Lists the evidence `class_evidence` lists of the members of `prefix`, of class `c`, their paths
-/// from `prefix`.
+/// from `prefix`, with the fields of its parameters, as `t` of `class C[T](using val t: Type[T])`.
 fn members_evidence(
     u: &mut Universe,
     type_class: SymbolId,
@@ -125,7 +125,8 @@ fn members_evidence(
     for base in u.linearization(c) {
         for d in u.symbol(base).decls.clone() {
             let sym = u.symbol(d);
-            if !matches!(sym.kind, Kind::Val | Kind::Def) || !seen.insert(sym.name.clone()) {
+            let member = sym.is_term_member() || sym.kind == Kind::Param && !sym.is_private();
+            if !member || !seen.insert(sym.name.clone()) {
                 continue;
             }
             if !sym.flags.has(IMPLICIT) && !sym.flags.has(GIVEN) {

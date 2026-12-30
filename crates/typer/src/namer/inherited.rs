@@ -22,6 +22,8 @@ impl Typer<'_> {
         let bases: Vec<SymbolId> = self.u.linearization(cls).into_iter().skip(1).collect();
         let mut result: Option<TypeId> = None;
         for base in bases {
+            // Looking the name up gives a JDK class's members the types of its class file.
+            let _ = self.u.decl(base, name.as_str());
             let members: Vec<SymbolId> = self.u.symbol(base).decls.clone();
             for m in members {
                 let s = self.u.symbol(m);

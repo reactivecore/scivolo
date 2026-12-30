@@ -51,7 +51,6 @@ crates/lower/src/phases/class_calls.rs	fn-lines	calls_from_class
 crates/lower/src/phases/class_calls.rs	pub-tuple	calls_from_class
 crates/lower/src/phases/constructors.rs	fn-lines	transform
 crates/lower/src/phases/context_bridges.rs	fn-lines	bridge
-crates/lower/src/phases/context_results.rs	fn-lines	transform
 crates/lower/src/phases/erased_branches.rs	fn-lines	typed_branches
 crates/lower/src/phases/erased_branches.rs	pub-tuple	typed_try
 crates/lower/src/phases/erasure/calls.rs	fn-lines	typed_apply
@@ -92,7 +91,6 @@ crates/macros/src/annotations.rs	pub-tuple	instantiation
 crates/macros/src/host/mod.rs	pub-tuple	new
 crates/macros/src/host/mod.rs	pub-tuple	restore
 crates/macros/src/reflect/copies.rs	fn-lines	copied
-crates/macros/src/reflect/default_args.rs	fn-lines	applied_with_defaults
 crates/macros/src/reflect/tree_kinds.rs	fn-lines	kind
 crates/macros/src/reflect/tree_parts.rs	fn-lines	parts
 crates/macros/src/show_code/classes.rs	fn-lines	class_def
@@ -162,7 +160,6 @@ crates/typer/src/inlining/code_of.rs	fn-lines	code
 crates/typer/src/inlining/copy.rs	fn-lines	copy
 crates/typer/src/inlining/expand.rs	fn-lines	inlined
 crates/typer/src/inlining/macro_impls.rs	fn-lines	macro_call
-crates/typer/src/inlining/opaque_proxies.rs	fn-lines	bind_opaque_this
 crates/typer/src/inlining/opaque_results.rs	fn-lines	sealed_opaques
 crates/typer/src/inlining/outer_this.rs	pub-tuple	bind_outer_this
 crates/typer/src/inlining/proxies.rs	fn-lines	proxy
@@ -218,12 +215,10 @@ crates/typer/src/typer/find_ref.rs	fn-lines	find_ref_with
 crates/typer/src/typer/function_types.rs	fn-lines	typed_function_type
 crates/typer/src/typer/ident_hint.rs	fn-lines	missing_ident
 crates/typer/src/typer/idents.rs	fn-lines	typed_ident
-crates/typer/src/typer/implicits/attempts.rs	pub-tuple	speculatively
 crates/typer/src/typer/implicits/capture.rs	fn-lines	captured
 crates/typer/src/typer/implicits/synthesis/manifests.rs	fn-lines	manifest_of
 crates/typer/src/typer/implicits/synthesis/mirrors/sources.rs	fn-lines	reduced_source
 crates/typer/src/typer/implicits/views/conversions.rs	fn-lines	applied_conversion
-crates/typer/src/typer/implicits/views/mod.rs	fn-lines	run
 crates/typer/src/typer/implicits/views/qualifier.rs	fn-lines	qualifier_view
 crates/typer/src/typer/inline_accessors/accessor_defs.rs	fn-lines	accessor_def
 crates/typer/src/typer/inline_accessors/passing_defs.rs	fn-lines	passing_def

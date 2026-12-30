@@ -133,7 +133,8 @@ impl Typer<'_> {
                 }
                 let (lo, hi) = self.constraint.bounds(v);
                 let variance = variances.get(&v.0).copied().unwrap_or(0);
-                let no_upper = self.is_exactly_any(hi) && !self.constraint.is_java_object_bounded(v);
+                let no_upper =
+                    self.types().is_top_of_some_kind(hi) && !self.constraint.is_java_object_bounded(v);
                 let from_below =
                     match (self.constraint.direction(self.u, v), self.constraint.has_lower_bound(v, lo)) {
                         (0, true) => variance >= 0,

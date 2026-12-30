@@ -47,18 +47,35 @@ impl Inlining<'_> {
         Unsupported { at: span, refusal: REFUSED_EXPANSION }
     }
 
+    /// Counts the names made from here on in the file of `t` if it is a class of the unit whose
+    /// calls expand after typing.
+    fn enter_file_of(&mut self, t: TNodeId) {
+        if self.transparent_only || self.depth > 0 {
+            return;
+        }
+        let span = self.tpd.span(t);
+        if matches!(self.tpd.tree(t), T::TypeDef { .. }) && span.exists() && !span.is_in_other_source() {
+            self.fresh.entered = self.host.file_of(span);
+        }
+    }
+
+    /// Determines the owner of the children of `t`, owned by `owner`; none for an inline definition.
+    fn owner_within(&self, t: TNodeId, owner: SymbolId) -> Option<SymbolId> {
+        let definition = matches!(
+            self.tpd.tree(t),
+            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Template { .. }
+        );
+        match self.tpd.sym(t).filter(|_| definition) {
+            Some(s) if self.u.symbol(s).flags.has(INLINE) => None,
+            Some(s) => Some(s),
+            None => Some(owner),
+        }
+    }
+
     /// `t`, owned by `owner`, with the inline calls in it expanded; inline definitions stay.
     pub fn transform(&mut self, t: TNodeId, owner: SymbolId) -> Result<TNodeId, Unsupported> {
-        let inner = match self.tpd.tree(t) {
-            T::ValDef { .. } | T::DefDef { .. } | T::TypeDef { .. } | T::Template { .. } => {
-                match self.tpd.sym(t) {
-                    Some(s) if self.u.symbol(s).flags.has(INLINE) => return Ok(t),
-                    Some(s) => s,
-                    None => owner,
-                }
-            }
-            _ => owner,
-        };
+        let Some(inner) = self.owner_within(t, owner) else { return Ok(t) };
+        self.enter_file_of(t);
         self.expand_macro_annotations(t)?;
         let typer_ctx = self.typer_inlined_ctx(t);
         let call = self.traced_call(t);
@@ -72,13 +89,14 @@ impl Inlining<'_> {
             T::Template { constr, parents, .. } => (self.tpd.items(parents).to_vec(), self.tpd.sym(constr)),
             _ => (Vec::new(), None),
         };
+        let operands = self.operand_types(t);
         let mut failed = None;
         let package = matches!(self.tpd.tree(t), T::PackageDef { .. });
         let changed = map_children(self, t, &mut |i, c| match Some(c) == call {
             true => c,
             false => {
                 let owner = constr.filter(|_| parents.contains(&c)).unwrap_or(inner);
-                i.transform_child(c, owner, outside.contains(&c)).unwrap_or_else(|e| {
+                i.transform_child(t, c, owner, outside.contains(&c)).unwrap_or_else(|e| {
                     if package && !i.refusals.contains(&e) {
                         i.refusals.push(e);
                     }
@@ -94,7 +112,7 @@ impl Inlining<'_> {
         if let Some(e) = failed {
             return Err(e);
         }
-        self.fold_constants(t);
+        self.fold_retyped(t, operands);
         if changed {
             self.retype_inlined(t);
         }
@@ -108,17 +126,21 @@ impl Inlining<'_> {
         }
     }
 
-    /// Transforms child `c` of a tree, owned by `owner`, outside the innermost `Inlined` tree from
+    /// Transforms child `c` of tree `t`, owned by `owner`, outside the innermost `Inlined` tree from
     /// the typer if `outside`.
     fn transform_child(
         &mut self,
+        t: TNodeId,
         c: TNodeId,
         owner: SymbolId,
         outside: bool,
     ) -> Result<TNodeId, Unsupported> {
         let left = if outside { self.typer_calls.pop() } else { None };
-        let transformed = self.transform(c, owner);
+        let outer_left = self.left_call;
+        self.left_call = outer_left.or(left.and_then(|(_, c)| c));
+        let transformed = self.within_child(t, c, |i| i.transform(c, owner));
         self.typer_calls.extend(left);
+        self.left_call = outer_left;
         transformed
     }
 

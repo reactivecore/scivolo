@@ -6,7 +6,7 @@ use testprograms::{assert_dotty_semanticdb, repository, semanticdb_sources};
 
 /// The sources of tests/semanticdb whose SemanticDB names library symbols unlike dotty's.
 // Temporary until #853 (Java statics and absent modules in scivolo-aot's library image).
-const DIFFERING: [&str; 2] = ["tests/semanticdb/AbsentModules.scala", "tests/semanticdb/Symbols.scala"];
+const DIFFERING: &[&str] = &["tests/semanticdb/AbsentModules.scala", "tests/semanticdb/Symbols.scala"];
 
 #[test]
 fn semanticdb_files_are_dotty_s_beside_the_nir() {

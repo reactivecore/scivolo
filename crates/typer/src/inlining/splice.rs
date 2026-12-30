@@ -6,7 +6,7 @@
 
 use super::macros::{MacroArg, MacroError};
 use super::{Inlining, Unsupported};
-use crate::tpd::{Mark, TNodeId, Tree as T, map_traversed};
+use crate::tpd::{Mark, TNodeId, Tree as T};
 use crate::typer::RefusalKind;
 use rustc_hash::FxHashMap;
 use tasty::defn::{RUNTIME_EXPR, TYPE_OF};
@@ -61,12 +61,16 @@ impl Inlining<'_> {
             return Ok(Some(t));
         }
         self.reown(tree, owner);
+        let tree = self.normalized_result(tree);
         let made_in_call = self.tpd.respan_macro_result(tree, span);
         let outer = std::mem::replace(&mut self.in_macro_result, true);
         let retyped = self.retype(tree, &FxHashMap::default(), owner);
         self.in_macro_result = outer;
-        if made_in_call && let Ok(r) = retyped {
-            self.tpd.mark(r, Mark::SplicedInCall);
+        if let Ok(r) = retyped {
+            self.tpd.keep_definitions(r);
+            if made_in_call {
+                self.tpd.mark(r, Mark::SplicedInCall);
+            }
         }
         retyped.map(Some)
     }
@@ -119,7 +123,11 @@ impl Inlining<'_> {
         }
         let info = self.u.try_normalize(info).unwrap_or(info);
         match self.constant_of_type(info) {
-            Some(value) => self.literal(value, self.tpd.span(inner)),
+            Some(value) => {
+                let literal = self.literal(value, self.tpd.span(inner));
+                self.tpd.copy_quote_source(inner, literal);
+                literal
+            }
             None => body,
         }
     }
@@ -130,18 +138,23 @@ impl Inlining<'_> {
         let body = self.without_outer_inlined(body);
         let (span, tpe) = (self.tpd.span(body), self.tpd.get(body).tpe);
         let bindings = self.tpd.list(&[]);
-        self.tpd.node(T::Inlined { call: None, bindings, expansion: body }, span, tpe, None)
+        let inlined = self.tpd.node(T::Inlined { call: None, bindings, expansion: body }, span, tpe, None);
+        if let Some(file) =
+            self.escaped_expansion().and_then(|e| e.file).filter(|_| span.is_in_other_source())
+        {
+            self.tpd.set_quote_source(inlined, file);
+        }
+        inlined
     }
 
-    /// `t` with the arguments inlined from the outer scope in it unwrapped, as in dotty's quotes.
-    fn without_outer_inlined(&mut self, t: TNodeId) -> TNodeId {
-        if let T::Inlined { call: None, bindings, expansion } = *self.tpd.tree(t)
-            && bindings.is_empty()
-        {
-            return self.without_outer_inlined(expansion);
+    /// `t` without the `Inlined` trees around it that mark an argument inlined from the outer scope.
+    fn without_outer_inlined(&self, t: TNodeId) -> TNodeId {
+        match *self.tpd.tree(t) {
+            T::Inlined { call: None, bindings, expansion } if bindings.is_empty() => {
+                self.without_outer_inlined(expansion)
+            }
+            _ => t,
         }
-        map_traversed(self, t, &mut |i, c| i.without_outer_inlined(c));
-        t
     }
 
     /// `t` without the typed, inlined and empty block trees around it.

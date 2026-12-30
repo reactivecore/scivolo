@@ -6,7 +6,8 @@
 
 use super::Gen;
 use classfile::{ACC_ABSTRACT, ACC_ANNOTATION, ACC_ENUM, ACC_FINAL, ACC_INTERFACE, ACC_PUBLIC, ClassInfo};
-use std::collections::{HashMap, HashSet};
+use lower::Lower;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use tasty::{Kind, SymbolId, Universe};
 use typer::tpd::{TNodeId, Tpd, Tree};
 
@@ -63,6 +64,20 @@ impl Gen<'_, '_> {
             [Some(d), module_class].into_iter().flatten().filter_map(|o| uses.members.get(&o)).collect();
         constants.any(|f| names.iter().any(|n| n.contains(&f.name)))
     }
+}
+
+/// Lists the internal names of the Java enums that the trees of `l` seal (`EnumUses`), which dotty
+/// marks abstract in the class files of the whole run; a group of its files tells them the others.
+pub fn sealed_java_enums(l: &mut Lower) -> BTreeSet<String> {
+    let uses = EnumUses::of(l.tpd, l.u);
+    let owners: HashSet<SymbolId> = uses.members.keys().chain(&uses.matched).copied().collect();
+    let mut g = Gen::new(l);
+    let mut classes: HashSet<SymbolId> = owners.iter().filter_map(|&o| g.l.u.companion_class(o)).collect();
+    classes.extend(owners);
+    g.enum_uses = Some(uses);
+    let sealed = |f: u16| f & (ACC_ENUM | ACC_ABSTRACT) == ACC_ENUM | ACC_ABSTRACT;
+    classes.retain(|&c| g.l.u.is_class(c) && g.classfile_class_flags(c).is_some_and(sealed));
+    classes.into_iter().map(|c| g.class_name(c)).collect()
 }
 
 /// What the trees of a run use that makes dotty seal a Java enum.

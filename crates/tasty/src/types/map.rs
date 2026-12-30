@@ -55,7 +55,7 @@ impl Universe {
     /// Determines the eta-expansion `[X, Y] =>> C[X, Y]` type constructor alias `tycon` stands
     /// for, if `args` has no wildcard, as `class_eta_alias` does (dotty's `followAlias` in
     /// `appliedTo`).
-    fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
+    pub fn eta_alias(&mut self, tycon: TypeId, args: &[TypeId]) -> Option<TypeId> {
         if args.iter().any(|&a| self.bounds(a).is_some()) {
             return None;
         }
@@ -275,7 +275,7 @@ impl Universe {
 
 /// Records `x`, the mapped `i`th of `items`, in `changed`, which starts with the first item that
 /// changed: a copy of the items before it.
-fn record<T: Copy + PartialEq>(changed: &mut Option<Vec<T>>, items: &[T], i: usize, x: T) {
+pub fn record<T: Copy + PartialEq>(changed: &mut Option<Vec<T>>, items: &[T], i: usize, x: T) {
     match changed {
         Some(mapped) => mapped.push(x),
         None if x != items[i] => *changed = Some([&items[..i], &[x]].concat()),

@@ -4,6 +4,7 @@
 //! `Bridges.addBridgeIfNeeded`).
 
 use super::super::Typer;
+use super::context_result_clashes::ComparedPairs;
 use super::name_clashes::at_run_time;
 use super::{OverrideChecks, overridable};
 use rustc_hash::FxHashSet;
@@ -17,14 +18,15 @@ impl OverrideChecks {
     /// `def produce = new X(null)` of `class XProducer extends Producer[X]` over
     /// `def produce: T` with `class X(val underlying: Object) extends AnyVal`, also through
     /// `trait PX extends Producer[X] { def produce = new X(null) }; class R extends PX`
-    /// (dotty's `Bridges.addBridgeIfNeeded`, at the class for an inherited method).
-    pub fn bridge_clashes(&self, t: &mut Typer<'_>, own: &[SymbolId]) {
+    /// (dotty's `Bridges.addBridgeIfNeeded`, at the class for an inherited method); of the pairs
+    /// among `compared`.
+    pub fn bridge_clashes(&self, t: &mut Typer<'_>, own: &[SymbolId], compared: &mut ComparedPairs) {
         if t.u.is_trait(self.cls) {
             return;
         }
         let pairs = BridgePairs::new(t, self);
         for &d in own {
-            if let Some(m) = pairs.clash(t, self, d, 0) {
+            if let Some(m) = pairs.clash(t, self, (d, 0), compared) {
                 let at = clash_point(t, d).unwrap_or(self.span);
                 report(t, at, d, m);
             }
@@ -36,7 +38,7 @@ impl OverrideChecks {
                 if !new_name {
                     continue;
                 }
-                let Some(m) = pairs.clash(t, self, d, p) else { continue };
+                let Some(m) = pairs.clash(t, self, (d, p), compared) else { continue };
                 if !pairs.overridden_before(t, self, d, p) {
                     let at = clash_point(t, self.cls).unwrap_or(self.span);
                     report(t, at, d, m);
@@ -77,7 +79,13 @@ impl BridgePairs {
 
     /// The method that concrete method `d` of the owner at index `p` overrides with a clashing
     /// bridge.
-    fn clash(&self, t: &mut Typer<'_>, checks: &OverrideChecks, d: SymbolId, p: usize) -> Option<SymbolId> {
+    fn clash(
+        &self,
+        t: &mut Typer<'_>,
+        checks: &OverrideChecks,
+        (d, p): (SymbolId, usize),
+        compared: &mut ComparedPairs,
+    ) -> Option<SymbolId> {
         if t.u.symbol(d).kind != Kind::Def || !at_run_time(t.u, d) || !t.is_concrete(d) {
             return None;
         }
@@ -87,7 +95,7 @@ impl BridgePairs {
             candidates.into_iter().find(|&m| {
                 t.u.symbol(m).kind == Kind::Def
                     && (q > p || !t.is_concrete(m))
-                    && bridge_clashes(t, checks, d, m)
+                    && bridge_clashes(t, checks, (d, m), compared)
             })
         })
     }
@@ -121,11 +129,19 @@ fn superclass(t: &mut Typer<'_>, cls: SymbolId) -> Option<SymbolId> {
 
 /// Whether `d` overrides `m` with the same erased signature but another erasure, which a bridge
 /// from `m`'s erasure to `d`'s would need.
-fn bridge_clashes(t: &mut Typer<'_>, checks: &OverrideChecks, d: SymbolId, m: SymbolId) -> bool {
+fn bridge_clashes(
+    t: &mut Typer<'_>,
+    checks: &OverrideChecks,
+    (d, m): (SymbolId, SymbolId),
+    compared: &mut ComparedPairs,
+) -> bool {
     t.complete(m);
     t.complete_erased_classes(d);
     t.complete_erased_classes(m);
-    let (dm, mm) = (t.u.erased_method_value(d), t.u.erased_method_value(m));
+    if !compared.contain(t, d, m) || !compared.same_name(t, d, m) {
+        return false;
+    }
+    let (dm, mm) = (compared.value_erasure(t, d), compared.value_erasure(t, m));
     dm != mm && unboxed(dm) == unboxed(mm) && t.same_member(checks.site, d, m)
 }
 

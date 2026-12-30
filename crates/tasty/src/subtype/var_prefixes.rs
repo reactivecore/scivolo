@@ -1,10 +1,23 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/core/Types.scala
-//! Members selected by name on a type variable of the constraint.
+//! Members selected on a type variable of the constraint.
 
 use super::Cmp;
-use crate::SymbolId;
-use crate::types::{Type, TypeId};
+use crate::types::{Type, TypeId, VarId};
+use crate::{Kind, SymbolId, Universe};
+
+impl Universe {
+    /// Selects the member of `prefix` with the name and kind of `s`, as `c.in` for `in` of `trait A
+    /// { val in: A }` and `object c extends A { val in: A { type T = Int } }`; `s` if there is none.
+    pub fn reselected(&mut self, prefix: TypeId, s: SymbolId) -> SymbolId {
+        if self.symbol(s).kind == Kind::Val {
+            return self.member_on_prefix(prefix, s);
+        }
+        let (name, kind) = (self.symbol(s).name.clone(), self.symbol(s).kind);
+        let members = self.member_of_type(prefix, &name);
+        members.into_iter().find(|&m| self.symbol(m).kind == kind).unwrap_or(s)
+    }
+}
 
 impl Cmp<'_> {
     /// Looks up the member named type `t` selects on a type variable in the variable's instance,
@@ -20,5 +33,47 @@ impl Cmp<'_> {
         };
         let selected = self.u.intern_type(selected);
         self.u.resolve_ref(selected)
+    }
+
+    /// Selects member `s` of type variable `prefix` on the variable's instance, if it has one: the
+    /// member of its name there, as `streams.B`, an alias of `String`, for `?S.B` with
+    /// `?S := streams.type` and `object streams extends Streams { type B = String }`; also of a
+    /// path that starts with the variable, as `?A.in.T` for `?A := c.type` (dotty's reload of a
+    /// `NamedType` with a provisional prefix).
+    pub fn on_instance(&mut self, prefix: Option<TypeId>, s: SymbolId) -> (Option<TypeId>, SymbolId) {
+        let mut on = (prefix, s);
+        while let Some(settled) = on.0.and_then(|p| self.settled_path(p)) {
+            on = (Some(settled), self.u.reselected(settled, on.1));
+        }
+        on
+    }
+
+    /// The instance of type variable `prefix`, or the path `prefix` with the variable it starts
+    /// with replaced by its instance; `None` if there is none.
+    fn settled_path(&mut self, prefix: TypeId) -> Option<TypeId> {
+        match *self.u.ty(prefix) {
+            Type::Var(v) => self.vars.instance(v),
+            Type::Sym(Some(p), s) => {
+                let p = self.settled_path(p)?;
+                let s = self.u.reselected(p, s);
+                Some(self.u.intern_type(Type::Sym(Some(p), s)))
+            }
+            _ => None,
+        }
+    }
+
+    /// Determines the instance of type variable `v`: of a type member selected on another variable,
+    /// as `?P.St`, what the refinement of that one's instance makes it an alias of, as `Int` for
+    /// `?P := (x : S { type St = Int })` (dotty's `replace` of `?P` in the constraint, a
+    /// `derivedSelect`).
+    pub fn settled_instance(&mut self, v: VarId) -> Option<TypeId> {
+        let instance = self.vars.instance(v)?;
+        let Type::Sym(Some(prefix), member) = *self.u.ty(instance) else { return Some(instance) };
+        let on = self.u.var(prefix).and_then(|p| self.vars.instance(p));
+        let Some(on) = on.filter(|&t| matches!(self.u.ty(t), Type::Skolem(..) | Type::Refined(..))) else {
+            return Some(instance);
+        };
+        let info = self.u.refinement_info(on, member);
+        Some(info.and_then(|i| self.u.type_alias(i)).unwrap_or(instance))
     }
 }

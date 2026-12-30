@@ -6,6 +6,7 @@
 //! `Inlines.inlineCall`).
 
 mod access;
+mod around_search;
 mod array_spreads;
 mod avoid;
 mod beta;
@@ -24,6 +25,7 @@ mod constants;
 mod copied_quote_tags;
 mod copy;
 mod copy_classes;
+mod enclosing_calls;
 mod erased;
 mod error_sources;
 mod escaped_variables;
@@ -46,6 +48,7 @@ mod macro_runs;
 mod macro_trees;
 mod macros;
 mod no_inits;
+mod opaque_paths;
 mod opaque_proxies;
 mod opaque_results;
 pub mod outer_this;
@@ -53,6 +56,7 @@ mod phase;
 mod prefix_seen;
 mod proxies;
 mod purity;
+mod questions;
 mod quote_match;
 mod quote_matcher;
 mod quote_owners;
@@ -60,6 +64,7 @@ mod quoted;
 mod reduce;
 mod reflect;
 mod reflect_applies;
+mod reflect_args;
 mod reflect_beta;
 mod reflect_class_symbol;
 mod reflect_classes;
@@ -80,6 +85,7 @@ mod retype;
 mod retyped;
 mod retyped_if;
 mod skolems;
+mod specialize_eq;
 mod splice;
 mod spliced_types;
 mod static_opaque_this;
@@ -91,20 +97,24 @@ mod type_checks;
 mod type_eval;
 mod typed_copier;
 mod unapply_fun;
+mod underlying;
 mod unsupported;
 mod unused;
 
+pub use around_search::AroundSearch;
 pub use changed_owners::{Copies, FilledHole, Filling, Fillings};
 pub use code_errors::{CHECKED_SOURCE, CheckedCall, CodeError, ErrorKind, code_errors};
+pub use enclosing_calls::EscapedExpansion;
 pub use erased::is_erased_value;
 pub use host::{CheckedErrors, Host, ImportSelector, Lent};
 pub use implicit_scopes::implicit_scopes_at;
 pub use local_implicits::{import_selectors, is_implicit_def};
 pub use macros::{
-    AnnotationCall, Annotations, Answer, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros,
-    ParkedRun, Question, Quoted, Reports, SUSPENDED, Search,
+    AnnotationCall, Annotations, Expanded, MacroArg, MacroCall, MacroError, MacroRefusal, Macros, Quoted,
+    Reports, SUSPENDED,
 };
 pub use purity::Purity;
+pub use questions::{Answer, Asked, CallArg, OverloadedCall, ParkedRun, Question, Search};
 pub use quote_match::bound_types;
 pub use quote_matcher::quote_match;
 pub use reflect::Reflect;
@@ -169,6 +179,14 @@ pub struct Inlining<'a> {
     /// first (dotty's `enclosingInlineds`): each tree's span, and the context of its call if the
     /// typer recorded one, with the tree.
     typer_calls: Vec<(Span, Option<(Ctx, TNodeId)>)>,
+    /// The context of the outermost tree of `typer_calls` that the code being expanded, inlined from
+    /// outside its call, has left, with the tree.
+    left_call: Option<(Ctx, TNodeId)>,
+    /// The inline calls and quotes around the code being expanded, outermost first, without those
+    /// that code inlined from outside a call has left (dotty's `enclosingInlineds`).
+    enclosing: Vec<enclosing_calls::EnclosingCall>,
+    /// Whether the code being expanded is in code inlined from outside a call.
+    outside_call: bool,
     /// The implicits that tree defines, while a call inside it without a context of its own
     /// expands in its context and is not found in it.
     pub outer_implicits: Vec<SymbolId>,
@@ -208,9 +226,18 @@ impl<'a> Inlining<'a> {
     }
 
     /// Makes `under`, separator `sep` and the next number for both in the file of the outermost
-    /// call.
+    /// call, the file entered for one in library code.
     pub fn fresh_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
-        let file = self.host.file_of(self.outermost_span);
+        let own = self.host.file_of(self.outermost_span);
+        let file = self.fresh.counting_file(self.outermost_span, own, under);
+        self.fresh.next_unique(file, self.names, under, sep)
+    }
+
+    /// Makes a name as `fresh_name` for the binding of an inline parameter `under`, which is always
+    /// dropped (dotty's `dropUnusedDefs`).
+    fn dropped_name(&mut self, under: &str, sep: &'static str) -> syntax::names::Name {
+        let own = self.host.file_of(self.outermost_span);
+        let file = self.fresh.counting_file_unread(self.outermost_span, own, under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 
@@ -246,6 +273,9 @@ impl<'a> Inlining<'a> {
             in_transparent: false,
             speculative_errors: None,
             typer_calls: Vec::new(),
+            left_call: None,
+            enclosing: Vec::new(),
+            outside_call: false,
             outer_implicits: Vec::new(),
             outer_scopes: Vec::new(),
             local_implicits: false,

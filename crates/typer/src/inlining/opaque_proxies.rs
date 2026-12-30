@@ -8,24 +8,26 @@ use super::expand::Expansion;
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{Span, TName};
-use tasty::tags::{INLINEPROXY, OPAQUE, SYNTHETIC};
+use tasty::tags::{INLINEPROXY, OPAQUE};
 use tasty::{Flags, Kind, Symbol, SymbolId, Type, TypeId};
 
 impl Expansion<'_, '_> {
     /// The object with opaque types enclosing method `meth` whose `this` body `body` refers to,
     /// with the proxy of that `this`, its bindings put after the `$proxyN` of the arguments:
-    /// `$proxyN`, the object cast to its type refined by the aliases, and `C$_this`, that proxy;
+    /// `$proxyN`, the object cast to its type refined by the aliases, and `C$_this`, that proxy,
+    /// for a call outside it also those of the static objects between it and `meth`;
     /// for a class whose `this` is among the proxies `this`, that proxy bound to a `$proxyN`; for
-    /// a call through the `C$_this` of an enclosing expansion, a `$proxyN` of that `C$_this`.
+    /// a call through the `C$_this` of an enclosing expansion, a `$proxyN` of that `C$_this`, or of
+    /// the object with opaque types it is selected from, with the proxies of the objects between.
     pub fn bind_opaque_this(
         &mut self,
         (fun, meth): (TNodeId, SymbolId),
         body: TNodeId,
         this: &[(SymbolId, SymbolId)],
-    ) -> Result<Option<(SymbolId, SymbolId)>, Unsupported> {
+    ) -> Result<Vec<(SymbolId, SymbolId)>, Unsupported> {
         let mut owner = self.i.u.symbol(meth).owner;
         let module = loop {
-            let Some(o) = owner else { return self.open_prefix_opaques(this).map(|()| None) };
+            let Some(o) = owner else { return self.open_prefix_opaques(this).map(|()| Vec::new()) };
             if self.i.u.has_opaques(o) {
                 break o;
             }
@@ -34,57 +36,33 @@ impl Expansion<'_, '_> {
         let (mut uses, mut outers) = (false, Vec::new());
         self.i.this_refs(body, module, &mut uses, &mut outers);
         if !uses {
-            return Ok(None);
+            return Ok(Vec::new());
         }
         let refused = self.err("inline method of an object with opaque types");
-        if self.i.u.sees_opaques(module) {
+        let class_proxy = this.iter().find(|&&(c, _)| c == module);
+        let enclosing = self.enclosing_this_proxy(fun);
+        let inside =
+            std::iter::successors(Some(self.owner), |&o| self.i.u.symbol(o).owner).any(|o| o == module);
+        if self.i.u.sees_opaques(module) && (inside || class_proxy.is_some() || enclosing.is_some()) {
             return Err(refused);
         }
-        if let Some(&(_, proxy)) = this.iter().find(|&&(c, _)| c == module) {
-            return self.open_class_this(Some(meth), proxy).map(|()| None);
+        if let Some(&(_, proxy)) = class_proxy {
+            return self.open_class_this(Some(meth), proxy).map(|()| Vec::new());
         }
-        if let Some(outer) = self.enclosing_this_proxy(fun) {
-            return self.bind_nested_opaque_this(module, meth, outer).map(Some);
+        if let Some(outer) = enclosing {
+            return self.bind_enclosed_objects((module, meth), body, outer);
         }
-        let mut o = Some(self.owner);
-        while let Some(x) = o.filter(|&x| x != module) {
-            o = self.i.u.symbol(x).owner;
-        }
-        let inside = o.is_some();
-        let source =
-            self.i.u.source_module(module).filter(|_| self.i.u.is_static_owner(module) && this.is_empty());
         if inside && self.prefix_is_this_of(fun, meth, module) {
-            return Ok(None);
+            return Ok(Vec::new());
         }
-        let Some(source) = source else { return Err(refused) };
+        if !self.i.u.is_static_owner(module) || !this.is_empty() {
+            return Err(refused);
+        }
         if inside {
-            return self.bind_inner_opaque_this(module, source).map(Some);
+            return self.bind_inner_opaque_this((module, meth), body);
         }
-        let module_ref = crate::defn::type_ref(self.i.u, source);
-        let point = Span::at(self.i.tpd.span(self.call).point());
-        let at = self.opaque_refs.len();
-        let existing =
-            self.opaque_refs.iter().find_map(|&(r, p)| (self.i.u.sym_of(r) == Some(source)).then_some(p));
-        let opaque = match existing {
-            Some(p) => p,
-            None => {
-                let refined = self.i.opaques_exposed(module_ref, module);
-                let name = self.i.fresh_name("", names::name_kinds::INLINE_BINDER);
-                let text = self.i.names.text(name).to_owned();
-                let opaque = self.local(text, Flags::default().with(SYNTHETIC), refined);
-                let module_tree = self.i.singleton(module_ref, point).ok_or(self.err("object reference"))?;
-                let cast = self.i.cast(module_tree, refined)?;
-                self.bind_proxy(opaque, cast, point, at);
-                opaque
-            }
-        };
-        let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
-        let proxy = self.this_proxy_symbol(module, opaque_ref);
-        let source_name = self.i.u.symbol(source).name.clone();
-        let ident = TName { name: self.i.names.intern(&source_name), is_type: false };
-        let rhs = self.i.tpd.node(T::Ident { name: ident }, point, Some(opaque_ref), Some(opaque));
-        self.bind_proxy(proxy, rhs, point, at + usize::from(existing.is_none()));
-        Ok(Some((module, proxy)))
+        let cls = self.i.u.symbol(meth).owner.ok_or(refused)?;
+        self.bind_seen_static_objects(cls, body, 0)
     }
 
     /// The type of the `C$_this` of an enclosing expansion that call reference `fun` goes through.
@@ -97,7 +75,7 @@ impl Expansion<'_, '_> {
 
     /// The proxy of the `this` of `module` for a call through `outer`, an enclosing `C$_this`:
     /// `C$_this`, bound to a `$proxyN` of `outer` that exposes the aliases.
-    fn bind_nested_opaque_this(
+    pub fn bind_nested_opaque_this(
         &mut self,
         module: SymbolId,
         meth: SymbolId,

@@ -1,0 +1,6 @@
+(List,List())
+(Option,None)
+(Either,Right(1))
+Int
+scala.collection.immutable.List
+Top

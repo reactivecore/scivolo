@@ -154,8 +154,8 @@ impl Typer<'_> {
     }
 
     /// Warns at `span` that `description` should be enabled where `feature`, by flag and name, is
-    /// not enabled in `ctx`, explaining the feature at the first warning for `site`; once for a
-    /// tree typed again (dotty's `checkFeature`, `report.featureWarning`).
+    /// not enabled in `ctx`, explaining the feature unless a warning for `site`, if any, did and
+    /// was not retracted; once for a tree typed again (dotty's `checkFeature`, `report.featureWarning`).
     fn check_feature(
         &mut self,
         (flag, name): (Features, &str),
@@ -164,24 +164,39 @@ impl Typer<'_> {
         span: Span,
         ctx: Ctx,
     ) {
-        let (start, end, point) = (span.start(), span.end(), span.point());
-        let warned = |d: &syntax::diag::Diagnostic| {
-            d.category == Some(Category::Feature) && (d.start, d.end, d.offset) == (start, end, Some(point))
-        };
-        if !span.exists() || self.diags.items.iter().any(warned) || self.feature_enabled(flag, name, ctx) {
+        if !span.exists() || self.warned_of_feature(span) || self.feature_enabled(flag, name, ctx) {
             return;
         }
         let feature = format!("scala.language.{name}");
-        let explain = match self.feature_sites.insert(site) {
-            true => format!(
+        let explained_at = site.and_then(|s| self.feature_sites.get(&s));
+        let explained = explained_at.is_some_and(|&at| self.warned_of_feature(at));
+        let explain = match explained {
+            false => format!(
                 "\nSee the Scala docs for value {feature} for a discussion\nwhy the feature should be explicitly enabled."
             ),
-            false => String::new(),
+            true => String::new(),
         };
         let text = format!(
             "{description} should be enabled\nby adding the import clause 'import {feature}'\nor by setting \
              the compiler option -language:{name}.{explain}"
         );
-        self.diags.conditional_warning_at(Category::Feature, start, end, point, text, None);
+        if let Some(site) = site.filter(|_| !explained) {
+            self.feature_sites.insert(site, span);
+        }
+        self.diags.conditional_warning_at(
+            Category::Feature,
+            span.start(),
+            span.end(),
+            span.point(),
+            text,
+            None,
+        );
+    }
+
+    /// Tells whether a feature warning is reported at `span`.
+    fn warned_of_feature(&self, span: Span) -> bool {
+        let at = (span.start(), span.end(), Some(span.point()));
+        let feature = Some(Category::Feature);
+        self.diags.items.iter().any(|d| d.category == feature && (d.start, d.end, d.offset) == at)
     }
 }

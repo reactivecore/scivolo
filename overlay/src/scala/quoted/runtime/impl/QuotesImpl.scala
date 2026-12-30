@@ -35,8 +35,24 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
       pickled: String | List[String],
       typeHole: (Int, Seq[Any]) => Type[?],
       termHole: (Int, Seq[Any], Quotes) => Expr[?]
-  ): Expr[T] =
-    unpickleExprV2[T](pickled, null, if (termHole == null) null else (i, args, q) => termHole(i, args.map(argV1), q))
+  ): Expr[T] = {
+    val terms: Null | ((Int, Seq[Type[?] | Expr[Any]], Quotes) => Expr[?]) =
+      if (termHole == null) null else (i, args, q) => termHole(i, args.map(argV1), q)
+    unpickleExprV2[T](pickled, splicedV1(pickled, typeHole), terms)
+  }
+
+  /** The types `typeHole` gives for the type definitions quote `pickled` of Scala 3.0 or 3.1 starts
+   *  with, in their order (dotty's `spliceTypes` of a `TypeHole.V1`).
+   */
+  private def splicedV1(
+      pickled: String | List[String],
+      typeHole: (Int, Seq[Any]) => Type[?]
+  ): Seq[Type[?]] | Null =
+    if (typeHole == null) null
+    else {
+      val n = ReflectOps.run("typeHoles", Array.empty[Int], text(pickled))
+      List.tabulate(n)(QuoteHost.result).map(typeHole(_, Nil))
+    }
 
   /** Term hole argument `arg` as a Scala 3.0 or 3.1 hole takes it: a term as a function of the
    *  `Quotes` (dotty's `reifyExprHoleV1Args`).
@@ -76,7 +92,7 @@ final class QuotesImpl extends Quotes, QuoteUnpickler, QuoteMatching, ReflectSup
       pickled: String | List[String],
       typeHole: (Int, Seq[Any]) => Type[?],
       termHole: (Int, Seq[Any], Quotes) => Expr[?]
-  ): Type[T] = throw new Unsupported("a quoted type of Scala 3.0 or 3.1")
+  ): Type[T] = unpickleTypeV2(pickled, splicedV1(pickled, typeHole))
 
   def unpickleTypeV2[T <: AnyKind](pickled: String | List[String], types: Seq[Type[?]] | Null): Type[T] =
     QuoteHost.quotedType(QuoteHost.unpickleType(text(pickled), typeIds(types))).asInstanceOf[Type[T]]

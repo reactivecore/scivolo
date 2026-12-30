@@ -92,7 +92,7 @@ const NESTED: [&str; 2] = ["macrolib.Retained", "macrolib.Annotated"];
 /// again, or the reverse, which `QuoteEncoding` does not mask (`SHARING`): a quote of a tuple
 /// above 22, a quote of a refinement by a type lambda, a quote with an annotated definition; and those
 /// with `synchronized`, whose receiver Scala Native evaluates three times (docs/upstream-bugs.md 96).
-const LOWERED_ONLY: [&str; 5] = [
+const LOWERED_ONLY: &[&str] = &[
     "macrolib.WideTuples",
     "macrolib.ReprQuotes",
     "macrolib.QuotedAnnotated",

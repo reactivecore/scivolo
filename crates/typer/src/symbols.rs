@@ -79,6 +79,8 @@ pub struct Syms {
     pub awaiting_annotations: FxHashMap<NodeId, AwaitingAnnotations>,
     /// The annotations of the unit's symbols still to be typed, each with its context.
     pub annotation_trees: Vec<(SymbolId, NodeId, Ctx)>,
+    /// The typed tree of each annotation of the unit typed so far, `None` for a wrong one.
+    pub typed_annotation_trees: FxHashMap<NodeId, Option<TNodeId>>,
     /// The unit's `@static` members to check, each with its annotation.
     pub static_members: Vec<(SymbolId, NodeId)>,
     /// The typed annotations of the unit's symbols, in order (dotty's `Symbol.annotations`).
@@ -214,6 +216,7 @@ impl Syms {
         self.class_trees.clear();
         self.closure_syms.clear();
         self.annotation_trees.clear();
+        self.typed_annotation_trees.clear();
         self.static_members.clear();
         self.annotations.clear();
     }
@@ -229,7 +232,7 @@ impl Syms {
     }
 
     /// Names `sym` as dotty's messages do, by its kind and name: `trait T`, `object O`, `method f`,
-    /// `constructor C`, `parameter x`, `lazy value v`, `given instance g`.
+    /// `constructor C`, `parameter x`, `lazy value v`, `given instance g`, `package p`.
     pub fn described(&self, u: &Universe, sym: SymbolId) -> String {
         let s = u.symbol(sym);
         let flags = self.flags_of(sym);
@@ -249,6 +252,7 @@ impl Syms {
             Kind::Class => "class",
             Kind::Type | Kind::TypeParam => "type",
             Kind::Def => "method",
+            Kind::Package => "package",
             _ if flags.is(f::MUTABLE) || s.flags.has(t::MUTABLE) => "variable",
             _ if flags.is(f::LAZY) || s.flags.has(t::LAZY) => "lazy value",
             _ => "value",

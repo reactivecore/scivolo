@@ -48,7 +48,7 @@ i13011.scala	some	5	1	0		9	-:4
 i13440.scala	refused	3	0	0			-:3	the typer does not support source version 3.0-migration at ref/dotty/tests/warn/i13440.scala:3:0
 i13542.scala	all	4	0	0			-:4	
 i14579.scala	none	1	1	0		7		
-i14705.scala	refused	1	1	0		4		the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i14705.scala:4:27
+i14705.scala	all	1	0	0			-:1	
 i14721.scala	all	1	0	0			-:1	
 i15226.scala	no-markers	0	0	0	-Werror			
 i15264.scala	refused	2	2	0		49,56		the typer does not support implicit priority change between Scala 3.6 and 3.7
@@ -57,7 +57,7 @@ i15479.scala	all	1	0	0	-source future -deprecation		-:1
 i15503a.scala	all	37	0	0	-Wunused:imports -Wconf:origin=Suppressed.*:s		E198:38	
 i15503b.scala	all	23	0	0	-Wunused:locals		E198:23	
 i15503c.scala	some	10	1	0	-Wunused:privates -source:3.3	44	E198:9	
-i15503d.scala	refused	18	2	0	-Wunused:patvars	24,27	E030:5 E121:1 E198:11	the lowering does not support type tests of primitive values or of null at ref/dotty/tests/warn/i15503d.scala:126:19
+i15503d.scala	some	18	2	0	-Wunused:patvars	24,27	E030:5 E121:1 E198:11	
 i15503e.scala	all	7	0	0	-Wunused:explicits		E198:7	
 i15503f.scala	some	9	4	0	-Wunused:implicits	9,10,75,90	E198:5	
 i15503g.scala	some	6	2	0	-Wunused:params	9,29	E198:4	

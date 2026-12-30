@@ -4,11 +4,10 @@
 //   compiler/src/dotty/tools/dotc/typer/ProtoTypes.scala
 
 mod call_arg_views;
-mod call_views;
+pub(super) mod called_members;
 mod closed_targets;
-mod conversions;
+pub(super) mod conversions;
 mod deepened;
-mod eligible;
 mod extension_containers;
 mod extension_or_view;
 mod extension_views;
@@ -16,21 +15,19 @@ mod fallback;
 mod goal;
 mod inner_errors;
 mod may_view;
-mod member_fits;
+pub(super) mod member_fits;
 mod named_args;
 mod open_views;
-mod param_classes;
 mod plain_args;
 mod qualifier;
+mod ranked;
+mod retried;
 mod retyped_args;
 pub(super) mod root_classes;
 mod root_members;
 mod shaped_args;
-mod suggested;
-mod unseen;
-mod view_kinds;
+pub(super) mod view_kinds;
 mod view_scope;
-mod widened;
 
 pub use call_arg_views::CallArg;
 pub use goal::Goal;
@@ -39,12 +36,14 @@ pub use plain_args::is_plain_arg;
 pub use qualifier::QualifierView;
 
 use super::super::{Refusal, Typer};
-use super::candidates::Candidate;
-use super::rank::fitting;
-use super::ranking::{compare, most_specific};
-use crate::ctx::Ctx;
+use super::eligibility::{Eligibility, Proto};
+use super::misfits::TOO_UNSPECIFIC;
+use super::search::AMBIGUOUS;
+use super::unsettled::is_underspecified;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
-use widened::{beats_widened, best_widened};
+use deepened::Deepened;
+use names::nme;
 
 /// The refusal of a view search that finds an implicit value with an extension method where it
 /// takes only a conversion.
@@ -52,13 +51,14 @@ const VALUE_EXTENSION: Refusal = Refusal::gap("extension method of an implicit v
 /// The refusal of a view search with several conversions none of which is most specific.
 const AMBIGUOUS_VIEWS: Refusal = Refusal::gap("ambiguous implicit conversions");
 
-/// What a view search found: a converted tree, or an implicit value with the extension method a
-/// selection names.
+/// What a view search found: a converted tree, or a container of the extension method a selection
+/// names.
 pub enum Viewed {
     /// The tree with the conversion applied, as `BigInt(1)` for `1`.
     Converted(TNodeId),
-    /// The implicit value whose extension method the selection calls, as `ops` for `"ab".twice`.
-    Extension(Candidate),
+    /// The implicit value or companion object whose extension method the selection calls, as `ops`
+    /// for `"ab".twice`, with its implicit arguments.
+    Extension(TNodeId),
 }
 
 /// One search for the implicit conversion of a tree, or for the implicit value whose extension
@@ -86,8 +86,13 @@ impl Typer<'_> {
     }
 
     /// Converts `tree` to fit `goal` by the implicit conversion the search selects, or finds the
-    /// implicit value with the extension method a member goal names; `None` if neither applies.
+    /// implicit value with the extension method a member goal names; `None` if neither applies,
+    /// `ctx` has no views or the member is a constructor (dotty's `inferView`,
+    /// `tryExtensionOrConversion`).
     pub fn viewed(&mut self, tree: TNodeId, goal: Goal, ctx: Ctx) -> Result<Option<Viewed>, Refusal> {
+        if ctx.mode.is(Mode::NO_VIEWS) || goal.member() == Some(nme::CONSTRUCTOR) {
+            return Ok(None);
+        }
         ViewSearch::new(tree, goal, ctx).run(self)
     }
 }
@@ -97,85 +102,34 @@ impl<'a> ViewSearch<'a> {
         ViewSearch { tree, goal, ctx }
     }
 
-    /// Finds the conversion or extension container of the first group of candidates that gives
-    /// one, of those eligible by their types (dotty tries no other: a conversion of `"a" | "b"` takes no
-    /// `"a"`); within a group the only one, else the most specific, a conversion of the constant
-    /// tree's own type above one of its widened type.
+    /// Gives the test of the candidates for the tree and the goal.
+    pub fn eligibility(&self, t: &Typer<'_>) -> Eligibility<'a> {
+        Eligibility::new(Proto::View { from: t.tpd.tpe(self.tree), goal: self.goal, ctx: self.ctx })
+    }
+
+    /// Finds the best conversion or extension container (`ranked`); where the search is ambiguous
+    /// searches again, looking at one more part of the goal (`Deepened`), until there is no more
+    /// (dotty's `inferImplicit`). A conversion to a type whose implicit argument is ambiguous is an
+    /// error; two views none of which ranks above the other are refused.
     fn run(self, t: &mut Typer<'_>) -> Result<Option<Viewed>, Refusal> {
-        let (goal, ctx) = (self.goal, self.ctx);
         let from = t.zonk(t.tpd.tpe(self.tree));
-        if let Goal::Conform(pt) = goal
-            && (t.types().is_top_like(pt) || t.types().is_underspecified_arg(from))
+        if let Goal::Conform(pt) = self.goal
+            && (t.types().is_top_like(pt)
+                || is_underspecified(&mut t.types(), pt)
+                || t.types().is_underspecified_arg(from))
         {
             return Ok(None);
         }
-        let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
-        let levels = contextual.len();
-        let mut contextual = contextual.into_iter();
-        let constant = t.constant_of_type(from).is_some();
-        for _ in 0..=levels {
-            let (mut group, containers) = match contextual.next() {
-                Some(group) => (group, Vec::new()),
-                None => {
-                    let scope = self.scope(t, from)?;
-                    (scope.implicits, scope.containers)
-                }
+        let mut deepened = Deepened::new();
+        loop {
+            t.history.ambiguity = None;
+            let failure = match self.ranked(t, from, &deepened) {
+                Err(failure @ (AMBIGUOUS | TOO_UNSPECIFIC)) => failure,
+                found => return found,
             };
-            let mut names = Vec::new();
-            let mut found = fitting(t, &group, |t, c| {
-                names.push((c, false, t.fresh.counters()));
-                self.try_conversion(t, c, false)
-            })?;
-            let mut widened = Vec::new();
-            if constant {
-                widened = fitting(t, &group, |t, c| {
-                    names.push((c, true, t.fresh.counters()));
-                    self.try_conversion(t, c, true)
-                })?;
-                widened.retain(|c| !found.contains(c));
-            }
-            found.retain(|&c| self.is_eligible(t, c));
-            widened.retain(|&c| self.is_eligible(t, c));
-
-            found = match goal {
-                Goal::Applied(name, proto) if !found.is_empty() => self.applying_to(t, found, name, proto),
-                _ if self.is_ambiguous(t, &found) => self.deepened(t, found),
-                _ => found,
-            };
-            if goal.member().is_some() {
-                let extra: Vec<Candidate> = containers.into_iter().filter(|c| !group.contains(c)).collect();
-                group.extend(extra);
-                if let Some(c) = self.extension_container(t, &group)? {
-                    found.retain(|&v| compare(t, v, c, ctx) != Some(-1));
-                    widened.retain(|&v| compare(t, v, c, ctx) != Some(-1));
-                    if found.is_empty() && widened.is_empty() {
-                        return Ok(Some(Viewed::Extension(c)));
-                    }
-                    if !found.iter().chain(&widened).any(|&v| compare(t, v, c, ctx) == Some(1)) {
-                        return Err(Refusal::gap(
-                            "implicit conversion beside an extension method of an implicit value",
-                        ));
-                    }
-                }
-            }
-            let winner = match (&found[..], &widened[..]) {
-                ([], []) => continue,
-                ([c], _) | ([], [c]) => *c,
-                ([], _) => best_widened(t, &widened).ok_or(AMBIGUOUS_VIEWS)?,
-                _ => most_specific(t, &found, ctx).ok_or(AMBIGUOUS_VIEWS)?,
-            };
-            if found.contains(&winner) && !beats_widened(t, winner, &widened) {
-                return Err(AMBIGUOUS_VIEWS);
-            }
-            let widen = widened.contains(&winner);
-            let after = t.fresh.counters();
-            if let Some((_, _, before)) = names.into_iter().find(|&(c, w, _)| c == winner && w == widen) {
-                t.fresh.reset_counters(before);
-            }
-            let converted = self.try_conversion(t, winner, widen);
-            t.fresh.raise_counters(after);
-            return Ok(Some(Viewed::Converted(converted?)));
+            let nested = failure == AMBIGUOUS && t.history.ambiguity.is_none();
+            let failure = if nested && self.goal.member().is_none() { AMBIGUOUS } else { AMBIGUOUS_VIEWS };
+            deepened = deepened.deeper(t, self.goal).ok_or(failure)?;
         }
-        Ok(None)
     }
 }

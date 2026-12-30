@@ -45,6 +45,11 @@ impl Uniques {
         self.set.contains(&name)
     }
 
+    /// Whether parsing made `name`, not the typer after `include` took the names of all files.
+    pub fn is_parsed(&self, name: Name) -> bool {
+        self.contains(name) && !self.made.contains(&name)
+    }
+
     pub fn on_entry(&self, at: Offset) -> Option<&[Name]> {
         self.on_entry.get(&at).map(Vec::as_slice)
     }

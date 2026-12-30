@@ -12,8 +12,6 @@ mod library;
 mod names;
 mod positions;
 mod print;
-mod shared;
-mod shared_map;
 mod subtype;
 mod symbols;
 pub mod tags;

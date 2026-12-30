@@ -14,6 +14,9 @@ pub const CHECKED_SOURCE: &str = "tasty-reflect";
 pub struct CheckedCall {
     /// The outermost inline call around it, if it is in an expansion.
     pub within: Option<Span>,
+    /// The outermost inline call in a file of the unit around it, outside every other
+    /// `typeChecks`, or itself.
+    pub calling: Option<Span>,
     /// Its code, which the spans in another source of a macro call in it are in; none if
     /// `is_nested`, as they may be in the outer code as well.
     pub code: Option<Rc<str>>,

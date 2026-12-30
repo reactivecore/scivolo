@@ -156,16 +156,19 @@ impl Recorded {
 impl Typer<'_> {
     /// Records that the construct at `span` is outside the subset, as `unsupported_at` does: the
     /// refusal `made` makes of the one an undone implicit attempt recorded, unless one is recorded
-    /// already.
+    /// already. A misfit does not end a completion request (`Typer::probe_unsupported`).
     pub fn record_refusal(&mut self, span: Span, made: impl FnOnce(Option<Recorded>) -> Recorded) {
-        self.probe_unsupported();
         self.reports += 1;
         if let Some((_, first)) = &mut self.checked_code {
             let at = if span.exists() { 0 } else { self.diags.items.len() };
             *first = Some(first.map_or(at, |f| f.min(at)));
         }
         if self.unsupported.is_none() {
-            self.unsupported = Some(made(self.undone_unsupported.take()));
+            let refusal = made(self.undone_unsupported.take());
+            if refusal.kind != RefusalKind::Misfit {
+                self.probe_unsupported();
+            }
+            self.unsupported = Some(refusal);
         }
     }
 }

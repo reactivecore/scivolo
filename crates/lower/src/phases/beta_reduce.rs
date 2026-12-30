@@ -19,22 +19,20 @@ use tasty::{Erased, Flags, Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Template, Tree, Walk, traverse_up};
 
 /// Reduces the applications of lambdas and anonymous function classes in unit `root`, inner ones
-/// first.
+/// first, after typing the operations on constants written in them (`fold_operation`): one on an
+/// argument put into a body, as `(2: Int) * 3` of `((x: Int) => (x: Int) * 3)(2)`, stays.
 pub fn transform(l: &mut Lower, root: TNodeId, owner: SymbolId) -> Result<()> {
     let mut result = Ok(());
-    traverse_up(
-        l,
-        root,
-        owner,
-        &mut |_, _, _| Walk::Children,
-        &mut |l, t, owner| match reduce(l, t, owner) {
+    traverse_up(l, root, owner, &mut |_, _, _| Walk::Children, &mut |l, t, owner| {
+        super::fold_operation::fold(l, t);
+        match reduce(l, t, owner) {
             Ok(()) => ControlFlow::Continue(()),
             Err(e) => {
                 result = Err(e);
                 ControlFlow::Break(())
             }
-        },
-    );
+        }
+    });
     result
 }
 

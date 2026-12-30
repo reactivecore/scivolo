@@ -10,7 +10,7 @@ impl Universe {
     pub fn take_jdk_kind(&mut self, c: SymbolId, info: &ClassInfo) {
         if self.is_trait(c) && info.access & ACC_INTERFACE == 0 {
             let flags = self.symbol(c).flags.without(TRAIT);
-            self.symbols.get_mut(c).flags = flags;
+            self.symbols[c.0 as usize].flags = flags;
         }
     }
 

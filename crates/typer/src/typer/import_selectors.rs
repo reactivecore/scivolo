@@ -104,7 +104,7 @@ impl Typer<'_> {
         let info = self.u.member_info(qual, sym);
         bounds.into_iter().flatten().any(|b| {
             let bound = self.tpd.tpe(b);
-            let (fits, _, _) = self.speculatively(|t| {
+            let (fits, _) = self.speculatively(|t| {
                 let result = t.instantiated_result(sym, info);
                 t.u.is_subtype_in(result, bound, &mut t.constraint)
             });

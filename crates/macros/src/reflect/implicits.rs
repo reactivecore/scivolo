@@ -9,7 +9,7 @@ use crate::host::Host;
 use std::collections::HashSet;
 use syntax::source::SourceFile;
 use tasty::tags::{GIVEN, IMPLICIT};
-use tasty::{Kind, SymbolId, Type, TypeId};
+use tasty::{FileId, Kind, SymbolId, Type, TypeId};
 use typer::inlining::{Annotations, Answer, Question, Search};
 use typer::tpd::{TNodeId, Tree as T};
 
@@ -22,8 +22,12 @@ pub struct FromTyper {
     pub searched: Vec<(Question, Answer)>,
     pub while_typing: bool,
     pub completing: Vec<SymbolId>,
+    /// The definitions this run searched implicit arguments in, in order.
+    pub searched_in: Vec<SymbolId>,
     /// The types whose definitions `known_parts` has found typed.
     pub known: HashSet<TypeId>,
+    /// The TASTy file whose source `Host::expansion` is in: that of a quote of another macro.
+    pub expansion_file: Option<FileId>,
     /// The code of `typeChecks` that a `Host::expansion` in another source is in.
     pub checked_code: Option<SourceFile>,
     /// Whether the call is in code of `typeChecks`, whose errors have spans in another source.
@@ -55,7 +59,7 @@ impl Host {
     /// of a quote and its hole the searching `Quotes` fill, outermost first (`n` is `-1` for
     /// `Quotes` not known to fill any), then the candidates left out (`Implicits.searchIgnoring`).
     /// The givens and implicits of the owners are in scope, inside them those of each quote at
-    /// its hole, by nested scope.
+    /// its hole, by nested scope; the search is in the definition `Symbol.spliceOwner` gives.
     pub fn search(&mut self, pt: TypeId, owner: i32, rest: Vec<i32>) -> Fallible<Vec<i32>> {
         const REFUSED: Refusal =
             Refusal::gap("an implicit search inside a quote or owner that may define candidates");
@@ -67,6 +71,7 @@ impl Host {
             0.. => holes.chunks(2).map(|p| self.hole_at(p[0], p[1])).collect::<Fallible<Vec<_>>>()?,
             _ => self.running_holes(),
         };
+        let definition = self.owner_in_holes(owner, &holes)?;
         let mut locals = match owner {
             0.. => vec![self.owner_givens(symbol(owner)?)?.ok_or(REFUSED)?],
             _ => Vec::new(),
@@ -78,7 +83,19 @@ impl Host {
             }
             locals.extend(found);
         }
-        self.answered(Search { pt, ignored, locals })
+        let same_named = self.same_named_before(definition);
+        self.answered(Search { pt, ignored, locals, owner: Some(definition), same_named })
+    }
+
+    /// Counts the definitions with the name and owners of `definition` that this run searched in
+    /// before it, noting it.
+    fn same_named_before(&mut self, definition: SymbolId) -> usize {
+        if !self.typer.searched_in.contains(&definition) {
+            self.typer.searched_in.push(definition);
+        }
+        let (name, path) = (&self.u.symbol(definition).name, self.owner_path(definition));
+        let before = self.typer.searched_in.iter().take_while(|&&d| d != definition);
+        before.filter(|&&d| self.u.symbol(d).name == *name && self.owner_path(d) == path).count()
     }
 
     /// The givens and implicits of quote `root` in scope at `hole`, by nested scope, outermost

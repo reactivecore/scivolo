@@ -2,8 +2,7 @@
 pub const BETAS_TOO_DEEP: &str = "type lambda applications nested over their depth budget";
 
 /// The counters and refusals of a universe's bounded computations: comparisons, match type
-/// reductions, alias following, erasure of arrays, base types and opaque lifts; a fork copies
-/// them as one value.
+/// reductions, alias following, erasure of arrays, base types and opaque lifts.
 #[derive(Clone, Copy, Default)]
 pub struct Budgets {
     /// How many steps comparisons have taken computing atoms and `Nothing`-ness.
@@ -36,6 +35,9 @@ pub struct Budgets {
     /// comparing, the refinement's lookup or meet needing the same member of the same prefix
     /// again, or the meet nested in `member_info::PENDING_MEET_THRESHOLD` others.
     pub refinement_cuts: u64,
+    /// How many references were left unresolved, inside `resolve::MAX_RESOLVING` other resolutions
+    /// or for a type bounded by itself.
+    pub resolution_cuts: u64,
     /// How many type bounds meets the outermost one in progress started inside it.
     pub nested_meets: u32,
     /// How many comparisons succeeded through a reference lifted to an object's `this`.

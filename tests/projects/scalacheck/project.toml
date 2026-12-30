@@ -3,5 +3,4 @@ repository = "https://github.com/typelevel/scalacheck"
 tag = "v1.20.0"
 commit = "4e29cff1871e8cd18abc39e14c1699c12cc3664b"
 jdk = 17
-# Refused: the tests of `coreJVM` (#1311), `coreJS` (#1308).
 modules = ["coreJVM", "coreJS"]
