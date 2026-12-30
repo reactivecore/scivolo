@@ -144,22 +144,25 @@ impl Host {
     }
 
     /// The names of `s`'s enclosing classes and packages and `s`, joined by `.`, with a `_$` for
-    /// each term or type member between `s` and its enclosing class (dotty's `fullName`).
-    pub fn full_name(&self, s: SymbolId) -> String {
-        let sym = self.u.symbol(s);
-        let Some(mut encl) = sym.owner else { return self.name(s) };
+    /// each term or type member between `s` and its enclosing class, the macro owner too
+    /// (dotty's `fullName`).
+    pub fn full_name(&mut self, s: SymbolId) -> String {
+        let Some(owner) = self.u.symbol(s).owner else { return self.name(s) };
+        let mut encl = self.spliced_owner(s, owner);
         let mut filler = String::new();
         while !matches!(self.u.symbol(encl).kind, Kind::Class | Kind::Package) {
             let Some(o) = self.u.symbol(encl).owner else { break };
-            encl = o;
+            encl = self.spliced_owner(encl, o);
             filler.push_str("_$");
         }
+
+        let name = self.u.symbol(s).name.to_string();
         match encl == self.u.root()
             || self.u.symbol(encl).name.is_empty()
             || self.u.symbol(encl).name == nme::EMPTY_PACKAGE
         {
-            true => format!("{filler}{}", sym.name),
-            false => format!("{}.{filler}{}", self.full_name(encl), sym.name),
+            true => format!("{filler}{name}"),
+            false => format!("{}.{filler}{name}", self.full_name(encl)),
         }
     }
 

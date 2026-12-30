@@ -1,0 +1,18 @@
+Places._$_$a <a macro field>
+Places._$_$f <f macro field>
+Places._$_$_$x <x f macro field>
+Places._$_$_$inner <inner f macro field>
+Places._$_$made
+Places._$macro
+Places._$_$Local <Local macro method>
+Places._$_$Local.<init> <<init>>
+Places._$_$Local.m <m>
+Places._$_$Local.n <n>
+Places._$_$Local._$k <k n>
+Places._$_$made
+Places._$macro
+Places._$_$_$$anonfun <$anonfun macro deep nested>
+Places._$_$_$_$i <i $anonfun macro deep nested>
+Places._$_$_$_$z <z $anonfun macro deep nested>
+Places._$_$_$made
+Places._$_$macro

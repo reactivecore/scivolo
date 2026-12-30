@@ -417,6 +417,15 @@ fn functions_in_made_values_belong_to_the_method_around_the_call() {
     prints_in_one_run_and_two("owners", lib, code, include_str!("rebuilt_blocks/Owners.check"));
 }
 
+/// The full names of the definitions in an argument, of one the macro makes and of the splice's owner
+/// have a part for each owner, the splice's too.
+#[test]
+fn full_names_in_macros_count_the_owner_of_the_splice() {
+    let lib = include_str!("rebuilt_blocks/FullNamesLib.scala");
+    let code = include_str!("rebuilt_blocks/FullNames.scala");
+    prints_in_one_run_and_two("full-names", lib, code, include_str!("rebuilt_blocks/FullNames.check"));
+}
+
 /// An argument written in a quote or in an inline method has the offsets there and the file of the
 /// outermost call, the tree in it the file of the quote, as in dotty (#1477).
 #[test]
