@@ -18,6 +18,8 @@ ALLOWED = {
     "Unicode-3.0",
     "Zlib",
 }
+# The licences of upstream projects whose crates' packages have no licence file, in licenses/.
+UPSTREAM = {"libmimalloc-sys": "mimalloc.txt", "mimalloc": "mimalloc.txt"}
 TEXT = re.compile(r"(licen[cs]e|copying|unlicense|copyright|notice)", re.IGNORECASE)
 # The files of `TEXT` that are no licence by themselves.
 NOTICE = re.compile(r"(copyright|notice)", re.IGNORECASE)
@@ -77,14 +79,17 @@ def allowed(expression):
 
 
 def texts(package):
-    """The licence files of a package, with the standard text where it has no licence among them."""
+    """The licence files of a package; where it has no licence among them, with that of its upstream
+    project or else the standard text."""
     root = Path(package["manifest_path"]).parent
     files = sorted(f for f in root.iterdir() if TEXT.match(f.name) and f.is_file())
     named = package["license_file"]
     if named and root / named not in files:
         files.append(root / named)
     if all(NOTICE.match(f.name) for f in files):
-        files += [f for f in [STANDARD / f"{package['license']}.txt"] if f.is_file()]
+        upstream = UPSTREAM.get(package["name"])
+        text = ROOT / "licenses" / upstream if upstream else STANDARD / f"{package['license']}.txt"
+        files += [f for f in [text] if f.is_file()]
     return files
 
 
