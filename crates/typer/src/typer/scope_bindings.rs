@@ -11,8 +11,9 @@ use tasty::tags::{GIVEN, PRIVATE, SYNTHETIC};
 use tasty::{Kind, SymbolId, TypeId};
 
 /// The bindings in scope with their prefixes, those an import renames under their imported names and
-/// those beside the givens an import selects, as `x` of `import O.given`, the names left out of them, the names of members an import does not make visible, and names that may
-/// be bound in ways not known.
+/// those beside the givens an import selects, as `x` of `import O.given`, the names left out of them,
+/// the names of members an import does not make visible, and names that may be bound in ways not
+/// known.
 #[derive(Default)]
 pub struct Bindings {
     pub found: Vec<(String, SymbolId, Option<TypeId>)>,
