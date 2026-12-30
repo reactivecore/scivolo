@@ -38,6 +38,7 @@ impl Cmp<'_> {
                     && !captures
                     && captured.is_none()
                     && let Some(&p) = tparams.get(i)
+                    && self.written_bounds(args1[i]).is_some()
                     && let Some(bounds) = bounds.or_else(|| self.absent_bounds(p))
                 {
                     return self.uncaptured_sub_arg(args1[i], args2[i], variance, bounds);

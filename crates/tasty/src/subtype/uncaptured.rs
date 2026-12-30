@@ -7,8 +7,8 @@ use crate::types::TypeId;
 use crate::{ANY, NOTHING, SymbolId};
 
 impl Cmp<'_> {
-    /// Compares argument `x` with `y` at a place of `variance` whose type parameter has the bounds
-    /// `lo` and `hi`, a wildcard `x` with a type `y` by these (dotty's `compareCaptured` without a path to
+    /// Compares wildcard argument `x` with `y` at a place of `variance` whose type parameter has the bounds
+    /// `lo` and `hi`, with a type `y` by these (dotty's `compareCaptured` without a path to
     /// capture on).
     pub fn uncaptured_sub_arg(
         &mut self,
@@ -17,7 +17,7 @@ impl Cmp<'_> {
         variance: i8,
         (lo, hi): (TypeId, TypeId),
     ) -> bool {
-        if self.written_bounds(x).is_none() || self.written_bounds(y).is_some() {
+        if self.written_bounds(y).is_some() {
             return self.sub_arg(x, y, variance, Some((lo, hi)), (false, None));
         }
         match variance {

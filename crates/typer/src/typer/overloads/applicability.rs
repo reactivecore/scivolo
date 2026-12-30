@@ -8,7 +8,7 @@ use super::compatible::{compatible, sam_takes, wildcard_arg_ok};
 use super::normalized::normalized;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
-use crate::typer::dependent_params::applied_result;
+use crate::typer::dependent_params::{applied_result, clause_param};
 use crate::typer::{Pt, Typer};
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId, Universe};
@@ -90,7 +90,12 @@ pub fn applicable_with_vars(
     let mut before = Vec::new();
     for (i, &a) in args.iter().enumerate() {
         let p = params.get(i).copied().or(elem)?;
-        let p = applied_result(t.u, p, (binder, &names), Some(original), &before);
+        let dependent = i > 0
+            && t.u.any_part(p, &mut |u, x| clause_param(u, x, (binder, &names), Some(original)).is_some());
+        let p = match dependent {
+            true => applied_result(t.u, p, (binder, &names), Some(original), &before),
+            false => p,
+        };
         if i < params.len() {
             before.push(a.unwrap_or(p));
         }
