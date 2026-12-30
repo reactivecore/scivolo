@@ -149,6 +149,13 @@ impl RankedViews<'_> {
     /// Applies `c`, a container of the extension method the goal names, to its implicit arguments.
     fn extension(&self, t: &mut Typer<'_>, c: Candidate) -> Result<Found, Refusal> {
         let name = self.search.goal.member().ok_or(NOT_CONVERSION)?;
+        if let Goal::Call(_, proto) = self.search.goal
+            && self.deepened.takes_result()
+            && !t.protos[proto].using
+            && !self.search.call_result_fits(t, c, name, proto)
+        {
+            return Err(OTHER_TYPE);
+        }
         let tree = self.search.fitting_container(t, c, name)?;
         if self.deepened.is_deep()
             && let Goal::Typed(_, pt) = self.search.goal

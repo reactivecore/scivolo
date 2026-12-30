@@ -9,7 +9,7 @@ use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
 use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
-use super::fallback::{receiver_takes, receiver_type};
+use super::fallback::{receiver_clause, receiver_takes, receiver_type};
 use super::ranked::within_selection;
 use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
@@ -172,25 +172,77 @@ impl ViewSearch<'_> {
         Err(OTHER_TYPE)
     }
 
+    /// Checks that extension method `name` of `container` may serve call `proto`: what follows a
+    /// `using` clause after its receiver, a method as its function, conforms to the type expected of
+    /// the call or has the member selected of it, so that no `run(using N)(f: Int => Int): String`
+    /// serves `val s: String = a.run(f)` (dotty's `adapt` with a deepened `FunProto`, its
+    /// `constrainResult`).
+    pub fn call_result_fits(
+        &self,
+        t: &mut Typer<'_>,
+        container: Candidate,
+        name: &str,
+        proto: usize,
+    ) -> bool {
+        let value = t.ref_type(container.prefix, container.sym);
+        let info = t.method_info(value).unwrap_or(value);
+        let stripped = t.strip_implicit(info);
+        let value = if stripped == info { value } else { stripped };
+        let methods = extension_members(t, value, name).unwrap_or_default();
+        let [method] = methods[..] else { return true };
+        let (pt, member) = (t.protos[proto].pt, t.protos[proto].member);
+
+        let (fits, clean) = t.speculatively(|t| {
+            let selected = t.ref_type(Some(value), method);
+            let info = t.method_info(selected).unwrap_or(selected);
+            let Some(rest) = receiver_clause(t, method, info).and_then(|c| c.rest) else { return true };
+            let rest = if t.u.poly(rest).is_some() { t.poly_instance(rest, method, false) } else { rest };
+            if t.u.method(rest).is_none_or(|m| !m.implicit) {
+                return true;
+            }
+            let Some((selected, _)) = member else {
+                return t.constrain_applied_result(Some(method), rest, pt).unwrap_or(true);
+            };
+            let applied = t.strip_implicit(rest);
+            let Some(clause) = t.u.method(applied) else { return true };
+            let mut parts = clause.param_types();
+            parts.push(clause.result);
+            let selected = t.text(selected).to_owned();
+            let function = t.function_of_kind(parts, false);
+            function.is_ok_and(|f| !t.type_members(f, &selected).is_empty())
+        });
+        fits || !clean
+    }
+
     /// Checks that implicit arguments exist for the using clause `result` after the receiver
     /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
-    /// `given Ops[List]`; a parameter whose type mentions a parameter of `method` or is not fully
-    /// defined is not checked.
+    /// `given Ops[List]`, unless the call passes them; a parameter whose type mentions a value
+    /// parameter of `method` is not checked, nor may one be missing if `method` has default arguments. One of an open type is ambiguous where several givens
+    /// fit it, as `N[B]` of `extension (a: A) def run[B](using N[B])(f: Int => B)`.
     fn using_args_exist(
         &self,
         t: &mut Typer<'_>,
         (binder, result): (Binder, TypeId),
         method: SymbolId,
     ) -> Result<(), Refusal> {
+        if matches!(self.goal, Goal::Call(_, proto) if t.protos[proto].using) {
+            return Ok(());
+        }
+        let result = if t.u.poly(result).is_some() { t.poly_instance(result, method, false) } else { result };
         let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
         let (inner, formals) = (clause.binder, clause.param_types());
         let at = t.tpd.span(self.tree).start_pos();
         for formal in formals {
             let dependent =
                 [binder, inner].into_iter().any(|b| mentions_params(t.u, formal, b, Some(method)));
-            let checked = !dependent && t.types().is_fully_defined(formal);
-            if checked && !t.implicit_exists(formal, at, self.ctx, 1)? {
-                return Err(NOT_FOUND);
+            if dependent {
+                continue;
+            }
+            let defined = t.types().is_fully_defined(formal);
+            match t.implicit_exists(formal, at, self.ctx, 1) {
+                Ok(false) if !t.has_defaults(method) => return Err(NOT_FOUND),
+                Err(r) if defined || r == AMBIGUOUS => return Err(r),
+                Ok(_) | Err(_) => {}
             }
         }
         Ok(())

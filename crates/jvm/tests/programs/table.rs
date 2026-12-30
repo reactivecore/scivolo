@@ -748,6 +748,11 @@ pub const PROGRAMS: &[Program] = &[
         "extensions are tried after a mismatch inside an argument",
     ),
     program(
+        "conversionsbesideextensions",
+        "conversionsbesideextensions",
+        "Conversions beside extension methods whose own givens are ambiguous or missing",
+    ),
+    program(
         "unionsofconstructors",
         "unionsofconstructors",
         "Unions above a type parameter applied by a type constructor parameter",

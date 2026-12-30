@@ -111,6 +111,7 @@ jvm/contexttuples	same
 jvm/contextxxl	differ	B.class	upstream bug 18 (case 3)
 jvm/contrabinders	scalac failed		upstream bug 152 (case 3)
 jvm/contravariantparams	same		
+jvm/conversionsbesideextensions	same		
 jvm/convertedconstants	same		
 jvm/convertedqualifiers	same		
 jvm/convertedtupledargs	same

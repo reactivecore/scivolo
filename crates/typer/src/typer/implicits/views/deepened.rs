@@ -4,7 +4,7 @@
 //! How much of the use of the member it gives a view is matched with (dotty's `IgnoredProto` and
 //! `deepenProto` after an ambiguous search in `inferImplicit`).
 
-use super::super::super::overloads::{ArgMatch, has_member, normalized_compatible};
+use super::super::super::overloads::{ArgMatch, has_member, normalized_compatible, unknown_param_function};
 use super::super::super::{Pt, Typer};
 use super::super::candidates::Candidate;
 use super::Goal;
@@ -21,6 +21,9 @@ pub struct Deepened {
     level: u32,
     /// The types of the arguments of a called member.
     args: Vec<TypeId>,
+    /// Whether a function argument of the called member has no parameter types, so that its members
+    /// are matched by the shapes of the arguments, `args` empty.
+    shapes: bool,
     /// The types of the arguments of the call of the member selected of that member.
     member_args: Vec<TypeId>,
 }
@@ -28,12 +31,17 @@ pub struct Deepened {
 impl Deepened {
     /// Creates the state of a first search.
     pub fn new() -> Self {
-        Deepened { level: 0, args: Vec::new(), member_args: Vec::new() }
+        Deepened { level: 0, args: Vec::new(), shapes: false, member_args: Vec::new() }
     }
 
     /// Tells whether a conversion's result is looked at beyond its members' names.
     pub fn is_deep(&self) -> bool {
         self.level > 0
+    }
+
+    /// Tells whether what is expected of the result of a call is looked at.
+    pub fn takes_result(&self) -> bool {
+        self.level > 1
     }
 
     /// The types of the arguments looked at.
@@ -57,8 +65,15 @@ impl Deepened {
             Goal::Typed(..) => return (self.level == 1).then_some(self),
             Goal::Selected(_, member) => (1, member),
             Goal::Call(_, proto) if self.level == 1 => {
-                self.args = t.explored_arg_types(proto)?;
+                let args = &t.protos[proto].args;
+                self.shapes = args.iter().any(|&a| unknown_param_function(t, a).is_some());
+                if !self.shapes {
+                    self.args = t.explored_arg_types(proto)?;
+                }
                 return Some(self);
+            }
+            Goal::Call(_, proto) if self.shapes => {
+                return (self.level == 2 && matches!(t.protos[proto].pt, Pt::Type(_))).then_some(self);
             }
             Goal::Call(_, proto) => match (t.protos[proto].member, t.protos[proto].pt) {
                 (Some(member), _) => (2, member),
@@ -95,6 +110,15 @@ impl Deepened {
             }),
             Goal::Selected(name, member) => {
                 self.any_member(t, q, (name, None), ctx, |t, m, tpe| self.has(t, (m, tpe), (member, 2), ctx))
+            }
+            Goal::Call(name, proto) if self.shapes => {
+                let prefix = t.tpd.tpe(q);
+                let members = t.type_members(prefix, name);
+                if t.excluded_by_shapes((prefix, &members), proto, ctx) {
+                    return Some(false);
+                }
+                let Pt::Type(pt) = t.protos[proto].pt else { return Some(true) };
+                if self.level > 1 { t.lone_result_conforms(q, name, pt) } else { Some(true) }
             }
             Goal::Call(name, proto) => match t.protos[proto].member {
                 Some(member) if self.level > 1 => {
@@ -154,5 +178,20 @@ impl Deepened {
             let result = t.u.method(instance).map(|m| m.result)?;
             Some(any | fits(t, m, result)?)
         })
+    }
+}
+
+impl Typer<'_> {
+    /// Tells whether the result of the only member `name` of `q`, a method of one clause but for
+    /// `using` clauses, conforms to `pt`; `None` where there are several members or it is another one.
+    fn lone_result_conforms(&mut self, q: TNodeId, name: &str, pt: TypeId) -> Option<bool> {
+        let prefix = self.tpd.tpe(q);
+        let [m] = self.type_members(prefix, name)[..] else { return None };
+        let tpe = self.ref_type(Some(prefix), m);
+        let info = self.method_info(tpe).unwrap_or(tpe);
+        let instance = self.poly_instance(info, m, false);
+        let clause = self.strip_implicit(instance);
+        let result = self.u.method(clause).map(|c| c.result)?;
+        self.u.method(result).is_none().then(|| self.conforms(result, pt))
     }
 }
