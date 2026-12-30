@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Types without skolems.
 
-use super::skolem_unions::{has_repeated_union, without_repeated_parts};
+use super::skolem_unions::{has_repeated_union, joined_skolems, without_repeated_parts};
 use super::type_ops::TypeOps;
 use tasty::approx::{self, Approx};
 use tasty::{Kind, NOTHING, Type, TypeId, Universe};
@@ -24,6 +24,10 @@ impl TypeOps<'_> {
         let rhs = self.zonk(rhs);
         if !has_repeated_union(self.u, rhs) {
             return false;
+        }
+        let joined = joined_skolems(self.u, rhs);
+        if deskolemized(self.u, joined) == t {
+            return true;
         }
         let approximated = deskolemized(self.u, rhs);
         approximated == t || matches!(self.u.ty(rhs), Type::Or(..)) && self.u.is_subtype(approximated, t)
