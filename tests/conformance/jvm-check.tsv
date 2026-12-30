@@ -1141,3 +1141,6 @@ jvm/refinementimports	same
 jvm/arraysequences	same		
 jvm/tupleconstructormirrors	same		
 jvm/packageobjectvars	differ	packageobjectvars$package$.class	upstream bug 49 (case 3)
+jvm/synthesizednames	same		
+jvm/usingfunctionvalues	same		
+jvm/failedassignments	differ	failedassignments$package$.class	no "did you mean" hint in a message (cosmetic)

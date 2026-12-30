@@ -112,6 +112,6 @@ impl Typer<'_> {
         let mut parts = sam.params;
         parts.push(sam.result);
         let fun = self.function_of_kind(parts, sam.contextual).ok()?;
-        self.conforms(tpe, fun).then_some(sam.parent)
+        (self.conforms(tpe, fun) && self.conforms(sam.parent, pt)).then_some(sam.parent)
     }
 }

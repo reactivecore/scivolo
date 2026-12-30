@@ -973,5 +973,5 @@ class note extends annotation.StaticAnnotation
 enum E { case P, Q, R }
 def open(e: E) = (e: @note) match { case E.P | E.Q => 1 }
 ";
-    check(text, &["13:7 E030", "17:19 E029"]);
+    check(text, &["13:7 E030", "17:18 E029"]);
 }

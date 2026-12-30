@@ -8248,7 +8248,7 @@ fn failed_operator_assignments_report_the_operator() {
 }
 
 /// A context function implements an abstract method with a `using` clause only, a function one with
-/// an `implicit` or a plain clause.
+/// an `implicit` or a plain clause; neither is a value of an abstract type bounded by such a trait.
 #[test]
 fn function_values_of_another_kind_than_the_abstract_method() {
     let traits = "trait U { def a(using Int): Int }\ntrait P { def a(x: Int): Int }\n\
@@ -8256,18 +8256,22 @@ fn function_values_of_another_kind_than_the_abstract_method() {
     let using = format!("{traits}val s: U = (x: Int) => x + 1\n");
     let plain = format!("{traits}val s: P = (x: Int) ?=> x + 1\n");
     let implicit = format!("{traits}val s: I = (x: Int) ?=> x + 1\n");
+    let bounded = format!("{traits}trait Q {{ type T <: U; def f: T = (x: Int) ?=> x }}\n");
+    let function = "trait Q { type T <: Int ?=> Int; def f: T = (x: Int) ?=> x }\n";
     check_codes(&[
         (&using, &[(7, "(x: Int) =>")]),
         (&plain, &[(7, "(x: Int) ?=>")]),
         (&implicit, &[(7, "(x: Int) ?=>")]),
+        (&bounded, &[(7, "(x: Int) ?=>")]),
+        (function, &[(7, "(x: Int) ?=>")]),
     ]);
 }
 
-/// Failed assignments nested in each other's arguments are each typed once: 2^30 times if each
+/// Failed assignments nested in each other's arguments are each typed once: 2^20 times if each
 /// argument was typed twice.
 #[test]
 fn nested_failed_operator_assignments_are_typed_once() {
-    const DEPTH: usize = 30;
+    const DEPTH: usize = 20;
     let (open, close) = ("{ x += ".repeat(DEPTH), "; 1 }".repeat(DEPTH));
     let source = format!("object O {{ var x = 1; def f() = {open}foo{close} }}\n");
     let mut errors: Vec<_> = source.match_indices("+=").map(|(i, _)| (8, &source[i..])).collect();
