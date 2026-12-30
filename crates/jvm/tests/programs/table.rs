@@ -1965,4 +1965,9 @@ pub const PROGRAMS: &[Program] = &[
         "pathcandidates",
         "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
+    program(
+        "notfoundmembers",
+        "notfoundmembers",
+        "`implicitNotFound` texts that name classes and types of a class (#1512)",
+    ),
 ];
