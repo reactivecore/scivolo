@@ -7,6 +7,7 @@
 use super::super::implicits::is_plain_arg;
 use super::super::{Typer, trial::Trial};
 use syntax::ast::{NodeId, Tree};
+use tasty::SymbolId;
 
 /// How an argument fared when typed against its parameter type.
 #[derive(Clone, Copy)]
@@ -55,10 +56,13 @@ impl Typer<'_> {
         self.late_views.is_overloaded(a) && !matches!(outcome, Some(ArgOutcome::AfterFailure))
     }
 
-    /// Takes the arguments of `proto` that refer to several alternatives as values, the call being
-    /// one of an overloaded method, as `3.days` in `2 * 3.days` is a `FiniteDuration`: dotty types
-    /// them without an expected type to choose the method (`pretypeArgs`).
-    pub fn settle_overloaded_args(&mut self, proto: usize) {
+    /// Takes the arguments of `proto` that refer to several alternatives as values if the call is
+    /// one of an overloaded method, `members`, as `3.days` in `2 * 3.days` is a `FiniteDuration`:
+    /// dotty types them without an expected type to choose the method (`pretypeArgs`).
+    pub fn settle_overloaded_args(&mut self, members: &[SymbolId], proto: usize) {
+        if members.len() < 2 {
+            return;
+        }
         for a in &self.protos[proto].args {
             self.late_views.overloaded.remove(a);
         }

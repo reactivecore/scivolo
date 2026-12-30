@@ -44,9 +44,7 @@ impl Typer<'_> {
     /// find no view, all are typed again that way (docs/upstream-bugs.md, 40).
     pub fn qualifier_view(&mut self, retried: Retried, proto: usize) -> Option<QualifierView> {
         let Retried { qual, prefix, syms, structural, name, ctx, .. } = retried;
-        if syms.len() > 1 {
-            self.settle_overloaded_args(proto);
-        }
+        self.settle_overloaded_args(&syms, proto);
         self.late_views.alone.clear();
         let tuple_errs = std::mem::take(&mut self.late_views.tuple_errs);
         if self.functions_err_inside((prefix, &syms), proto, ctx) || !self.args_retypable(proto) {
@@ -71,12 +69,10 @@ impl Typer<'_> {
             },
         };
         let overloaded = args.iter().any(|&a| self.is_kept_overloaded(proto, a));
-        if !overloaded
-            && self.members_take((&syms, prefix), ArgTypes { proto, types: &types, all: !untupled }, ctx)
+        let arg_types = ArgTypes { proto, types: &types, all: !untupled };
+        if !overloaded && self.members_take((&syms, prefix), arg_types, ctx)
+            || structural.is_some_and(|method| self.structural_takes(method, proto, &types, ctx))
         {
-            return None;
-        }
-        if structural.is_some_and(|method| self.structural_takes(method, proto, &types, ctx)) {
             return None;
         }
         if self.extension_visible(&name, ctx) && !self.extensions_reject(qual, &name, Pt::Any, ctx) {
