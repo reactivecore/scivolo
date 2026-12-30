@@ -1,53 +1,37 @@
-// Type patterns with wildcards and type variables against unions of related or opaque types.
+final case class Lng(v: Long) extends AnyVal
+object Opaques:
+  opaque type Id = Long
+  opaque type Wrapped = Lng
+  opaque type Other = Int
+  def id(v: Long): Id = v
+  def wrapped(v: Long): Wrapped = Lng(v)
+  def other(v: Int): Other = v
+import Opaques.*
+final case class ThreeWay(a: Id, b: Other, c: Wrapped, d: Lng, e: String)
+final case class Plain(a: Long, b: Lng)
+final case class Mixed(a: Id, b: Lng)
+final case class Mixed2(a: Long, b: Wrapped)
+final case class Ints(a: Id, b: Other)
 
-import Result.Success
-
-final class Failure[+E](val error: E)
-class Box[T](val v: T)
-object IntBox extends Box[Int](1)
-final class Pair[A, B](val a: A, val b: B) extends Box[A](a)
-
-opaque type Result[+E, +A] = Success[A] | Failure[E]
-
-object Result {
-  opaque type Success[+A] = A
-
-  def failure[E](e: E): Result[E, Nothing] = new Failure(e)
-  def success[A](a: A): Result[Nothing, A] = a
-
-  extension [E, A](self: Result[E, A]) {
-    def show: String = self match {
-      case f: Failure[?] => s"failure ${f.error}"
-      case a => s"success $a"
-    }
-    def errors: List[E] = self match {
-      case f: Failure[e] => List(f.error.asInstanceOf[E])
-      case _ => Nil
-    }
-  }
-}
-
-def related[T](u: Box[T] | IntBox.type): Any = u match {
-  case b: Box[t] => b.v
-}
-
-def pairs[A, B](u: Box[A] | Pair[A, B]): Any = u match {
-  case p: Pair[a, b] => p.b
-  case b: Box[a] => b.v
-}
-
-def held(u: Box[Int] | IntBox.type): Any = u match {
-  case b: Box[t] => b.v
-}
-
-@main def opaqueunions(): Unit = {
-  println(Result.failure("no").show)
-  println(Result.success(3).show)
-  println(Result.failure("no").errors)
-  println(Result.success(3).errors)
-  println(related(Box("b")))
-  println(related(IntBox))
-  println(pairs(Pair(1, "two")))
-  println(pairs(Box(4)))
-  println(held(IntBox))
-}
+object Main:
+  def m(n: Int): Any = n match
+    case 0 => id(1)
+    case _ => wrapped(2)
+  def i(b: Boolean): Any = if b then id(1) else wrapped(2)
+  def w(b: Boolean): Any =
+    val x = if b then id(1) else wrapped(2)
+    x
+  def u(b: Boolean): Any =
+    val x: Id | Wrapped = if b then id(1) else wrapped(2)
+    x
+  def main(args: Array[String]): Unit =
+    println(List(m(0), m(1), i(true), i(false), w(true), w(false), u(true), u(false)))
+    val t = ThreeWay(id(1), other(2), wrapped(3), Lng(4), "5")
+    println(t.productIterator.toList)
+    println(Plain(1, Lng(2)).productIterator.toList)
+    println(Mixed(id(1), Lng(2)).productIterator.toList)
+    println(Mixed2(1, wrapped(2)).productIterator.toList)
+    println(Ints(id(1), other(2)).productIterator.map(_.getClass).toList)
+    println((id(1), wrapped(2)).toList)
+    println(Array[Id | Wrapped](id(1), wrapped(2)).toList)
+    println(Array(wrapped(1), wrapped(2)).toList)

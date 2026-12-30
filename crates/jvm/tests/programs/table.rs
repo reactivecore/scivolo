@@ -1961,8 +1961,8 @@ pub const PROGRAMS: &[Program] = &[
         "an endless match type as an argument that an alias or match type does not use",
     ),
     program(
-        "opaqueunions",
-        "opaqueunions",
+        "relatedunions",
+        "relatedunions",
         "type patterns with wildcards and type variables against unions of related or opaque types",
     ),
     program(
