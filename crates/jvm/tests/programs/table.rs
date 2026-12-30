@@ -1996,4 +1996,31 @@ pub const PROGRAMS: &[Program] = &[
         "parameters with a `@targetName` keep their names (#1504)",
     ),
     program("deepclasses", "deepclasses", "classes 80 levels below another conform to it (#1636)"),
+    program(
+        "laterdeferredgivens",
+        "laterdeferredgivens",
+        "deferred givens of a trait defined after its classes (#1554)",
+    ),
+    program(
+        "classinterfaces",
+        "classinterfaces",
+        "the interfaces and static forwarders reflection lists (#809, #1030)",
+    ),
+    program(
+        "intersectionsignatures",
+        "intersectionsignatures",
+        "signatures and class tags of intersections (#929, #1014, #1064, #1624)",
+    ),
+    program(
+        "refinementimports",
+        "refinementimports",
+        "type members of refinements imported from values (#1503)",
+    ),
+    program("arraysequences", "arraysequences", "sequence arguments of types deriving from Array (#1493)"),
+    program(
+        "tupleconstructormirrors",
+        "tupleconstructormirrors",
+        "mirrors of tuple type constructors (#774)",
+    ),
+    program("packageobjectvars", "packageobjectvars", "variables of package objects are not copied (#1496)"),
 ];

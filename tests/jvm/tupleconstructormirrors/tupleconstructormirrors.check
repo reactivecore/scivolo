@@ -1,0 +1,6 @@
+scala.runtime.TupleMirror
+(1,true)
+scala.runtime.TupleMirror
+(1,true,2)
+scala.runtime.TupleMirror
+K(3)
