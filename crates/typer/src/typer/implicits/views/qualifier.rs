@@ -44,6 +44,9 @@ impl Typer<'_> {
     /// find no view, all are typed again that way (docs/upstream-bugs.md, 40).
     pub fn qualifier_view(&mut self, retried: Retried, proto: usize) -> Option<QualifierView> {
         let Retried { qual, prefix, syms, structural, name, ctx, .. } = retried;
+        if syms.len() > 1 {
+            self.settle_overloaded_args(proto);
+        }
         self.late_views.alone.clear();
         let tuple_errs = std::mem::take(&mut self.late_views.tuple_errs);
         if self.functions_err_inside((prefix, &syms), proto, ctx) || !self.args_retypable(proto) {

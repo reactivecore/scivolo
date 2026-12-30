@@ -342,7 +342,11 @@ pub const PROGRAMS: &[Program] = &[
         "catchnestedbinds",
         "catch cases binding a binding of `_`, on which dotty's backend crashes (upstream bug 59)",
     ),
-    program("structuralretries", "structuralretries", "Calls of structural methods that fail, retried on the qualifier converted"),
+    program(
+        "structuralretries",
+        "structuralretries",
+        "Calls of structural methods that fail, retried on the qualifier converted",
+    ),
     program(
         "structuralvalueclass",
         "structuralvalueclass",
@@ -1467,6 +1471,11 @@ pub const PROGRAMS: &[Program] = &[
         "localdefaults",
         "localdefaults",
         "default arguments of local methods of one name in sibling and nested blocks (#1180)",
+    ),
+    program(
+        "overloadedviewarguments",
+        "overloadedviewarguments",
+        "Overloaded references without arguments as arguments of overloaded methods found by views",
     ),
     program(
         "overloadedapplies",

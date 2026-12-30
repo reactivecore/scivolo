@@ -427,6 +427,7 @@ jvm/outertypetests	same
 jvm/overloadcycle	same		
 jvm/overloadedapplies	same		
 jvm/overloadedpolyvalue	same		
+jvm/overloadedviewarguments	same		
 jvm/overloadextmember	same		
 jvm/overloadmemberargs	same		
 jvm/overloadstructapply	same		

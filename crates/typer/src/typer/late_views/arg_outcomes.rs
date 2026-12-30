@@ -55,6 +55,15 @@ impl Typer<'_> {
         self.late_views.is_overloaded(a) && !matches!(outcome, Some(ArgOutcome::AfterFailure))
     }
 
+    /// Takes the arguments of `proto` that refer to several alternatives as values, the call being
+    /// one of an overloaded method, as `3.days` in `2 * 3.days` is a `FiniteDuration`: dotty types
+    /// them without an expected type to choose the method (`pretypeArgs`).
+    pub fn settle_overloaded_args(&mut self, proto: usize) {
+        for a in &self.protos[proto].args {
+            self.late_views.overloaded.remove(a);
+        }
+    }
+
     /// Records that argument `a` of `proto` failed only for its implicit arguments.
     pub fn note_lacks_implicit(&mut self, proto: usize, a: NodeId) {
         self.late_views.typed_args.insert((proto, a), ArgOutcome::LacksImplicit);
