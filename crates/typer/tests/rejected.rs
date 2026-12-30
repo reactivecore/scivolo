@@ -5821,6 +5821,23 @@ fn types_bounded_by_themselves_through_an_alias_exceed_the_recursion_limit() {
 }
 
 #[test]
+fn types_avoided_through_their_own_bound_are_refused() {
+    let local = "object T {\n  def r[X](f: Int => X): X = f(1)\n  \
+         val z = r { i => { type A <: Comparable[A]; val y = null.asInstanceOf[A]; y } }\n}\n";
+    check(&[(local, "Recursion limit exceeded")], &[]);
+    let def = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  ";
+    let rejected =
+        ["(x: A) => x", "(x: A) => List(x)", "(x: A) => new Comparable[A] { def compareTo(y: A) = 0 }"]
+            .map(|body| format!("{def}val z = r([A <: Comparable[A]] => {body})\n}}\n"));
+    check(&rejected.each_ref().map(|t| (t.as_str(), "")), &[]);
+    let mutual = "object T {\n  def r[X](f: [A <: List[B], B <: List[A]] => (A, B) => X): X = f(Nil, Nil)\n  \
+         val z = r([A <: List[B], B <: List[A]] => (x: A, y: B) => x)\n}\n";
+    let given = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  \
+         val z = r([A <: Comparable[A]] => (x: A) => x.compareTo(x))\n}\n";
+    check(&[(mutual, "")], &[given]);
+}
+
+#[test]
 fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_are_e058_errors() {
     let lib = "trait Env { type Q }\ntrait S8 { self: Env { def extra: Int } => }\n";
     let error = "does not conform to self type Env{def extra: Int}\nof parent trait S8";

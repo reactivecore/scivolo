@@ -197,6 +197,9 @@ pub struct Universe {
     binders: u32,
     unions: Unions,
     joint_members: joint::JointMembers,
+    /// The parameter bounds of the type lambdas and polymorphic method types whose bodies are being
+    /// compared, by the common binder of their parameters.
+    pub compared_bounds: Vec<(crate::types::Binder, Vec<TypeId>)>,
     /// How many match type reductions are in progress, over all comparisons.
     pub reducing: u32,
     /// The class type parameters, by prefix, whose `wildcard_param_alias` is being computed.

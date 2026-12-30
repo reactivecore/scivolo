@@ -2,6 +2,7 @@ import scala.compiletime.testing.*
 
 object Lib { inline def checks(inline code: String): Boolean = typeChecks(code) }
 object O { val x = 1; val z = 2; private val p = 3; class K; type Al = Int }
+object Gs { val x = 1; val other = 2; given one: Int = 2; implicit val old: String = "s" }
 class S { val s = 1; private val hid = 2 }
 trait T { self: S =>
   def f = List(typeChecks("nope"), typeChecks("s"), typeChecks("s + t"), typeChecks("s + q"))
@@ -26,6 +27,18 @@ object checkedunknownnames {
     println((new W with U).f)
     println((new W with U with V).g)
     println((new Q with G[Q] { type A = Int; val e = 1 }).g)
+
+    def givens = {
+      import Gs.given
+      println(List(typeChecks("x"), typeChecks("old"), typeChecks("one"), typeChecks("two")))
+      println(typeCheckErrors("othe").map(_.message))
+    }
+    def renamed = {
+      import Gs.{x as y, given}
+      println(List(typeChecks("x"), typeChecks("y"), typeChecks("one")))
+    }
+    givens
+    renamed
 
     import O.x as y
     println(List(typeChecks("x"), typeChecks("y"), typeChecks("z"), typeChecks("O.x"), typeChecks("p")))

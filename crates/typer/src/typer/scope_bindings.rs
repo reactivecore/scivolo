@@ -7,12 +7,13 @@ use super::Typer;
 use super::java_classes::java_classes;
 use crate::ctx::{Ctx, Level};
 use names::nme;
-use tasty::tags::{PRIVATE, SYNTHETIC};
+use tasty::tags::{GIVEN, PRIVATE, SYNTHETIC};
 use tasty::{Kind, SymbolId, TypeId};
 
-/// The bindings in scope with their prefixes, those an import renames under their imported names, the
-/// names left out of them, the names of members an import does not make visible, and names that may
-/// be bound in ways not known.
+/// The bindings in scope with their prefixes, those an import renames under their imported names and
+/// those beside the givens an import selects, as `x` of `import O.given`, the names left out of them,
+/// the names of members an import does not make visible, and names that may be bound in ways not
+/// known.
 #[derive(Default)]
 pub struct Bindings {
     pub found: Vec<(String, SymbolId, Option<TypeId>)>,
@@ -68,7 +69,8 @@ impl Typer<'_> {
         }
         let info = self.import_info(i)?;
         let qual = info.qual;
-        let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD || s.name.is_empty());
+        let wildcard = info.selectors.iter().any(|s| s.name == nme::WILDCARD);
+        let givens = info.selectors.iter().any(|s| s.name.is_empty());
         let selectors: Vec<(String, String)> =
             info.selectors.iter().map(|s| (s.name.clone(), s.rename.clone())).collect();
         let site = self.import_site_class(qual)?;
@@ -78,7 +80,8 @@ impl Typer<'_> {
         b.unknown.append(&mut members.unknown);
         for (n, s, p) in members.found {
             let excluded = selectors.iter().any(|(name, rename)| *name == n && rename != name);
-            let mut bound = wildcard && !excluded;
+            let given = givens && self.u.symbol(s).flags.has(GIVEN);
+            let mut bound = (wildcard || given) && !excluded;
             if bound {
                 b.found.push((n.clone(), s, p));
             }
@@ -92,8 +95,10 @@ impl Typer<'_> {
                     bound = true;
                 }
             }
-            if !bound {
-                b.hidden.push(n);
+            match bound {
+                true => {}
+                false if givens && !excluded => b.renamed.push((n, s, p)),
+                false => b.hidden.push(n),
             }
         }
         Some(())

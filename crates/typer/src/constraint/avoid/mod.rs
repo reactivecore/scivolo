@@ -4,6 +4,7 @@
 
 mod applied;
 mod classes;
+mod escape;
 mod variables;
 
 use super::levels::LOCAL_REF_DEPTH;
@@ -12,15 +13,10 @@ use super::{At, Constraint};
 use crate::typer::avoid::class_param::class_param_bounds;
 use crate::typer::zonk::zonked;
 use classes::declares_members;
+pub use escape::Escape;
 use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
 impl Constraint {
-    /// Finds the tree typed when a local symbol first escaped into the bound of a variable made
-    /// before it.
-    pub fn escaped(&self) -> Option<syntax::ast::Span> {
-        self.escaped
-    }
-
     /// `t` at variance `v` without the local symbols defined since `at`: where covariant, a
     /// local class replaced by its parents, or by its `class_bound` if it declares members, a
     /// local value or method by its type, a class member of a local value selected on the value's
@@ -143,8 +139,8 @@ impl Constraint {
                 match *u.ty(info) {
                     Type::Alias(a) => self.avoided(u, a, at, v),
                     Type::Lambda { .. } if !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH) => Some(info),
-                    Type::Bounds(_, hi) if v > 0 => self.avoided(u, hi, at, v),
-                    Type::Bounds(lo, _) if v < 0 => self.avoided(u, lo, at, v),
+                    Type::Bounds(_, hi) if v > 0 => self.avoided_bound(u, (s, hi), at, v),
+                    Type::Bounds(lo, _) if v < 0 => self.avoided_bound(u, (s, lo), at, v),
                     _ => None,
                 }
             }

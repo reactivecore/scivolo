@@ -2228,4 +2228,24 @@ pub const PROGRAMS: &[Program] = &[
         "arguments of failed calls typed again: after a failure, tupled, named, with definitions, an assignment or a using clause (#1482)",
     ),
     program("retypederrors", "Test", "errors inside the arguments of failed calls (#1513)"),
+    program(
+        "polyinferredresults",
+        "polyinferredresults",
+        "types inferred for the results of polymorphic function literals (#1595)",
+    ),
+    program(
+        "wildcardarguments",
+        "wildcardarguments",
+        "wildcards within type arguments, as givens and overloads see them",
+    ),
+    program(
+        "dependentoverloads",
+        "dependentoverloads",
+        "overloaded methods whose parameter types name an earlier parameter (#1525)",
+    ),
+    program(
+        "polykindevidence",
+        "polykindevidence",
+        "context bounds of higher-kinded parameters of polymorphic functions (#1596)",
+    ),
 ];

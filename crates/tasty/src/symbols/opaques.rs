@@ -71,6 +71,17 @@ impl Universe {
         std::mem::replace(&mut self.modes.checks_bounds_or_self_type, on)
     }
 
+    /// Sets whether comparisons capture the wildcards within type arguments, as dotty does after the
+    /// typer; the previous setting.
+    pub fn set_captures_wildcards(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.modes.captures_wildcards, on)
+    }
+
+    /// Tells whether comparisons capture the wildcards within type arguments.
+    pub fn captures_wildcards(&self) -> bool {
+        self.modes.captures_wildcards || self.modes.checks_bounds_or_self_type
+    }
+
     /// Tells whether comparisons check a type argument's bounds or a self type.
     pub fn checks_bounds_or_self_type(&self) -> bool {
         self.modes.checks_bounds_or_self_type

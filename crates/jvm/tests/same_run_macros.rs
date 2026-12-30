@@ -693,6 +693,62 @@ object Mac {
     compiles_and_prints("samerunmacro-dependentargs", &[("Mac.scala", mac), ("Use.scala", code)], expected);
 }
 
+/// Macros applying generic or overloaded methods whose parameter types name an earlier parameter,
+/// `[A](o: Gen[A], x: o.E)`, substitute the earlier argument and choose the alternative, as in dotty.
+#[test]
+fn dependent_arguments_of_generic_and_overloaded_methods_in_an_expansion_compile() {
+    let mac = "import scala.quoted.*
+trait Dep { type T }
+object DInt extends Dep { type T = Int }
+class Gen[A](val a: A) { type E = A; class In(val s: String); val in = new In(\"in\" + a) }
+object Ov {
+  def generic[A](o: Gen[A], x: o.E): String = s\"generic $x\"
+  def inner[A](o: Gen[A], x: o.In): String = s\"inner ${x.s}\"
+  def over(o: Dep, x: o.T): String = \"over 1\"
+  def over(o: Dep, x: o.T, y: o.T): String = \"over 2\"
+  def over(i: Int, s: String): String = \"over 3\"
+}
+object Mac {
+  inline def generic: String = ${ genericImpl }
+  def genericImpl(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val fun = TypeApply(Select.unique('{ Ov }.asTerm, \"generic\"), List(TypeTree.of[Int]))
+    Apply(fun, List('{ new Gen[Int](1) }.asTerm, '{ 3 }.asTerm)).asExprOf[String]
+  }
+  inline def inner(g: Gen[String]): String = ${ innerImpl('g) }
+  def innerImpl(g: Expr[Gen[String]])(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val fun = TypeApply(Select.unique('{ Ov }.asTerm, \"inner\"), List(TypeTree.of[String]))
+    Apply(fun, List(g.asTerm, Select.unique(g.asTerm, \"in\"))).asExprOf[String]
+  }
+  inline def overloaded: String = ${ overloadedImpl }
+  def overloadedImpl(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    Select.overloaded('{ Ov }.asTerm, \"over\", Nil, List('{ DInt }.asTerm, '{ 3 }.asTerm)).asExprOf[String]
+  }
+  inline def typeApplied: String = ${ typeAppliedImpl }
+  def typeAppliedImpl(using Quotes): Expr[String] = {
+    import quotes.reflect.*
+    val args = List('{ new Gen[Int](1) }.asTerm, '{ 4 }.asTerm)
+    Select.overloaded('{ Ov }.asTerm, \"generic\", List(TypeRepr.of[Int]), args).asExprOf[String]
+  }
+}
+";
+    let code = "object Use {
+  def main(args: Array[String]): Unit = {
+    val g = new Gen(\"a\")
+    List(Mac.generic, Mac.inner(g), Mac.overloaded, Mac.typeApplied).foreach(println)
+  }
+}
+";
+    let expected = "generic 3\ninner ina\nover 1\ngeneric 4\n";
+    compiles_and_prints(
+        "samerunmacro-dependentgenericargs",
+        &[("Mac.scala", mac), ("Use.scala", code)],
+        expected,
+    );
+}
+
 /// Polymorphic arguments of a macro's application without type arguments, as quicklens's
 /// `copy$default$2` of a generic case class or tuple, are applied to inferred ones in transparent
 /// and plain inline calls, and the program runs, as in dotty (#875).

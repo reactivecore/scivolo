@@ -61,7 +61,7 @@ impl Cmp<'_> {
             | Type::Flexible(parent) => self.recur(parent, b),
             Type::And(x, y) => self.and_below(a, b, x, y),
             Type::Lambda { .. } => self.lambda_below(a, b),
-            Type::Param(..) => self.compared_param_bounds(a).is_some_and(|(_, hi)| self.recur(hi, b)),
+            Type::Param(..) => self.u.compared_param_bounds(a).is_some_and(|(_, hi)| self.recur(hi, b)),
             _ => false,
         }
     }

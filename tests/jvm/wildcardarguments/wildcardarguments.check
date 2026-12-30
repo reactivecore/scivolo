@@ -1,0 +1,7 @@
+List[Int]
+List[List[Int]]
+Any
+Cell[Int]
+Any
+wildcard
+Some(List(3))

@@ -130,6 +130,7 @@ jvm/deepenedviews	same
 jvm/dependenthkaliases	scalac failed		compiles against its lib
 jvm/dependentimplicitlambdas	same		
 jvm/dependentresultgivens	differ	dependentresultgivens$package$.class	`map` called through Seq, not List (cosmetic)
+jvm/dependentoverloads	same		
 jvm/dependentusing	same		
 jvm/deprecatednames	same		
 jvm/derivesalias	scalac failed		compiles against its lib
@@ -458,7 +459,9 @@ jvm/pkginit	same
 jvm/placeholderdefaults	same		
 jvm/polycontextfunctions	same		
 jvm/polyfunctiongivens	same		
+jvm/polyinferredresults	same		
 jvm/polyinlineaccessors	same		
+jvm/polykindevidence	differ	polykindevidence$.class	order of the lambdas of the constructor in $deserializeLambda$ (cosmetic)
 jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyopenbounds	differ	polyopenbounds$.class	erased result of the method of a polymorphic function (cosmetic)
 jvm/polyresults	scalac failed		compiles against its lib
@@ -700,6 +703,7 @@ jvm/viewscopeonce	scalac failed		compiles against its lib
 jvm/viewtupledargs	same		
 jvm/widejumps	same		
 jvm/wildcardaliases	same		
+jvm/wildcardarguments	same		
 jvm/wildcardassigns	same		
 jvm/wildcardcopies	same		
 jvm/wildcardextensions	same		

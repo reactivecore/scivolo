@@ -69,24 +69,20 @@ impl Typer<'_> {
     }
 
     /// Whether one of `formals` of the clause `clause` of method `method` refers to an earlier
-    /// parameter of the clause; `Err` for a formal outside the subset: by-name inside, referring
-    /// to a parameter of another clause but those `applied`, or to its own clause unless the
-    /// arguments are `untyped`, not typed by overloading resolution.
+    /// parameter of the clause; `Err` for a formal outside the subset: by-name inside or referring
+    /// to a parameter of another clause but those `applied`.
     pub fn param_dependent(
         &mut self,
         formals: &[TypeId],
         (clause, method): ((Binder, &[NameId]), Option<SymbolId>),
         applied: &[SymbolId],
-        untyped: bool,
     ) -> Result<bool, Refusal> {
         let mut dependent = false;
         for &p in formals {
             let own = self.mentions_clause_params(p, clause, method);
             dependent |= own;
-            if own && !untyped
-                || !own
-                    && (self.is_special_param(p)
-                        || mentions_params_except(self.u, p, clause.0, method, applied))
+            if !own
+                && (self.is_special_param(p) || mentions_params_except(self.u, p, clause.0, method, applied))
             {
                 return Err(Refusal::gap("dependent parameter"));
             }

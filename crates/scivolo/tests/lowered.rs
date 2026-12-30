@@ -180,6 +180,10 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("repeatederrors", "Test"),
     ("retriedargs", "Test"),
     ("retypederrors", "Test"),
+    ("polyinferredresults", "polyinferredresults"),
+    ("wildcardarguments", "wildcardarguments"),
+    ("dependentoverloads", "dependentoverloads"),
+    ("polykindevidence", "polykindevidence"),
 ];
 
 #[test]
