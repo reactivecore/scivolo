@@ -64,7 +64,7 @@ impl Typer<'_> {
             let shown = self.syms.described(self.u, sym);
             let text = format!("@targetName annotation not allowed on top-level {shown}");
             self.error_at(at.focus(), message(TargetNameOnTopLevelClass, "Syntax", true, text));
-        } else if !matches!(kind, Kind::Def | Kind::Val | Kind::Param) || self.u.is_module(sym) {
+        } else if !matches!(kind, Kind::Def | Kind::Val) || self.u.is_module(sym) {
             self.unsupported_at(refused, "@targetName on a type, class or object in a class");
         } else if owner_kind == Some(Kind::Class) {
             if kind == Kind::Val || !self.syms.flags_of(sym).is(f::ACCESSOR) {

@@ -19,9 +19,9 @@ pub struct Clash {
     pub member: SymbolId,
 }
 
-/// Reports `clash` in `class`, defined at `class_span`: its method at `meth_span` clashes with `member`: at the
-/// method if the two match before erasure, else at the class, as `b` below, after `def b:
-/// Array[String] ?=> Int` in a trait `A` (E120 of dotty's `checkNoConflict`):
+/// Reports `clash` in `class`, defined at `class_span`: at its method at `meth_span` if forwarder
+/// and member match before erasure, else at the class, as `b` below, after `def b: Array[String]
+/// ?=> Int` in a trait `A` (E120 of dotty's `checkNoConflict`):
 /// `class D extends A { @varargs def b(x: String*): Int = 10 }`.
 pub fn report_conflict(l: &mut Lower, class: SymbolId, clash: Clash, (class_span, meth_span): (Span, Span)) {
     let Clash { meth, forwarder, member } = clash;
