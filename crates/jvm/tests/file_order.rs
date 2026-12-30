@@ -348,6 +348,34 @@ fn the_class_of_a_new_is_eta_expanded_in_tasty_before_the_file_of_the_class() {
     writes_the_same_in_both_orders("new_order", files, "1\n", "Main.tasty");
 }
 
+/// A field of a `Selectable` and a given imported by its type, both named by aliases.
+const FIELD_USER: &str = r#"
+import Givens.{given Aliases.Text}
+object Main {
+  def main(args: Array[String]): Unit = println(summon[String] + (Row(Map("n" -> 3)).n + 1))
+}
+"#;
+
+/// The `Selectable` whose fields an alias names, and the given.
+const FIELD_ROW: &str = r#"
+class Rows(values: Map[String, Any]) extends Selectable { def selectDynamic(name: String): Any = values(name) }
+class Row(values: Map[String, Any]) extends Rows(values) { type Fields = Aliases.Fields }
+object Givens { given text: String = "fields" }
+"#;
+
+/// The aliases.
+const FIELD_ALIASES: &str = r#"
+object Aliases { type Text = String; type Fields = (n: Int, s: String) }
+"#;
+
+/// Compiles the files in each order: the alias of a `Selectable`'s fields and that of a `given`
+/// selector are read in every order, and dotty's output is printed.
+#[test]
+fn fields_and_given_selectors_are_aliases_of_a_later_file() {
+    let files = [("User.scala", FIELD_USER), ("Row.scala", FIELD_ROW), ("Aliases.scala", FIELD_ALIASES)];
+    prints_in_orders("fields_order", &files, THREE_FILES, "fields4\n");
+}
+
 /// Each order of three files.
 const THREE_FILES: &[&[usize]] = &[&[0, 1, 2], &[0, 2, 1], &[1, 0, 2], &[1, 2, 0], &[2, 0, 1], &[2, 1, 0]];
 
