@@ -16,7 +16,7 @@ use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
 /// Passes the enclosing instance to each `new C` in class definition `td` of a class `C` that
-/// takes it; the classes of `unit` are defined in the unit, also those read from TASTy.
+/// takes it; the classes of `unit` are defined in the unit, others in libraries or earlier units.
 pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
     let class = l.tpd.sym(td).expect("a class definition's symbol");
     for t in terms(l, td, false) {
@@ -32,12 +32,8 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
         let tpe = l.tpd.tpe(new);
         let Some(created) = l.u.class_symbol(tpe) else { continue };
         let span = l.tpd.span(t);
-        let library = !unit.contains(&created)
-            && (l.u.symbol(created).tree.is_some()
-                || l.u.is_from_classfile(created)
-                || l.u.is_scala2(created));
         match enclosing_instance(l, created) {
-            Some(outer) if library => match l.tpd.sym(ctor) {
+            Some(outer) if !unit.contains(&created) => match l.tpd.sym(ctor) {
                 Some(c) if !has(l.u, created, PRIVATE) => declare_library(l, created, c, outer),
                 _ => return unsupported(span, "private library classes nested in classes"),
             },
@@ -75,7 +71,7 @@ pub fn pass_outer(l: &mut Lower, td: TNodeId, unit: &[SymbolId]) -> Result<()> {
     Ok(())
 }
 
-/// Gives constructor `ctor` of library class `class` the leading parameter `$outer` of the type
+/// Gives constructor `ctor` of class `class` of a library or an earlier unit the leading parameter `$outer` of the type
 /// of `outer` unless it has it, and `class` its entry in `l.outers.instances` (dotty's
 /// `needsOuterAlways`).
 pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: SymbolId) {
@@ -90,6 +86,7 @@ pub fn declare_library(l: &mut Lower, class: SymbolId, ctor: SymbolId, outer: Sy
     let param = l.u.define(symbol(nme::OUTER, Kind::Param, ctor, Flags::default()));
     l.u.set_info(param, tpe);
     if !declared {
+        super::outer_ctors::keep_type(l, ctor);
         let info = with_leading_params(l, info, &[param]);
         l.u.set_info(ctor, info);
     }
