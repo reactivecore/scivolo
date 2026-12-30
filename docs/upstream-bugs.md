@@ -93,7 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
-| 214–220 | dotty | not reported | no |
+| 214–223 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -4276,3 +4276,23 @@ the release binaries, run from the repository root:
        `E2` is already a function value. No upstream report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: no crash; refused as `ambiguous implicit conversions` (2d58c4252).
+
+223. **A `final lazy val` of a constant type in a trait is computed at each use**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Twice.scala`.
+
+       ```scala
+       // Twice.scala
+       trait A { def x: Int }
+       trait T extends A { final lazy val x: 1 = { println("computed"); 1 } }
+       class C extends T
+       @main def Main(): Unit = {
+         val a: A = new C
+         println(a.x + a.x)
+       }
+       ```
+
+     - **Expected**: `computed`, `2`; a lazy value is computed once.
+     - **Observed**: `computed`, `computed`, `2`.
+     - **Evidence**: contradicts the specification of lazy values. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `computed`, `2` (3db7bd0dc).
