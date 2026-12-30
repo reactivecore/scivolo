@@ -35,6 +35,25 @@ impl Universe {
         })
     }
 
+    /// Determines the bounds of `t`, a type member selected on a union, where it is abstract, as
+    /// `A & B` and `A | B` for the `R` of a value of `G { type R = A }` or of one of
+    /// `G { type R = B }` (dotty's `goOr` of `findMember`); `None` for another type.
+    pub fn union_member_bounds(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {
+        let (Type::Sym(Some(prefix), _) | Type::TypeRef(prefix, _)) = *self.ty(t) else { return None };
+        if !matches!(self.ty(prefix), Type::Or(..)) {
+            return None;
+        }
+        let selected = match *self.ty(t) {
+            Type::Sym(_, s) => meaning(self, s, Some(prefix)),
+            Type::TypeRef(_, name) => refined_meaning(self, prefix, name)?,
+            _ => return None,
+        };
+        match selected {
+            Meaning::Abstract(lo, hi) => Some((lo, hi)),
+            _ => None,
+        }
+    }
+
     /// Checks whether `t`, dealiased, refers to class `c` itself rather than to a type bounded
     /// by it, as `Any` but not `U <: Any` (dotty's `isExactlyAny`, `isExactlyNothing`).
     pub fn is_exactly(&mut self, t: TypeId, c: SymbolId) -> bool {
@@ -154,8 +173,10 @@ fn type_meaning(u: &mut Universe, s: SymbolId, prefix: Option<TypeId>) -> Meanin
         && joins_refinements(u, p, q)
     {
         let (on_p, on_q) = (meaning(u, s, Some(p)), meaning(u, s, Some(q)));
-        if let Some(joined) = joined(u, on_p, on_q) {
-            return joined;
+        let refined = [p, q].into_iter().all(|t| u.refinement_named(t, name).is_some());
+        match joined(u, on_p, on_q) {
+            Some(joined) if refined || matches!(joined, Meaning::Alias(_)) => return joined,
+            _ => {}
         }
     }
     let met = prefix.filter(|_| member).and_then(|p| u.met_refinement(p, s));

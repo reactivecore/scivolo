@@ -147,27 +147,14 @@ impl Constraint {
     }
 }
 
-/// `t` dealiased; a member selected on a union of values as what it stands for on each of them if
-/// that is the same, else as the union of the two if `t` is a lower bound or their intersection if
-/// an upper one, the bounds of the member (dotty's `goOr` of `findMember`).
+/// `t`, a lower bound of a variable if `lower` else an upper one, dealiased; an abstract member
+/// selected on a union of values as its upper bound if `lower`, else as its lower one, which the
+/// variable is compared with, unless that says nothing.
 pub fn dealiased(u: &mut Universe, t: TypeId, lower: bool) -> TypeId {
-    if let Type::Sym(Some(pre), _) | Type::TypeRef(pre, _) = *u.ty(t)
-        && let Type::Or(p, q, _) = *u.ty(pre)
-    {
-        let [on_p, on_q] = [p, q].map(|x| {
-            let selected = match *u.ty(t) {
-                Type::TypeRef(_, name) => Type::TypeRef(x, name),
-                Type::Sym(_, s) => Type::Sym(Some(x), s),
-                other => other,
-            };
-            let selected = u.intern_type(selected);
-            dealiased(u, selected, lower)
-        });
-        return match lower {
-            _ if on_p == on_q => on_p,
-            true => u.lub(on_p, on_q),
-            false => meet(u, on_p, on_q),
-        };
+    let alias = u.dealias(t);
+    match u.union_member_bounds(alias) {
+        Some((_, hi)) if lower && hi != ANY => hi,
+        Some((lo, _)) if !lower && lo != NOTHING => lo,
+        _ => alias,
     }
-    u.dealias(t)
 }
