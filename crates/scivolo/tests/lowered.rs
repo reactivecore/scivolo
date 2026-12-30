@@ -125,6 +125,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("pathcandidates", "pathcandidates"),
     ("aliasedmembers", "aliasedmembers"),
     ("classparentcycles", "classparentcycles"),
+    ("boundedmembers", "boundedmembers"),
 ];
 
 #[test]

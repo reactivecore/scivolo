@@ -1975,4 +1975,9 @@ pub const PROGRAMS: &[Program] = &[
         "classparentcycles",
         "class parents that name an object or value whose type needs the class (#1641, #1630)",
     ),
+    program(
+        "boundedmembers",
+        "boundedmembers",
+        "members of abstract and opaque types found through their bounds as seen from their prefix (#1601, #1521)",
+    ),
 ];
