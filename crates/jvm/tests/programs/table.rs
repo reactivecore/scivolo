@@ -2002,4 +2002,9 @@ pub const PROGRAMS: &[Program] = &[
         "inlinefunctionresults",
         "inline methods whose function result is applied at the call (#1608, #1564)",
     ),
+    program(
+        "polyinferredresults",
+        "polyinferredresults",
+        "types inferred for the results of polymorphic function literals (#1595)",
+    ),
 ];

@@ -229,9 +229,6 @@ pub struct Cmp<'a> {
     approx: gadt_narrow::Approx,
     /// The legacy match case whose captures the comparison constrains (dotty's `caseLambda`).
     legacy: Option<match_types::CaseLambda>,
-    /// The parameter bounds of the binding types whose bodies are being compared, by the common
-    /// binder of their parameters.
-    compared_bounds: Vec<(Binder, Vec<TypeId>)>,
     /// The binders of the parameters of the method types whose results are being compared.
     compared_methods: Vec<Binder>,
     /// Whether type parameters fit any type (dotty's `Mode.TypevarsMissContext`).
@@ -268,7 +265,6 @@ impl<'a> Cmp<'a> {
             frozen_gadt: false,
             approx: gadt_narrow::Approx::default(),
             legacy: None,
-            compared_bounds: Vec::new(),
             compared_methods: Vec::new(),
             assumes_params: false,
             hidden_gadt: None,
