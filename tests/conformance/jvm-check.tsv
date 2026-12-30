@@ -1072,3 +1072,4 @@ programs/xxlclasses	same
 jvm/lazyconstants	differ	Mixed.class	a lazy value of a trait is computed once (docs/upstream-bugs.md 223)
 jvm/refinedsams	same		
 jvm/unusedmatchtypes	same		
+jvm/relatedunions	same		
