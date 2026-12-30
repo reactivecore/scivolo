@@ -11,7 +11,7 @@ use crate::definitions::{CaseClasses, applied, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result};
 use syntax::ast::Span;
-use tasty::tags::{CASE, CASEaccessor, OVERRIDE, SYNTHETIC};
+use tasty::tags::{CASE, CASEaccessor, OVERRIDE, PRIVATE, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
 use typer::tpd::{Mark, MatchKind, TNodeId, Tree};
 
@@ -184,7 +184,7 @@ fn own_name(l: &Lower, class: SymbolId) -> String {
 }
 
 /// The implementation of `sym` other than `sym` that `class` has or inherits (dotty's
-/// `existingDef`): the first concrete method or value of its name and erased parameters, seen
+/// `existingDef`): the first concrete, not private method or value of its name and erased parameters, seen
 /// from `class`, in its linearization that no abstract one of a subclass overrides, as
 /// `def toString: String` in `abstract class Z extends A` does `A`'s; none if that is a
 /// concrete `sym` of a parent. A `sym` of `class` itself is not counted.
@@ -196,7 +196,8 @@ pub fn existing_def(l: &mut Lower, class: SymbolId, sym: SymbolId) -> Option<Sym
     let mut abstract_in = Vec::new();
     for base in l.u.linearization(class) {
         for other in l.u.decls_named(base, &name) {
-            let member = matches!(l.u.symbol(other).kind, Kind::Def | Kind::Val);
+            let s = l.u.symbol(other);
+            let member = matches!(s.kind, Kind::Def | Kind::Val) && !s.flags.has(PRIVATE);
             if !member || other == sym && own || l.u.erased_member_params(this, other) != params {
                 continue;
             }

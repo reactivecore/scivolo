@@ -2283,6 +2283,7 @@ pub const PROGRAMS: &[Program] = &[
         "polykindevidence",
         "context bounds of higher-kinded parameters of polymorphic functions (#1596)",
     ),
+    program("synthesizednames", "synthesizednames", "members named as synthesized ones do not suppress them"),
     program(
         "failedassignments",
         "failedassignments",
