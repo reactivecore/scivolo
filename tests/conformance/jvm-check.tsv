@@ -1069,3 +1069,6 @@ programs/wildcardmembers	same
 programs/wildcardvars	same		
 programs/wildprefix	same		
 programs/xxlclasses	same		
+jvm/lazyconstants	differ	Mixed.class	a lazy value of a trait is computed once (docs/upstream-bugs.md 223)
+jvm/refinedsams	same		
+jvm/unusedmatchtypes	same		
