@@ -15,10 +15,12 @@ pub const ALONE: &[&str] = &[
     // Their output names their classes, or they load classes by name.
     "attributes",
     "boundvalueclasses",
+    "classinterfaces",
     "enumcompanionanon",
     "enumsinclassbodies",
     "erasedcontexts",
     "inlinedlocaltags",
+    "intersectionsignatures",
     "javaannotations",
     "javafieldforwarders",
     "lambdaclassnames",
