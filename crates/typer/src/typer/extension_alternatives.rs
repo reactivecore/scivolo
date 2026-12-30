@@ -17,8 +17,7 @@ impl Typer<'_> {
     /// each tried, the only one that fits kept, else the first; two that fit are ambiguous unless
     /// a given extension method or an implicit conversion of `qual` supplies `name`. An
     /// alternative from an import of an erroneous path fits, as dotty's selection from an error.
-    /// Refuses alternatives whose attempt meets a construct outside the subset or changes the
-    /// dictionary of by-name implicits.
+    /// Refuses alternatives whose attempt meets a construct outside the subset.
     pub fn ext_alternatives_apply(
         &mut self,
         id: NodeId,
@@ -42,7 +41,7 @@ impl Typer<'_> {
                 let call = t.preset_ext_apply(id, qual, name, alt, pt, ctx);
                 !trial.erred(t) && !t.is_error(call)
             });
-            if !tried.clean || tried.linked {
+            if !tried.clean {
                 return self.unsupported(id, ALTERNATIVE_OUTSIDE);
             }
             if tried.result {

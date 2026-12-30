@@ -137,10 +137,28 @@ impl Typer<'_> {
         convert_to(c, &self.u.full_name(target))
     }
 
-    /// The class of `pt` through aliases, type variables, `| Null`, `T?` and lower bounds of abstract
-    /// types (dotty's `classBound(pt).typeSymbol`).
+    /// The class of `pt` through aliases, annotations, type variables, `| Null`, `T?` and lower bounds of
+    /// abstract types (dotty's `classBound(pt).typeSymbol`).
     pub fn class_bound(&mut self, pt: TypeId) -> Option<SymbolId> {
         self.class_bound_within(pt, 8)
+    }
+
+    /// Determines the primitive value class above a type variable of upper bound `hi`, also through the
+    /// variables in it, as `Float` for the `T` of `[T <: U, U <: Float]`.
+    fn primitive_above(&mut self, hi: TypeId, depth: u32) -> Option<SymbolId> {
+        let depth = depth.checked_sub(1)?;
+        let hi = self.zonk(hi);
+        match *self.u.ty(hi) {
+            Type::Var(v) => {
+                let (_, above) = self.constraint.bounds(v);
+                self.primitive_above(above, depth)
+            }
+            Type::And(a, b) => self.primitive_above(a, depth).or_else(|| self.primitive_above(b, depth)),
+            _ => {
+                let class = self.u.class_symbol(hi)?;
+                CLASSES[..9].contains(&&*self.u.full_name(class)).then_some(class)
+            }
+        }
     }
 
     fn class_bound_within(&mut self, pt: TypeId, depth: u32) -> Option<SymbolId> {
@@ -152,10 +170,7 @@ impl Typer<'_> {
                     return self.class_bound_within(inst, depth);
                 }
                 let (lo, hi) = self.constraint.bounds(v);
-                match self.u.class_symbol(hi) {
-                    Some(c) if CLASSES[..9].contains(&&*self.u.full_name(c)) => Some(c),
-                    _ => self.class_bound_within(lo, depth),
-                }
+                self.primitive_above(hi, depth).or_else(|| self.class_bound_within(lo, depth))
             }
             Type::Or(a, b, _) => {
                 let null = self.u.defn().null;
@@ -169,7 +184,7 @@ impl Typer<'_> {
                 let info = self.u.info(s);
                 self.u.bounds(info).and_then(|(lo, _)| self.class_bound_within(lo, depth))
             }
-            Type::Flexible(t) => self.class_bound_within(t, depth),
+            Type::Flexible(t) | Type::Annotated(t, _) => self.class_bound_within(t, depth),
             Type::Constant(..) | Type::Str(_) => {
                 let class = self.u.widen_once(pt)?;
                 self.class_bound_within(class, depth)

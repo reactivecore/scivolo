@@ -7,7 +7,7 @@
 use super::names::local_name;
 use super::{Refusal, TreePickler};
 use crate::defn::type_ref;
-use crate::tpd::{TNodeId, Tree as T, context_result_count};
+use crate::tpd::{TNodeId, context_result_count};
 use names::{name_kinds, nme};
 use syntax::ast::Span;
 use tasty::SymbolId;
@@ -29,13 +29,12 @@ impl TreePickler<'_> {
         }
     }
 
-    /// Writes `@ContextResultCount(n)` for method `sym` of definition `method` if its right-hand
-    /// side nests `n > 0` context closures, but for an anonymous function (dotty's
-    /// `annotateContextResults`); its positions come before those of the method's children.
-    pub fn context_result_annotation(&mut self, sym: SymbolId, method: TNodeId) -> Result<(), Refusal> {
-        let T::DefDef { tpt, rhs: Some(rhs), .. } = *self.tpd.tree(method) else { return Ok(()) };
-        let count = context_result_count(self.tpd, self.u, tpt, rhs);
-        if count == 0 || self.u.symbol(sym).name == nme::ANON_FUN {
+    /// Writes `@ContextResultCount(n)` for method definition `method` if its right-hand side nests
+    /// `n > 0` context closures (dotty's `annotateContextResults`); its positions come before those
+    /// of the method's children.
+    pub fn context_result_annotation(&mut self, method: TNodeId) -> Result<(), Refusal> {
+        let count = context_result_count(self.tpd, self.u, method);
+        if count == 0 {
             return Ok(());
         }
         let class = self.u.class_ref(CONTEXT_RESULT_COUNT);

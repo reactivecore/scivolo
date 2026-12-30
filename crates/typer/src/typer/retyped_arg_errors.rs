@@ -101,7 +101,7 @@ impl Typer<'_> {
         }
         let same_span =
             self.tpd.children(t).iter().copied().filter(|&c| self.tpd.span(c) == span).collect::<Vec<_>>();
-        if same_span.into_iter().any(|c| self.outer_error(c, formal, searches)) {
+        if same_span.into_iter().any(|c| self.outer_error(c, formal, searches && !self.infers_params(c))) {
             return true;
         }
         let erroneous =
@@ -149,8 +149,8 @@ impl Typer<'_> {
     }
 }
 
-/// Whether diagnostic `d` is a missing implicit argument.
-fn is_search(d: &Diagnostic) -> bool {
+/// Tells whether diagnostic `d` is a missing implicit argument.
+pub fn is_search(d: &Diagnostic) -> bool {
     d.id.as_ref().is_some_and(|id| id.code == ErrorMessageId::MissingImplicitArgument)
 }
 

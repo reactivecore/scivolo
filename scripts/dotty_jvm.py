@@ -16,8 +16,8 @@ from pathlib import Path
 
 import jvm_lib_jar
 from dotty_sources import WORK, earlier, split, unique_tests, using_options
-from harness import DETAIL, RELEASE, ROOT, each, first_line, lines, outcome_table, output, run, shared, time_limit, \
-    top_reasons, update
+from harness import DETAIL, RELEASE, ROOT, each, first_line, lines, outcome_table, output, refusal_line, \
+    run, shared, time_limit, top_reasons, update
 from versions import SCALA
 
 SCIVOLO_JVM = RELEASE / "scivolo-jvm"
@@ -76,7 +76,7 @@ def scivolo(key, sources, cp, out=None):
 
 def refusal(err):
     """The outcome and detail of a compile with scivolo-jvm or scivolo-lower that printed `err`."""
-    message = first_line(err, None)
+    message = refusal_line(err, None)
     if m := re.search(r"Failed to evaluate macro\..*?unsupported: no method (\S+)", err):
         return "macro refused", m[1].removeprefix("scala.quoted.runtime.impl.")
     if m := re.search(r"panicked at [^:]+:\d+:\d+:\s*(.*)", err):

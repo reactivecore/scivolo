@@ -53,15 +53,17 @@ pub use phases::pure_stats::is_pure_statement;
 pub use phases::sam::abstract_methods;
 pub use phases::same_run::bridges as same_run_bridges;
 pub use quirk_switches::QuirkSwitches;
+pub use reporting::summary_text;
 use rustc_hash::{FxHashMap, FxHashSet};
 pub use symbols::{is_erased, is_java_field, is_jdk_object};
 use syntax::ast::Span;
 use syntax::config::Config;
-use syntax::diag::Diagnostics;
+use syntax::diag::{Diagnostics, Phase};
 use syntax::names::{FreshNames, Names};
 use syntax::source::Sources;
 use tasty::{SymbolId, Universe};
 pub use tasty_nir::{CACHE_SOURCE, Declared, TastyFiles, TastyNir};
+pub use typer::MetUniques;
 use typer::inlining::Lent;
 use typer::tpd::{Mark, TNodeId, Tpd};
 pub use units::{compile_sources, compile_units};
@@ -190,11 +192,6 @@ pub struct Lower<'a> {
     warnings: Diagnostics,
 }
 
-const _: () = {
-    const fn send_sync<T: Send + Sync>() {}
-    send_sync::<Lower<'static>>();
-};
-
 /// The NIR files of typed unit `root`, one per top-level name, whose spans are offsets into
 /// `sources`, compiled under the settings `cfg`; the phases' warnings go to `warnings`.
 pub fn lower_sources(
@@ -235,12 +232,16 @@ pub struct Waiting {
     /// A refusal the typer let wait, unless `PrepJSInterop` reports errors first (Scala.js).
     refusal: Option<(Span, String)>,
     prepared: Option<Prepared>,
+    /// The files of the unit lowered only for the classes of the others, not generated, by index.
+    left_out: Vec<usize>,
 }
 
 impl Waiting {
-    /// Takes what typing the last unit of `units` left in them and in its `typed` trees.
-    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits) -> Self {
-        Waiting { refusal: typed.late_refusal.take(), prepared: units.synthetic_members.0.take() }
+    /// Takes what typing the last unit of `units` left in them and in its `typed` trees, whose
+    /// files `left_out` are not generated.
+    pub fn of(typed: &mut typer::Typed, units: &mut TyperUnits, left_out: Vec<usize>) -> Self {
+        let (refusal, prepared) = (typed.late_refusal.take(), units.synthetic_members.0.take());
+        Waiting { refusal, prepared, left_out }
     }
 }
 
@@ -270,6 +271,10 @@ pub fn lower_trees_after_prep<R>(
     let lowered = prepared.and_then(|mut prepared| {
         let mut lower = Lower::new((u, &mut prepared.definitions), tpd, (names, fresh), sources);
         lower.js.export_diags = prepared.export_diags;
+        let generate = |l: &mut Lower, root| {
+            l.drop_files(root, &waiting.left_out);
+            generate(l, root)
+        };
         lower_with_rules(lower, warnings, (root, waiting.refusal), cfgs, (backend, generate))
     });
     u.set_view(outer_view);
@@ -301,6 +306,8 @@ fn lower_with_rules<R>(
     (backend, generate): (Backend, impl FnOnce(&mut Lower, TNodeId) -> Result<R>),
 ) -> Result<R> {
     l.options = unit_options::UnitOptions::of(cfgs);
+    let texts = l.sources.files().iter().map(|(_, file)| file.text.as_str());
+    l.options.left_out = cfgs.first().and_then(|c| c.file_group).map_or(Vec::new(), |g| g.left_out(texts));
     l.backend = backend.phases();
     let starts: Vec<_> = l.sources.files().iter().skip(1).map(|&(base, _)| base).collect();
     l.at("lowering", root).record_files(root, &starts);
@@ -315,12 +322,14 @@ fn lower_with_rules<R>(
         .and(late)
         .and_then(|()| codegen::annotations::check_annotations(l.at("check_annotations", root), root))
         .and_then(|()| phases::run(&mut l, root))
-        .and_then(|()| generate(l.at("codegen", root), root));
+        .and_then(|()| l.at("codegen", root).reporting_in(Phase::AfterErasure, |l| generate(l, root)));
     l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
+    phases::restore_context_results(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();
+    warnings.stop_after_errors();
     l.u.elide_opaques(false);
     if std::mem::take(&mut l.u.budgets.erasure_exhausted) {
         return unsupported(Span::NONE, tasty::ARRAY_OF_ITSELF);
@@ -429,6 +438,14 @@ impl<'a> Lower<'a> {
     /// Whether `while` loop `t` has no condition (dotty's `WhileDo(EmptyTree, _)`).
     pub fn is_endless_loop(&self, t: TNodeId) -> bool {
         self.tpd.has_mark(t, Mark::EndlessLoop)
+    }
+
+    /// Runs `run` and marks the diagnostics it reports as of `phase`.
+    pub fn reporting_in<R>(&mut self, phase: Phase, run: impl FnOnce(&mut Self) -> R) -> R {
+        let before = self.warnings.items.len();
+        let result = run(self);
+        self.warnings.items[before..].iter_mut().for_each(|d| d.phase = phase);
+        result
     }
 
     /// Reports compile error `message` at `at`, as dotty's `report.error` in a phase or backend
@@ -637,9 +654,14 @@ impl<'a> Lower<'a> {
         false
     }
 
-    /// The type of `m` before its context closures became parameter clauses, if they did.
-    pub fn unflattened_info(&self, m: SymbolId) -> Option<tasty::TypeId> {
-        self.context_results.get(&m).map(|&(t, _)| t)
+    /// Determines the type of `m` as a member of class `class` before its context closures became
+    /// parameter clauses, if they did.
+    pub fn unflattened_info(&mut self, class: SymbolId, m: SymbolId) -> Option<tasty::TypeId> {
+        let &(before, _) = self.context_results.get(&m)?;
+        let owner = self.u.symbol(m).owner.filter(|&o| o != class && self.u.is_class(o));
+        let Some(owner) = owner else { return Some(before) };
+        let this = self.u.this_type(class);
+        Some(self.u.as_seen_from(before, this, owner))
     }
 
     /// Whether `m` is an accessor `Mixin` made for a trait value, not a forwarder.

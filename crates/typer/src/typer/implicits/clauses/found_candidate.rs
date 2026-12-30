@@ -5,6 +5,7 @@
 
 use super::super::super::Typer;
 use super::ImplicitClause;
+use super::failed_expansions::unexpanded_candidate;
 use super::found_args::{ArgSite, FailedTree, failed_candidate};
 use super::missing_given::candidate_shown;
 use crate::ctx::Ctx;
@@ -32,9 +33,12 @@ impl ImplicitClause {
     }
 
     /// Candidate `s` of the search for `formal` applied to its implicit arguments, one of which
-    /// fails (`failed_candidate`).
+    /// fails (`failed_candidate`), or whose inline expansion failed.
     pub fn failed_tree(&self, t: &mut Typer<'_>, s: SymbolId, formal: TypeId) -> Option<FailedTree> {
         let path = candidate_path(t, s, formal, self.ctx)?;
+        if let Some(failed) = unexpanded_candidate(t, &path, (s, formal)) {
+            return Some(failed);
+        }
         let site = ArgSite { ctx: self.ctx, at: self.at, negation_at: Some(self.at) };
         failed_candidate(t, &path, (s, formal), site, 0)
     }

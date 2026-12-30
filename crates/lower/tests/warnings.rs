@@ -1,5 +1,6 @@
 use std::path::Path;
 use syntax::config::Config;
+use syntax::diag::Level;
 use syntax::source::SourceFile;
 use tasty::Universe;
 
@@ -242,6 +243,8 @@ def plain(@deprecatedName x: Int) = x
 def two(a: Int, @deprecatedName(\"bb\") b: Int, c: Int = 3) = a + b + c
 def calls = named(old = 1) + named(neu = 2) + plain(x = 3) + two(c = 0, bb = 7, a = 1) + two(1, bb = 6)
 def library = \"abc\".forall(f = _ != 'z')
+class C { def member(@deprecatedName(\"g\") neu: Int => Int) = neu }
+def member = new C().member(g = _ + 1)
 ";
     let warnings = [
         "- the parameter name old is deprecated (since 1.1): use neu instead",
@@ -249,9 +252,10 @@ def library = \"abc\".forall(f = _ != 'z')
         "- the parameter name bb is deprecated: use b instead",
         "- the parameter name bb is deprecated: use b instead",
         "- the parameter name f is deprecated (since 2.13.3): use p instead",
+        "- the parameter name g is deprecated: use neu instead",
     ];
     assert_eq!(shown(&["-deprecation"], text).0, warnings);
-    let summary = "- there were 5 deprecation warnings; re-run with -deprecation for details";
+    let summary = "- there were 6 deprecation warnings; re-run with -deprecation for details";
     assert_eq!(shown(&[], text).0, [summary]);
 }
 
@@ -329,6 +333,9 @@ or by setting the compiler option -language:implicitConversions.
 See the Scala docs for value scala.language.implicitConversions for a discussion
 why the feature should be explicitly enabled.";
     assert_eq!(shown(&["-feature"], text).0, [warning]);
+
+    let twice = text.replace("f(\"a\")", "f(\"a\"); f(\"c\")");
+    assert_eq!(shown(&["-feature"], &twice).0, [warning, warning]);
 }
 
 #[test]
@@ -564,6 +571,25 @@ fn value_discard_warns_but_for_unit_ascriptions_and_singleton_results() {
 }
 
 #[test]
+fn a_discarded_value_of_an_uninferred_type_shows_no_type_variable() {
+    if universe().is_none() {
+        return;
+    }
+    let text = "trait Box[F[_], A] { def value: F[A] }
+object M {
+  def mk[A]: List[A] = Nil
+  def two[F[_], B](n: Int): Box[F, B] = null
+  def f(): Unit = mk
+  def g(): Unit = two(1)
+}
+";
+    let warning =
+        |t: &str| format!("E175 discarded non-Unit value of type {t}. Add `: Unit` to discard silently.");
+    let expected = [warning("List[Any]"), warning("Box[[_] =>> Any, Any]")];
+    assert_eq!(shown(&["-Wvalue-discard"], text).0, expected);
+}
+
+#[test]
 fn non_local_returns_warn() {
     if universe().is_none() {
         return;
@@ -779,10 +805,11 @@ object UWarn:
     let Err(refusal) = lower::compile_with(&mut u, &source, Config::from_options(&[]), None) else {
         panic!("compiled: {in_match}")
     };
-    let mut errors: Vec<(u32, &str)> =
-        refusal.diags.items.iter().map(|d| (d.start, d.message.as_str())).collect();
-    errors.dedup();
-    assert_eq!(errors, [(in_match.find("_: K").unwrap() as u32, "Unreachable case")]);
+    let at = in_match.find("_: K").unwrap() as u32;
+    let reported: Vec<(u32, Level, &str)> =
+        refusal.diags.items.iter().map(|d| (d.start, d.level, d.message.as_str())).collect();
+    let unreachable = "Unreachable case";
+    assert_eq!(reported, [(at, Level::Warning, unreachable), (at, Level::Error, unreachable)]);
 }
 
 #[test]

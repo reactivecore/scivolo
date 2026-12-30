@@ -129,7 +129,8 @@ impl TreePickler<'_> {
     }
 
     /// The modifier of `sym`'s access qualifier, if any, and `flags` without the ones it
-    /// replaces (the `privateWithin` part of dotty's `pickleModifiers`).
+    /// replaces (the `privateWithin` part of dotty's `pickleModifiers`): the value holding the tuple
+    /// of `private[p] val (a, b) = …` stays `private` beside its qualifier.
     pub fn access_qualifier(&mut self, sym: SymbolId, flags: Flags) -> Result<Flags, Refusal> {
         let Some(q) = self.u.access_qualifier(sym) else { return Ok(flags) };
         self.byte(if flags.has(PROTECTED) { PROTECTEDqualified } else { PRIVATEqualified });
@@ -139,7 +140,7 @@ impl TreePickler<'_> {
             let class = type_ref(self.u, q);
             self.ty(class, false)?;
         }
-        Ok(flags.without(PROTECTED).without(PRIVATE))
+        Ok(flags.without(PROTECTED))
     }
 
     /// Records the parameters of method `m` of clauses `clauses` by the binders of its type.
@@ -202,7 +203,10 @@ impl TreePickler<'_> {
         {
             return self.sym_ref(Some(prefix), s);
         }
-        let info = (!is_type).then(|| self.u.refinement_or_bound_named(prefix, name));
+        let info = (!is_type).then(|| {
+            let opened = self.rec_this_opened(prefix);
+            self.u.refinement_or_bound_named(opened, name)
+        });
         if let Some(info) = info
             && info.is_none_or(|i| matches!(self.u.ty(i), Type::Method { .. } | Type::Poly { .. }))
         {

@@ -7,6 +7,7 @@ mod alias_args;
 mod applied;
 mod applied_gadt;
 mod args;
+mod assumed;
 mod atoms;
 mod atoms_lub;
 mod binders;
@@ -67,6 +68,11 @@ pub trait TypeVars {
     fn add_upper(&mut self, u: &mut Universe, v: VarId, hi: TypeId) -> bool;
     /// The lower and upper bound of `v`.
     fn bounds(&self, v: VarId) -> (TypeId, TypeId);
+    /// Gives the upper bound of the type parameter `v` was made for, without what the constraint
+    /// added since (dotty's `ParamRef.underlying`), as `Any` for the `A` of `def f[A](x: A)`.
+    fn declared_hi(&self, v: VarId) -> TypeId {
+        self.bounds(v).1
+    }
     /// Marks `v` to keep the unions of its lower bound when instantiated, as after a hard union
     /// was compared below it part by part (dotty's `hardenTypeVars`).
     fn harden(&mut self, _v: VarId) {}
@@ -226,6 +232,10 @@ pub struct Cmp<'a> {
     /// The parameter bounds of the binding types whose bodies are being compared, by the common
     /// binder of their parameters.
     compared_bounds: Vec<(Binder, Vec<TypeId>)>,
+    /// The binders of the parameters of the method types whose results are being compared.
+    compared_methods: Vec<Binder>,
+    /// Whether type parameters fit any type (dotty's `Mode.TypevarsMissContext`).
+    assumes_params: bool,
     /// The GADT constraint set aside outside match type reductions (`is_subtype_gadt_unused_in`).
     hidden_gadt: Option<crate::gadt::GadtConstraint>,
     /// Whether the comparison took a step that needs the set aside GADT constraint.
@@ -259,6 +269,8 @@ impl<'a> Cmp<'a> {
             approx: gadt_narrow::Approx::default(),
             legacy: None,
             compared_bounds: Vec::new(),
+            compared_methods: Vec::new(),
+            assumes_params: false,
             hidden_gadt: None,
             gadt_needed: false,
             left_root: None,

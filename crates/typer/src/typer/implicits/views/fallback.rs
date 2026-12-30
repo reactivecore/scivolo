@@ -50,7 +50,7 @@ impl Typer<'_> {
                 (Some(p), Some(owner)) => self.u.as_seen_from(info, p, owner),
                 _ => info,
             };
-            let (accepted, clean, _) = self.speculatively(|t| {
+            let (accepted, clean) = self.speculatively(|t| {
                 let Some(clause) = receiver_clause(t, s, info) else { return true };
                 if let Some(rest) = clause.rest {
                     let _ = t.constrain_applied_result(Some(s), rest, pt);
@@ -100,7 +100,7 @@ impl Typer<'_> {
     /// Tells whether a view search finds an extension or a conversion for the selection of `name`
     /// from `qual`, tried without changing the constraint.
     pub fn implicit_member_found(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-        let (found, clean, _) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
+        let (found, clean) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
         clean && matches!(found, Ok(Some(Viewed::Extension(_) | Viewed::Converted(_))))
     }
 }
@@ -136,35 +136,28 @@ pub fn receiver_type(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Optio
     t.u.by_name(receiver).is_none().then_some(receiver)
 }
 
+/// Tells whether a receiver parameter of type `receiver` takes a tree of type `from`, a constant also
+/// converted, as `1` by `extension (t: T) def show` of a `given Ops[Long]` and by
+/// `extension [T <: Byte](t: T) def show` (dotty's `adaptToSubType`).
+pub fn receiver_takes(t: &mut Typer<'_>, receiver: TypeId, from: TypeId) -> bool {
+    if t.conforms(from, receiver) {
+        return true;
+    }
+    let Some(value) = t.constant_of_type(from) else { return false };
+    let Some(converted) = t.convert_constant(&value, receiver) else { return false };
+    let converted = t.build().literal_type(&converted);
+    t.conforms(converted, receiver)
+}
+
 /// The receiver clause of method type `info` as `receiver_type` finds it, also a by-name one,
 /// with the type after it.
 pub fn receiver_clause(t: &mut Typer<'_>, method: SymbolId, info: TypeId) -> Option<ReceiverClause> {
     let mut tpe = info;
-    let tparams = t.u.type_params(method);
     let mut binders = Vec::new();
     let mut leading = Vec::new();
     let clause = loop {
         match *t.u.ty(tpe) {
-            Type::Poly { binder, params, result } => {
-                let names: Vec<tasty::NameId> = t.u.params_of(params).iter().map(|&(n, _)| n).collect();
-                let vars: Vec<TypeId> = names.iter().map(|_| t.constraint.fresh(t.u)).collect();
-                let inst = |t: &mut Typer<'_>, x: TypeId| {
-                    let x = t.u.subst(x, binder, &names, &vars);
-                    t.u.map_type(x, &mut |u, part| {
-                        let s = u.sym_of(part)?;
-                        tparams.iter().position(|&p| p == s).and_then(|i| vars.get(i).copied())
-                    })
-                };
-                for (i, &v) in vars.iter().enumerate() {
-                    let bounds = t.u.params_of(params)[i].1;
-                    let bounds = inst(t, bounds);
-                    if let (Some(lo), hi, 0) = t.bounds_of(bounds) {
-                        t.constraint.declare(t.u, v, lo, hi);
-                        let _ = t.conforms(lo, v) && t.conforms(v, hi);
-                    }
-                }
-                tpe = inst(t, result);
-            }
+            Type::Poly { .. } => tpe = t.poly_instance(tpe, method, false),
             Type::Method { binder, result, implicit: true, .. } => {
                 binders.push(binder);
                 leading.push(tpe);

@@ -6,6 +6,7 @@ use crate::host::Host;
 use crate::reflect::Fallible;
 use tasty::TypeId;
 use typer::Refusal;
+use typer::unpickle::type_hole_indices;
 
 impl Host {
     /// The bytes of `pickled` and the types numbered `types`.
@@ -13,6 +14,17 @@ impl Host {
         let bytes = decode(pickled).ok_or(Refusal::internal("a quote not in Base64"))?;
         let types: Result<Vec<TypeId>, _> = types.iter().map(|&t| self.type_of(t)).collect();
         Ok((bytes, types.map_err(|_| Refusal::internal("a quote of an unknown type"))?))
+    }
+
+    /// Lists the indices of the type holes of `pickled`, a quote of Scala 3.0 or 3.1 with a function
+    /// that fills them; refuses one whose spliced types have no holes.
+    pub fn type_holes(&mut self, pickled: String) -> Fallible<Vec<i32>> {
+        let (bytes, _) = self.decoded(&pickled, &[])?;
+        let holes = type_hole_indices(&mut self.u, &mut self.tpd, &mut self.names, (bytes, self.owner))?;
+        if holes.is_empty() {
+            return Err(Refusal::gap("a quote of Scala 3.0 or 3.1 with a spliced type without a hole"));
+        }
+        Ok(holes.into_iter().map(|h| h as i32).collect())
     }
 }
 

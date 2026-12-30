@@ -1,0 +1,7 @@
+Methods: path any, any plus, name int, int plus, literal int
+Classes: path any, any plus, name int, int plus
+Overloaded: path any plus, name int plus, str plus
+Extensions: path low ext, low ext1, name int ext, int ext1, literal int ext
+Prefix: path low ext, name low ext, list low ext
+Direct: path direct, name direct
+Applying: path any apply, name int apply

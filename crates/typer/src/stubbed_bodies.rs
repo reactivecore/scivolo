@@ -2,7 +2,7 @@
 
 use names::name_kinds::DEFAULT_GETTER;
 use names::nme::{CONSTRUCTOR, DEFERRED, ROOT_PKG, SCALA};
-use syntax::ast::flags::{GIVEN, INLINE, MACRO, SYNTHETIC};
+use syntax::ast::flags::{ENUM, GIVEN, INLINE, MACRO, SEALED, SYNTHETIC};
 use syntax::ast::{Ast, NodeId, Span, TName, Tree};
 use syntax::names::Names;
 
@@ -17,23 +17,31 @@ const KEPT_BODIES: [&str; 4] = ["native", "undefined", DEFERRED, "uninitialized"
 /// writes: each member with an explicit type gets the body `???`, and the statements of each
 /// template are replaced by one `???`. Kept are what other files' output reads: inline and macro
 /// members, members whose type is inferred, annotated and synthetic members, default getters,
-/// constructors, bodies and statements that call `super` (a trait's super accessors) or define a
-/// class (a sealed class's children), the bodies of `KEPT_BODIES`, a given alias of `this` or a
-/// name (an uncached given), imports and exports.
+/// constructors, bodies and statements that call `super` (a trait's super accessors) or, in a file
+/// with a sealed class or enum, define a class (which may be its child), the bodies of
+/// `KEPT_BODIES`, a given alias of `this` or a name (an uncached given), imports and exports.
 pub fn stub_bodies(ast: &mut Ast, names: &mut Names, stats: &[NodeId]) {
+    let sealed = stats.iter().any(|&stat| defines_sealed(ast, stat));
+    stub_stats(ast, names, stats, sealed);
+}
+
+/// Leaves out the bodies of `stats` as `stub_bodies` does, those that define a class too unless the
+/// file is `sealed`, with a class whose children count.
+fn stub_stats(ast: &mut Ast, names: &mut Names, stats: &[NodeId], sealed: bool) {
     for &stat in stats {
         match ast.tree(stat).clone() {
             Tree::PackageDef { stats, .. } | Tree::Thicket { trees: stats } => {
                 let items = ast.items(stats).to_vec();
-                stub_bodies(ast, names, &items);
+                stub_stats(ast, names, &items, sealed);
             }
-            Tree::TypeDef { rhs, .. } => stub_bodies(ast, names, &[rhs]),
-            Tree::ModuleDef { imp, .. } => stub_bodies(ast, names, &[imp]),
+            Tree::TypeDef { rhs, .. } => stub_stats(ast, names, &[rhs], sealed),
+            Tree::ModuleDef { imp, .. } => stub_stats(ast, names, &[imp], sealed),
             Tree::Template { constr, parents_or_derived, self_, body, derived } => {
                 let items = ast.items(body).to_vec();
-                let is_kept = |ast: &Ast, i: NodeId| is_definition(ast, i) || is_read_elsewhere(ast, i);
+                let is_kept =
+                    |ast: &Ast, i: NodeId| is_definition(ast, i) || is_read_elsewhere(ast, i, sealed);
                 let mut kept: Vec<NodeId> = items.iter().copied().filter(|&i| is_kept(ast, i)).collect();
-                stub_bodies(ast, names, &kept);
+                stub_stats(ast, names, &kept, sealed);
                 if let Some(&dropped) = items.iter().find(|&&i| !is_kept(ast, i)) {
                     kept.push(stub_body(ast, names, ast.get(dropped).span));
                 }
@@ -41,7 +49,7 @@ pub fn stub_bodies(ast: &mut Ast, names: &mut Names, stats: &[NodeId]) {
                 ast.get_mut(stat).tree = Tree::Template { constr, parents_or_derived, self_, body, derived };
             }
             Tree::ValDef { rhs: Some(rhs), .. } | Tree::DefDef { rhs: Some(rhs), .. }
-                if is_stubbed(ast, names, stat, rhs) =>
+                if is_stubbed(ast, names, (stat, rhs), sealed) =>
             {
                 let body = stub_body(ast, names, ast.get(rhs).span);
                 if let Tree::ValDef { rhs, .. } | Tree::DefDef { rhs, .. } = &mut ast.get_mut(stat).tree {
@@ -85,8 +93,8 @@ fn is_definition(ast: &Ast, t: NodeId) -> bool {
 
 /// Whether member `def` with body `rhs` gets the body `???`: one with an explicit type, neither
 /// inline, a macro, annotated, synthetic, a constructor, a default getter nor a given alias of
-/// `is_this_path`, whose body neither calls `super`, defines a class nor is one of `KEPT_BODIES`.
-fn is_stubbed(ast: &Ast, names: &Names, def: NodeId, rhs: NodeId) -> bool {
+/// `is_this_path`, whose body is neither `is_read_elsewhere` nor one of `KEPT_BODIES`.
+fn is_stubbed(ast: &Ast, names: &Names, (def, rhs): (NodeId, NodeId), sealed: bool) -> bool {
     let (Tree::ValDef { name, tpt, mods, .. } | Tree::DefDef { name, tpt, mods, .. }) = *ast.tree(def) else {
         return false;
     };
@@ -102,7 +110,7 @@ fn is_stubbed(ast: &Ast, names: &Names, def: NodeId, rhs: NodeId) -> bool {
         && text != CONSTRUCTOR
         && !text.contains(DEFAULT_GETTER)
         && !kept
-        && !is_read_elsewhere(ast, rhs)
+        && !is_read_elsewhere(ast, rhs, sealed)
 }
 
 /// Whether body `rhs` is `this`, a name or a member of `this`, which leaves a given alias
@@ -116,12 +124,19 @@ fn is_this_path(ast: &Ast, rhs: NodeId) -> bool {
 }
 
 /// Whether body or template statement `t` holds a `super` reference, which gives its trait a super
-/// accessor, or a class, which may be a child of a sealed class.
-fn is_read_elsewhere(ast: &Ast, t: NodeId) -> bool {
-    let mut found = false;
-    ast.for_each_tree(t, &mut |t| {
-        found |= matches!(ast.tree(t), Tree::Super { .. } | Tree::Template { .. });
-        !found
-    });
-    found
+/// accessor, or, in a file `sealed`, a class, which may be a child of a sealed class of the file.
+fn is_read_elsewhere(ast: &Ast, t: NodeId, sealed: bool) -> bool {
+    ast.exists_subtree(t, &|ast, t| match ast.tree(t) {
+        Tree::Super { .. } => true,
+        Tree::Template { .. } => sealed,
+        _ => false,
+    })
+}
+
+/// Whether `t` holds a sealed class or an enum.
+fn defines_sealed(ast: &Ast, t: NodeId) -> bool {
+    ast.exists_subtree(t, &|ast, t| match *ast.tree(t) {
+        Tree::TypeDef { mods, .. } => ast.modifiers(mods).flags.is_one_of(SEALED.or(ENUM)),
+        _ => false,
+    })
 }

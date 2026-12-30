@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The programs of `tests/jvm` that also run through the VM, those Scala Native fails to compile,
 /// link or run as we do among them, each its name and main class.
-const JVM_PROGRAMS: [(&str, &str); 70] = [
+const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("localderivations", "localderivations"),
     ("matchrefusals", "Test"),
     ("guardclasses", "guardclasses"),
@@ -37,6 +37,8 @@ const JVM_PROGRAMS: [(&str, &str); 70] = [
     ("keptliteralviews", "keptliteralviews"),
     ("extensiontupling", "extensiontupling"),
     ("nestedmismatchviews", "nestedmismatchviews"),
+    ("listedgivenmismatch", "listedgivenmismatch"),
+    ("foldedselectors", "foldedselectors"),
     ("unionargresults", "Unionargresults"),
     ("viewargretyped", "viewargretyped"),
     ("sambridgesgeneric", "sambridgesgeneric"),
@@ -66,6 +68,12 @@ const JVM_PROGRAMS: [(&str, &str); 70] = [
     ("overloadstructapply", "overloadstructapply"),
     ("overloadtupledapply", "overloadtupledapply"),
     ("valueclasslambdaowner", "valueclasslambdaowner"),
+    ("lambdaparamgivens", "lambdaparamgivens"),
+    ("opaquepathviews", "opaquepathviews"),
+    ("opaquepathmembers", "opaquepathmembers"),
+    ("convertedqualifiers", "convertedqualifiers"),
+    ("partialmembers", "partialmembers"),
+    ("partialhandlers", "partialhandlers"),
     ("typescopegivens", "typescopegivens"),
     ("renamedgivens", "renamedgivens"),
     ("gadtblockcasts", "gadtblockcasts"),
@@ -82,6 +90,39 @@ const JVM_PROGRAMS: [(&str, &str); 70] = [
     ("objectvarargs", "objectvarargs"),
     ("unionvarargs", "unionvarargs"),
     ("annotatedprefix", "annotatedprefix"),
+    ("typemembergivens", "typemembergivens"),
+    ("cyclicmembergivens", "cyclicmembergivens"),
+    ("pathmembers", "pathmembers"),
+    ("singletonpaths", "singletonpaths"),
+    ("opaquevalueclasses", "Test"),
+    ("jointmembers", "jointmembers"),
+    ("inlineequality", "inlineequality"),
+    ("pathresultargs", "pathresultargs"),
+    ("adaptedviews", "adaptedviews"),
+    ("givenextensionargs", "givenextensionargs"),
+    ("functionparamgivens", "functionparamgivens"),
+    ("cyclicfunctiongivens", "cyclicfunctiongivens"),
+    ("iarrayspreads", "iarrayspreads"),
+    ("nestedopaqueinlines", "nestedopaqueinlines"),
+    ("nothingoperands", "nothingoperands"),
+    ("intersectionimports", "intersectionimports"),
+    ("convertedusings", "convertedusings"),
+    ("tupledreferences", "tupledreferences"),
+    ("wildcardtuplelambdas", "wildcardtuplelambdas"),
+    ("curriedtuplelambdas", "curriedtuplelambdas"),
+    ("pretypedarguments", "pretypedarguments"),
+    ("blocksams", "blocksams"),
+    ("candidateorder", "candidateorder"),
+    ("misfitviews", "misfitviews"),
+    ("numericviews", "numericviews"),
+    ("convertedconstants", "convertedconstants"),
+    ("numericoverany", "numericoverany"),
+    ("polyfunctiongivens", "polyfunctiongivens"),
+    ("objectparents", "objectparents"),
+    ("laterclassaliases", "laterclassaliases"),
+    ("laterexpectedtypes", "laterexpectedtypes"),
+    ("objectboundviews", "objectboundviews"),
+    ("pathcandidates", "pathcandidates"),
 ];
 
 #[test]
@@ -132,7 +173,7 @@ fn discovered_programs(dir: &Path) -> (Vec<String>, Vec<String>) {
 #[test]
 fn programs_scala_native_fails_on_print_what_the_jvm_prints() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    prints_the_checks(&root.join("tests/jvm"), "jvm-programs-cache", &JVM_PROGRAMS);
+    prints_the_checks(&root.join("tests/jvm"), "jvm-programs-cache", JVM_PROGRAMS);
 }
 
 #[test]

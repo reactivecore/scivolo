@@ -3,6 +3,8 @@
 //! dotty's `ResolveSuper`: a class implements the super accessors of the traits it mixes in,
 //! each calling the member it accesses in the first base class after the trait that has one.
 
+use super::context_expansion::expand_body;
+use super::context_results::unflattened;
 use super::mixin::{has_body, mixins};
 use crate::definitions::symbol;
 use crate::symbols::has;
@@ -51,8 +53,7 @@ fn implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> 
     let target = match mixed {
         true => member,
         false => {
-            let m = l.u.symbol(member);
-            let (name, target) = (m.name.clone(), m.target.clone().unwrap_or_else(|| m.name.clone()));
+            let (name, target) = (l.u.symbol(member).name.clone(), l.u.typed_run_name(member).to_owned());
             rebind_super(l, class, acc, Wanted { name: &name, mix: "", target: &target }, span)?
         }
     };
@@ -65,6 +66,7 @@ fn implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: Span) -> 
         let fun = l.select(sup, target, span);
         l.apply(fun, args, result, span)
     })?;
+    expand_body(l, def, (class, target));
     own_type_params(l, sym, acc);
     Ok(def)
 }
@@ -138,11 +140,13 @@ fn library_implementation(l: &mut Lower, class: SymbolId, acc: SymbolId, span: S
     }
     l.u.set_info(sym, info);
     own_type_params(l, sym, acc);
-    Ok(l.forwarding_def(sym, span, |l, args, result| {
+    let def = l.forwarding_def(sym, span, |l, args, result| {
         let sup = l.super_mix(class, owner, span);
         let fun = l.select(sup, target, span);
         l.apply(fun, args, result, span)
-    }))
+    });
+    expand_body(l, def, (class, target));
+    Ok(def)
 }
 
 /// The member a super accessor calls: its name, the trait `Q` of `super[Q]` or an empty mix, and
@@ -166,11 +170,10 @@ fn rebind_super(l: &mut Lower, base: SymbolId, acc: SymbolId, w: Wanted, span: S
             continue;
         }
         for other in l.u.decls_named(b, w.name) {
-            let s = l.u.symbol(other);
-            let named = s.target.as_deref().unwrap_or(&s.name) == w.target;
+            let named = l.u.typed_run_name(other) == w.target;
             let candidate =
                 named && !has(l.u, other, PRIVATE) && !l.bridges.contains(&other) && has_body(l, other);
-            if candidate && l.u.info_matches(site, other, acc) {
+            if candidate && unflattened(l, &[other], |l| l.u.info_matches(site, other, acc)) {
                 return bound_member(l, site, acc, other, span);
             }
         }
@@ -187,7 +190,8 @@ fn bound_member(l: &mut Lower, site: TypeId, acc: SymbolId, other: SymbolId, spa
     if value && !has(l.u, other, LAZY) && !l.u.is_module(other) {
         return unsupported(span, "a super call in a parent trait that binds to a value");
     }
-    let (found, wanted) = (l.u.member_info(site, other), l.u.member_info(site, acc));
+    let found = unflattened(l, &[other], |l| l.u.member_info(site, other));
+    let wanted = l.u.member_info(site, acc);
     let generic = |l: &Lower, t: TypeId| matches!(*l.u.ty(t), Type::Poly { .. });
     if !generic(l, found) && !generic(l, wanted) {
         let (found, wanted) = (l.u.result_type(found), l.u.result_type(wanted));

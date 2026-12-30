@@ -15,11 +15,26 @@ pub fn root_package(typer: &mut Typer, files: &[TNodeId]) -> TNodeId {
     typer.tpd.node(Tree::PackageDef { pid, stats }, Span::NONE, Some(tpe), None)
 }
 
+/// `typed` if `kept` are all its files `files`, else a package clause of `kept`.
+fn root_of(typer: &mut Typer, typed: TNodeId, files: &[TNodeId], kept: &[TNodeId]) -> TNodeId {
+    match kept.len() == files.len() {
+        true => typed,
+        false => root_package(typer, kept),
+    }
+}
+
 impl<S> Units<S> {
     /// The top-level trees among `files` of the files no refusal or type error lies in, none if a
     /// refusal or type error lies in no file, or there is no such file.
     pub fn kept_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
         self.files_left(typer, files).filter(|kept| !kept.is_empty())
+    }
+
+    /// `kept_files` without those another process compiles, which reports on them itself.
+    pub fn own_files(&self, typer: &Typer, files: &[TNodeId]) -> Option<Vec<TNodeId>> {
+        let mut own = self.kept_files(typer, files)?;
+        own.retain(|&f| !typer.files.is_left_out(typer.file_of(typer.tpd.span(f))));
+        Some(own).filter(|own| !own.is_empty())
     }
 
     /// `kept_files`, empty if a refusal or type error lies in each of `files`.
@@ -38,9 +53,12 @@ impl<S> Units<S> {
     /// `typed` if no refusal lies in its files `files`, else a package clause of the kept ones.
     pub fn kept_root(&self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) -> Option<TNodeId> {
         let kept = self.kept_files(typer, files)?;
-        Some(match kept.len() == files.len() {
-            true => typed,
-            false => root_package(typer, &kept),
-        })
+        Some(root_of(typer, typed, files, &kept))
+    }
+
+    /// `kept_root` of `own_files`.
+    pub fn own_root(&self, typer: &mut Typer, typed: TNodeId, files: &[TNodeId]) -> Option<TNodeId> {
+        let own = self.own_files(typer, files)?;
+        Some(root_of(typer, typed, files, &own))
     }
 }

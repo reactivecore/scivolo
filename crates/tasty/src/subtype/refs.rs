@@ -44,6 +44,7 @@ impl Cmp<'_> {
         let (prefix, name) = match *self.u.ty(t) {
             Type::TypeRef(p, n) | Type::TermRef(p, n) => (p, n),
             Type::Sym(p, s) => {
+                let (p, s) = self.on_instance(p, s);
                 return Some(Named { sym: Some(s), prefix: p, meaning: meaning(self.u, s, p) });
             }
             _ => return None,

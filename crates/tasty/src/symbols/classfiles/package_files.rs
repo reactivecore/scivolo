@@ -6,7 +6,6 @@
 
 use super::super::{SymbolId, Universe};
 use crate::library::{Archive, Library};
-use std::sync::PoisonError;
 
 /// The class and TASTy files and the subdirectories of a package's directories.
 pub struct PackageFiles {
@@ -26,7 +25,7 @@ impl Universe {
     /// JDK, a jar or the library image holds, and a file name not of ASCII, which dotty sorts by
     /// UTF-16 units.
     pub fn package_files(&self, pkg: SymbolId) -> Option<PackageFiles> {
-        let Library::Jars { jars, .. } = &*self.library else { return None };
+        let Library::Jars { jars, .. } = &self.library else { return None };
         let full = self.full_name(pkg).replace('.', "/");
         if full.is_empty() || self.with_jdk(|jdk| jdk.has_package(&full)).unwrap_or_default() {
             return None;
@@ -36,7 +35,6 @@ impl Universe {
         for jar in jars {
             match jar {
                 Archive::Zip(zip) => {
-                    let zip = zip.lock().unwrap_or_else(PoisonError::into_inner);
                     if zip.file_names().any(|n| n.is_ok_and(|n| n.starts_with(&dir))) {
                         return None;
                     }

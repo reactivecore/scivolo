@@ -67,21 +67,20 @@ impl Typer<'_> {
     }
 
     /// Reports dotty's error for selection `id` of the constructor of `qual_tpe`, which has none:
-    /// `new T` of a type parameter `T` or of an abstract type member of `this`; `None` for other
-    /// types and a type parameter with bounds.
+    /// `new T` of a type parameter `T`, or of an abstract or opaque type, as `new IArray[String]`;
+    /// `None` for other types and a type parameter with bounds.
     pub fn no_constructor(&mut self, id: NodeId, qual_tpe: TypeId) -> Option<TNodeId> {
         let t = self.zonk(qual_tpe);
-        let prefix = match *self.u.ty(t) {
-            Type::Sym(prefix, _) => prefix,
-            Type::TypeRef(prefix, _) => Some(prefix),
-            _ => return None,
+        let constructor = match *self.u.ty(t) {
+            Type::Applied(f, _) => f,
+            _ => t,
         };
-        let sym = self.u.sym_of(t)?;
-        let abstract_member = self.u.symbol(sym).kind == Kind::Type
-            && self.u.alias_of(sym).is_none()
-            && prefix.is_some_and(|p| matches!(*self.u.ty(p), Type::This(_)));
-        if self.u.symbol(sym).kind != Kind::TypeParam && !abstract_member || self.mentions_bounded_param(&[t])
-        {
+        if !matches!(*self.u.ty(constructor), Type::Sym(..) | Type::TypeRef(..)) {
+            return None;
+        }
+        let sym = self.u.sym_of(constructor)?;
+        let abstract_type = self.u.symbol(sym).kind == Kind::Type && self.u.alias_of(sym).is_none();
+        if self.u.symbol(sym).kind != Kind::TypeParam && !abstract_type || self.mentions_bounded_param(&[t]) {
             return None;
         }
         let shown = self.u.show_user(t);

@@ -4,22 +4,21 @@ use super::companions::module_name;
 use super::encoded_names::encode;
 use super::predicates::is_package_object_name;
 use super::{Error, Kind, SymbolId, Universe};
-use crate::shared_map::SharedMap;
 use crate::types::NameId;
 use names::nme;
 use rustc_hash::FxHashMap;
 use std::borrow::Cow;
 
 /// The stems of the packages' pending files, and the stems a looked-up name stands for.
-#[derive(Clone, Default)]
+#[derive(Default)]
 pub struct Stems {
-    packages: SharedMap<SymbolId, PendingStems>,
+    packages: FxHashMap<SymbolId, PendingStems>,
     /// Per name looked up, its encoded name and its object's class `C$`'s `C`.
-    of_name: SharedMap<NameId, (NameId, Option<NameId>)>,
+    of_name: FxHashMap<NameId, (NameId, Option<NameId>)>,
 }
 
 /// The stems of a package's pending files, built on the first lookup by name.
-#[derive(Clone, Default)]
+#[derive(Default)]
 struct PendingStems {
     /// How many pending files have each stem.
     counts: FxHashMap<NameId, u32>,
@@ -139,7 +138,7 @@ impl Universe {
 
     fn pending_stems(&mut self, pkg: SymbolId) -> &PendingStems {
         let Universe { pending, pending_stems, types, .. } = self;
-        pending_stems.packages.get_or_insert_with(pkg, || {
+        pending_stems.packages.entry(pkg).or_insert_with(|| {
             let mut stems = PendingStems::default();
             for (stem, _) in pending.get(&pkg).into_iter().flatten() {
                 stems.add((types.intern_name(stem), stem), 1);

@@ -8,13 +8,18 @@ use super::super::type_ops::TypeOps;
 use super::candidates::Candidate;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
 
-/// The type of candidate `c` as seen from its prefix, a by-name result widened, the result of
-/// a given with a class of its own widened to the class's parents.
+/// The widened type of candidate `c` as seen from its prefix, as `Int` for `given 1 = 1`, the
+/// result of a given with a class of its own widened to the class's parents.
 pub fn alt_type(t: &mut Typer<'_>, c: Candidate) -> TypeId {
     t.complete(c.sym);
     let tpe = t.types().ref_type(c.prefix, c.sym);
     let info = t.method_info(tpe).unwrap_or(tpe);
+    let info = match *t.u.ty(info) {
+        Type::Method { .. } | Type::Poly { .. } => info,
+        _ => t.u.widen(info),
+    };
     let info = t.u.by_name(info).unwrap_or(info);
+    let info = t.u.widen(info);
     widen_given(t.u, info, c.sym)
 }
 

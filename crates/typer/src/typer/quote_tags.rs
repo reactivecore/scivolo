@@ -4,7 +4,7 @@
 //! the lowering's `PickleQuotes` makes the quote's tags.
 
 use super::Typer;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::defn::type_ref;
 use crate::tpd::{TNodeId, TaggedType, Tree as T, tagged_type};
 use rustc_hash::FxHashSet;
@@ -74,9 +74,10 @@ impl Typer<'_> {
 
     /// Records the tags of quote pattern `pattern` of body `body` at level 0 in `ctx`, and for
     /// each of its type variables `bindings` the given `t$givenN: Type[t]` its encoding binds
-    /// (dotty's `QuotePatterns.encode`).
+    /// (dotty's `QuotePatterns.encode`); the tags are searched outside the pattern.
     pub fn record_pattern_givens(&mut self, pattern: TNodeId, body: TNodeId, bindings: &[TNodeId], ctx: Ctx) {
-        self.record_quote_tags(pattern, body, ctx);
+        let searching = ctx.with_mode(ctx.mode.without(Mode::PATTERN).without(Mode::QUOTED_PATTERN));
+        self.record_quote_tags(pattern, body, searching);
         let Some(class) = self.resolve_full_name("scala.quoted.Type", true) else { return };
         for &b in bindings {
             let Some(t) = self.tpd.sym(b) else { continue };

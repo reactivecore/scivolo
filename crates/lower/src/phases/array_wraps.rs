@@ -20,13 +20,21 @@ const NOT_RUNTIME: [&str; 6] =
 pub fn repeated_array(l: &mut Lower, t: TNodeId) -> Result<Option<TNodeId>> {
     let Tree::Typed { expr, tpt } = *l.tpd.tree(t) else { return Ok(None) };
     let ascribed = l.tpd.tpe(tpt);
-    let tpe = l.u.widen(l.tpd.tpe(expr));
-    if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) || !l.u.is_class_named(tpe, tasty::defn::ARRAY) {
+    if !l.u.is_class_named(ascribed, tasty::defn::REPEATED) || !is_array(l, expr) {
         return Ok(None);
     }
+    let tpe = l.u.widen(l.tpd.tpe(expr));
     let elem = sequence_elem(l, tpe, ascribed);
     let span = l.tpd.span(t);
     wrap_array(l, expr, elem, ascribed, span).map(Some)
+}
+
+/// Determines whether sequence `t` is an array, also of an opaque type that stands for one
+/// (dotty's `derivesFrom(defn.ArrayClass)` after `ElimOpaque`).
+pub fn is_array(l: &mut Lower, t: TNodeId) -> bool {
+    let widened = l.u.widen(l.tpd.tpe(t));
+    let dealiased = l.u.dealias_opaque(widened);
+    l.u.is_class_named(dealiased, tasty::defn::ARRAY)
 }
 
 /// Determines the element type of a sequence or array of type `tpe` ascribed `<repeated>[T]`:
@@ -130,7 +138,8 @@ fn wrapper(l: &mut Lower, elem: TypeId) -> String {
 
 /// The class of element type `t` (dotty's `classSymbol`): its singleton types widened, of a match
 /// type its bound's, of a refinement its parent's, of a union with `Nothing` the other part's, of
-/// another union its join's, of an intersection the part's class that derives from the other's.
+/// another union its join's, of an intersection the part's class that derives from the other's, of
+/// an applied abstract type or class type parameter its upper bound's.
 fn element_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
     let t = l.u.widen(t);
     let t = l.u.dealias(t);
@@ -159,6 +168,12 @@ fn element_class(l: &mut Lower, t: TypeId) -> Option<SymbolId> {
             return element_class(l, bound);
         }
         _ => {}
+    }
+    if let Some((tycon, args)) = l.u.applied(t).map(|(tycon, args)| (tycon, args.to_vec()))
+        && l.u.referenced(tycon).is_some_and(|s| l.u.symbol(s).kind != Kind::Class)
+        && let Some(upper) = l.u.expand_upper(tycon, &args).filter(|&upper| upper != t)
+    {
+        return element_class(l, upper);
     }
     l.u.class_symbol(t).filter(|&c| l.u.symbol(c).kind == Kind::Class)
 }

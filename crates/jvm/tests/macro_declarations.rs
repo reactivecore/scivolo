@@ -244,10 +244,10 @@ fn overloaded_alternatives_that_draw_are_refused() {
     refuses_overloaded("overload-draw", "f", "\"s\"", "without one most specific applicable alternative");
 }
 
-/// Dotty takes `wide(Long)` for `1`, not `wide(Any)`.
+/// Dotty takes `wide(Long)`, not `wide(Any)`, for an `Int`, and converts only literals.
 #[test]
-fn an_overloaded_alternative_of_a_wider_number_is_refused() {
-    refuses_overloaded("overload-wide", "wide", "1", "that takes a wider number");
+fn an_overloaded_argument_that_is_no_literal_is_not_widened() {
+    refuses_overloaded("overload-wide", "wide", "List(1).size", "Required: Long");
 }
 
 /// `many(Any)` and `many(Int*)` are not comparable: dotty reports an ambiguity.

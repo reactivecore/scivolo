@@ -1,0 +1,8 @@
+List(low, String, Int, Int)
+List(Int, Int)
+8
+8
+false
+List(String, Int)
+List(Int, String, Int, Int)
+Int

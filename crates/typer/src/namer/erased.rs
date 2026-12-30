@@ -12,8 +12,14 @@ use syntax::diag::ErrorMessageId::IllegalErasedDef;
 use tasty::{SymbolId, TypeId};
 
 impl Typer<'_> {
-    /// Whether `t` is a type of a class deriving from `scala.compiletime.Erased`.
+    /// Whether `t` is a type of a class deriving from `scala.compiletime.Erased`, its alias and
+    /// class completed.
     pub fn derives_erased_class(&mut self, t: TypeId) -> bool {
+        self.completing_types(|typer| typer.refers_to_erased_class(t))
+    }
+
+    /// `derives_erased_class` by the definitions completed so far.
+    fn refers_to_erased_class(&mut self, t: TypeId) -> bool {
         let erased = self.resolve_full_name("scala.compiletime.Erased", true);
         erased.zip(self.u.class_symbol(t)).is_some_and(|(e, c)| self.u.derives_from(c, e))
     }
@@ -22,7 +28,7 @@ impl Typer<'_> {
     /// `scala.compiletime.Erased`; a given loses its implied laziness.
     pub fn mark_erased_by_type(&mut self, s: SymbolId, tree: NodeId, info: TypeId) {
         let Some(&flags) = self.syms.flags.get(&s) else { return };
-        if flags.is(f::MODULE) || flags.is(f::ERASED) || !self.derives_erased_class(info) {
+        if flags.is(f::MODULE) || flags.is(f::ERASED) || !self.refers_to_erased_class(info) {
             return;
         }
         let explicit_lazy = match *self.ast.tree(tree) {

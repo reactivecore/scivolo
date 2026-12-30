@@ -191,7 +191,7 @@ pub fn drop_ascription(l: &mut Lower, assign: TNodeId) {
 fn as_variable(l: &mut Lower, e: TNodeId, v: SymbolId, r: Ref) -> TNodeId {
     let tpe = l.u.info(v);
     let span = l.tpd.span(e);
-    if l.u.value_class(tpe).is_some() {
+    if l.u.erased_value_class(tpe).is_some() {
         return unboxed_ascribed(l, e, tpe, span);
     }
     let elem = l.u.info(r.elem);

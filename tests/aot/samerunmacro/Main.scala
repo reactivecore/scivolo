@@ -8,3 +8,4 @@ object Main:
     println(Chained.greet(name))
     println(Base.shout(name))
     println(Base.boxed(List(1, 2)))
+    println(Kept().next)

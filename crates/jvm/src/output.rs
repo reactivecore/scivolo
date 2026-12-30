@@ -5,7 +5,7 @@ use jvmgen::ClassBytes;
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
-use syntax::diag::Diagnostics;
+use syntax::diag::{Diagnostics, Phase};
 use syntax::source::SourceFile;
 use typer::timings::Timings;
 use typer::timings_json::FileSize;
@@ -27,8 +27,9 @@ pub fn write(
 /// case from that of an earlier one, the first of its lower-case name; a class of the
 /// lexicographically first name gets one such warning at most (dotty's
 /// `PostProcessor.warnCaseInsensitiveOverwrite`, where it is reported at that class's
-/// position). The warnings have no position. `sources` are the files of the unit.
+/// position). The warnings have no position and come before the summaries of the run's end. `sources` are the files of the unit.
 pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warnings: &mut Diagnostics) {
+    let mut found = Diagnostics::default();
     let mut first: HashMap<String, &ClassBytes> = HashMap::new();
     let mut warned: Vec<&str> = Vec::new();
     for class in classes {
@@ -48,13 +49,16 @@ pub fn warn_case_collisions(classes: &[ClassBytes], sources: &[SourceFile], warn
             _ => String::new(),
         };
         let nicify = |c: &ClassBytes| c.name.replace('/', ".");
-        warnings.warning_unpositioned(format!(
+        found.warning_unpositioned(format!(
             "Generated class {} differs only in case from {}{addendum}.\n  Such classes will overwrite one \
              another on case-insensitive filesystems.",
             nicify(c1),
             nicify(c2)
         ));
     }
+    found.items.iter_mut().for_each(|d| d.phase = Phase::Erasure);
+    let end = warnings.items.iter().position(|d| d.phase == Phase::RunEnd).unwrap_or(warnings.items.len());
+    warnings.items.splice(end..end, found.items);
 }
 
 /// Prints the timings of the run of `sources` that took `total` and writes them as JSON

@@ -23,11 +23,12 @@ pub use not_found::summoned_not_found_text;
 pub use unsynthesized::summoned_unsynthesized_text;
 
 use super::super::dependent_params::{applied_result, mentions_clause_params};
-use super::super::{Pt, Refusal, Typer};
-use super::misfits::{NOT_FOUND, OTHER_ELEMENTS};
+use super::super::{Pt, Refusal, Typer, state::TyperMark};
+use super::misfits::{NOT_FOUND, OTHER_ELEMENTS, TOO_UNSPECIFIC};
 use super::search::AMBIGUOUS;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
+use defaults::reset_but_args;
 use syntax::ast::Span;
 use tasty::{Binder, Binding, NameId, SymbolId, TypeId};
 
@@ -81,7 +82,8 @@ impl Typer<'_> {
     /// Applies `tree`, a method reference such as `summon[Ordering[Int]]`, to the arguments of its
     /// first clause if that is implicit, searched in `ctx` after the type variables of its
     /// parameter types are instantiated; a block's definitions stay around the application.
-    /// Arguments left to their defaults are applied to `tree` adapted to `pt`.
+    /// Arguments left to their defaults are applied to `tree` adapted to `pt`. For a candidate the
+    /// searches are nested in that of the candidate.
     pub fn implicit_clause_applied(&mut self, tree: TNodeId, pt: Pt, ctx: Ctx) -> Result<TNodeId, Refusal> {
         if let T::Block { stats, expr } = *self.tpd.tree(tree) {
             let mut stats = self.tpd.items(stats).to_vec();
@@ -104,7 +106,8 @@ impl Typer<'_> {
         self.instantiate_param_vars(tree, &formals)?;
         let args_ctx = self.implicit_args_ctx(tree, ctx);
         let span = self.tpd.span(tree);
-        match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, 0) {
+        let depth = if ctx.mode.is(Mode::CANDIDATE) { self.history.open.len() as u32 } else { 0 };
+        match ImplicitClause::of(self, tree, (span.end_pos(), span.to_synthetic()), args_ctx, depth) {
             Some(clause) => ImplicitClause { pt, ..clause }.applied(self),
             None => Ok(tree),
         }
@@ -130,17 +133,15 @@ impl ImplicitClause {
     /// typer does not evaluate (`has_unevaluated_op`), and for a missing or ambiguous
     /// argument while another search is open, whose candidate then does not fit.
     fn applied(self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
+        let before = TyperMark::trial(t);
         let mut found: Vec<Option<TNodeId>> = Vec::new();
+        let mut types: Vec<TypeId> = Vec::new();
         let mut ambiguous = false;
         for (i, &(name, p)) in self.params.iter().enumerate() {
             if ambiguous && self.mentions_params(t, p) {
                 break;
             }
-            if found.contains(&None) && self.mentions_params(t, p) {
-                return Err(Refusal::gap("implicit parameter depending on a defaulted one"));
-            }
-            let before: Vec<TypeId> = found.iter().flatten().map(|&a| t.tpd.tpe(a)).collect();
-            let formal = self.substituted(t, p, &before);
+            let formal = self.substituted(t, p, &types);
             let mut arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
             if self.may_profit_from_constraints(t, &arg, i, formal)
                 && (t.deepened_selection(self.tree, self.result) || t.deepened_call(self.tree, self.pt))
@@ -148,15 +149,13 @@ impl ImplicitClause {
                 arg = t.implicit_arg(formal, self.at, self.ctx, self.depth);
             }
             match arg {
-                Err(NOT_FOUND) if self.defaultable(t, i, formal) => found.push(None),
-                Err(NOT_FOUND)
-                    if self.depth > 0 && self.meth.is_some_and(|m| t.may_default(self.tree, m, i)) =>
-                {
-                    return Err(Refusal::gap("nested implicit argument left to its default"));
+                Err(NOT_FOUND | TOO_UNSPECIFIC) if self.defaultable(t, i, formal) => {
+                    types.push(self.default_type(t, i, p)?);
+                    found.push(None);
                 }
                 Err(AMBIGUOUS) if self.depth > 0 => ambiguous = true,
                 Err(what @ (NOT_FOUND | AMBIGUOUS | OTHER_ELEMENTS))
-                    if self.depth == 0 && t.history.open.is_empty() =>
+                    if self.depth == 0 && t.history.is_outermost() =>
                 {
                     let name = t.u.name(name).to_owned();
                     return match what {
@@ -166,39 +165,25 @@ impl ImplicitClause {
                         _ => Ok(self.unsupplied(t, &name, formal)),
                     };
                 }
-                arg => found.push(Some(arg?)),
+                arg => {
+                    let arg = arg?;
+                    types.push(t.tpd.tpe(arg));
+                    found.push(Some(arg));
+                }
             }
         }
         if ambiguous {
             return Err(AMBIGUOUS);
         }
         if found.contains(&None) {
+            reset_but_args(t, before, &found);
             return Ok(self.with_defaults(t, &found));
         }
+        before.commit();
         let args: Vec<TNodeId> = found.into_iter().flatten().collect();
-        let arg_types: Vec<TypeId> = args.iter().map(|&a| t.tpd.tpe(a)).collect();
         let result = t.types().without_false_deps_in(self.result, (self.binder, &self.params), self.meth);
-        let result = self.substituted(t, result, &arg_types);
+        let result = self.substituted(t, result, &types);
         Ok(t.build().apply(self.tree, &args, result, self.span))
-    }
-
-    /// Whether the failed search `arg` for parameter `i` of type `formal` may succeed once the
-    /// call the tree is the qualifier or the function of constrains its type variables: if it is
-    /// ambiguous, or `formal` is not fully defined and has no default (dotty's
-    /// `canProfitFromMoreConstraints`).
-    fn may_profit_from_constraints(
-        &self,
-        t: &mut Typer<'_>,
-        arg: &Result<TNodeId, Refusal>,
-        i: usize,
-        formal: TypeId,
-    ) -> bool {
-        self.depth == 0
-            && match *arg {
-                Err(AMBIGUOUS) => true,
-                Err(NOT_FOUND) => !t.is_fully_defined(formal) && !self.defaultable(t, i, formal),
-                _ => false,
-            }
     }
 
     /// Whether `tpe` refers to a parameter of the clause.

@@ -13,7 +13,7 @@ import collections
 import re
 import sys
 
-from harness import PROGRAMS, RELEASE, ROOT, THREADS, each, first_line, program_names, run, save
+from harness import PROGRAMS, RELEASE, ROOT, THREADS, each_row, first_line, program_names, run, save
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "debug"
 WORK = ROOT / ("tmp/aot/src" if MODE == "debug" else f"tmp/aot/src-{MODE}")
@@ -55,7 +55,7 @@ def one(name):
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
     names = program_names()
-    rows = dict(zip(names, each(one, names)))
+    rows = each_row(one, names)
     save(WORK / "results.tsv", rows)
     failures = collections.Counter(POSITION.sub("", d) or o for o, d in rows.values() if o not in ("passed", "skipped"))
     (WORK / "refusals.txt").write_text("".join(f"{c} {d}\n" for d, c in failures.most_common()))

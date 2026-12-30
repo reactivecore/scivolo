@@ -8,8 +8,7 @@ use super::Typer;
 use super::constants::{is_numeric, of_type};
 use super::patterns::MAX_ALIAS_STEPS;
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::Span;
-use tasty::{Kind, SymbolId, Type, TypeId, VarId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 /// Parts of a type's text that dotty's message shows otherwise: no Scala type, an anonymous
 /// class (`Object with B {...}`), a wildcard's Java `Object` bound (`? >: B`).
@@ -23,8 +22,6 @@ struct ReportedPt {
     clause: String,
     /// The type parameters that name those variables.
     explained: Vec<SymbolId>,
-    /// Those variables.
-    vars: Vec<VarId>,
 }
 
 impl Typer<'_> {
@@ -42,7 +39,8 @@ impl Typer<'_> {
         let span = self.written_span(tree);
         let found = self.tpd.tpe(tree);
         let found = self.zonk(found);
-        let parts = [self.type_parts(found), self.type_parts(pt)].concat();
+        let widened = self.u.widen(found);
+        let parts = [self.type_parts(widened), self.type_parts(pt)].concat();
         if self.diags.has_errors() && parts.into_iter().any(|p| matches!(self.u.ty(p), Type::Error)) {
             return Some(self.error_tree(span));
         }
@@ -54,7 +52,6 @@ impl Typer<'_> {
         let reported = self.reported_pt(found, pt).filter(|r| !self.is_context_function_type(r.pt))?;
         let (pt, clause) = (reported.pt, reported.clause);
 
-        let widened = self.u.widen(found);
         let note = self.match_reduction_note(found, pt)?;
         let stuck_pt = self.u.stuck_case(pt).is_some();
         let unspecific = self.too_unspecific(widened, pt);
@@ -74,7 +71,6 @@ impl Typer<'_> {
         msg.text += &note;
         if named {
             msg.text += &format!("\n\n{clause}");
-            self.note_explained_bounds(&reported.vars);
         }
         self.diags.error_at(span.start(), span.end(), span.point(), msg);
         Some(self.error_tree(span))
@@ -136,36 +132,12 @@ impl Typer<'_> {
         (!unshown(&found_text) && !unshown(&required)).then_some((found_text, required))
     }
 
-    /// The span of `tree`, as written for the constructor call `new C` stands for and, pointing
-    /// at its start, for the block of a closure.
-    fn written_span(&self, tree: TNodeId) -> Span {
-        let span = self.tpd.span(tree);
-        if let T::Block { expr, .. } = *self.tpd.tree(tree)
-            && matches!(self.tpd.tree(expr), T::Closure { .. })
-        {
-            let closure = self.tpd.span(expr);
-            return Span::new(closure.start(), closure.end(), closure.start());
-        }
-        let T::Apply { fun, args } = *self.tpd.tree(tree) else { return span };
-        match *self.tpd.tree(fun) {
-            T::Select { qualifier, .. }
-                if span.is_synthetic()
-                    && self.tpd.items(args).is_empty()
-                    && matches!(self.tpd.tree(qualifier), T::New { .. }) =>
-            {
-                Span::new(span.start(), span.end(), span.start())
-            }
-            _ => span,
-        }
-    }
-
     /// `pt` as dotty's `TypeMismatch.reported` shows it for `found`, its open variables named by
     /// the type parameters they stand for and explained in its `where:` clause, empty without
     /// them; `None` where that is not certain.
     fn reported_pt(&mut self, found: TypeId, pt: TypeId) -> Option<ReportedPt> {
         let upper = self.vars_by_reported_bounds(pt);
-        let plain =
-            |pt| Some(ReportedPt { pt, clause: String::new(), explained: Vec::new(), vars: Vec::new() });
+        let plain = |pt| Some(ReportedPt { pt, clause: String::new(), explained: Vec::new() });
         match (self.has_vars(found), self.has_vars(pt)) {
             (true, _) => None,
             (false, false) => plain(pt),
@@ -174,8 +146,8 @@ impl Typer<'_> {
             _ => {
                 let (shown, named) = self.vars_by_origins(upper)?;
                 let clause = self.where_clause(&named).filter(|_| !self.has_vars(shown))?;
-                let (vars, explained) = named.into_iter().unzip();
-                Some(ReportedPt { pt: shown, clause, explained, vars })
+                let explained = named.into_iter().map(|(_, s)| s).collect();
+                Some(ReportedPt { pt: shown, clause, explained })
             }
         }
     }
@@ -197,7 +169,8 @@ impl Typer<'_> {
             _ => self.constant_of(tree),
         };
         let Some(c) = c.filter(is_numeric) else { return false };
-        if self.u.is_singleton(pt) {
+        if self.u.is_singleton(pt) || self.u.applied(pt).is_some_and(|(tycon, _)| self.u.var(tycon).is_some())
+        {
             return false;
         }
         if self.class_bound(pt).is_none() {

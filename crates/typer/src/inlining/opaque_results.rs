@@ -10,10 +10,11 @@ use tasty::tags::{OPAQUE, SYNTHETIC, TRANSPARENT};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
-    /// `inlined`, the expansion of `call` with bindings `locals` and expansion type `expanded`,
-    /// cast to the call's type if an opaque proxy or the call's own opaque types hide that it
-    /// conforms; for a transparent method to the call's type intersected with the expansion's
-    /// type, the proxies mapped back to their object (dotty's `unpackProxiesFromResultType`).
+    /// Seals `inlined`, the expansion of `call` with bindings `locals` and expansion type
+    /// `expanded`, by a cast to the call's type if an opaque proxy, of an object that declares or
+    /// inherits opaque types, or the call's own opaque types hide that it conforms; for a
+    /// transparent method to the call's type intersected with the expansion's type, the proxies
+    /// mapped back to their object (dotty's `unpackProxiesFromResultType`).
     pub fn sealed_opaques(
         &mut self,
         inlined: TNodeId,
@@ -34,8 +35,8 @@ impl Inlining<'_> {
                     self.u.class_symbol(widened)?
                 }
             };
-            let refined = module_ref != self.u.info(s);
-            (self.u.symbol(s).flags.has(SYNTHETIC) && refined && self.u.symbol(class).flags.has(OPAQUE))
+            let proxy = self.u.symbol(s).flags.has(SYNTHETIC) && module_ref != self.u.info(s);
+            (proxy && self.u.linearization(class).iter().any(|&c| self.u.symbol(c).flags.has(OPAQUE)))
                 .then_some((s, module_ref))
         });
         let (proxies, module_ref) = match proxied {

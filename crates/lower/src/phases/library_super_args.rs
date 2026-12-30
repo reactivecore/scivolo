@@ -38,7 +38,7 @@ pub fn hoisted(l: &mut Lower, class: SymbolId) -> Vec<(SymbolId, SymbolId)> {
             let flags = Flags::default().with(SYNTHETIC);
             let m = l.u.define(symbol(&name_kinds::super_arg(&name, i + 1), Kind::Def, class, flags));
             let result = l.u.class_ref(&format!("scala.Function{arity}"));
-            let info = super::context_results::with_result(l, ctor_info, result);
+            let info = l.u.with_final_result(ctor_info, result);
             l.u.set_info(m, info);
             super::accessor_names::ensure_not_private(l, m);
             out.push((m, ctor));

@@ -109,6 +109,17 @@ pub struct Diagnostic {
     pub category: Option<Category>,
     /// The full name of the deprecated definition a deprecation warning is about.
     pub origin: Option<String>,
+    /// The warnings a summary counts.
+    pub counted: Option<Counted>,
+}
+
+/// The warnings a summary counts.
+#[derive(Clone, Debug)]
+pub struct Counted {
+    /// The option that shows them.
+    pub option: &'static str,
+    /// How often each was reported, by the hash of its position and message.
+    pub warnings: std::collections::BTreeMap<u64, usize>,
 }
 
 /// The phases of dotty in which its reporter receives diagnostics, in their order.
@@ -117,10 +128,14 @@ pub enum Phase {
     /// The parser, the typer or a phase before the pattern matcher.
     #[default]
     Typer,
-    /// The pattern matcher.
+    /// The pattern matcher or a later phase before erasure.
     PatternMatcher,
-    /// Erasure or a later phase, after SemanticDB's `AppendDiagnostics`.
+    /// Erasure, after SemanticDB's `AppendDiagnostics`.
     Erasure,
+    /// A phase after erasure, as `TailRec`, or the backend.
+    AfterErasure,
+    /// The end of the run, after all phases.
+    RunEnd,
 }
 
 impl Diagnostic {
@@ -211,6 +226,7 @@ impl Diagnostics {
             reported,
             category: None,
             origin: None,
+            counted: None,
         };
         self.items.push(d);
     }
@@ -218,6 +234,14 @@ impl Diagnostics {
     /// Orders the diagnostics by the phase that reports them, keeping the order within a phase.
     pub fn sort_by_phase(&mut self) {
         self.items.sort_by_key(|d| d.phase);
+    }
+
+    /// Drops, of diagnostics sorted by phase, those of the phases after the first with an error,
+    /// which dotty does not run (`Phase.isRunnable`).
+    pub fn stop_after_errors(&mut self) {
+        if let Some(last) = self.items.iter().find(|d| d.level == Level::Error).map(|d| d.phase) {
+            self.items.retain(|d| d.phase <= last);
+        }
     }
 
     /// Puts copies of `earlier` before these diagnostics.
@@ -266,5 +290,12 @@ impl Diagnostics {
             shown.push(d);
         }
         shown
+    }
+
+    /// Drops the diagnostics `unique` hides, keeping those dotty's reporter shows: of a phase
+    /// repeating what an earlier one reported, as erasure's unreachable case of a type test the
+    /// typer checked already, only the first stays.
+    pub fn drop_hidden(&mut self) {
+        self.items = self.unique().into_iter().cloned().collect();
     }
 }

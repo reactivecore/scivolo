@@ -28,8 +28,7 @@ impl Inlining<'_> {
             return Ok((String::new(), Some(Vec::new())));
         };
         let ctx = self.ctx.ok_or((span, "typeChecks without the call's context"))?;
-        let ctx = self.phase_ctx(ctx);
-        let ctx = self.within_imports(ctx);
+        let ctx = self.code_ctx(ctx);
         let mark = self.host.error_count();
         let in_expansion = self.depth > 0 || !self.typer_calls.is_empty();
         let enclosing_call = self.enclosing_call.or(in_expansion.then_some(self.outermost_span));
@@ -37,8 +36,10 @@ impl Inlining<'_> {
         let lent = (&mut *self.u, &mut *self.tpd, &mut *self.names, &mut *self.fresh);
         let around = self.host.checked_call();
         let is_nested = around.code.is_some() || around.is_nested;
+        let here = [enclosing_call, Some(at)].into_iter().flatten().find(|s| !s.is_in_other_source());
         let outer_call = self.host.set_checked_call(CheckedCall {
             within: enclosing_call.filter(|&c| c != span),
+            calling: around.calling.or(here),
             code: (!is_nested).then(|| code.as_str().into()),
             is_nested,
         });
@@ -47,11 +48,13 @@ impl Inlining<'_> {
             Ok(typed) => {
                 let (bodies, with_inits) = (self.bodies.clone(), self.with_inits.clone());
                 let parts = ((&mut *self.u, &mut *self.tpd), (&mut *self.names, &mut *self.fresh));
+                let enclosing = self.enclosing.clone();
                 let mut inlining = Inlining::new(parts.0, parts.1, &mut *self.host, false);
                 (inlining.bodies, inlining.with_inits) = (bodies, with_inits);
+                inlining.enclosing = enclosing;
                 inlining.checked = true;
                 inlining.enclosing_call = enclosing_call;
-                let calling = self.outermost_span;
+                let calling = around.calling.or(here).unwrap_or(self.outermost_span);
                 let unreported = |u: Unsupported| match u.refusal.kind {
                     RefusalKind::Suspended => Unsupported { at: calling, ..u },
                     _ => Unsupported { refusal: Refusal { error: None, ..u.refusal }, ..u },
@@ -81,7 +84,7 @@ impl Inlining<'_> {
         span: Span,
     ) -> Result<Option<String>, Unsupported> {
         let mut r = super::Reflect { u: &mut *self.u, tpd: &mut *self.tpd, names: &mut *self.names, span };
-        let underlying = r.underlying(arg);
+        let underlying = r.underlying(arg, &mut |r, s| r.tpd.definitions(s).last().copied());
         let mut code = self.stripped(underlying);
         let meth = self.tpd.sym(self.tpd.meth_part(code)).map(|m| self.u.symbol(m));
         if meth.is_some_and(|m| m.kind == Kind::Def && m.flags.has(INLINE)) {

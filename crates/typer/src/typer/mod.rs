@@ -21,11 +21,14 @@ mod applied_upper;
 mod apply;
 mod apply_insertion;
 mod param_origins;
+mod renumber_uniques;
 mod repeated_arg_errors;
+mod rescoped_calls;
 mod result_spans;
 mod retyped_arg_errors;
 mod retyped_mismatches;
 pub use tasty::approx;
+mod agreed_names;
 mod array_selects;
 mod ascriptions;
 mod assign;
@@ -58,6 +61,7 @@ mod closure_params;
 mod closure_trees;
 mod closures;
 mod completed_bases;
+mod completing_reads;
 mod completion_diags;
 mod conflicting_bounds;
 mod const_fold;
@@ -72,6 +76,7 @@ mod context_bounds;
 mod context_functions;
 mod control;
 mod copied_sums;
+mod correct_product;
 mod cyclic_bounds;
 mod default_args;
 mod default_getter_companions;
@@ -94,6 +99,7 @@ pub(crate) mod did_you_mean;
 mod dispatch;
 mod duplicate_binds;
 mod dynamic;
+mod edit_distance;
 pub(crate) mod effective_constructors;
 mod enclosing;
 mod enum_case_refs;
@@ -106,7 +112,6 @@ pub(crate) mod errors;
 mod escaping;
 mod eta;
 mod eta_qualifier;
-mod eta_refusals;
 mod exhausted_budgets;
 mod exhaustivity;
 mod experimental;
@@ -137,6 +142,7 @@ mod generic_arrays;
 mod harden_unions;
 mod harmonize;
 mod hidden_extensions;
+mod hint_names;
 mod ident_hint;
 mod idents;
 mod implicit_suppliers;
@@ -156,6 +162,7 @@ mod inline_anon_classes;
 mod inline_host;
 mod inline_refs;
 mod inlined_access;
+mod inlining_ctxs;
 mod interpolate;
 mod irrefutable;
 mod java_children;
@@ -191,6 +198,7 @@ mod message_texts;
 mod migrations;
 mod mismatch_doubts;
 mod mismatch_gaps;
+mod mismatch_span;
 mod mismatch_text;
 mod mismatch_views;
 mod missing_args;
@@ -381,7 +389,8 @@ mod wildcard_members;
 mod wildcard_param_bounds;
 mod wildcard_result;
 mod wildcard_type_args;
-mod zonk;
+mod wrong_kinds;
+pub(crate) mod zonk;
 mod zonk_trees;
 
 use crate::constraint::Site;
@@ -399,8 +408,9 @@ use syntax::names::{FreshNames, Names};
 use tasty::{Kind, OpaqueView, SymbolId, Universe};
 
 pub use const_ops::{fold_binop, fold_unop};
+pub use constants::convert_to;
 pub use features::source_versions;
-pub use implicits::{AMBIGUOUS, ExpansionFailure, FailedInlines, NOT_FOUND, candidate_method};
+pub use implicits::{AMBIGUOUS, NOT_FOUND};
 pub use inline_accessors::RETAINED_BODY;
 pub use protos::Pt;
 pub use refusal::{Recorded, Refusal, RefusalKind};
@@ -435,6 +445,8 @@ pub struct Typer<'a> {
     pub ignore_scala2_macros: bool,
     /// `Config::max_inlines`.
     pub max_inlines: u32,
+    /// `Config::implicit_search_limit`.
+    pub implicit_search_limit: u32,
     pub nullables: nullables::Nullables,
     /// The setting that makes the top-level definitions experimental (`Config::experimental`).
     pub experimental: Option<&'static str>,
@@ -442,9 +454,9 @@ pub struct Typer<'a> {
     pub lints: Lints,
     /// Whether `$` in a definition's name is warned about (source 3.9 and later).
     pub dollar_names_warned: bool,
-    /// The use sites a feature warning has explained the feature for (dotty's
-    /// `reportNewFeatureUseSite`).
-    pub feature_sites: FxHashSet<Option<SymbolId>>,
+    /// The use sites a feature warning has explained the feature for, with the span of the warning
+    /// (dotty's `reportNewFeatureUseSite`).
+    pub feature_sites: FxHashMap<SymbolId, Span>,
     /// The ranges, `start..end`, of the expressions ascribed `Unit` (dotty's `AscribedToUnit`).
     pub unit_ascribed: FxHashSet<(syntax::source::Offset, syntax::source::Offset)>,
     /// Whether the unit behaves as the Scala 2 library (`language.\`2.13\``).
@@ -476,6 +488,8 @@ pub struct Typer<'a> {
     pub probing_extensions: bool,
     /// The selections whose qualifier view is tried after their call fails.
     pub late_views: late_views::LateViews,
+    /// The names "did you mean" hints choose from.
+    hint_names: hint_names::HintNames,
     /// The qualifiers being typed for a call of their member, innermost last.
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parents, applied constructor types and annotations.
@@ -504,8 +518,8 @@ pub struct Typer<'a> {
     /// scope while the resolution of `f[Int]` runs.
     pub mapped_targs: Option<(Vec<SymbolId>, Vec<tasty::TypeId>)>,
     /// The copies of alternatives resolved by a later clause: the original and how many clauses
-    /// the copy skips.
-    pub mapped_alts: FxHashMap<SymbolId, (SymbolId, usize)>,
+    /// the copy skips, `None` for a copy without default arguments.
+    pub mapped_alts: FxHashMap<SymbolId, (SymbolId, Option<usize>)>,
     /// The first construct outside the subset, and where.
     pub unsupported: Option<Recorded>,
     /// The first construct outside the subset of the latest implicit attempt undone for it.
@@ -518,6 +532,9 @@ pub struct Typer<'a> {
     pub checked_summons: bool,
     /// The call of `typeChecks` whose code is being typed or expanded, empty for none.
     pub checked_call: crate::inlining::CheckedCall,
+    /// The expansion around the implicit search that runs, if it is one after the typer outside the
+    /// code of `typeChecks`.
+    pub around_search: Option<Box<crate::inlining::AroundSearch>>,
     /// The files with a suspended macro call whose expansion could change a type the file
     /// declares: in a transparent call or a macro annotation.
     pub retyping_suspensions: Vec<usize>,
@@ -632,11 +649,12 @@ impl<'a> Typer<'a> {
             explicit_nulls: cfg.explicit_nulls,
             ignore_scala2_macros: cfg.ignore_scala2_macros,
             max_inlines: cfg.max_inlines,
+            implicit_search_limit: cfg.implicit_search_limit,
             nullables: Default::default(),
             experimental: cfg.experimental,
             lints: cfg.warnings.lints,
             dollar_names_warned: v.is_at_least(SourceVersion::V3_9),
-            feature_sites: FxHashSet::default(),
+            feature_sites: FxHashMap::default(),
             unit_ascribed: FxHashSet::default(),
             scala2: v.is_scala2(),
             source_version: v,
@@ -651,6 +669,7 @@ impl<'a> Typer<'a> {
             proxy_applies: FxHashMap::default(),
             probing_extensions: false,
             late_views: Default::default(),
+            hint_names: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
             object_parents_assumed: Vec::new(),
@@ -669,6 +688,7 @@ impl<'a> Typer<'a> {
             checked_code: None,
             checked_summons: false,
             checked_call: Default::default(),
+            around_search: None,
             retyping_suspensions: Vec::new(),
             reports: 0,
             method_infos: Default::default(),
@@ -701,8 +721,12 @@ impl<'a> Typer<'a> {
         Ok(typer)
     }
 
-    /// The index of the source file of the unit that `span` is in.
+    /// The index of the source file of the unit that `span` is in, the file entered for code of
+    /// `typeChecks` or a library.
     pub fn file_of(&self, span: Span) -> usize {
+        if span.is_in_other_source() {
+            return self.files.current;
+        }
         self.files.file_at(span.in_own_source().without_inlined_call().start())
     }
 

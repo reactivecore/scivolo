@@ -10,14 +10,6 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T};
 
 impl Host {
-    pub fn underlying(&mut self, t: TNodeId) -> TNodeId {
-        self.reflect().underlying(t)
-    }
-
-    pub fn underlying_argument(&mut self, t: TNodeId) -> TNodeId {
-        self.reflect().underlying_argument(t)
-    }
-
     /// The type of `t`, of its argument for a named argument without one; of an inline argument
     /// written as a path through packages, with them as references through the path.
     pub fn tpe(&mut self, mut t: TNodeId) -> Fallible<TypeId> {

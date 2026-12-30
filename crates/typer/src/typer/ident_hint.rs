@@ -4,7 +4,7 @@
 //! The message of dotty's `MissingIdent`: the wrong-kind note or the "did you mean" hint.
 
 use super::Typer;
-use super::did_you_mean::{close, distance};
+use super::edit_distance::{close, distance};
 use super::errors;
 use crate::ctx::Ctx;
 use syntax::diag::Message;
@@ -24,9 +24,9 @@ impl Typer<'_> {
         let units: Vec<u16> = missing.encode_utf16().collect();
         let near = |n: &str| close(&units, n) || close(&units, n.trim_end_matches('$'));
         let b = self.bindings(ctx)?;
-        let all = self.candidates(ctx)?;
+        let all = self.candidates(ctx, &near)?;
         let placed = |n: &String| b.found.iter().any(|(f, ..)| f == n) || b.left_out.contains(n);
-        let unplaced = all.iter().filter(|n| near(n) && !placed(n));
+        let unplaced = all.iter().filter(|n| !placed(n));
         let mut doubtful: Vec<String> =
             b.unknown.iter().filter(|n| near(n)).chain(unplaced).cloned().collect();
         let (mut wrong, mut module) = (false, false);

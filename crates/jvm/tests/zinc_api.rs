@@ -106,6 +106,34 @@ fn changes_the_hash_of_an_inline_method_with_its_body() {
 }
 
 #[test]
+fn changes_the_hash_of_an_inline_method_with_a_constant_spelled_as_a_made_name() {
+    let source = |text: &str| {
+        format!(
+            "package h\nobject A:\n  inline def h: String = \"{text}\"\n  inline val v = \"{text}\"\n  inline def w: String = v\n"
+        )
+    };
+    let a = hashes("constant", "before", &[], &[("A.scala", &source("x$1"))]);
+    let b = hashes("constant", "after", &[], &[("A.scala", &source("x$2"))]);
+    let (a, b) = (class(&a, "h.A", "object"), class(&b, "h.A", "object"));
+    assert_ne!(member(a, "h"), member(b, "h"));
+    assert_ne!(member(a, "w"), member(b, "w"));
+}
+
+#[test]
+fn keeps_the_hash_of_an_inline_method_when_a_body_before_it_makes_names() {
+    let source = |body: &str| {
+        format!(
+            "package h\nobject A:\n  def c[T](f: Int ?=> T): T = f(using 1)\n  def b: Int = {body}\n  \
+             inline def h: Int = c(summon[Int]) + c(1)\n"
+        )
+    };
+    let a = hashes("made", "before", &[], &[("A.scala", &source("1"))]);
+    let b = hashes("made", "after", &[], &[("A.scala", &source("c(summon[Int]) + c(2)"))]);
+    let (a, b) = (class(&a, "h.A", "object"), class(&b, "h.A", "object"));
+    assert_eq!(member(a, "h"), member(b, "h"));
+}
+
+#[test]
 fn changes_the_hash_of_an_inline_method_with_the_inline_methods_it_calls() {
     let outer = "package h\nobject A:\n  inline def outer: Int = inner + X.inner\n  inline def inner: Int = ";
     let lib = |v: &str| format!("package h\nobject X:\n  inline def inner: Int = {v}\n");
@@ -285,4 +313,19 @@ fn gives_the_same_hashes_in_a_full_and_a_subset_compile() {
     {
         assert_eq!(class(&full, name, kind), class(&alone, name, kind), "{kind} {name}");
     }
+}
+
+#[test]
+fn keeps_the_hash_of_an_inherited_repeated_parameter_beside_other_files() {
+    let library = "package lib\ntrait L:\n  private def hidden(xs: String*): Unit = ()\n  \
+                   inline def go(s: String): Unit = hidden(s)\n";
+    hashes("repeated", "lib", &[], &[("L.scala", library)]);
+    let user = ("C.scala", "package h\nclass C extends lib.L\n");
+    let caller = ("U.scala", "package h\nobject U:\n  def u(xs: Int*): Int = xs.size\n");
+    let alone = hashes("repeated", "alone", &["lib"], &[user]);
+    let beside = hashes("repeated", "beside", &["lib"], &[user, caller]);
+    let (alone, beside) = (class(&alone, "h.C", "class"), class(&beside, "h.C", "class"));
+    let accessor = |h: &Hashes| h.names.keys().filter(|(name, _)| name.contains("inline$hidden")).count();
+    assert_eq!(accessor(alone), 1, "{alone:?}");
+    assert_eq!(alone, beside);
 }

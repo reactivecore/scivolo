@@ -30,7 +30,7 @@ pub fn is_seen(m: &MemberInfo) -> bool {
 /// Makes library member `s` public if the Java access flags `access` of its JDK declaration are.
 pub fn widen(u: &mut Universe, s: SymbolId, access: u16) {
     if access & ACC_PUBLIC != 0 {
-        let flags = &mut u.symbols.get_mut(s).flags;
+        let flags = &mut u.symbols[s.0 as usize].flags;
         *flags = [PRIVATE, PRIVATEqualified, PROTECTED, PROTECTEDqualified]
             .into_iter()
             .fold(*flags, |flags, tag| flags.without(tag));

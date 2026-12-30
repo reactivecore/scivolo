@@ -11,7 +11,7 @@ use tasty::{NOTHING, NoVars, SymbolId, Type, TypeId, Universe};
 const SHOWN_FAILURES: usize = 40;
 
 /// The pairs that hold through a third type only, in dotc as well (`fixtures/subtype-oracle.tsv`).
-const NOT_TRANSITIVE_IN_DOTC: [&str; 4] = [
+const NOT_TRANSITIVE_IN_DOTC: &[&str] = &[
     "scala.collection.immutable.List[java.lang.String] <: scala.collection.Iterable[? >: scala.Int] ",
     "scala.collection.immutable.Nil.type <: scala.collection.Iterable[? >: scala.Int] ",
     "scala.*:[scala.Int, scala.*:[java.lang.String, scala.EmptyTuple]] <: java.io.Serializable ",
@@ -20,7 +20,7 @@ const NOT_TRANSITIVE_IN_DOTC: [&str; 4] = [
 
 /// An intersection of arrays that is not below its parts at typer time, as in dotc, where only a
 /// bound check (after typing) captures the wildcard.
-const ARRAYS_NOT_BELOW_PARTS: [&str; 4] = [
+const ARRAYS_NOT_BELOW_PARTS: &[&str] = &[
     "scala.Array[scala.Int] & scala.Array[? <: java.lang.Object]: not is below its left part",
     "scala.Array[scala.Int] & scala.Array[? <: java.lang.Object]: not commutes",
     "scala.Array[? <: java.lang.Object] & scala.Array[scala.Int]: not is below its right part",
@@ -91,7 +91,7 @@ fn subtyping_is_transitive() {
             }
         }
     }
-    assert_only(&wrong, &NOT_TRANSITIVE_IN_DOTC);
+    assert_only(&wrong, NOT_TRANSITIVE_IN_DOTC);
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn unions_and_intersections_bound_their_parts_and_commute() {
             }
         }
     }
-    assert_only(&wrong, &ARRAYS_NOT_BELOW_PARTS);
+    assert_only(&wrong, ARRAYS_NOT_BELOW_PARTS);
 }
 
 #[test]

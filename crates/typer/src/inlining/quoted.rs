@@ -137,7 +137,7 @@ impl Inlining<'_> {
                     if args.contains(&filled)
                         || from_call.contains(&filled) && !expanded.found.contains(&filled)
                     {
-                        i.position_at(copy, i.tpd.span(hole));
+                        i.position_at(copy, hole);
                     }
                     Some(copy)
                 })?;
@@ -148,9 +148,12 @@ impl Inlining<'_> {
         }
     }
 
-    /// Gives `t` and the trees in it without a span `span`.
-    pub fn position_at(&mut self, t: TNodeId, span: Span) {
+    /// Gives `t`, the filling of `hole`, the span and the source of `hole`, and the trees in it
+    /// without a span that span.
+    pub fn position_at(&mut self, t: TNodeId, hole: TNodeId) {
+        let span = self.tpd.span(hole);
         self.tpd.get_mut(t).span = span;
+        self.tpd.copy_quote_source(hole, t);
         self.position_unpositioned(t, span);
     }
 

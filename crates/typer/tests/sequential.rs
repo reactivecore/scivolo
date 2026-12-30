@@ -904,10 +904,6 @@ fn no_false_errors_behind_unsupported_constructs() {
             "object M:\n  type F[X] = X match\n    case Int => String\n  def f[T](x: Any) = x match\n    case y: F[T] => y\n",
             "type pattern needing a type test or type binding",
         ),
-        (
-            "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
-            "application of a non-method",
-        ),
     ];
     for (text, what) in cases {
         assert_eq!(errors_first(text), Err(format!("unsupported {what}")), "{text}");
@@ -915,6 +911,7 @@ fn no_false_errors_behind_unsupported_constructs() {
     let otherwise_supplied = [
         "class C:\n  val n = 1\nclass D:\n  def n(i: Int) = i\nimplicit def toD(c: C): D = new D\nobject M:\n  val x = (new C).n(1)\n",
         "class C:\n  val n = 1\nextension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
+        "class C:\n  val n = 1\nobject C:\n  extension (c: C) def n(i: Int) = i\nobject M:\n  val x = (new C).n(1)\n",
         "class C\nobject C:\n  extension (c: C) def apply(i: Int) = i\nobject M:\n  val c = new C\n  val x = c(1)\n",
     ];
     for text in otherwise_supplied {
@@ -1079,10 +1076,6 @@ fn synthetic_symbols_are_shared() {
 fn constructs_diverging_from_dotty_are_refused() {
     let Some(mut u) = universe() else { return };
     let cases = [
-        (
-            "object U { val f: (? >: (Int, Int)) => Int = (a, b) => a }",
-            "untupled parameters of a wildcard formal",
-        ),
         (
             "class A(x: Int) { def this(s: String) = this(); def this() = this(0) }",
             "secondary constructor calling a later constructor",

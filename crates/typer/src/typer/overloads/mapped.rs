@@ -6,11 +6,12 @@
 //! the type after their first clause (`skipParamClause`) or without their leading implicit
 //! clauses (`stripImplicit`).
 
+use super::clause_params::without_params;
 use super::poly::poly_arg_types;
 use super::skipped_clause::{Skipped, flattened_poly};
-use super::{Resolution, Unchosen};
+use super::{Member, Resolution, Unchosen};
 use crate::typer::{Pt, Typer};
-use tasty::{Kind, NameId, Symbol, SymbolId, Type, TypeId, Universe};
+use tasty::{Symbol, SymbolId, Type, TypeId, Universe};
 
 /// An alternative's copy, paired with the alternative.
 type Mapped = (SymbolId, SymbolId);
@@ -59,6 +60,14 @@ impl Resolution {
     /// leading implicit clauses stripped, as `f(1)` among `def f(x: Int)(using Ord[Int])` and
     /// `def f(x: String)`; an `apply` without a symbol, of a polymorphic function, left out.
     pub fn resolve_without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Result<SymbolId, Unchosen> {
+        let mapped = self.without_implicits(t, alts);
+        let nested = Resolution { prefix: None, tupling: false, ..self };
+        choose_mapped(&mapped, |copies| nested.choose(t, copies))
+    }
+
+    /// Copies methods `alts` without their leading implicit clauses, an `apply` without a symbol
+    /// left out.
+    fn without_implicits(self, t: &mut Typer, alts: &[SymbolId]) -> Vec<Mapped> {
         let mut mapped = Vec::new();
         for &alt in alts {
             if t.u.symbol(alt).owner.is_none() {
@@ -70,8 +79,18 @@ impl Resolution {
             let (info, clauses) = strip_implicit_clauses(t.u, info, original);
             mapped.push((mapped_alternative(t, alt, info, clauses), alt));
         }
-        let nested = Resolution { prefix: None, tupling: false, ..self };
-        choose_mapped(&mapped, |copies| nested.choose(t, copies))
+        mapped
+    }
+
+    /// Pairs the alternatives a call to the arguments of `proto` is resolved among with their
+    /// prefix: `alts`, or their copies without leading implicit clauses if one starts with a `using`
+    /// clause the call does not pass.
+    pub fn applied_members(self, t: &mut Typer, alts: &[SymbolId], proto: usize) -> Vec<Member> {
+        let using = |t: &mut Typer| alts.iter().any(|&s| leading_implicit(t.u, s) == Some(true));
+        if t.protos[proto].using || !using(t) {
+            return self.members(alts);
+        }
+        self.without_implicits(t, alts).into_iter().map(|(copy, _)| (copy, None)).collect()
     }
 }
 
@@ -101,23 +120,7 @@ fn choose_mapped(
 pub fn strip_implicit_clauses(u: &mut Universe, info: TypeId, meth: SymbolId) -> (TypeId, usize) {
     match *u.ty(info) {
         Type::Method { binder, params, result, implicit: true, .. } => {
-            let names: Vec<NameId> = u.params_of(params).iter().map(|&(n, _)| n).collect();
-            let wild = u.intern_type(Type::Wildcard(None));
-            let wilds = vec![wild; names.len()];
-            let mut approx = Vec::new();
-            for i in 0..names.len() {
-                let p = u.params_of(params)[i].1;
-                let p = u.subst(p, binder, &names, &wilds);
-                let bounds = u.intern_type(Type::Bounds(p, p));
-                approx.push(u.intern_type(Type::Wildcard(Some(bounds))));
-            }
-            let result = u.subst(result, binder, &names, &approx);
-            let result = u.map_type(result, &mut |u, t| match *u.ty(t) {
-                Type::Sym(None, s) if u.symbol(s).kind == Kind::Param && u.symbol(s).owner == Some(meth) => {
-                    names.iter().position(|&n| u.name(n) == u.symbol(s).name).map(|i| approx[i])
-                }
-                _ => None,
-            });
+            let result = without_params(u, result, (binder, params), meth);
             let (result, clauses) = strip_implicit_clauses(u, result, meth);
             (result, clauses + 1)
         }
@@ -147,7 +150,16 @@ pub fn mapped_alternative(t: &mut Typer, alt: SymbolId, info: TypeId, skipped: u
     });
     t.u.unenter(copy);
     t.u.set_info(copy, info);
-    let (original, before) = t.mapped_alts.get(&alt).copied().unwrap_or((alt, 0));
-    t.mapped_alts.insert(copy, (original, before + skipped));
+    let (original, before) = t.mapped_alts.get(&alt).copied().unwrap_or((alt, Some(0)));
+    t.mapped_alts.insert(copy, (original, before.map(|b| b + skipped)));
+    copy
+}
+
+/// Makes a copy of alternative `alt` of type `info`, entered nowhere, that has no default arguments.
+pub fn undefaulted_alternative(t: &mut Typer, alt: SymbolId, info: TypeId) -> SymbolId {
+    let copy = mapped_alternative(t, alt, info, 0);
+    if let Some((_, skipped)) = t.mapped_alts.get_mut(&copy) {
+        *skipped = None;
+    }
     copy
 }

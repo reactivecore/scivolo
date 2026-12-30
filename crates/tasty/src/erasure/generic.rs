@@ -78,8 +78,8 @@ impl Universe {
         }
     }
 
-    /// The alias or class by which the class of the prefix of abstract type reference `t`
-    /// overrides it (dotty's `dealias` of a member found through the prefix).
+    /// The alias, class or opaque type by which the class of the prefix of abstract type reference
+    /// `t` overrides it (dotty's `dealias` of a member found through the prefix).
     pub fn overriding_member(&mut self, t: TypeId) -> Option<TypeId> {
         let prefix = match *self.ty(t) {
             Type::Sym(p, _) => p?,
@@ -87,7 +87,7 @@ impl Universe {
             _ => return None,
         };
         let s = self.referenced(t)?;
-        self.overriding_alias(prefix, s)
+        self.overriding_definition(prefix, s)
     }
 
     /// The body of match type case `case`, under its captures' lambda if any.
@@ -174,11 +174,13 @@ impl Universe {
         derives || name == "scala.Null" || name == "scala.Nothing"
     }
 
-    /// The info of type `s` that reference `t` names: an opaque type's alias, a type member's bounds
-    /// seen from the prefix of `t` or given by a refinement of the prefix's type (dotty's
+    /// The info of type `s` that reference `t` names: an opaque type's alias or a type member's
+    /// bounds seen from the prefix of `t`, or given by a refinement of the prefix's type (dotty's
     /// `translucentSuperType`).
     fn seen_info(&mut self, t: TypeId, s: SymbolId) -> TypeId {
-        if let Some(alias) = self.opaque_alias(s) {
+        if self.opaque_alias(s).is_some()
+            && let Some(alias) = self.seen_opaque_rhs(t)
+        {
             return alias;
         }
         let prefix = match *self.ty(t) {

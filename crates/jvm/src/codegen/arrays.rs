@@ -38,16 +38,7 @@ impl Gen<'_, '_> {
             return unsupported(self.l.tpd.span(t), "operations on generic arrays");
         };
         if array == t {
-            let [length] = args[..] else {
-                return unsupported(self.l.tpd.span(t), "arrays of several dimensions");
-            };
-            let uncast = b.uncast_array.take() == Some(t);
-            self.operand(b, length, Kind::Int)?;
-            b.code.new_array(b.pool, &elem);
-            if !uncast {
-                b.code.checkcast(b.pool, &desc);
-            }
-            return Ok(Some(1));
+            return self.new_array_of_length(b, t, &args, &elem).map(Some);
         }
         self.expr(b, array)?;
         let slots = match (name.as_str(), &args[..]) {
@@ -61,7 +52,10 @@ impl Gen<'_, '_> {
             }
             (nme::UPDATE, &[i, value]) => {
                 self.operand(b, i, Kind::Int)?;
-                self.expr_expect(b, value, &elem)?;
+                let own = self.desc_of(value);
+                let references = [&elem, &own].iter().all(|d| Kind::of(d) == Kind::Reference);
+                let own = if references { own } else { elem.clone() };
+                self.expr_expect(b, value, &own)?;
                 b.code.element(&elem, true);
                 0
             }
@@ -73,6 +67,20 @@ impl Gen<'_, '_> {
         };
         self.line(b, t);
         Ok(Some(slots))
+    }
+
+    /// `new Array[E](length)`, tree `t` with arguments `args`, for elements of descriptor `elem`.
+    fn new_array_of_length(&mut self, b: &mut Body, t: TNodeId, args: &[TNodeId], elem: &str) -> Result<i32> {
+        let &[length] = args else {
+            return unsupported(self.l.tpd.span(t), "arrays of several dimensions");
+        };
+        let uncast = b.uncast_array.take() == Some(t);
+        self.operand(b, length, Kind::Int)?;
+        b.code.new_array(b.pool, elem);
+        if !uncast {
+            b.code.checkcast(b.pool, &format!("[{elem}"));
+        }
+        Ok(1)
     }
 
     /// `scala.runtime.Arrays.newArray(classOf[E], classOf[A], Array(n, ..))` with `args` as a new

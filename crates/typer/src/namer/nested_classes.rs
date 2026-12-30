@@ -2,7 +2,7 @@
 
 use crate::symbols::Completion;
 use crate::typer::Typer;
-use std::sync::Arc;
+use std::rc::Rc;
 use syntax::ast::flags::MODULE;
 use syntax::ast::{NodeId, Tree};
 use tasty::{NestedClass, SymbolId, Type};
@@ -101,7 +101,7 @@ impl Typer<'_> {
         classes.collect()
     }
 
-    fn nested_classes(&self, body: &[NodeId]) -> Arc<[NestedClass]> {
+    fn nested_classes(&self, body: &[NodeId]) -> Rc<[NestedClass]> {
         let nested = body.iter().filter_map(|&stat| {
             let Tree::TypeDef { name, mods, .. } = *self.ast.tree(stat) else { return None };
             let nested = self.nested_classes(&self.class_body(stat)?);

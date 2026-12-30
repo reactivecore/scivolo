@@ -120,7 +120,8 @@ impl<'a> Inlining<'a> {
             self.note_inits(copy);
         }
         self.retype_copy(t, copy);
-        self.fold_constants(copy);
+        let operands = self.operand_types(t);
+        self.fold_retyped(copy, operands);
         self.tpd.mark_if_unchanged(t, copy);
         Ok(copy)
     }

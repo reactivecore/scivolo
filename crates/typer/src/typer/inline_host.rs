@@ -7,11 +7,11 @@ use super::implicits::{
     summoned_unsynthesized_text,
 };
 use super::refusal_errors::MISSING_GIVEN;
-use super::{Refusal, Typer, errors};
+use super::{Refusal, RefusalKind, Typer, errors};
 use crate::ctx::{Ctx, Level, Mode};
 use crate::inlining::{
-    AnnotationCall, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host, ImportSelector,
-    Inlining, Lent, MacroCall, MacroError,
+    AnnotationCall, AroundSearch, CheckedCall, CheckedErrors, CodeError, ErrorKind, Expanded, Host,
+    ImportSelector, Inlining, Lent, MacroCall, MacroError, OverloadedCall,
 };
 use crate::tpd::{TNodeId, Tree as T};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
@@ -36,8 +36,9 @@ impl Typer<'_> {
         result.unwrap_or_else(|panic| resume_unwind(panic))
     }
 
-    /// Records `ctx` as the context of `tree` if it is a call of an inline method with all its
-    /// arguments, outside an inline method; of a block's result only if it has no context yet.
+    /// Records `ctx`, views tried again in it, as the context of `tree` if it is a call of an inline
+    /// method with all its arguments, outside an inline method; of a block's result only if it has no
+    /// context yet.
     pub fn record_inline_call(&mut self, tree: TNodeId, ctx: Ctx) {
         if let T::Block { expr, .. } = *self.tpd.tree(tree) {
             if self.inline_ctxs.contains_key(&expr) {
@@ -55,7 +56,7 @@ impl Typer<'_> {
         if !matches!(self.u.ty(widened), Type::Method { .. } | Type::Poly { .. })
             && self.enclosing_inline(ctx.owner).is_none()
         {
-            self.inline_ctxs.insert(tree, ctx);
+            self.inline_ctxs.insert(tree, ctx.outside_candidate());
         }
     }
 
@@ -122,6 +123,10 @@ impl Host for Typer<'_> {
         Ctx { level: self.levels.push(Some(ctx.level), level), ..ctx }
     }
 
+    fn inlining_phase_ctx(&mut self, lent: Lent<'_>, ctx: Ctx) -> Ctx {
+        self.on_lent(lent, |t| Typer::inlining_phase_ctx(t, ctx))
+    }
+
     fn within_import(&mut self, ctx: Ctx, path: (TypeId, TNodeId), selectors: Vec<ImportSelector>) -> Ctx {
         self.typed_import_ctx(ctx, path, selectors)
     }
@@ -148,12 +153,13 @@ impl Host for Typer<'_> {
         let (u, tpd, names, fresh) = lent;
         self.swap_lent((&mut *u, &mut *tpd, &mut *names, &mut *fresh));
         let first_var = self.constraint.count();
+        self.history.failed_inlines.start_search();
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
                 Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
                 Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
-                Err(r) => Err(r),
+                Err(r) => Err(self.refused_search(r, ctx)),
             }));
         self.swap_lent((u, tpd, names, fresh));
         found.unwrap_or_else(|panic| resume_unwind(panic))
@@ -174,11 +180,8 @@ impl Host for Typer<'_> {
             let known = summoned_expansion_failure_text(self, pt, ctx);
             let known = known.or_else(|| summoned_unsynthesized_text(self, pt, noted, ctx));
             let known = known.or_else(|| summoned_not_found_text(self, pt));
-            match &known {
-                Some(text) => self.late.expansions.push(NotedText { at: noted, text: text.clone() }),
-                None => self.unlisted_messages(),
-            }
             let text = known.unwrap_or_else(|| MISSING_GIVEN.text.to_owned());
+            self.late.expansions.push(NotedText { at: noted, text: text.clone() });
             self.inlined_error_at(at, inner, errors::missing_implicit(text));
             true
         }));
@@ -278,6 +281,10 @@ impl Host for Typer<'_> {
         Typer::file_of(self, at)
     }
 
+    fn lacks_bodies(&self, at: Span) -> bool {
+        self.files.stubbed.binary_search(&Typer::file_of(self, at)).is_ok()
+    }
+
     fn source_line(&self, at: Span) -> Option<(String, usize)> {
         if !at.exists() || at.is_in_other_source() {
             return None;
@@ -328,7 +335,8 @@ impl Host for Typer<'_> {
         if let Some(r) = self.unsupported.as_mut().filter(|_| !refused_before) {
             r.error = None;
             if r.at.is_in_other_source() {
-                r.at = at;
+                let calling = self.checked_call.calling.filter(|_| r.kind == RefusalKind::Suspended);
+                r.at = calling.unwrap_or(at);
             }
         }
         self.swap_lent((u, tpd, names, fresh));
@@ -345,6 +353,19 @@ impl Host for Typer<'_> {
 
     fn complete_for_macro(&mut self, lent: Lent<'_>, s: SymbolId) {
         self.on_lent(lent, |t| t.complete(s));
+    }
+
+    fn overloaded(
+        &mut self,
+        lent: Lent<'_>,
+        call: &OverloadedCall,
+        in_call: (Span, Option<Ctx>),
+    ) -> Result<Option<SymbolId>, Refusal> {
+        self.on_lent(lent, |t| t.chosen_for_macro(call, in_call))
+    }
+
+    fn sam_for_macro(&mut self, lent: Lent<'_>, function: TypeId, formal: TypeId) -> Option<TypeId> {
+        self.on_lent(lent, |t| t.sam_parent(function, formal))
     }
 
     fn expand_macro(&mut self, lent: Lent<'_>, call: &MacroCall) -> Result<Expanded, MacroError> {
@@ -390,8 +411,8 @@ impl Host for Typer<'_> {
         self.suspending(expanded, call.span, false)
     }
 
-    fn failed_inlines(&mut self) -> Option<&mut crate::typer::FailedInlines> {
-        Some(&mut self.history.failed_inlines)
+    fn swap_around_search(&mut self, around: Option<Box<AroundSearch>>) -> Option<Box<AroundSearch>> {
+        std::mem::replace(&mut self.around_search, around)
     }
 
     fn refusal_mark(&self) -> Option<crate::typer::RefusalMark> {

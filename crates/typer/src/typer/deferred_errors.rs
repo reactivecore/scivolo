@@ -46,14 +46,15 @@ pub struct NotedText {
     pub text: String,
 }
 
-/// How many errors of the phases after typing and pending `val` parameter checks were noted at some
-/// point.
+/// How many errors of the phases after typing, pending `val` parameter checks and pending checks of
+/// context function results were noted at some point.
 #[derive(Clone, Copy)]
 pub struct DeferredMarks {
     post_typer: usize,
     ref_checks: usize,
     name_clashes: usize,
     val_params: usize,
+    context_results: usize,
 }
 
 impl Typer<'_> {
@@ -82,22 +83,41 @@ impl Typer<'_> {
         }
     }
 
-    /// Reports the errors of dotty's `RefChecks` noted while typing, and then those of its
-    /// `ElimErasedValueType`, each if no error was reported before them and the unit has no
-    /// refusal (`refused`), which becomes an earlier error or refuses the unit.
-    pub fn report_refchecks_errors(&mut self, refused: bool) {
+    /// Reports the errors of dotty's `RefChecks` noted while typing unit `typed`, then those of its
+    /// `Erasure` for methods with context function results (`check_context_result_clashes`), and
+    /// then those of its `ElimErasedValueType`, each if no error was reported before them, except in
+    /// the files `suspended`, checked by their later run; none if the unit has another refusal (no
+    /// `suspended`), which becomes an earlier error or refuses the unit.
+    pub fn report_refchecks_errors(&mut self, typed: TNodeId, suspended: Option<Vec<usize>>) {
         let noted = std::mem::take(&mut self.late.refchecks);
-        let clashes = std::mem::take(&mut self.late.name_clashes);
-        if !refused && self.unsupported.is_none() {
-            self.report_if_no_errors(noted, 0);
-            self.report_if_no_errors(clashes, 0);
+        if let Some(suspended) = suspended
+            && self.unsupported.is_none()
+        {
+            self.report_kept_errors(noted, &suspended);
+            if !self.diags.has_errors() {
+                self.check_context_result_clashes(typed);
+            }
+            let erasure = std::mem::take(&mut self.late.refchecks);
+            self.report_kept_errors(erasure, &suspended);
+            let clashes = std::mem::take(&mut self.late.name_clashes);
+            self.report_kept_errors(clashes, &suspended);
         }
+        self.late.name_clashes.clear();
+        self.waiting_overrides.context_results.clear();
+    }
+
+    /// Reports `noted` but for the errors in the files `suspended` if no error was reported before.
+    fn report_kept_errors(&mut self, mut noted: Vec<NotedError>, suspended: &[usize]) {
+        noted.retain(|e| !suspended.contains(&self.file_of(e.at)));
+        self.report_if_no_errors(noted, 0);
     }
 
     /// Reports at once the errors of dotty's `RefChecks` and then those of its
     /// `ElimErasedValueType` noted since `noted`, as errors of expansions `typeCheckErrors` lists,
-    /// as for the classes of an expansion in the code of `typeChecks`.
+    /// as for the classes of an expansion in the code of `typeChecks`; drops their pending checks of
+    /// context function results.
     pub fn report_checks_since(&mut self, noted: DeferredMarks) {
+        self.waiting_overrides.context_results.truncate(noted.context_results);
         let ref_checks: Vec<_> = self.late.refchecks.drain(noted.ref_checks..).collect();
         let clashes: Vec<_> = self.late.name_clashes.drain(noted.name_clashes..).collect();
         for e in ref_checks.into_iter().chain(clashes) {
@@ -106,14 +126,14 @@ impl Typer<'_> {
         }
     }
 
-    /// Counts the errors of the phases after typing and the pending `val` parameter checks noted
-    /// so far.
+    /// Counts the errors of the phases after typing and the pending checks noted so far.
     pub fn deferred_marks(&self) -> DeferredMarks {
         DeferredMarks {
             post_typer: self.late.post_typer.len(),
             ref_checks: self.late.refchecks.len(),
             name_clashes: self.late.name_clashes.len(),
             val_params: self.waiting_overrides.val_params.len(),
+            context_results: self.waiting_overrides.context_results.len(),
         }
     }
 
@@ -127,6 +147,7 @@ impl Typer<'_> {
         let post_typer: Vec<_> = self.late.post_typer.drain(noted.post_typer..).collect();
         let ref_checks: Vec<_> = self.late.refchecks.drain(noted.ref_checks..).collect();
         self.late.name_clashes.truncate(noted.name_clashes);
+        self.waiting_overrides.context_results.truncate(noted.context_results);
         if self.diags.items[reported..].iter().any(|d| d.level == Level::Error) {
             return;
         }

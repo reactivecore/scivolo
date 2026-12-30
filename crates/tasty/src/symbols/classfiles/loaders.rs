@@ -1,17 +1,19 @@
+use super::annotation::is_functional;
 use super::{JavaClasses, NestedClass, Nullness, Retention, SignaturePolymorphic};
 use crate::NameId;
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::symbols::{SymbolId, Universe};
 use classfile::{ClassInfo, Jdk, SharedJdk};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// The state of a universe's loaders of class files: the JDK's, the jars', and the Java stubs of
-/// the Scala library; a fork copies it as one value.
-#[derive(Clone, Default)]
+/// the Scala library.
+#[derive(Default)]
 pub struct Loaders {
     /// The Java classes of the Scala library entered without TASTy, their objects and objects'
     /// classes.
-    pub java_stubs: SharedSet<SymbolId>,
+    pub java_stubs: FxHashSet<SymbolId>,
     /// The JDK whose class files give the JDK classes the library lacks, if one is used.
     pub jdk: Option<SharedJdk>,
     /// Whether the library's own classes stay as the library has them, whatever the JDK's class
@@ -20,55 +22,66 @@ pub struct Loaders {
     /// The Java release whose API the sources see, if one is given (`set_java_release`).
     pub java_release: Option<u16>,
     /// The JDK class file of each library class `jdk_class_of` was asked for, if it has one.
-    pub jdk_classes: SharedMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
+    pub jdk_classes: FxHashMap<SymbolId, Option<Arc<classfile::ClassInfo>>>,
     /// The packages and names no class file of the JDK or the jars gives a declaration for.
-    pub class_file_misses: SharedSet<(SymbolId, NameId)>,
+    pub class_file_misses: FxHashSet<(SymbolId, NameId)>,
     /// The Java classes of the jars' class files, by internal name, if they are used.
     pub java_classes: Option<JavaClasses>,
     /// The classes and objects the run's Scala sources write in each top-level class, recorded
     /// for the names in Java sources.
-    pub nested_classes: SharedMap<SymbolId, Arc<[NestedClass]>>,
+    pub nested_classes: FxHashMap<SymbolId, Rc<[NestedClass]>>,
     /// The classes the run's Scala sources write as the parents of each class being completed,
     /// recorded for the names in Java sources.
-    pub written_parents: SharedMap<SymbolId, Vec<SymbolId>>,
+    pub written_parents: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The classes, objects and objects' classes entered from class files.
-    pub classfile_classes: SharedSet<SymbolId>,
+    pub classfile_classes: FxHashSet<SymbolId>,
     /// The descriptor of each member entered from them.
-    pub classfile_descriptors: SharedMap<SymbolId, String>,
+    pub classfile_descriptors: FxHashMap<SymbolId, String>,
     /// The fields entered from them that are enum constants (`ACC_ENUM`).
-    pub classfile_enum_fields: SharedSet<SymbolId>,
+    pub classfile_enum_fields: FxHashSet<SymbolId>,
     /// The classes and members entered from them that are `@Deprecated`.
-    pub classfile_deprecated: SharedSet<SymbolId>,
+    pub classfile_deprecated: FxHashSet<SymbolId>,
+    /// The classes entered from them that are `@FunctionalInterface`.
+    pub classfile_functional: FxHashSet<SymbolId>,
     /// The internal names of the permitted subclasses of each sealed class entered from them,
     /// as its `PermittedSubclasses` lists them.
-    pub classfile_permitted: SharedMap<SymbolId, Vec<String>>,
+    pub classfile_permitted: FxHashMap<SymbolId, Vec<String>>,
     /// The nullness that annotations give the members entered from them.
-    pub classfile_nullness: SharedMap<SymbolId, Nullness>,
+    pub classfile_nullness: FxHashMap<SymbolId, Nullness>,
     /// The retention of each annotation class entered from them.
-    pub classfile_annotations: SharedMap<SymbolId, Retention>,
+    pub classfile_annotations: FxHashMap<SymbolId, Retention>,
     /// The internal name of the container class of each `@Repeatable` annotation class of them.
-    pub repeatable_containers: SharedMap<SymbolId, String>,
+    pub repeatable_containers: FxHashMap<SymbolId, String>,
     /// The signature polymorphic methods entered from them, and each instance at a call of one
     /// with the method it instantiates.
     pub signature_polymorphic: SignaturePolymorphic,
     /// Their elements that have a default value.
-    pub annotation_defaults: SharedSet<SymbolId>,
+    pub annotation_defaults: FxHashSet<SymbolId>,
     /// The library's classes the JDK's class files were asked for the members they lack.
-    pub jdk_member_classes: SharedSet<SymbolId>,
+    pub jdk_member_classes: FxHashSet<SymbolId>,
     /// The library's classes that take the parents of their JDK class files (`adjust_for_jdk`).
-    pub jdk_parented: SharedSet<SymbolId>,
+    pub jdk_parented: FxHashSet<SymbolId>,
     /// The library's classes without an object that the JDK's class files were asked for one.
-    pub jdk_companion_classes: SharedSet<SymbolId>,
+    pub jdk_companion_classes: FxHashSet<SymbolId>,
     /// The library's members of JDK classes checked against the JDK's class files.
-    pub jdk_checked: SharedSet<SymbolId>,
+    pub jdk_checked: FxHashSet<SymbolId>,
     /// The library's declarations checked against the Java release given (`hide_newer_api`).
-    pub newer_checked: SharedSet<SymbolId>,
+    pub newer_checked: FxHashSet<SymbolId>,
 }
 
 impl Universe {
     /// Whether `s`, a class or member of a class file, is `@Deprecated`.
     pub fn is_classfile_deprecated(&self, s: SymbolId) -> bool {
         self.loaders.classfile_deprecated.contains(&s)
+    }
+
+    /// Whether class `c` of a class file, or a library class as its JDK class file, is
+    /// `@FunctionalInterface`; none for a class without a class file.
+    pub fn is_functional_class_file(&mut self, c: SymbolId) -> Option<bool> {
+        if self.loaders.classfile_classes.contains(&c) {
+            return Some(self.loaders.classfile_functional.contains(&c));
+        }
+        self.jdk_class_of(c).map(|info| is_functional(&info.annotations))
     }
 
     /// Makes the JDK's packages and classes the library lacks known from `jdk`'s class files, and
@@ -115,7 +128,7 @@ impl Universe {
         self.with_jdk(|jdk| jdk.has_class(internal)).unwrap_or_else(java)
     }
 
-    /// Runs `read` on the universe's JDK, which it shares with its forks.
+    /// Runs `read` on the universe's JDK.
     pub fn with_jdk<R>(&self, read: impl FnOnce(&mut Jdk) -> R) -> Option<R> {
         Some(read(&mut self.loaders.jdk.as_ref()?.lock().unwrap_or_else(PoisonError::into_inner)))
     }

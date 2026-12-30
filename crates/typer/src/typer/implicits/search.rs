@@ -1,22 +1,18 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Implicits.scala
 //! Searching an implicit argument of a type (dotty's `inferImplicitArg`, `ImplicitSearch`, `isCoherent`):
-//! the contextual implicits by nesting level, then the implicit scope, then synthesis; within
-//! one group a unique winner or the most specific one, for a `CanEqual` the first success. A
-//! candidate that does not fit is skipped; any other failure of a candidate fails the search.
+//! the contextual implicits by nesting level, then the implicit scope, then synthesis.
 
 use super::super::Typer;
 use super::super::refusal::Refusal;
 use super::super::refusal_errors::AMBIGUOUS_GIVEN;
-use super::attempts::BestFirst;
 use super::candidates::Candidate;
+use super::eligibility::{Eligibility, Proto};
 use super::history::emitted;
-use super::misfits::{NOT_FOUND, OTHER_TYPE};
+use super::misfits::{NOT_FOUND, OTHER_TYPE, TOO_UNSPECIFIC};
 use super::not_given::not_given_arg;
-use super::rank::{fitting, in_eligible_order};
-use super::unsettled::{
-    any_open_constructor, constructor_vars, determined, is_underspecified, var_upper_bound,
-};
+use super::rank::{Found, Ranking, best_of};
+use super::unsettled::{determined, is_underspecified, var_upper_bound};
 use crate::ctx::Ctx;
 use crate::defn::CAN_EQUAL;
 use crate::tpd::TNodeId;
@@ -29,8 +25,9 @@ const MAX_DEPTH: u32 = 64;
 /// The failure of a search that finds several candidates, none ranking above the others.
 pub const AMBIGUOUS: Refusal =
     Refusal::dotty_error("ambiguous implicit arguments").reported_as(AMBIGUOUS_GIVEN);
-/// The refusal of a nested search for an underspecified type (dotty's `TooUnspecific`).
-const NESTED_UNDERSPECIFIED: Refusal = Refusal::gap("nested implicit search of an underspecified type");
+/// The refusal of a nested search whose contextual implicits fail as `TOO_UNSPECIFIC` and those of
+/// the implicit scope otherwise, where dotty takes the failure of the larger tree.
+const LARGER_FAILURE: Refusal = Refusal::gap("nested implicit search that fails in two ways");
 
 /// One search of an implicit argument (dotty's `ImplicitSearch`); the searches in progress and
 /// the by-name dictionary stay in `Typer::history`, which nested searches share.
@@ -77,13 +74,12 @@ impl ImplicitSearch {
     /// Runs the search, its argument emitted if it is outermost.
     pub fn run(mut self, t: &mut Typer<'_>) -> Result<TNodeId, Refusal> {
         let (formal, at, ctx) = (self.pt, self.at, self.ctx);
-        let outermost = t.history.open.is_empty();
+        let outermost = t.history.is_outermost();
         t.u.profile.counters.implicit_searches += 1;
         if outermost {
             t.history.ambiguity = None;
         }
         t.constraint.enter_search();
-        let constructors = constructor_vars(t.u, formal);
         let found = match var_upper_bound(&mut t.types(), formal) {
             Some(hi) => {
                 self.pt = hi;
@@ -95,11 +91,10 @@ impl ImplicitSearch {
             None => self.search(t),
         };
         t.constraint.leave_search();
-        if found.is_ok() && any_open_constructor(&t.constraint, &constructors) {
-            return Err(Refusal::gap(
-                "higher-kinded type variable left without lower bound by an implicit search",
-            ));
-        }
+        let found = match found {
+            Err(TOO_UNSPECIFIC | LARGER_FAILURE) if self.depth == 0 => Err(NOT_FOUND),
+            found => found,
+        };
         if outermost { emitted(t, found, at, ctx) } else { found }
     }
 
@@ -121,59 +116,77 @@ impl ImplicitSearch {
         }
         t.refuse_witness(pt)?;
         if is_underspecified(&mut t.types(), pt) {
-            return Err(if self.depth == 0 { NOT_FOUND } else { NESTED_UNDERSPECIFIED });
+            return Err(TOO_UNSPECIFIC);
         }
         self.coherent = t.types().class_args(pt, CAN_EQUAL).is_some();
-        let contextual = t.contextual_implicits(ctx, &mut |t, c| self.is_eligible(t, c))?;
-        let levels = contextual.len();
-        let mut contextual = contextual.into_iter();
-        for _ in 0..=levels {
-            let mut group = match contextual.next() {
-                Some(group) => group,
-                None => self.scope_implicits(t)?,
-            };
-            group.retain(|c| !self.ignored.contains(&c.sym));
-            if let Some(found) = self.in_group(t, group)? {
-                return Ok(found);
-            }
+        if let Some(found) = self.among_candidates(t)? {
+            return Ok(found.tree);
         }
         if !self.synthesizes {
             return Err(NOT_FOUND);
         }
-        match t.synthesized(pt, self.at, ctx, self.depth)? {
-            Some(tree) => Ok(tree),
-            None => Err(NOT_FOUND),
+        t.synthesized(pt, self.at, ctx, self.depth)?.ok_or(NOT_FOUND)
+    }
+
+    /// Finds the best of the contextual implicits of the innermost level that has one, else of the
+    /// implicit scope, where a search goes on at once after a candidate `TOO_UNSPECIFIC` to try;
+    /// `None` if none fits (dotty's `searchImplicit`).
+    fn among_candidates(&self, t: &mut Typer<'_>) -> Result<Option<Found>, Refusal> {
+        let eligibility = Eligibility::new(Proto::Value(self.pt));
+        let contextual =
+            t.contextual_implicits(self.ctx, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())?;
+        let mut unspecific = false;
+        for group in contextual {
+            let group = self.eligible(t, group);
+            match best_of(t, self, &group) {
+                Ok(None) => {}
+                Err(TOO_UNSPECIFIC) => {
+                    unspecific = true;
+                    break;
+                }
+                found => return found,
+            }
         }
+
+        let scope = self.scope_implicits(t)?;
+        let scope = self.eligible(t, scope);
+        match best_of(t, self, &scope)? {
+            None if unspecific && !scope.is_empty() => Err(LARGER_FAILURE),
+            None if unspecific => Err(TOO_UNSPECIFIC),
+            found => Ok(found),
+        }
+    }
+
+    /// The candidates of `group` that are eligible and not ignored.
+    fn eligible(&self, t: &mut Typer<'_>, mut group: Vec<Candidate>) -> Vec<Candidate> {
+        group.retain(|c| !self.ignored.contains(&c.sym));
+        Eligibility::new(Proto::Value(self.pt)).eligible(t, &group)
     }
 
     /// The implicits of the implicit scope of the type searched that are eligible outside the
     /// opaque types around the search.
     fn scope_implicits(&self, t: &mut Typer<'_>) -> Result<Vec<Candidate>, Refusal> {
         let mut scope = t.implicit_scope(self.pt)?;
+        let eligibility = Eligibility::new(Proto::Value(self.pt));
         if t.within_opaques(self.ctx.owner) {
-            scope.retain(|&c| t.eligible_in_scope(c, None, &mut |t, c| self.is_eligible(t, c)));
+            scope.retain(|&c| {
+                t.eligible_in_scope(c, None, &mut |t, c| eligibility.candidate_kind(t, c).is_eligible())
+            });
         }
         Ok(scope)
     }
+}
 
-    /// The argument the candidates of one group give, `None` to go on with the next group: for a
-    /// `CanEqual` the first that succeeds, else the best.
-    fn in_group(&self, t: &mut Typer<'_>, group: Vec<Candidate>) -> Result<Option<TNodeId>, Refusal> {
-        if self.coherent {
-            let ordered = in_eligible_order(t, &group);
-            return self.first_fitting(t, &ordered);
-        }
-        let group = match group[..] {
-            [_] => group,
-            _ => fitting(t, &group, |t, c| self.tried(t, c, true))?,
-        };
-        match self.best_first(t, &group)? {
-            BestFirst::Found(tree) => return Ok(Some(tree)),
-            BestFirst::Failed if group.len() == 1 => return Ok(None),
-            _ => {}
-        }
-        let ranked = self.ranked(t, &group)?;
-        let Some(winner) = ranked.winner else { return Ok(None) };
-        self.tried(t, winner, false).map(Some)
+impl Ranking for ImplicitSearch {
+    fn ctx(&self) -> Ctx {
+        self.ctx
+    }
+
+    fn is_coherent(&self) -> bool {
+        self.coherent
+    }
+
+    fn attempt(&self, t: &mut Typer<'_>, cand: Candidate) -> Result<Found, Refusal> {
+        Ok(Found { cand, tree: self.tried(t, cand)?, extension: false })
     }
 }

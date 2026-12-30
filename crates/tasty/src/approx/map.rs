@@ -116,7 +116,9 @@ fn unary(u: &mut Universe, x: TypeId, v: i8, m: &mut PartMap<'_>, make: impl Fn(
 }
 
 /// `t`, which is `tycon[args]`, mapped; a constructor that became a type lambda is applied, one
-/// that became `Nothing` or `Any` stays alone.
+/// that became `Nothing` or `Any` stays alone. An alias of a class constructor, as
+/// `type Al[A, B] = Bx[A, B]`, is that class where an argument is approximated: `Al[K, X]` of
+/// TASTy, which dotty reads as `Bx[K, X]`, becomes `Bx[?, X]`.
 fn applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: TypeList, v: i8, m: &mut PartMap<'_>) -> Approx {
     let c = m(u, tycon, v);
     let args = u.types_of(args).to_vec();
@@ -125,6 +127,13 @@ fn applied(u: &mut Universe, t: TypeId, tycon: TypeId, args: TypeList, v: i8, m:
     for (&arg, &pv) in args.iter().zip(&variances) {
         let av = u.arg_variance(arg, pv, v);
         mapped.push(m(u, arg, av));
+    }
+    if mapped.iter().any(|a| a.is_range())
+        && let Some(lambda) = u.eta_alias(tycon, &args)
+    {
+        let on_class = u.intern_applied(lambda, &args);
+        let on_class = u.beta_reduced(on_class);
+        return map_over(u, on_class, v, m);
     }
     let applied = super::applied(u, c, &mapped, &variances, v);
     if c == Approx::Exact(tycon) {

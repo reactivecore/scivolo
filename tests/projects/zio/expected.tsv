@@ -12,9 +12,9 @@ testMagnoliaJVM	ok	0	0	0
 testRefinedJVM	ok	0	0	0	
 testScalaCheckJVM	ok	0	0	0	
 testJunitRunner	ok	0	0	0	
-coreTestsJVM	tests refused	0	0	0	
+coreTestsJVM	ok	2909	0	17	
 streamsTestsJVM	ok	1138	0	2	
-managedTestsJVM	ok	209	0	15	
+managedTestsJVM	ok	218	0	6	
 macrosTestsJVM	ok	2	0	0	
-testTestsJVM	tests refused	0	0	0	
-testMagnoliaTestsJVM	tests refused	0	0	0	
+testTestsJVM	ok	907	0	64	
+testMagnoliaTestsJVM	ok	49	0	0	

@@ -7,7 +7,7 @@ use tasty::{SymbolId, TypeId};
 
 /// Explains the failure of the last implicit search, of type `pt`, as a macro reads it with
 /// `ImplicitSearchFailure.explanation` (dotty's `SearchFailureType.explanation`):
-/// - of an `ambiguous` one, names both candidates, two local ones latest first;
+/// - of an `ambiguous` one, names both candidates, the first tried first;
 /// - of an ambiguity in a candidate's argument or of candidates shown alike, names only `pt`;
 /// - else says that nothing was found for `pt`, where dotty may name a candidate's argument.
 pub fn search_explanation(t: &mut Typer<'_>, pt: TypeId, ambiguous: bool) -> String {
@@ -16,11 +16,7 @@ pub fn search_explanation(t: &mut Typer<'_>, pt: TypeId, ambiguous: bool) -> Str
         return format!("no implicit values were found that match type {shown}");
     }
 
-    let pair = t.history.ambiguity.take().and_then(|(a, b)| {
-        let local = |s: SymbolId| t.u.symbol(s).owner.is_some_and(|o| t.u.symbol(o).kind.is_term());
-        let (a, b) = if local(a.sym) && local(b.sym) { (b.sym, a.sym) } else { (a.sym, b.sym) };
-        Some((located(t, a)?, located(t, b)?))
-    });
+    let pair = t.history.ambiguity.take().and_then(|(a, b)| Some((located(t, a.sym)?, located(t, b.sym)?)));
     match pair {
         Some((a, b)) if a != b => format!("both {a} and {b} match type {shown}"),
         _ => format!("several implicit values match type {shown} or an argument of one that does"),

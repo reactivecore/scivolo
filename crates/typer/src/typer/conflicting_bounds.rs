@@ -131,7 +131,9 @@ impl Typer<'_> {
 
     /// Whether the lower bound of type `sym` does not conform to its upper one.
     fn has_conflicting_bounds(&mut self, sym: SymbolId) -> bool {
-        let info = self.u.info(sym);
-        self.u.bounds(info).is_some_and(|(lo, hi)| !self.u.is_subtype(lo, hi))
+        self.completing_types(|t| {
+            let info = t.u.info(sym);
+            t.u.bounds(info).is_some_and(|(lo, hi)| !t.u.is_subtype(lo, hi))
+        })
     }
 }

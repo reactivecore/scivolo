@@ -1,0 +1,6 @@
+long1 long99 long2 any
+long1 long99 long2 any
+1:Long 99:Integer 1:Byte any:String 1:Integer
+1:Long 99.0:Double 1:Integer
+1:Byte -3:Byte a:Character (1.0,2.0):Tuple2
+5.0 0.05

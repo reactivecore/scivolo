@@ -456,9 +456,17 @@ bench-edit file runs="10": release
 bench-compile codebase="all" runs="3": fetch-libs fetch-scala-native (_build "jvm lower")
     python3 scripts/bench_compile.py '{{ codebase }}' '{{ runs }}'
 
+# Compare the CPU instructions the scivolo-jvm of the archive `just dist` made needs for three small
+# inputs with tests/instructions.tsv (scripts/instructions.py), as `instructions:linux` does; needs valgrind.
+[group('bench'), doc("Compare the compiler's CPU instructions with the recorded ones")]
+[linux]
+instructions: fetch-libs
+    tar -xzf "$(python3 scripts/dist.py path).tar.gz" -C tmp/dist
+    python3 scripts/instructions.py
+
 # Compile each program of tests/jvm with scivolo-jvm and of tests/js with scivolo-js on 1, 2 and 8
-# threads and require the same exit status, stderr and output bytes (ADR 0147); a program of several
-# Scala files also with `--processes` 2 and one per file, but for what depends on the partition (ADR
+# threads and require the same exit status, stderr and output bytes (ADR 0216); a program of several
+# Scala files also with `--processes` 2 and one per file, but for a refused run's stderr (ADR
 # 0158, scripts/par_check.py); `compiler` also Scala 3's compiler as bench-compile compiles it. Work
 # files under tmp/par-check.
 [group('jvm'), doc("Require the same output for any thread and process count")]
@@ -747,6 +755,15 @@ neg-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
 [group('dotty tests'), doc("dotty's tests/warn through scivolo-jvm against their `// warn` markers")]
 warn-oracle filter="": fetch-libs syntax-fetch (_build "jvm")
     python3 scripts/warn_oracle.py {{ filter }}
+
+# Compile and run the first COUNT (default 300) generated programs with givens, conversions and
+# extension methods of each SEED (default 1) with dotty and scivolo-jvm, and compare what they print;
+# rows in tmp/implicit-oracle/results.tsv. Fails on a difference tests/implicit-oracle/known.tsv does not
+# list; `--record` updates that file, `--jvm FILE` compares another scivolo-jvm. About a minute, dotty's
+# outcomes kept for the next run; for a change of the implicit search, `700 1 2 3`.
+[group('dotty tests'), doc("Generated programs with implicits through dotty and scivolo-jvm")]
+implicit-oracle *args: fetch-libs (_build "jvm")
+    python3 scripts/implicit_oracle.py {{ args }}
 
 # Record dotty's warnings on tests/warn into tmp/warn-oracle/dotty.tsv, which `warn-oracle` reads
 # to count dotty's codes on the lines we miss (scala-cli, ~6 min).

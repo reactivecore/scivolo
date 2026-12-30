@@ -4,7 +4,7 @@
 //! qualifier (dotty's `tryWithImplicitOnQualifier` after the member's application fails with
 //! `WrongNumberOfParameters`).
 
-use super::super::super::overloads::{formal_at, unblocked_all, unknown_param_function};
+use super::super::super::overloads::{formal_of_arg, formal_takes_tuple, unknown_param_function};
 use super::super::super::{Pt, Typer};
 use super::inner_errors::errs_inside;
 use super::qualifier::QualifierView;
@@ -21,7 +21,8 @@ impl Typer<'_> {
     /// `q.map { (a, b) => a }` for `def map[P](f: Path[T] => P)` beside an extension `map` of a
     /// two-parameter function in the companion of `q`'s class: as a call of an extension method
     /// in scope that takes `qual`, else through an implicit value's or companion's extension
-    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, no
+    /// method, else on `qual` converted; `None` for a constructor, arguments typed before, a
+    /// call not tried again (`is_call_retried`), no
     /// function literal argument with parameters of unknown types (a case lambda takes the
     /// arity of the expected function, dotty's `makeCaseLambda`), shapes that leave a member, a
     /// lone member that untuples the argument, an argument with an error inside when its
@@ -40,12 +41,16 @@ impl Typer<'_> {
         };
         if name == nme::CONSTRUCTOR
             || self.protos[proto].typed.is_some()
+            || !self.is_call_retried((prefix, syms), proto)
             || !self.protos[proto].args.iter().any(|&a| function_literal(self, a))
         {
             return None;
         }
-        if !self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false)
-            || self.untupled_case_fits(syms, prefix, proto)
+        let reported = self.diags.items.len();
+        let excluded = self.shapes_exclude(syms, prefix, proto, ctx).unwrap_or(false)
+            && !self.untupled_fits(syms, prefix, proto, ctx);
+        self.retract_diags(reported);
+        if !excluded
             || (self.protos[proto].args.iter())
                 .any(|&a| unknown_param_function(self, a).is_some_and(|f| errs_inside(self, f)))
         {
@@ -65,13 +70,16 @@ impl Typer<'_> {
     /// Checks whether `syms` is one member that takes, where `proto` passes a lambda
     /// `x$1 => x$1 match { case (a1, …, aN) => e }`, a function of N parameters, as
     /// `for (a, b) <- xs.lazyZip(ys) do f(a, b)` calls `LazyZip2.foreach(f: (A, B) => U)` (dotty's
-    /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing).
-    fn untupled_case_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize) -> bool {
+    /// `typedFunctionValue` types the lambda as `(a1, …, aN) => e` instead of failing), or that
+    /// takes a function or single abstract method type of one tuple where it passes `(a, b) => e`
+    /// (`formal_takes_tuple`), also by name or for a repeated parameter.
+    fn untupled_fits(&mut self, syms: &[SymbolId], prefix: TypeId, proto: usize, ctx: Ctx) -> bool {
         let &[sym] = syms else { return false };
         let args = self.protos[proto].args.clone();
         args.iter().enumerate().any(|(i, &a)| {
-            let f = unblocked_all(self.ast, a);
-            formal_at(self, sym, i, Some(prefix)).is_some_and(|p| self.untuples_to(f, p))
+            let Some(f) = unknown_param_function(self, a) else { return false };
+            let Some(formal) = formal_of_arg(self, (sym, prefix), &args, i) else { return false };
+            self.untuples_to(f, formal) || formal_takes_tuple(self, f, (sym, formal), ctx).unwrap_or(false)
         })
     }
 }

@@ -44,7 +44,7 @@ impl Universe {
     fn decode_parents(&mut self, file: FileId, typedef: NodeId) -> Vec<TypeId> {
         let jdk = self.is_jdk_file(file);
         let Universe { files, by_tree, packages, types, .. } = self;
-        let loaded = super::loaded::get(files, file).decoded();
+        let loaded = files[file.0 as usize].decoded();
         let ast = &loaded.ast;
         let Some(&template) = ast.kids(typedef).first() else { return Vec::new() };
         let d = Decoder::new((file, ast, &loaded.names), by_tree, packages, types);
@@ -112,8 +112,13 @@ impl Universe {
                 lin.splice(0..0, plin);
             }
             lin.insert(0, c);
+            let open: Vec<SymbolId> = lin.iter().copied().filter(|&b| self.lacks_parents(b)).collect();
+            if !open.is_empty() {
+                self.linearizations.without_parents.insert(c, open);
+            }
             self.linearizations.of.insert(c, lin);
         }
+        self.record_bases_read(c);
         &self.linearizations.of[&c]
     }
 

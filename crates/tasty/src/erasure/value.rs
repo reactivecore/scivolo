@@ -130,14 +130,15 @@ impl Universe {
             }
             _ => {}
         }
-        match self.class_symbol(dealiased) {
-            Some(c) => self.underlying(c).is_some().then_some(c),
-            None => {
-                let upper = self.upper_step(dealiased).filter(|&u| u != dealiased)?;
-                let upper = self.widen_annotated(upper);
-                self.value_class_seen(upper, dealias)
-            }
+        let tycon = self.applied(dealiased).map_or(dealiased, |(c, _)| c);
+        if let Some(c) = self.sym_of(tycon).filter(|&c| self.symbol(c).kind == Kind::Class) {
+            return self.underlying(c).is_some().then_some(c);
         }
+        if let Some(upper) = self.upper_step(dealiased).filter(|&u| u != dealiased) {
+            let upper = self.widen_annotated(upper);
+            return self.value_class_seen(upper, dealias);
+        }
+        self.class_symbol(dealiased).filter(|&c| self.underlying(c).is_some())
     }
 
     /// Widens `t` (`widen`), also under annotations, as `m.type @uncheckedStable` to `Meters`.

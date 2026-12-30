@@ -107,6 +107,7 @@ impl Host {
         let SplicedQuote { root, holes, copies, annotations } = self.reflect().splice_types(unpickled)?;
         let annotated = annotations.iter().map(|&(s, _)| s).collect();
         self.made.quote_annotations.extend(annotations);
+        self.note_quote_definitions(pickled, root, &copies);
         self.note_copies(copies);
         self.note_quote(root, file);
         let holes: Vec<_> = holes

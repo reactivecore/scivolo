@@ -18,7 +18,7 @@ impl Typer<'_> {
     /// something or is unsure, as for `n` of `c.n(1)` with `val n: Int` and an extension method
     /// `n` in the companion of `C`.
     pub fn may_view_member_of(&mut self, qual: TNodeId, name: &str, ctx: Ctx) -> bool {
-        let (found, clean, _) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
+        let (found, clean) = self.speculatively(|t| t.viewed(qual, Goal::Member(name), ctx));
         !clean || !matches!(found, Ok(None))
     }
 

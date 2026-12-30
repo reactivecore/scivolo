@@ -70,7 +70,10 @@ impl TreePickler<'_> {
             }),
             Type::Rec(binder, parent) => self.within_binder(binder, at, &mut |p| {
                 p.byte(RECtype);
-                p.ty(parent, false)
+                p.recs.push((binder, parent));
+                let pickled = p.ty(parent, false);
+                p.recs.pop();
+                pickled
             }),
             Type::Alias(alias) => {
                 let variances = self.variances(alias, false)?;

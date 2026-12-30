@@ -1,0 +1,6 @@
+scala.Tuple2[scala.Int, scala.Int]
+value scala.Tuple3[1, scala.Int, scala.Predef.String]
+other scala.Tuple2[scala.collection.immutable.List[scala.Int], java.lang.String]
+list of the inner tag's java.lang.String
+list of scala.Int
+other scala.Tuple2[scala.Option[scala.Int], scala.Int]

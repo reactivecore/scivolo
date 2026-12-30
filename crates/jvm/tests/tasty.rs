@@ -793,6 +793,79 @@ fn context_results_read_from_tasty_are_parameters() {
     }
 }
 
+/// The methods with context function and `throws` results that classes of
+/// tests/jvm/tastylib/contextinherit/use.scala inherit from lib.scala, override and call by
+/// `super` have the names and types of dotty's class files (#1547, #1549): ours of use.scala
+/// against our library and dotty's, dotty's against our library, and both files in one run of two
+/// processes print what dotty's print (`dotty-lib.jar` and `dotty-use.jar`: the classes of
+/// `scalac -experimental` 3.9.0 of lib.scala, then of use.scala against them).
+#[test]
+fn inherited_context_results_fit_dotty_s() {
+    let dir = "contextinherit";
+    let fixture = root().join("tests/jvm/tastylib").join(dir);
+    let expected = std::fs::read_to_string(fixture.join("use.check")).expect("the expected output");
+    let assert_prints = |output: Option<String>| assert!(output.is_none_or(|o| o == expected));
+
+    assert_prints(lib_and_use_output(dir));
+    let ours = root().join("tmp/jvm-test/contextinherit/lib");
+    assert_prints(run_use(&fixture.join("dotty-use.jar"), &ours));
+
+    let out = root().join("tmp/jvm-test/contextinherit-dotty");
+    let _ = std::fs::remove_dir_all(&out);
+    assert_prints(use_output(dir, &out, &fixture.join("dotty-lib.jar")));
+
+    let one = root().join("tmp/jvm-test/contextinherit-one");
+    let _ = std::fs::remove_dir_all(&one);
+    let flags = ["--processes", "2", "tests/jvm/tastylib/contextinherit/lib.scala"];
+    compile_fixture(dir, &one, &flags, "use");
+    assert_prints(run_use(&one, &one));
+}
+
+/// Classes of tests/jvm/tastylib/contextforms/use.scala inherit methods of lib.scala whose context
+/// function result is a match type's, dependent or of `Unit`, and export `throws` methods. dotty
+/// prints the same without `matched`, which crashes it (`integrateContextResults`).
+#[test]
+fn context_results_of_other_forms_are_parameters() {
+    if let Some(out) = lib_and_use_output("contextforms") {
+        assert_eq!(
+            out,
+            "(7,7)\nfailed\n(4,a)\n\
+             public abstract void Accessing.Accessing$$super$unit(int,int)\n\
+             public default scala.collection.immutable.List<java.lang.String> \
+             Forms.dependent(int,java.lang.String)\n\
+             public default void Accessing.unit(int,int)\n\
+             public default void Forms.unit(int,int)\n"
+        );
+    }
+}
+
+/// The classes of tests/jvm/tastylib/contextinherit/clash.scala, with a method of the erased
+/// signature a method of lib.scala with a context function result has in its class file, are refused
+/// against dotty's library and with lib.scala in one run, also of two processes (#1570).
+#[test]
+fn clashes_with_context_results_of_libraries_are_refused() {
+    let fixture = "tests/jvm/tastylib/contextinherit";
+    let (clash, lib) = (format!("{fixture}/clash.scala"), format!("{fixture}/lib.scala"));
+    let jar = format!("{fixture}/dotty-lib.jar");
+    let runs: [&[&str]; 3] = [&["--cp", &jar], &[&lib], &["--processes", "2", &lib]];
+    for args in runs {
+        let run = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"))
+            .current_dir(root())
+            .args(["-d", "tmp/jvm-test/contextinherit-clash"])
+            .args(args)
+            .arg(&clash)
+            .output()
+            .expect("running scivolo-jvm");
+        let errors = String::from_utf8_lossy(&run.stderr);
+        assert!(!run.status.success(), "{args:?}");
+        for error in
+            ["clash.scala:5:6: Name clash between defined", "clash.scala:8:6: Name clash between inherited"]
+        {
+            assert!(errors.contains(error), "{args:?}: {errors}");
+        }
+    }
+}
+
 /// A higher-kinded type member of tests/jvm/tastylib/prefixmembers/lib.scala that a subclass
 /// bounds anew, read from its TASTy, has both bounds through a prefix of the subclass.
 #[test]

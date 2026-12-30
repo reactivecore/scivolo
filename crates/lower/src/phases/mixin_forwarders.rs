@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/transform/MixinOps.scala
 //! The trait methods a class gets mixin forwarders to (dotty's `MixinOps.needsMixinForwarder`).
 
+use super::context_results::unflattened;
 use super::function_classes::{erased_classes, erased_linearization};
 use super::mixin::has_body;
 use crate::Lower;
@@ -163,19 +164,22 @@ impl Wanted {
 }
 
 /// The non-private methods and values of `base`, bridges aside, with the name and erased
-/// signature of `w.meth`, or matching it as members of `w.site`; a method of a local trait
-/// `LambdaLift` gave captured values as parameters by its type before.
+/// signature of `w.meth`, or matching it as members of `w.site` by their types before
+/// `ContextFunctionResults`; a method of a local trait `LambdaLift` gave captured values as
+/// parameters by its type before.
 fn matching_decls(l: &mut Lower, base: SymbolId, w: &Wanted) -> Vec<SymbolId> {
-    let Lower { u, bridges, lifted, .. } = l;
-    let mut decls = u.decls_named(base, &w.name);
+    let mut decls = l.u.decls_named(base, &w.name);
     decls.retain(|&other| {
-        let before = lifted.trait_methods.get(&other).map(|m| m.info_before);
-        matches!(u.symbol(other).kind, Kind::Def | Kind::Val)
-            && !has(u, other, PRIVATE)
-            && !bridges.contains(&other)
+        let before = l.lifted.trait_methods.get(&other).map(|m| m.info_before);
+        matches!(l.u.symbol(other).kind, Kind::Def | Kind::Val)
+            && !has(l.u, other, PRIVATE)
+            && !l.bridges.contains(&other)
             && match before {
-                Some(info) => matches_before_lifting(u, w, other, info),
-                None => same_signature(u, other, &w.signature) || u.info_matches(w.site, other, w.meth),
+                Some(info) => matches_before_lifting(l.u, w, other, info),
+                None => {
+                    same_signature(l.u, other, &w.signature)
+                        || unflattened(l, &[other, w.meth], |l| l.u.info_matches(w.site, other, w.meth))
+                }
             }
     });
     decls

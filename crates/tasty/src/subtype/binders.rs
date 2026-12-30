@@ -10,8 +10,13 @@ pub type Binding<'a> = (Binder, &'a [(NameId, TypeId)], TypeId);
 
 impl Cmp<'_> {
     /// Whether binding type `a` is a subtype of `b`: as many parameters, each bound of `b`'s
-    /// within `a`'s, `a`'s body a subtype of `b`'s.
-    pub fn compare_binders(&mut self, a: Binding, b: Binding) -> bool {
+    /// within `a`'s by `within`, `a`'s body a subtype of `b`'s.
+    pub fn compare_binders(
+        &mut self,
+        a: Binding,
+        b: Binding,
+        within: impl Fn(&mut Self, TypeId, TypeId) -> bool,
+    ) -> bool {
         if a.1.len() != b.1.len() {
             return false;
         }
@@ -21,7 +26,7 @@ impl Cmp<'_> {
         let bounds_ok = a.1.iter().zip(b.1).all(|(&(_, bound_a), &(_, bound_b))| {
             let (bound_a, bound_b) = (self.renamed(a, bound_a, &refs), self.renamed(b, bound_b, &refs));
             let (bound_a, bound_b) = (self.u.lambda_bounds(bound_a), self.u.lambda_bounds(bound_b));
-            self.recur_fresh(bound_b, bound_a)
+            within(self, bound_b, bound_a)
         });
         if !bounds_ok {
             return false;

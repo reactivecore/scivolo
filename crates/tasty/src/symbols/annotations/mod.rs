@@ -4,32 +4,31 @@
 mod tasty;
 
 use super::{SymbolId, Universe};
-use crate::shared_map::SharedMap;
 use crate::{View, view};
+use rustc_hash::FxHashMap;
 
-/// The annotations and access qualifiers recorded for the symbols defined outside TASTy; a fork
-/// copies them as one value.
-#[derive(Clone, Default)]
+/// The annotations and access qualifiers recorded for the symbols defined outside TASTy.
+#[derive(Default)]
 pub struct Annotations {
     /// The annotation classes of each symbol.
-    pub classes: SharedMap<SymbolId, Vec<SymbolId>>,
+    pub classes: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The arguments of each such annotation with arguments, by symbol and class, in order: each
     /// one's string if it is a string literal.
-    pub strings: SharedMap<(SymbolId, SymbolId), Vec<Vec<Option<String>>>>,
+    pub strings: FxHashMap<(SymbolId, SymbolId), Vec<Vec<Option<String>>>>,
     /// The symbol the path that is the first argument of each such annotation of a pickle refers
     /// to, by symbol and class.
-    pub paths: SharedMap<(SymbolId, SymbolId), SymbolId>,
+    pub paths: FxHashMap<(SymbolId, SymbolId), SymbolId>,
     /// The `scala.annotation.meta` classes meta-annotating each such annotation, by symbol and
     /// class.
-    pub metas: SharedMap<(SymbolId, SymbolId), Vec<SymbolId>>,
+    pub metas: FxHashMap<(SymbolId, SymbolId), Vec<SymbolId>>,
     /// The class or package `q` of `private[q]` or `protected[q]` of each symbol.
-    pub access_qualifiers: SharedMap<SymbolId, SymbolId>,
+    pub access_qualifiers: FxHashMap<SymbolId, SymbolId>,
 }
 
 impl Universe {
     /// Records that an annotation of class `class` annotates `sym`, a symbol defined outside TASTy.
     pub fn annotate(&mut self, sym: SymbolId, class: SymbolId) {
-        let classes = self.annotations.classes.get_or_insert_with(sym, Vec::new);
+        let classes = self.annotations.classes.entry(sym).or_default();
         if !classes.contains(&class) {
             classes.push(class);
         }
@@ -56,7 +55,7 @@ impl Universe {
     /// Records one more annotation of class `class` on `sym`, a symbol defined outside TASTy, with
     /// arguments `args`: each one's string if it is a string literal.
     pub fn annotate_args(&mut self, sym: SymbolId, class: SymbolId, args: Vec<Option<String>>) {
-        self.annotations.strings.get_or_insert_with((sym, class), Vec::new).push(args);
+        self.annotations.strings.entry((sym, class)).or_default().push(args);
     }
 
     /// The arguments recorded for the annotations of class `class` on `sym`, one list per
@@ -73,7 +72,7 @@ impl Universe {
 
     /// Records meta-annotation class `meta` on an annotation of class `class` on `sym`.
     pub fn annotate_meta(&mut self, sym: SymbolId, class: SymbolId, meta: SymbolId) {
-        let metas = self.annotations.metas.get_or_insert_with((sym, class), Vec::new);
+        let metas = self.annotations.metas.entry((sym, class)).or_default();
         if !metas.contains(&meta) {
             metas.push(meta);
         }
@@ -185,7 +184,7 @@ impl Universe {
             self.annotate_args(to, class, args);
         }
         if let Some(metas) = self.annotations.metas.get(&(from, class)).cloned() {
-            self.annotations.metas.get_or_insert_with((to, class), Vec::new).extend(metas);
+            self.annotations.metas.entry((to, class)).or_default().extend(metas);
         }
     }
 }

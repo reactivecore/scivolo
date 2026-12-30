@@ -45,9 +45,7 @@ impl Macros for VmMacros<'_> {
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
         let refused = |what: &str| MacroError::Unsupported(MacroRefusal::gap(what));
-        if let Some(run) = call.parked
-            && let Some(resumed) = self.resume(&mut lent, (call, annotations), run)
-        {
+        if let Some(resumed) = self.resume(&mut lent, (&call.asked, annotations)) {
             return resumed;
         }
         let u = &mut *lent.0;
@@ -76,8 +74,10 @@ impl Macros for VmMacros<'_> {
         for (a, p) in call.args.iter().zip(&params) {
             args::flatten(a, p, &mut flat).map_err(refused)?;
         }
-        let mut host = self.host(&mut lent, (call.owner, call.expansion), annotations);
-        (host.typer.searched, host.typer.while_typing) = (call.searched.clone(), call.while_typing);
+        let expansion = call.escaped.map_or(call.expansion, |e| e.span);
+        let mut host = self.host(&mut lent, (call.owner, expansion), annotations);
+        host.typer.expansion_file = call.escaped.and_then(|e| e.file);
+        (host.typer.searched, host.typer.while_typing) = (call.asked.answered.clone(), call.while_typing);
         host.typer.completing = call.completing.clone();
         host.typer.checked_code = call.checked_code.as_deref().map(|c| SourceFile::new(CHECKED_SOURCE, c));
         host.typer.in_checked_code = call.in_checked_code;
@@ -93,9 +93,13 @@ impl Macros for VmMacros<'_> {
         call: &AnnotationCall,
         annotations: &Annotations,
     ) -> Result<Expanded, MacroError> {
+        if let Some(resumed) = self.resume(&mut lent, (&call.asked, annotations)) {
+            return resumed;
+        }
         let (class, ctor, args) = annotations::instantiation(lent.0, lent.1, call.annotation)?;
         let mut host = self.host(&mut lent, (call.owner, call.span), annotations);
         host.annotating = true;
+        host.typer.searched = call.asked.answered.clone();
         host.typer.in_checked_code = call.span.is_in_other_source();
         let definition = host.add_tree(call.definition);
         let companion = call.companion.map_or(-1, |c| host.add_tree(c) as i32);

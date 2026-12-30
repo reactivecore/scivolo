@@ -3,6 +3,7 @@
 use super::walk::{class_defs, retain_in_tree, retain_outside, sort_in_tree};
 use super::*;
 use crate::{Lower, Result};
+use syntax::diag::Phase;
 use typer::tpd::TNodeId;
 
 pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
@@ -17,6 +18,8 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     drop_inlined::transform(l.at("drop_inlined", root), root)?;
     native_interop::transform(l.at("native_interop", root), root);
     var_handle_interop::transform(l.at("var_handle_interop", root), root, unit_owner)?;
+    let classes = class_defs(l.tpd, root);
+    super_accessors::transform(l.at("super_accessors", root), &classes)?;
     context_results::transform(l.at("context_results", root), root)?;
     l.at("trait_init", root);
     trait_init::find_inits(l, &class_defs(l.tpd, root));
@@ -25,7 +28,6 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     companion_order::transform(l.at("companion_order", root), root);
     let mut classes = class_defs(l.tpd, root);
     let inits = module_purity::objects_with_inits(l.at("module_purity", root), &classes);
-    super_accessors::transform(l.at("super_accessors", root), &classes)?;
     synthetic::add_all(l.at("synthetic", root), root)?;
     l.u.set_view(tasty::SymbolView::Transforms);
     for &td in &classes {
@@ -78,6 +80,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let placeholders = inline_patterns::transform(l.at("inline_patterns", root), root, unit_owner)?;
     classes.retain(|td| !placeholders.contains(td));
     extension_methods::forwarder_spans(l.at("extension_methods", root), &moved);
+    elim_opaque::resolve_equalities(l.at("elim_opaque", root), root)?;
     for &td in &classes {
         local_singleton_tests::transform(l.at("local_singleton_tests", td), td)?;
         captured_vars::transform(l.at("captured_vars", td), td)?;
@@ -85,12 +88,13 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     }
     for &td in &classes {
         eta_reduce::transform(l.at("eta_reduce", td), td);
-        non_local_returns::transform(l.at("non_local_returns", td), td)?;
+        let l = l.at("non_local_returns", td);
+        l.reporting_in(Phase::AfterErasure, |l| non_local_returns::transform(l, td))?;
     }
     let dropped = pure_stats::transform(l.at("pure_stats", root), root);
     retain_outside(l.tpd, &mut classes, dropped);
     local_lazy::transform(l.at("local_lazy", root), root)?;
-    elim_opaque::transform(l.at("elim_opaque", root), root)?;
+    l.at("elim_opaque", root).u.elide_opaques(true);
     for &td in &classes {
         explicit_self::transform(l.at("explicit_self", td), td)?;
     }
@@ -99,7 +103,8 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     let erased = erasure::erased_defs::drop(l.at("erased_defs", root), root, &inits)?;
     retain_outside(l.tpd, &mut classes, erased);
     let mut nullables = nullable_fields::collect(l.at("nullable_fields", root), root, unit_owner);
-    tailrec::name_vars(l.at("tailrec", root), root, unit_owner);
+    let tail = l.at("tailrec", root);
+    tail.reporting_in(Phase::AfterErasure, |l| tailrec::name_vars(l, root, unit_owner));
     eval_once::renumber(l.at("eval_once", root), root);
     for &td in &classes {
         value_classes::transform(l.at("value_classes", td), td)?;
@@ -111,11 +116,13 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
         class_super_accessors::transform(l.at("class_super_accessors", td), td)?;
         resolve_super::transform(l.at("resolve_super", td), td)?;
         function_xxl_forwarders::transform(l.at("function_xxl_forwarders", td), td)?;
-        tuple_optimizations::transform(l.at("tuple_optimizations", td), td);
+        let tuples = l.at("tuple_optimizations", td);
+        tuples.reporting_in(Phase::PatternMatcher, |l| tuple_optimizations::transform(l, td));
         let_over_apply::transform(l.at("let_over_apply", td), td);
     }
     let pending = local_classes::transform(l.at("local_classes", root), root, &classes)?;
     lambda_lift::transform(l.at("lambda_lift", root), &classes, pending, &in_match_values)?;
+    left_out::hollow(l.at("left_out", root), &mut classes);
     for &td in &classes {
         local_ctors::own_params(l.at("local_ctors", td), td)?;
         erasure::transform(l.at("erasure", td), td)?;
@@ -129,7 +136,7 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     drop_inlined::unmark_calls(l.at("drop_inlined", root));
     array_apply::transform(l.at("array_apply", root), &classes)?;
     for &td in &classes {
-        tailrec::transform(l.at("tailrec", td), td);
+        l.at("tailrec", td).reporting_in(Phase::AfterErasure, |l| tailrec::transform(l, td));
         elim_static_this::transform(l.at("elim_static_this", td), td);
         returns::transform(l.at("returns", td), td);
         select_static::transform(l.at("select_static", td), td);
@@ -152,7 +159,8 @@ pub fn run(l: &mut Lower, root: TNodeId) -> Result<()> {
     expand_private::transform(l.at("expand_private", root), &classes);
     drop_parent_refinements::transform(l.at("drop_parent_refinements", root), &classes);
     if l.backend == crate::Backend::Js {
-        junit_bootstrappers::transform(l.at("junit_bootstrappers", root), root)?;
+        let l = l.at("junit_bootstrappers", root);
+        l.reporting_in(Phase::AfterErasure, |l| junit_bootstrappers::transform(l, root))?;
     }
     crate::tree_check::refuse(l.at("tree_check", root), root, unit_owner)
 }

@@ -34,7 +34,7 @@ impl Inlining<'_> {
                 Some(owner) => {
                     let at = self.tpd.span(targ).start_pos();
                     let found = self.summon_open(t, at)?.ok_or((span.focus(), NOT_FOUND))?;
-                    self.outside_expansion(|i| i.transform(found, owner))?
+                    self.placed_argument(found, owner)?
                 }
                 None => match self.const_value(t) {
                     Some(value) => self.literal(value, span),

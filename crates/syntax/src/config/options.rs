@@ -104,6 +104,10 @@ impl Config {
                     Ok(n) => cfg.max_inlines = n,
                     Err(_) => unknown(arg),
                 },
+                "-Ximplicit-search-limit" => match value().parse() {
+                    Ok(n) => cfg.implicit_search_limit = n,
+                    Err(_) => unknown(arg),
+                },
                 _ => {
                     if !cfg.warnings.apply(key, colon_value) {
                         unknown(arg)
@@ -159,6 +163,7 @@ mod tests {
         assert!(Config::checked(&["-source:3.4-migration"]).unwrap().source_version.migrating);
         assert_eq!(Config::checked(&["-Xmax-inlines", "64"]).unwrap().max_inlines, 64);
         assert_eq!(Config::checked(&["-Xmax-inlines:8"]).unwrap().max_inlines, 8);
+        assert_eq!(Config::checked(&["-Ximplicit-search-limit:9"]).unwrap().implicit_search_limit, 9);
         assert_eq!(Config::checked(&["-Xmax-inlines:x"]).err().as_deref(), Some("-Xmax-inlines:x"));
     }
 

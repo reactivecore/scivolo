@@ -23,6 +23,10 @@ of the searches. dotty runs the macro once and has no limit.
 - **Definitions**: a transparent macro that reads a definition of the run still to be typed asks
   the typer to complete it (`Question::Complete`), as dotty's completers do on demand. The host
   asks before it reads, never answers from what it knows of a pending definition.
+- **Overloaded calls**: `Select.overloaded` asks the typer which alternative applies
+  (`Question::Overloaded`), as dotty's calls `resolveOverloaded`. The question and its answer hold
+  types and symbols, no trees, so that a rerun asks the same one; the host builds the call. The
+  single abstract method type a function value gets as an argument is another (`Question::Sam`).
 - **State**: what belongs to one expansion (arguments, number, unsupported feature, failed
   modules, result cell) is one `Expansion`, moved into the parked run and back, so a nested
   expansion does not overwrite it. The parked runs form a stack, innermost last.
@@ -32,7 +36,9 @@ of the searches. dotty runs the macro once and has no limit.
 - **Reruns stay** where a thread cannot park: the browser build (no coroutines) and searches off
   the macro's main thread. There a search refuses the run, the expansion runs again with the
   answers, at most 64 times (`MAX_SEARCHES`), as dotty's deterministic macro asks the same
-  searches in the same order. A macro annotation that searches stays refused.
+  searches in the same order.
+- **Macro annotations** park and rerun as other macros do; one that searches for an implicit stays
+  refused, as the typer has no context of a call for it.
 - **ADR 0149**: a run that parked returns from the driver before its round of deferred files;
   the round follows when the run ends, and the expansion then runs again from its start.
 
@@ -40,6 +46,8 @@ of the searches. dotty runs the macro once and has no limit.
 - Keep the reruns (ADR 0037): rejected, `n + 1` runs, side effects per run, a limit dotty lacks.
 - Lend the typer to the host as a callback: rejected, the host is `'static`; it needs `unsafe`
   or `Rc<RefCell<_>>` over the typer.
+- A ranking of overloads in the host: rejected, a second, smaller copy of the typer's rules that
+  refuses or gets wrong what it lacks.
 - A raised limit only: rejected, it keeps the quadratic work and the repeated side effects.
 
 ## Consequences

@@ -101,7 +101,9 @@ impl Inlining<'_> {
                 Some((s, rhs)) => {
                     let mut m =
                         TreeTypeMap { old_owner: Some(s), new_owner: Some(owner), ..TreeTypeMap::default() };
-                    self.copy(&mut m, rhs, &mut |_, _, _| None)?
+                    let copy = self.copy(&mut m, rhs, &mut |_, _, _| None)?;
+                    self.tpd.forget_definitions(copy);
+                    copy
                 }
                 None => t,
             },

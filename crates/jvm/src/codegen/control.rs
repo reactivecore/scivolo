@@ -82,7 +82,12 @@ impl Gen<'_, '_> {
                 self.gen_match(b, t, selector, cases, Some((slots, dest)))?;
                 return Ok(());
             }
-            Tree::Return { .. } => return self.expr(b, t).map(drop),
+            Tree::Return { .. } => {
+                let depth = b.code.stack();
+                self.expr(b, t)?;
+                b.code.set_stack(depth);
+                return Ok(());
+            }
             Tree::Apply { fun, .. } if self.sends_phantom(b, t, dest) => {
                 b.sent_phantom = Some(fun);
                 self.expr_as(b, t, slots)?
@@ -144,7 +149,13 @@ impl Gen<'_, '_> {
             b.code.set_stack(depth);
             return Ok(0);
         }
+        if desc == NOTHING {
+            b.nothing_ends.push(after);
+        }
         self.expr_to(b, thenp, slots, Dest::Jump(after))?;
+        if desc == NOTHING {
+            b.nothing_ends.pop();
+        }
         b.code.place(failure);
         b.code.set_stack(depth);
         self.expr_expect(b, elsep, &desc)?;

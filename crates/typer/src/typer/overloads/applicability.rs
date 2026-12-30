@@ -4,10 +4,11 @@
 //! Whether an alternative applies to arguments of given types (dotty's `isApplicableMethodRef`),
 //! and the parameter types it is compared by.
 
-use super::compatible::{compatible, wildcard_arg_ok};
+use super::compatible::{compatible, sam_takes, wildcard_arg_ok};
+use super::normalized::normalized;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
-use crate::typer::Typer;
+use crate::typer::{Pt, Typer};
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId, Universe};
 
@@ -20,6 +21,9 @@ pub enum ArgMatch {
     /// Its type is compatible, or is so once its wildcards are captured, as when the
     /// alternatives that apply to a call are found.
     CompatibleCap,
+    /// As `CompatibleCap`, or it is a function's and the parameter a `PartialFunction`, as when
+    /// the members a call could still apply to are found before it is tried.
+    Callable,
 }
 
 /// Checks whether arguments of types `args`, their wildcards within the parameter's or, by
@@ -89,12 +93,27 @@ pub fn applicable_with_vars(
         }
         let p = params.get(i).copied().or(elem)?;
         let p = t.from_java_object(Some(alt), p);
+        let a = method_value_type(t, a, p)?;
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
         let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);
-        let capture = arg_match == ArgMatch::CompatibleCap;
+        let fits = fits || arg_match == ArgMatch::Callable && sam_takes(t, a, p).ok()? == Some(true);
+        let capture = arg_match != ArgMatch::Compatible;
         all &= fits || capture && t.captured_args(a).is_some_and(|c| t.conforms(c, p));
     }
     Some(all)
+}
+
+/// Normalizes type `arg` of an argument that is a method not applied yet for parameter type `param`,
+/// as `ident` of a `def ident[T](t: T): T` to `T => T` with a type variable `T`; other types stay;
+/// `None` if that is not supported (dotty's `argType` of a tree).
+fn method_value_type(t: &mut Typer, arg: TypeId, param: TypeId) -> Option<TypeId> {
+    let Some(method) = t.u.sym_of(arg) else { return Some(arg) };
+    match t.method_info(arg) {
+        Some(info) if matches!(t.u.ty(info), Type::Method { .. } | Type::Poly { .. }) => {
+            normalized(t, info, method, Pt::Type(param)).ok()
+        }
+        _ => Some(arg),
+    }
 }
 
 /// Gives the result type of by-name type `x`, else `x`.

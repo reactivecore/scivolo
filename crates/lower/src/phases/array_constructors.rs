@@ -91,7 +91,7 @@ fn is_generic(l: &mut Lower, t: TypeId) -> bool {
         Type::Param(..) | Type::Local(..) => true,
         _ => match l.u.referenced(t) {
             Some(s) if l.u.is_class(s) => false,
-            Some(s) => l.u.opaque_alias(s).is_none_or(|alias| is_generic(l, alias)),
+            Some(_) => l.u.seen_opaque_rhs(t).is_none_or(|rhs| is_generic(l, rhs)),
             None => false,
         },
     }

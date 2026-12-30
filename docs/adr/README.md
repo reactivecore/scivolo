@@ -38,7 +38,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0020](0020-inlining-runs-in-the-typer.md) | Inlining at the end of the typer | The typer hosts the `inlining` phase | |
 | [0022](0022-soft-unions.md) | Soft and hard unions | A flag of the union type | |
 | [0024](0024-tasty-symbol-tables.md) | TASTy symbol tables in the image | Files are entered from tables, trees decoded on use | |
-| [0025](0025-implicit-ranking-refusals.md) | Implicit ranking refusals | Refused where dotty's outcome depends on an order | 0151 |
+| [0025](0025-implicit-ranking-refusals.md) | Implicit ranking | Candidates tried once, in dotty's order, one ranking for all kinds | 0151 |
 | [0026](0026-type-variable-unification.md) | Type variable unification | Variables bounding each other are unified by level | |
 | [0027](0027-opaque-types-owner-on-the-comparer.md) | Opaque types | The comparer knows the owner; the lowering elides aliases | |
 | [0057](0057-unique-names-in-typer-order.md) | `$N$` names in typer order | Numbered as the typer meets them | |
@@ -58,6 +58,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0181](0181-exhaustivity-checks-only-what-it-models.md) | Exhaustivity checks what it models | A match with a part the space engine lacks is not checked | |
 | [0188](0188-reachability-by-spaces-and-types.md) | Reachability by spaces and types | Each case gets a verdict from the spaces and from the types; the stronger wins | |
 | [0214](0214-completed-bases-are-remembered-in-the-universe.md) | Completed bases are remembered | The universe holds the classes with completed bases, dropped with its linearizations | |
+| [0215](0215-type-computations-are-repeated-after-completing-what-they-read.md) | Reads of definitions not completed yet | The typer completes them and repeats the computation | |
 
 ## Lowering and Scala Native
 
@@ -77,7 +78,6 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0122](0122-invalidation-of-the-erasure-memo.md) | Erasure memo | What drops it | |
 | [0125](0125-phases-keep-their-walks.md) | Phases keep their walks | No two phases share a tree walk | |
 | [0145](0145-library-well-known-symbols-from-its-sources.md) | Well-known symbols of the library | They come from its sources when it is compiled alone | |
-| [0147](0147-parallel-compilation-on-universe-forks.md) | Parallel compilation | Stages run on forks of the universe | |
 | [0155](0155-lambda-lifting-moves-in-steps.md) | Lambda lifting moves in steps | Towards `Constructors` one phase group per MR, behind the oracle | |
 | [0158](0158-file-groups-in-processes.md) | File groups in processes | Each process writes one group's output, the other files' bodies `???` | |
 | [0159](0159-stackalloc-memory-from-the-collector.md) | `stackalloc` memory of executables | Arrays from the collector, kept alive by a frame slot | |
@@ -86,6 +86,7 @@ One decision per file. A missing number is a deleted ADR; a new one takes the ne
 | [0164](0164-exceptions-stay-flags-in-release-builds.md) | Exceptions stay flags in release builds | Measured: unwinding with tables would save 5 % at most | |
 | [0196](0196-java-release-on-native-by-a-table.md) | `-java-output-version` without a JDK | A table hides the API newer than the release | |
 | [0209](0209-compiler-programs-allocate-with-mimalloc.md) | mimalloc in the compiler programs | Rust's allocator of `scivolo-jvm`, `-lower` and `-js`; C's `malloc` stays | |
+| [0216](0216-one-universe-per-process.md) | One universe per process | Parallel compilation runs in processes; threads only write files | |
 
 ## Macros
 

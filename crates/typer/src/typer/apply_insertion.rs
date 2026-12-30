@@ -160,15 +160,28 @@ impl Typer<'_> {
         self.tpd.span(t)
     }
 
-    /// `f.apply` as a call of an extension method `apply` in scope that takes `f` or in the
-    /// implicit scope of `f`'s type, or of the `apply` of `f` converted by an implicit view, as
-    /// `"abc"(1)`, if there is one; an error tree if the view search is refused.
-    fn extension_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
+    /// Types `f.apply` as a call of the extension method `apply` of `container`.
+    pub fn implicit_apply(&mut self, f: TNodeId, container: TNodeId, pt: Pt, ctx: Ctx) -> TNodeId {
+        let (id, name) = self.apply_selection(f);
+        self.implicit_extension_select(id, f, container, name, pt, ctx)
+    }
+
+    /// Makes the untyped selection `f.apply` and its name.
+    fn apply_selection(&mut self, f: TNodeId) -> (NodeId, TName) {
         let name = TName { name: self.name(nme::APPLY), is_type: false };
         let span = self.tpd.span(f);
         let qualifier = self.spliced(f);
         let id = self.ast.node(Tree::Select { qualifier, name });
         self.ast.with_span(id, Span::synthetic(span.start(), span.end()));
+        (id, name)
+    }
+
+    /// `f.apply` as a call of an extension method `apply` in scope that takes `f` or in the
+    /// implicit scope of `f`'s type, or of the `apply` of `f` converted by an implicit view, as
+    /// `"abc"(1)`, if there is one; an error tree if the view search is refused.
+    fn extension_apply(&mut self, f: TNodeId, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
+        let (id, name) = self.apply_selection(f);
+        let span = self.tpd.span(f);
         if self.extension_visible(nme::APPLY, ctx) && !self.extensions_reject(f, nme::APPLY, pt, ctx) {
             return Some(self.extension_or_view_select(id, f, name, pt, ctx));
         }

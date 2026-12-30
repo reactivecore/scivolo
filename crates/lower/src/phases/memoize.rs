@@ -92,7 +92,8 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
     }
     if fence {
         let spans = super::walk::children(l.tpd, template).into_iter().map(|c| l.tpd.span(c));
-        let end = spans.filter(|s| s.exists()).reduce(Span::union).unwrap_or(l.tpd.span(template));
+        let own = spans.filter(|&s| l.is_in_file_of(s, class));
+        let end = own.reduce(Span::union).unwrap_or(l.tpd.span(template));
         let release_fence = l.equality()?.release_fence;
         let call = l.static_call(release_fence, &[]);
         l.tpd.get_mut(call).span = end.end_pos();

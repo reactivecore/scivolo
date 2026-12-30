@@ -117,10 +117,15 @@ impl Gen<'_, '_> {
         self.expr_as(b, t, 0)
     }
 
-    /// Generates `t`; returns the stack slots its value takes.
+    /// Generates `t`; returns the stack slots its value takes, those of its type if `t` does not
+    /// fall through.
     pub fn expr(&mut self, b: &mut Body, t: TNodeId) -> Result<i32> {
         let at = b.code.stack();
-        let slots = self.value(b, t)?;
+        let mut slots = self.value(b, t)?;
+        if !b.code.live() {
+            slots = classfile::value_slots(&self.desc_of(t));
+            b.code.set_stack(at + slots);
+        }
         b.operand(at, slots, Operand::Of(t));
         Ok(slots)
     }
@@ -132,7 +137,7 @@ impl Gen<'_, '_> {
         Ok(match self.l.tpd.tree(t).clone() {
             Tree::Literal { value } => self.literal(b, &value, span),
             Tree::ClassLiteral { tpe } => self.class_literal(b, tpe),
-            Tree::Typed { expr, .. } if self.desc_of(expr) == NOTHING => {
+            Tree::Typed { expr, .. } if self.desc_of(expr) == NOTHING && self.desc_of(t) != NOTHING => {
                 let desc = self.desc_of(t);
                 self.expr_expect(b, expr, &desc)?;
                 classfile::value_slots(&desc)

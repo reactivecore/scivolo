@@ -71,8 +71,9 @@ impl Typer<'_> {
     }
 
     /// The visible members named `name` of `classes`, base classes of `c` in linearization order,
-    /// `c`'s private ones if `own_private`, those compared completed unless being completed; while
-    /// probing for extension methods, pending members are not compared.
+    /// `c`'s private ones if `own_private`, those compared completed unless being completed; a
+    /// case class's synthetic method gives way to the user's; while probing for extension methods,
+    /// pending members are not compared.
     fn members_of_bases(
         &mut self,
         c: SymbolId,
@@ -119,8 +120,10 @@ impl Typer<'_> {
                         break;
                     }
                 }
+                let retracted = |t: &Self, s: SymbolId| t.syms.retracted.contains(&s);
                 match overridden {
-                    Some(k) if self.concrete_replaces(c, out[k], m) => out[k] = m,
+                    Some(_) if retracted(self, m) => {}
+                    Some(k) if retracted(self, out[k]) || self.concrete_replaces(c, out[k], m) => out[k] = m,
                     Some(_) => {}
                     None => out.push(m),
                 }
@@ -151,7 +154,7 @@ impl Typer<'_> {
     }
 
     /// Whether `s` is a definition of the unit not completed yet.
-    fn is_pending(&self, s: SymbolId) -> bool {
+    pub fn is_pending(&self, s: SymbolId) -> bool {
         matches!(self.syms.completions.get(&s), Some(Completion::Pending { .. }))
     }
 }

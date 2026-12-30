@@ -3,6 +3,7 @@
 
 use super::super::super::Typer;
 use super::plain_args::is_retypable_arg;
+use super::qualifier::QualifierView;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use syntax::ast::NodeId;
@@ -19,12 +20,12 @@ impl Typer<'_> {
         name: &str,
         (proto, args): (usize, &[NodeId]),
         ctx: Ctx,
-    ) -> Option<TNodeId> {
+    ) -> Option<QualifierView> {
         if !args.iter().all(|&a| is_retypable_arg(self.ast, a)) {
             return None;
         }
         let arg_ctx = self.protos[proto].ctx;
-        let (types, _, _) = self.forgetting_definitions(args, |t| {
+        let (types, _) = self.forgetting_definitions(args, |t| {
             t.speculatively(|t| {
                 let typed: Vec<TNodeId> = args.iter().map(|&a| t.unexpected_arg(a, arg_ctx)).collect();
                 typed.into_iter().map(|a| t.zonk(t.tpd.tpe(a))).collect::<Vec<_>>()

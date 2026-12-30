@@ -19,6 +19,9 @@ impl TypeVars for GadtSymbols<'_> {
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {
         self.0.bounds(v)
     }
+    fn declared_hi(&self, v: VarId) -> TypeId {
+        self.0.declared_hi(v)
+    }
     fn harden(&mut self, v: VarId) {
         self.0.harden(v)
     }

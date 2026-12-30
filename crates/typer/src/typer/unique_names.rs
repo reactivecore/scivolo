@@ -1,22 +1,44 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The `$N$` names of desugaring and typing numbered per file in the order the typer meets them,
-//! as dotty's desugaring takes them from the counter of `UniqueName` while it types.
+//! as dotty's desugaring takes them from the counter of `UniqueName` while it types, and the
+//! passing inline accessors `inline$x$iN`, numbered per file and accessed name.
 
 use super::Typer;
-use crate::tpd::{TNodeId, Tree as T};
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::{FxHashSet, FxHasher};
+use std::hash::{Hash, Hasher};
 use syntax::ast::{NodeId, Span};
 use syntax::names::{FreshCounters, Name};
+use syntax::source::Offset;
 use tasty::{NameKind, SymbolId};
 
-/// The `$N$` names met, in order, with their files, and the symbols defined with them.
+/// A name met: its file, the counter there that numbers it (0 for `$N$`, the hash of `x` for an
+/// accessor's `x$iN`), itself unless only another process met it, and where.
+#[derive(Clone)]
+pub struct Met {
+    pub file: usize,
+    pub counter: u64,
+    pub name: Option<Name>,
+    pub at: Offset,
+}
+
+/// A symbol defined with a name met, the file of the name and the name.
+pub type UniqueSym = (SymbolId, (usize, Name));
+
+/// The `$N$` names met, in order, and the symbols defined with them.
 #[derive(Clone, Default)]
 pub struct UniqueOrder {
-    met: Vec<(usize, Name)>,
+    pub met: Vec<Met>,
+    /// How many names were met when the typing of each file began, then when that of all ended.
+    pub typed_from: Vec<usize>,
     seen: FxHashSet<(usize, Name)>,
-    syms: Vec<(SymbolId, usize)>,
+    pub syms: Vec<UniqueSym>,
 }
+
+/// The `$N$` names of a unit's files in the order the typer met them, each the index of its file and
+/// its text before the numbering: a later run that starts from them numbers a file alike.
+#[derive(Clone, Default)]
+pub struct MetUniques(pub Vec<(usize, String)>);
 
 /// The lengths of a `UniqueOrder` at one point.
 #[derive(Clone, Copy, PartialEq)]
@@ -26,16 +48,28 @@ pub struct UniqueMark {
 }
 
 impl UniqueOrder {
+    /// Notes that the typing of the next file begins, or that of all ended.
+    pub fn begin_file(&mut self) {
+        self.typed_from.push(self.met.len());
+    }
+
     pub fn mark(&self) -> UniqueMark {
         UniqueMark { met: self.met.len(), syms: self.syms.len() }
     }
 
     /// Forgets the names met and the symbols recorded after `mark`.
     pub fn rollback(&mut self, mark: UniqueMark) {
-        for key in self.met.drain(mark.met.min(self.met.len())..) {
-            self.seen.remove(&key);
+        for met in self.met.drain(mark.met.min(self.met.len())..) {
+            met.name.map(|name| self.seen.remove(&(met.file, name)));
         }
         self.syms.truncate(mark.syms);
+    }
+
+    /// Adds `met`, unless its name was met before in its file.
+    fn meet(&mut self, met: Met) {
+        if met.name.is_none_or(|name| self.seen.insert((met.file, name))) {
+            self.met.push(met);
+        }
     }
 }
 
@@ -54,6 +88,14 @@ impl NameMark {
 }
 
 impl Typer<'_> {
+    /// Meets the names `met` of an earlier run of the unit, before any other.
+    pub fn start_uniques(&mut self, met: &MetUniques) {
+        for (file, text) in &met.0 {
+            let name = self.name(text);
+            self.syms.uniques.meet(Met { file: *file, counter: 0, name: Some(name), at: 0 });
+        }
+    }
+
     /// Records the fresh names made so far.
     pub fn name_mark(&self) -> NameMark {
         NameMark { uniques: self.syms.uniques.mark(), counters: self.fresh.counters() }
@@ -65,9 +107,11 @@ impl Typer<'_> {
         self.fresh.reset_counters(mark.counters);
     }
 
-    /// Makes `under`, separator `sep` and the next number for both in the file of `span`.
+    /// Makes `under`, separator `sep` and the next number for both in the file of `span`, the file
+    /// entered for library code.
     pub fn fresh_name(&mut self, span: Span, under: &str, sep: &'static str) -> Name {
-        let file = self.file_of(span);
+        let own = self.file_of(span);
+        let file = self.fresh.counting_file(span, own, under);
         self.fresh.next_unique(file, self.names, under, sep)
     }
 
@@ -104,61 +148,29 @@ impl Typer<'_> {
         if self.fresh.uniques.contains(name) {
             self.meet_uniques(span, &[name]);
             let file = self.file_of(span);
-            self.syms.uniques.syms.push((sym, file));
+            self.syms.uniques.syms.push((sym, (file, name)));
         }
+    }
+
+    /// Records `accessor`, named with `unique`, the `x$iN` made for `x`, `accessed`, at `span`.
+    pub fn defined_accessor(&mut self, (unique, accessed): (Name, &str), accessor: SymbolId, span: Span) {
+        let mut counter = FxHasher::default();
+        accessed.hash(&mut counter);
+        self.meet_names(span, &[unique], counter.finish());
+        let file = self.file_of(span);
+        self.syms.uniques.syms.push((accessor, (file, unique)));
     }
 
     /// Meets `names`, made by the typer at `span`.
     pub fn meet_uniques(&mut self, span: Span, names: &[Name]) {
-        let file = self.file_of(span);
-        let order = &mut self.syms.uniques;
-        for &n in names {
-            if order.seen.insert((file, n)) {
-                order.met.push((file, n));
-            }
-        }
+        self.meet_names(span, names, 0);
     }
 
-    /// Renames the symbols defined with `$N$` names, and the trees that define or refer to them,
-    /// to `$1$`, `$2$`, … of their file in the order their names were met.
-    pub fn renumber_uniques(&mut self) {
-        let order = std::mem::take(&mut self.syms.uniques);
-        let mut counts: FxHashMap<usize, usize> = FxHashMap::default();
-        let mut renamed: FxHashMap<(usize, Name), (Name, u32)> = FxHashMap::default();
-        for &(file, n) in &order.met {
-            let count = counts.entry(file).or_default();
-            *count += 1;
-            let new = self.name(&format!("${count}$"));
-            if new != n {
-                renamed.insert((file, n), (new, *count as u32));
-            }
-        }
-        let mut syms: FxHashMap<SymbolId, (Name, u32)> = FxHashMap::default();
-        for (s, file) in order.syms {
-            let old = self.name(&self.u.symbol(s).name.clone());
-            if let Some(&new) = renamed.get(&(file, old)) {
-                syms.insert(s, new);
-            }
-        }
-        if syms.is_empty() {
-            return;
-        }
-        for (&s, &(new, num)) in &syms {
-            let text = self.text(new).to_owned();
-            let kind = NameKind::unique(names::name_kinds::UNIQUE, num).unwrap_or_default();
-            self.u.rename(s, &text);
-            self.u.set_name_kind(s, kind);
-        }
-        for i in 0..self.tpd.len() {
-            let t = TNodeId::new(i);
-            let Some(&(new, _)) = self.tpd.sym(t).and_then(|s| syms.get(&s)) else { continue };
-            if let T::Ident { name }
-            | T::Select { name, .. }
-            | T::Bind { name, .. }
-            | T::ValDef { name, .. } = &mut self.tpd.get_mut(t).tree
-            {
-                name.name = new;
-            }
+    /// Meets `names`, numbered by `counter`, at `span`.
+    fn meet_names(&mut self, span: Span, names: &[Name], counter: u64) {
+        let file = self.file_of(span);
+        for &name in names {
+            self.syms.uniques.meet(Met { file, counter, name: Some(name), at: span.start() });
         }
     }
 }

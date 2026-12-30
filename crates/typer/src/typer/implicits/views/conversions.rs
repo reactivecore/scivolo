@@ -3,55 +3,57 @@
 //! Applying one conversion candidate to the tree of a view search (dotty's `typedImplicit` of a
 //! view).
 
+use super::super::super::apply_insertion::NOT_APPLICABLE;
 use super::super::super::{Pt, Refusal, Typer};
 use super::super::candidates::{Candidate, macro_candidate_ref};
+use super::super::failed_inlines::expanded_after_typer;
+use super::super::function_goals::typed_as_implicit;
 use super::super::misfits::{
     CONVERSION_OF_OTHER_TYPE as OF_OTHER, CONVERSION_TO_OTHER_TYPE as TO_OTHER, NOT_CONVERSION, SCALA2_MACRO,
 };
+use super::called_members::{offered_members, selectable_after_view, takes_params};
 use super::member_fits::{lacks_member, refines_member};
-use super::param_classes::takes_other_class;
+use super::ranked::within_selection;
 use super::view_kinds::{ViewKind, view_kind};
 use super::{Goal, ViewSearch};
-use crate::ctx::Ctx;
-use crate::protected_access::javalib_only;
+use crate::ctx::{Ctx, Mode};
 use crate::tpd::TNodeId;
-use tasty::tags::{PROTECTED, PROTECTEDqualified};
-use tasty::{Binding, SymbolId, Type, TypeId};
+use names::nme;
+use tasty::{Binding, Type, TypeId};
 
 /// The class of given conversions.
 const CONVERSION: &str = "scala.Conversion";
 
 impl ViewSearch<'_> {
     /// Applies conversion `c` to the tree with `c`'s implicit arguments if the result fits the
-    /// goal, as `1` becomes `intToBig(1)`: a constant tree widened to the parameter type, or to the
-    /// numeric upper bound of a type parameter, first if `widen`, the wildcards of its type captured where that fits, before trying it uncaptured;
-    /// never captured for a by-name parameter (dotty's `captureWildcardsCompat` before the view
-    /// search in `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`); the result
-    /// constrained by the goal first (dotty's `constrainResult`). A rejected candidate leaves no
-    /// diagnostics, as a lossy widening of the constant.
-    pub fn try_conversion(&self, t: &mut Typer<'_>, c: Candidate, widen: bool) -> Result<TNodeId, Refusal> {
+    /// goal, as `1` becomes `intToBig(1)`:
+    ///
+    /// - the result is constrained by the goal first (dotty's `constrainResult`), so `1` becomes
+    ///   `of[Long](1L)` by `implicit def of[A: Num](a: A): Vec[A]` for a `Vec[Long]`;
+    /// - a constant tree that does not fit the parameter type is converted to it, or to the numeric
+    ///   bound of a type parameter (dotty's `adaptToSubType`);
+    /// - the wildcards of the tree's type are captured where that fits, before trying it uncaptured,
+    ///   never for a by-name parameter (dotty's `captureWildcardsCompat` before the view search in
+    ///   `adapt`, which a by-name parameter fails by `checkNoWildcardCaptureForCBN`).
+    ///
+    /// A rejected candidate leaves no diagnostics, as a lossy widening of the constant.
+    pub fn try_conversion(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let reported = t.diags.items.len();
-        let tried = self.applied_conversion(t, c, widen);
+        let tried = self.applied_conversion(t, c);
         if tried.is_err() {
-            t.diags.items.truncate(reported);
+            t.retract_diags(reported);
         }
         tried
     }
 
-    fn applied_conversion(&self, t: &mut Typer<'_>, c: Candidate, widen: bool) -> Result<TNodeId, Refusal> {
+    fn applied_conversion(&self, t: &mut Typer<'_>, c: Candidate) -> Result<TNodeId, Refusal> {
         let (tree, goal, ctx) = (self.tree, self.goal, self.ctx);
-        if takes_other_class(t, c, t.tpd.tpe(tree)) {
-            return Err(OF_OTHER);
-        }
         let kind = view_kind(t, c);
         if kind == ViewKind::None {
             return Err(NOT_CONVERSION);
         }
-        if self.is_unseen_view(t, c) {
-            return Err(OF_OTHER);
-        }
-        t.history.count_try()?;
         let span = t.tpd.span(tree);
+        t.count_try(span)?;
         let fun = macro_candidate_ref(t, c, span.start_pos(), ctx)?;
         let from = t.constraint.count();
         let mut fun = t.with_type_vars(fun)?;
@@ -71,23 +73,28 @@ impl ViewSearch<'_> {
         let [(name, param)] = params[..] else { return Err(NOT_CONVERSION) };
         let (param, by_name) = t.u.by_name(param).map_or((param, false), |p| (p, true));
         if let Goal::Conform(pt) = goal
-            && t.u.method(result).is_none()
-            && t.speculatively(|t| t.conforms(result, pt)).0
+            && t.u.method(result).is_none_or(|m| m.implicit)
         {
-            t.u.is_necessary_subtype_in(result, pt, &mut t.constraint);
+            let value = t.wildcard_result(result, Some(c.sym));
+            let value = if t.is_context_function_type(pt) { value } else { t.context_result(value) };
+            if t.speculatively(|t| t.conforms(value, pt)).0 {
+                t.necessarily_conforms(value, pt);
+            }
         }
         let arg_tpe = t.tpd.tpe(tree);
+        if by_name && t.has_captured_arg(arg_tpe) {
+            return Err(OF_OTHER);
+        }
         let arg = if !by_name && let Some(c) = t.captured_wildcards(arg_tpe).filter(|&c| t.conforms(c, param))
         {
             t.cast_to_captured(tree, c)?
         } else if t.conforms(arg_tpe, param) {
             t.gadt_adapted(tree, param)
-        } else if widen && let Some(widened) = t.converted_constant(tree, param) {
-            let tpe = t.tpd.tpe(widened);
-            if !t.types().widens_to(arg_tpe, tpe) || !t.conforms(tpe, param) {
-                return Err(OF_OTHER);
-            }
-            widened
+        } else if let Some(converted) = t.converted_constant(tree, param)
+            && let tpe = t.tpd.tpe(converted)
+            && t.conforms(tpe, param)
+        {
+            converted
         } else {
             return Err(OF_OTHER);
         };
@@ -100,11 +107,12 @@ impl ViewSearch<'_> {
         if let Some(params) = t.u.method(result).filter(|m| m.implicit).map(|m| m.params.to_vec()) {
             if let Goal::Conform(pt) = goal {
                 let value = t.wildcard_result(result, Some(c.sym));
-                let (fits, _, _) = t.speculatively(|t| t.conforms(value, pt));
+                let value = t.context_result(value);
+                let (fits, _) = t.speculatively(|t| t.conforms(value, pt));
                 if !fits {
                     return Err(TO_OTHER);
                 }
-                t.u.is_necessary_subtype_in(value, pt, &mut t.constraint);
+                t.necessarily_conforms(value, pt);
             }
             let formals: Vec<TypeId> = params.iter().map(|&(_, p)| p).collect();
             let locked = std::mem::replace(&mut t.locked_vars, from);
@@ -115,18 +123,13 @@ impl ViewSearch<'_> {
         let spans = (span.end_pos(), span.to_synthetic());
         let converted = t.viewing(c, goal, |t| t.with_implicit_args(converted, spans, ctx, 1))?;
         t.check_scala2_macro_candidate(c.sym, SCALA2_MACRO)?;
+        let converted = t.viewing(c, goal, |t| self.adapted_to_goal(t, converted, from))?;
         let result = t.tpd.tpe(converted);
-        let pt = match goal {
-            Goal::Conform(pt) if t.conforms(result, pt) => Pt::Type(pt),
-            Goal::Conform(_) => return Err(TO_OTHER),
-            _ => Pt::Any,
-        };
-        t.interpolate(converted, pt, from)?;
-        let result = t.zonk(result);
-        t.tpd.get_mut(converted).tpe = Some(result);
         if let Some(name) = goal.member()
             && !t.u.is_nothing_ref(result)
-            && !t.type_members(result, name).into_iter().any(|m| selectable_after_view(t, m, result, ctx))
+            && !offered_members(t, result, name)
+                .into_iter()
+                .any(|m| selectable_after_view(t, m, result, ctx) && !takes_params(t, m, goal))
             && !refines_member(t, result, name)
         {
             return Err(TO_OTHER);
@@ -135,17 +138,43 @@ impl ViewSearch<'_> {
             let pt = if let Goal::Conform(pt) = goal { Some(pt) } else { None };
             t.check_implicit_conversion_use(c.sym, converted, pt, ctx);
         }
-        Ok(converted)
+        t.viewing(c, goal, |t| expanded_after_typer(t, converted, ctx))
+    }
+
+    /// Adapts the application `converted` of a conversion to the goal without converting it once
+    /// more, its type variables of id `from` or later interpolated: a context function it gives is
+    /// applied to its implicit arguments, unless the goal selects an `apply` without knowing its
+    /// arguments, and wildcards of its type are captured (dotty's `typed(Apply(conv, arg), pt)` in
+    /// `typedImplicit`).
+    fn adapted_to_goal(
+        &self,
+        t: &mut Typer<'_>,
+        converted: TNodeId,
+        from: usize,
+    ) -> Result<TNodeId, Refusal> {
+        let mode = self.ctx.mode.with(Mode::NO_VIEWS).with(Mode::CANDIDATE);
+        let (pt, mode) = match self.goal {
+            Goal::Conform(pt) => (Pt::Type(pt), mode),
+            Goal::Applied(..) => (Pt::Any, mode),
+            goal if goal.member() == Some(nme::APPLY) => (Pt::Any, mode.with(Mode::APPLY_QUALIFIER)),
+            _ => (Pt::Any, mode),
+        };
+        t.interpolate_zonked(converted, pt, from)?;
+        typed_as_implicit(t, |t| t.adapt(converted, pt, self.ctx.with_mode(mode)))
     }
 
     /// Applies conversion value `fun` to its implicit arguments and selects its `apply`, its type
     /// first constrained to take the tree to the goal and the type variables of id `from` or later
-    /// interpolated against `Conversion[A, pt]`, `A` the tree's type (dotty's `typedImplicit`
-    /// adapting it to that type).
+    /// interpolated against `Conversion[A, pt]`, `A` the tree's type; not those of a generic one
+    /// without a clause, `given c: [T] => Conversion[T, V]`, which the application to the tree
+    /// instantiates; a misfit if an implicit argument is ambiguous or a transparent inline value
+    /// expands with an error or to a value without `apply`, as `compiletime.error("no")` (dotty's
+    /// `typedImplicit` with `producesConversion`).
     fn conversion_apply(&self, t: &mut Typer<'_>, fun: TNodeId, from: usize) -> Result<TNodeId, Refusal> {
         let tpe = t.tpd.tpe(fun);
         let info = t.method_info(tpe).unwrap_or(tpe);
         let mut value = t.strip_implicit(info);
+        let instantiated_later = value == info && t.constraint.count() > from;
         if let Some(r) = t.u.by_name(value) {
             value = r;
         }
@@ -159,17 +188,21 @@ impl ViewSearch<'_> {
             return Err(OF_OTHER);
         }
         let at = t.tpd.span(self.tree).start_pos();
-        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1)?;
-        let conversion = t.u.class_ref(CONVERSION);
-        let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
-        t.interpolate(fun, Pt::Type(adapted_to), from)?;
-        t.settle_type(fun, self.ctx);
-        let fun = t.inlined_transparent(fun, Pt::Any, self.ctx).unwrap_or(fun);
+        let fun = t.with_implicit_args(fun, (at, at), self.ctx, 1).map_err(within_selection)?;
+        if !instantiated_later {
+            let conversion = t.u.class_ref(CONVERSION);
+            let adapted_to = t.u.intern_applied(conversion, &[t.tpd.tpe(self.tree), to]);
+            t.interpolate(fun, Pt::Type(adapted_to), from)?;
+            t.settle_type(fun, self.ctx);
+        }
+        let fun = if self.ctx.after_typer { fun } else { inlined_conversion(t, fun, self.ctx)? };
+        t.record_inline_call(fun, self.ctx);
+        let fun = expanded_after_typer(t, fun, self.ctx)?;
         let fun = match self.goal {
             Goal::Conform(pt) => self.gadt_cast_conversion(t, fun, value, pt),
             _ => fun,
         };
-        t.with_apply(fun, Pt::Any, self.ctx)
+        t.with_apply(fun, Pt::Any, self.ctx).map_err(|r| if r == NOT_APPLICABLE { OF_OTHER } else { r })
     }
 
     /// Conversion value `fun` of type `value` cast to `Conversion[from, pt]` if it is one only by
@@ -189,14 +222,7 @@ impl ViewSearch<'_> {
     }
 }
 
-/// Tells whether member `m` of a conversion's `result` lets the conversion serve its selection: not
-/// private, and accessible or protected (dotty's `isAccessibleFrom` with `superAccess`), a
-/// protected member that javalib adds to a JDK class only where it is accessible.
-pub fn selectable_after_view(t: &mut Typer<'_>, m: SymbolId, result: TypeId, ctx: Ctx) -> bool {
-    let s = t.u.symbol(m);
-    if s.is_private() {
-        return false;
-    }
-    let protected = s.flags.has(PROTECTED) || s.flags.has(PROTECTEDqualified);
-    protected && !javalib_only(t.u, m) || t.is_accessible_from(m, Some(result), ctx)
+/// Expands conversion value `fun` if it is a transparent inline one; a misfit if that reports an error.
+fn inlined_conversion(t: &mut Typer<'_>, fun: TNodeId, ctx: Ctx) -> Result<TNodeId, Refusal> {
+    typed_as_implicit(t, |t| t.inlined_transparent(fun, Pt::Any, ctx).unwrap_or(fun))
 }

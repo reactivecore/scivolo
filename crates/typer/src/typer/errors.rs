@@ -139,6 +139,20 @@ pub fn cannot_compare(l: &str, r: &str) -> Message {
     )
 }
 
+/// `ImplicitSearchTooLargeWarning` for a search that tried `limit` candidates for `root`, the
+/// outermost candidate and the type it was tried for.
+pub fn implicit_search_too_large(limit: u32, root: &str) -> Message {
+    let text = format!(
+        "Implicit search problem too large.\n\
+         an implicit search was terminated with failure after trying {limit} expressions.\n\
+         The root candidate for the search was:\n\n  {root}\n\n\
+         You can change the behavior by setting the `-Ximplicit-search-limit` value.\n\
+         Smaller values cause the search to fail faster.\n\
+         Larger values might make a very large search problem succeed.\n"
+    );
+    message(ImplicitSearchTooLarge, "Type", true, text)
+}
+
 /// `MissingImplicitArgument` with the text `text`.
 pub fn missing_implicit(text: String) -> Message {
     message(MissingImplicitArgument, "Type", false, text)

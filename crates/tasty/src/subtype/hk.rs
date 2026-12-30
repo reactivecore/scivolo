@@ -6,7 +6,7 @@
 //! the other side (dotty's `compareAppliedTypeParamRef`), and tuple classes as nested pairs.
 
 use super::Cmp;
-use crate::types::{Binder, NameId, Type, TypeId};
+use crate::types::{Binder, NameId, Type, TypeId, VarId};
 use crate::{ANY, FileId, Kind, NOTHING, SymbolId};
 
 /// The file of the binders of adapted constructors, numbered by the constructor they apply.
@@ -22,7 +22,7 @@ impl Cmp<'_> {
             return true;
         }
         let Some(class) = self.u.class_symbol(widened) else { return false };
-        let class_bounds = self.class_symbols(self.vars.bounds(v).1);
+        let class_bounds = self.class_symbols(self.vars.declared_hi(v));
         for base in self.u.linearization(class) {
             if (class_bounds.is_empty() || class_bounds.iter().any(|&c| self.u.derives_from(base, c)))
                 && let Some(base_type) = self.u.base_type(widened, base)
@@ -50,6 +50,7 @@ impl Cmp<'_> {
         if tycon == var {
             return false;
         }
+        let v = self.u.var(var);
         let adapted = match fixed {
             0 => tycon,
             _ => {
@@ -62,10 +63,12 @@ impl Cmp<'_> {
             }
         };
         let mark = self.vars.mark();
-        let constructor = match from_below {
-            true => self.recur_fresh(adapted, var),
-            false => self.recur_fresh(var, adapted),
-        };
+        let constructor = v.is_none_or(|v| self.has_variances_of(v, adapted))
+            && match from_below {
+                _ if self.assumes_params => true,
+                true => self.recur_fresh(adapted, var),
+                false => self.recur_fresh(var, adapted),
+            };
         let applied = self.apply(adapted, args);
         let unified = constructor
             && match from_below {
@@ -76,6 +79,16 @@ impl Cmp<'_> {
             self.vars.rollback(mark);
         }
         unified
+    }
+
+    /// Tells whether the parameters of constructor `tycon` have the variances type constructor variable
+    /// `v` declares, as those of `Map` do not for an `F[+_, +_]` (dotty's `variancesConform` in
+    /// `compareAppliedTypeParamRef`).
+    fn has_variances_of(&mut self, v: VarId, tycon: TypeId) -> bool {
+        let hi = self.vars.declared_hi(v);
+        let Some(binder) = self.u.lambda(hi).map(|l| l.binder) else { return true };
+        let tycon = self.eta_expand(tycon).unwrap_or(tycon);
+        self.variances_conform(tycon, hi, binder)
     }
 
     /// The type parameters of constructor `tycon` after its first `fixed`, their bounds with its

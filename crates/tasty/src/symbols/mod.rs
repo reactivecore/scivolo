@@ -5,7 +5,6 @@ mod aligned;
 mod annotated_types;
 mod annotations;
 mod any_members;
-mod arena;
 mod base_types;
 mod bodies;
 mod budgets;
@@ -17,6 +16,7 @@ mod classfiles;
 mod companions;
 mod completed_bases;
 mod context_memo;
+mod context_results;
 mod define;
 mod definition_points;
 pub mod defn;
@@ -24,7 +24,6 @@ mod encoded_names;
 mod enter;
 mod entries;
 mod erasure_memo;
-mod fork;
 mod fresh_binders;
 mod full_names;
 mod function_classes;
@@ -46,6 +45,7 @@ mod loaded;
 mod lookup;
 mod member_info;
 mod members;
+mod merged_members;
 mod method_clauses;
 mod modes;
 mod normal_form;
@@ -57,6 +57,7 @@ mod overrides;
 mod packages;
 mod param_args;
 mod pending;
+mod placeholder_reads;
 mod predicates;
 mod profile;
 mod refined_variances;
@@ -82,14 +83,12 @@ mod wildcard_apply;
 
 use crate::gadt::GadtConstraint;
 use crate::library::Library;
-use crate::shared::Shared;
-use crate::shared_map::{SharedMap, SharedSet};
 use crate::subtype::Unions;
 use crate::types::{NameId, TypeId, Types};
 use crate::{Ast, NodeId};
 use names::nme;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::io;
-use std::sync::Arc;
 
 pub use bodies::BodyInfo;
 pub use budgets::{BETAS_TOO_DEEP, Budgets};
@@ -115,39 +114,39 @@ pub use symbol::{FileId, Flags, Kind, NameKind, Symbol, SymbolId};
 pub use table::{SYMBOL_TABLE_VERSION, symbol_table};
 
 pub struct Universe {
-    library: Arc<Library>,
-    symbols: arena::Symbols,
-    packages: SharedMap<String, SymbolId>,
+    library: Library,
+    symbols: Vec<Symbol>,
+    packages: FxHashMap<String, SymbolId>,
     /// Per package, the files not loaded yet: the file name without `.tasty`, and its path.
-    pending: SharedMap<SymbolId, Vec<(String, String)>>,
+    pending: FxHashMap<SymbolId, Vec<(String, String)>>,
     pending_stems: pending::Stems,
     /// Per package, its package objects' classes, with the generation and number of
     /// declarations they were found at.
-    package_objects: SharedMap<SymbolId, ((u64, usize), Vec<SymbolId>)>,
-    files: Shared<Vec<Arc<loaded::Loaded>>>,
+    package_objects: FxHashMap<SymbolId, ((u64, usize), Vec<SymbolId>)>,
+    files: Vec<loaded::Loaded>,
     /// The symbol each definition tree defines.
-    by_tree: SharedMap<(FileId, NodeId), SymbolId>,
+    by_tree: FxHashMap<(FileId, NodeId), SymbolId>,
     /// Per owner whose declarations were looked up by name, its declarations by name.
-    by_name: SharedMap<SymbolId, rustc_hash::FxHashMap<crate::NameId, Vec<SymbolId>>>,
+    by_name: FxHashMap<SymbolId, FxHashMap<crate::NameId, Vec<SymbolId>>>,
     /// The symbol each `TypeRef` or `TermRef` resolved to.
-    resolved: SharedMap<TypeId, SymbolId>,
+    resolved: FxHashMap<TypeId, SymbolId>,
     generation: u64,
     erasures: erasure_memo::ErasureMemo,
     /// The owners that are or were the owner of a declaration with a run-time name (`target`).
-    targeted: SharedSet<SymbolId>,
+    targeted: FxHashSet<SymbolId>,
     types: Types,
     /// The declared type of each symbol whose type was asked for.
-    infos: SharedMap<SymbolId, TypeId>,
+    infos: FxHashMap<SymbolId, TypeId>,
     /// The type under explicit nulls of each symbol whose type was asked for in that mode.
-    nullified_infos: SharedMap<SymbolId, TypeId>,
+    nullified_infos: FxHashMap<SymbolId, TypeId>,
     /// What lowering gives symbols apart from typing, and the view they are seen in.
     phases: define::PhaseViews,
     /// The GADT constraint of the cases being typed (ADR 0119).
     gadt: GadtConstraint,
-    parents: SharedMap<SymbolId, Vec<TypeId>>,
+    parents: FxHashMap<SymbolId, Vec<TypeId>>,
     linearizations: completed_bases::Linearizations,
     /// The type of `this` of each class `this_type` was asked for.
-    this_types: SharedMap<SymbolId, TypeId>,
+    this_types: FxHashMap<SymbolId, TypeId>,
     /// The base types found, by type and base class.
     base_types: context_memo::ContextMemo<(TypeId, SymbolId), Option<TypeId>>,
     /// The types of members as seen from prefixes, by prefix and member.
@@ -163,14 +162,14 @@ pub struct Universe {
     /// What type symbols stand for through prefixes, by symbol and prefix.
     meanings: context_memo::ContextMemo<(SymbolId, Option<TypeId>), crate::subtype::Meaning>,
     /// The type parameters of each class and method that declares some, in order.
-    declared_type_params: SharedMap<SymbolId, Vec<SymbolId>>,
+    declared_type_params: FxHashMap<SymbolId, Vec<SymbolId>>,
     outside: outside::OutsideFacts,
     /// The settings the computations run under.
     pub modes: Modes,
     /// The state of the loaders of class files and the Java stubs.
     loaders: classfiles::Loaders,
     /// The given self type of each class whose self type was asked for or set.
-    self_types: SharedMap<SymbolId, Option<TypeId>>,
+    self_types: FxHashMap<SymbolId, Option<TypeId>>,
     /// The annotations and access qualifiers of the symbols defined outside TASTy.
     annotations: annotations::Annotations,
     made_companions: companions::MadeCompanions,
@@ -182,15 +181,15 @@ pub struct Universe {
     /// The roles of the JDK's, same-run and earlier-run class path entries.
     class_path: origins::ClassPathRoles,
     /// The well-known library symbols entered before the sources that define them (ADR 0145).
-    stand_ins: SharedSet<SymbolId>,
+    stand_ins: FxHashSet<SymbolId>,
     /// How many `resolve` calls are in progress.
     resolving: u32,
     /// The abstract types and aliases whose owners of members are being found (`symbol_owner`).
     resolving_bounds: Vec<SymbolId>,
     /// The members of packages referred to that no class path entry defines.
-    unresolved: SharedSet<(TypeId, NameId)>,
+    unresolved: FxHashSet<(TypeId, NameId)>,
     /// The intersections and unions whose base types `base_type` is merging, with the base class.
-    merging_bases: SharedSet<(TypeId, SymbolId)>,
+    merging_bases: FxHashSet<(TypeId, SymbolId)>,
     /// The base class of a cycle through the parents of a source class, until it is reported.
     cyclic_base_class: Option<SymbolId>,
     defn: Defn,
@@ -208,15 +207,10 @@ pub struct Universe {
     /// How many units the typer typed into the universe.
     typed_units: u32,
     /// The super accessors pickling made for each source class, outside its declarations.
-    super_accessors: SharedMap<SymbolId, Vec<SymbolId>>,
+    super_accessors: FxHashMap<SymbolId, Vec<SymbolId>>,
     /// The values the run's trees use as paths (dotty's `StableRealizable` of `realizability`).
     stable_paths: stable_paths::StablePaths,
 }
-
-const _: () = {
-    const fn send_sync<T: Send + Sync>() {}
-    send_sync::<Universe>();
-};
 
 #[derive(Debug)]
 pub enum Error {
@@ -252,13 +246,13 @@ impl Universe {
 
     #[inline]
     pub fn symbol(&self, id: SymbolId) -> &Symbol {
-        self.symbols.get(id)
+        &self.symbols[id.0 as usize]
     }
 
     /// The id of the next symbol defined.
     #[inline]
     pub fn next_symbol(&self) -> SymbolId {
-        self.symbols.next_id()
+        SymbolId(self.symbols.len() as u32)
     }
 
     /// The package of qualified name `name`, e.g. `scala.collection`, if the library has it.
@@ -289,7 +283,7 @@ impl Universe {
 
     /// How many files are loaded.
     pub fn loaded_files(&self) -> usize {
-        self.files.next_id() as usize
+        self.files.len()
     }
 
     /// The trees and the names, shown as text, of loaded file `file`, decoded on first use.
@@ -434,7 +428,7 @@ impl Universe {
 
     /// The name of symbol `s`, interned.
     pub fn interned_name(&mut self, s: SymbolId) -> crate::NameId {
-        self.types.intern_name(&self.symbols.get(s).name)
+        self.types.intern_name(&self.symbols[s.0 as usize].name)
     }
 
     /// The constant type of string `text`.
