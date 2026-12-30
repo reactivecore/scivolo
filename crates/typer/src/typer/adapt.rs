@@ -64,7 +64,7 @@ impl Typer<'_> {
             }
             if matches!(fits, Ok(false))
                 && let Pt::Type(p) = pt
-                && self.types().is_function_type(p)
+                && self.function_arity_below(p).is_some()
                 && let Some(arity) = self.eta_arity(tree, pt)
                 && let Ok(closure) = self.eta_expansion(tree, pt, arity, ctx)
             {

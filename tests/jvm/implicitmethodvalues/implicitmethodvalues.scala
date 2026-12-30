@@ -20,6 +20,13 @@ def gives(implicit a: Int): Int => Int = _ + a
   println(p(7))
   println(run(viaCtx))
   println(List(1, 2).map(mi))
+  // The function type bounds a type variable.
+  val o: Option[Int => Int] = Some(mi)
+  println(o.get(1))
+  val t: (Int => Int, Int) = (mi, 1)
+  println(t._1(2))
+  val l: List[Int => Int] = List(mi, after(2))
+  println(l.map(_(3)))
   implicit val i: Int = 10
   val k: Int => Int = gives
   println(k(1))

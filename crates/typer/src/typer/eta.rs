@@ -42,7 +42,7 @@ impl Typer<'_> {
     }
 
     /// N if `t`, or the upper bound of the type variable it is, is a `FunctionN` type.
-    fn function_arity_below(&mut self, t: TypeId) -> Option<usize> {
+    pub fn function_arity_below(&mut self, t: TypeId) -> Option<usize> {
         let t = self.var_upper(t);
         self.function_arity(t)
     }
