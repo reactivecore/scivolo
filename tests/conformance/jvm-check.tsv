@@ -318,6 +318,7 @@ jvm/listednested	differ	listednested$package$.class	dotty's message also shows t
 jvm/listednotgiven	same		
 jvm/listedpipes	same		
 jvm/listedsearches	same		
+jvm/literalresults	same		
 jvm/localaliasblocks	same		
 jvm/localclassbounds	same		
 jvm/localclassnames	same		
@@ -441,6 +442,7 @@ jvm/packagedtypecheckerrors	same
 jvm/packageimports	same		
 jvm/packageobjecttypes	scalac failed		compiles against its lib
 jvm/packageobjectviews	same		
+jvm/pairassignments	same		
 jvm/paramforwarders	same		
 jvm/paramsetters	same		
 jvm/paramsintraitargs	same		

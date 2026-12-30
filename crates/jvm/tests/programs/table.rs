@@ -326,6 +326,16 @@ pub const PROGRAMS: &[Program] = &[
     program("classes", "Classes", "classes run on the JVM"),
     program("traits", "Traits", "traits run on the JVM"),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
+    program(
+        "literalresults",
+        "literalresults",
+        "Results of function literals whose variables an outer type determines",
+    ),
+    program(
+        "pairassignments",
+        "pairassignments",
+        "Assignment operators whose argument is a generic call or value",
+    ),
     program("parentrefinements", "ParentRefinements", "members of parent refinements are dropped on the JVM"),
     program("viewdivergence", "ViewDivergence", "conversions for members diverge by their prototypes"),
     program(
