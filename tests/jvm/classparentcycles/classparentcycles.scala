@@ -34,7 +34,7 @@ object classparentcycles {
     println(Members.v.next(id))
     println(new User().twice)
     (new Second {}: Any) match { case n: Numbered[?] => println("numbered"); case _ => println("other") }
-    println(Second.getClass.getSuperclass)
+    println(Second.getClass.getSuperclass.getSimpleName)
     val square: Square = new Square { def side = 3 }
     println(square.id + square.area)
   }

@@ -25,4 +25,4 @@ class C {
 
 @main def unionsignatures(): Unit =
   for m <- classOf[C].getDeclaredMethods.sortBy(_.getName) do
-    println(s"${m.getName}: ${m.getParameterTypes.head.getName}")
+    println(s"${m.getName}: ${m.getParameterTypes.head.getSimpleName}")
