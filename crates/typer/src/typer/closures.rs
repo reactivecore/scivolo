@@ -153,11 +153,11 @@ impl Typer<'_> {
             }
             None => {
                 let t = self.tpd.tpe(body);
-                let t = self.fully_defined(t).unwrap_or(t);
-                self.widen_inferred(t, tasty::ANY, Widen::Unions).unwrap_or_else(|what| {
+                let t = self.widen_inferred(t, tasty::ANY, Widen::Unions).unwrap_or_else(|what| {
                     self.unsupported_at(self.tpd.span(body), what);
                     t
-                })
+                });
+                self.fully_defined_as(t, true).unwrap_or(t)
             }
         };
         let checked = match expected_result {
