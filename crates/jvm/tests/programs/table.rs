@@ -1990,4 +1990,10 @@ pub const PROGRAMS: &[Program] = &[
         "pathcandidates",
         "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
+    program(
+        "targetnameparams",
+        "targetnameparams",
+        "parameters with a `@targetName` keep their names (#1504)",
+    ),
+    program("deepclasses", "deepclasses", "classes 80 levels below another conform to it (#1636)"),
 ];

@@ -23,7 +23,8 @@ impl Typer<'_> {
     ///   (`checkNoTargetNameConflict`).
     ///
     /// The setter `y_=` of `@targetName("b") var y` keeps its name, as `PostTyper` drops the
-    /// annotation from it. An annotation without one argument gets no name; the typer reports its
+    /// annotation from it; so does a parameter, also the class member it makes, for the same
+    /// reason. An annotation without one argument gets no name; the typer reports its
     /// constructor call (E171). Refuses a type, class or object in a class.
     pub fn enter_target_name(&mut self, sym: SymbolId, tree: NodeId, annot: NodeId) {
         let refused = self.ast.span(annot);
@@ -45,6 +46,10 @@ impl Typer<'_> {
 
         let s = self.u.symbol(sym);
         let (kind, owner) = (s.kind, s.owner);
+        let flags = self.ast.mods_of(tree).map(|m| self.ast.modifiers(m).flags).unwrap_or_default();
+        if flags.is_one_of(f::PARAM.or(f::PARAM_ACCESSOR)) || flags.is(f::TYPE_PARAM) {
+            return;
+        }
         let owner_kind = owner.map(|o| self.u.symbol(o).kind);
         let at = self.ast.span(tree);
         if s.name == nme::CONSTRUCTOR {
@@ -56,7 +61,7 @@ impl Typer<'_> {
             let shown = self.syms.described(self.u, sym);
             let text = format!("@targetName annotation not allowed on top-level {shown}");
             self.error_at(at.focus(), message(TargetNameOnTopLevelClass, "Syntax", true, text));
-        } else if !matches!(kind, Kind::Def | Kind::Val) || self.u.is_module(sym) {
+        } else if !matches!(kind, Kind::Def | Kind::Val | Kind::Param) || self.u.is_module(sym) {
             self.unsupported_at(refused, "@targetName on a type, class or object in a class");
         } else if owner_kind == Some(Kind::Class) {
             if kind == Kind::Val || !self.syms.flags_of(sym).is(f::ACCESSOR) {

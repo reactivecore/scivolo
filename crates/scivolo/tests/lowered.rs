@@ -119,6 +119,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("numericoverany", "numericoverany"),
     ("polyfunctiongivens", "polyfunctiongivens"),
     ("objectparents", "objectparents"),
+    ("deepclasses", "deepclasses"),
+    ("targetnameparams", "targetnameparams"),
     ("companionwildcards", "companionwildcards"),
     ("lazyconstants", "lazyconstants"),
     ("unusedmatchtypes", "unusedmatchtypes"),
