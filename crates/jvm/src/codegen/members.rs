@@ -59,7 +59,7 @@ impl Gen<'_, '_> {
         for &p in params {
             let s = self.l.u.symbol(p);
             let synthetic = if s.flags.has(ARTIFACT) || s.name == nme::OUTER { ACC_SYNTHETIC } else { 0 };
-            names.push((tasty::encode(&s.name), ACC_FINAL | synthetic));
+            names.push((tasty::encode(s.run_name()), ACC_FINAL | synthetic));
         }
         if !names.is_empty() {
             cf.method_parameters(&names);

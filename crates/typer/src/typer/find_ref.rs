@@ -201,6 +201,7 @@ impl Typer<'_> {
                         level = self.levels.outer(last);
                         continue;
                     } else {
+                        self.check_no_refined_import((l, i), name, prev.is_some(), ctx)?;
                         let (classes, prec) = self.imported_companions(i, name, ctx);
                         if classes.iter().any(|&s| self.is_exported_class(s)) {
                             return Err(EXPORTED_PROXY);

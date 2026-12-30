@@ -91,15 +91,6 @@ impl Cmp<'_> {
         s
     }
 
-    /// Whether singleton `t` is stable: a term it refers to is no variable, no method that is
-    /// not stable and no by-name parameter.
-    fn is_stable_ref(&mut self, t: TypeId) -> bool {
-        match self.named(t).and_then(|n| n.sym) {
-            Some(s) if self.u.symbol(s).kind.is_term() => !self.is_unstable(s),
-            _ => self.is_stable(t),
-        }
-    }
-
     /// The atoms of named type `t`: those below its upper bound, its object for the class of an
     /// object.
     pub fn named_atoms(&mut self, t: TypeId, depth: u32) -> Atoms {

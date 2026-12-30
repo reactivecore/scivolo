@@ -16,7 +16,7 @@ impl Sig<'_> {
         if self.applied_param_ref(t, tycon, &args, boxing) {
             return;
         }
-        if let Some(p) = self.type_param(tycon).filter(|_| !args.is_empty()) {
+        if let Some(p) = self.head_param(tycon).filter(|_| !args.is_empty()) {
             let name = tasty::encode(&self.u.symbol(p).name);
             return self.out.push_str(&format!("T{name};"));
         }
@@ -64,6 +64,14 @@ impl Sig<'_> {
             }
             _ => self.class_sig(&own, &args),
         }
+    }
+
+    /// The type parameter that type constructor `t` is or applies, as `F` of `F[Int]`.
+    fn head_param(&mut self, mut t: TypeId) -> Option<SymbolId> {
+        while let Some((inner, _)) = self.u.applied(t) {
+            t = inner;
+        }
+        self.type_param(t)
     }
 
     /// The class `c` is a member of and its type arguments, if the prefix of reference `tycon`

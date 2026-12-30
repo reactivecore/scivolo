@@ -6,18 +6,19 @@ use super::{Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::protected_access::host_for_accessor_of;
 use names::nme;
+use syntax::ast::NodeId;
 use tasty::tags::{PROTECTED, PROTECTEDqualified};
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Refuses protected `sym` selected from a path of type `qual_tpe` other than `this` or
+    /// Reports protected `sym` selected by `id` from a path of type `qual_tpe` other than `this` or
     /// `super`, outside its access boundary, from a class not deriving from its owner, a class,
     /// unless the path derives from the class hosting its accessor, or it is a constructor of a
     /// parent of the class whose parent calls `ctx` is in and `new` the qualifier (dotty's
-    /// `ProtectedAccessors.needsAccessor`).
+    /// `ProtectedAccessors.needsAccessor`, `ifNoHost`). Refuses a path not of the hosting class.
     pub fn check_protected_path(
         &mut self,
-        sym: SymbolId,
+        (id, sym): (NodeId, SymbolId),
         qual_tpe: TypeId,
         new: bool,
         ctx: Ctx,
@@ -45,7 +46,17 @@ impl Typer<'_> {
         let super_call = new
             && self.u.symbol(sym).name == nme::CONSTRUCTOR
             && self.super_call_class(ctx).zip(parent).is_some_and(|(c, p)| self.u.derives_from(c, p));
-        if super_call { Ok(()) } else { Err(Refusal::gap("protected member through a path")) }
+        if super_call {
+            return Ok(());
+        }
+        if host.is_some() {
+            return Err(Refusal::gap("protected member through a path"));
+        }
+
+        let from = enclosing.map_or_else(String::new, |c| self.syms.described(self.u, c));
+        let text = format!("illegal access to protected {} from {from}", self.shown_located(sym));
+        self.refchecks_error(self.ast.span(id), text);
+        Ok(())
     }
 
     /// Whether `ctx` is inside the access boundary of protected `sym` seen from its package, which

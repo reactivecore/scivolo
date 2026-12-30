@@ -1,4 +1,5 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
+//   compiler/src/dotty/tools/dotc/transform/SuperAccessors.scala
 //   compiler/src/dotty/tools/dotc/typer/TypeAssigner.scala
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! `super` and `C.super[P]` (dotty's `typedSuper`, `TypeAssigner.superType`).
@@ -7,7 +8,7 @@ use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     pub fn typed_super(&mut self, id: NodeId, qual: NodeId, mix: Option<NodeId>, ctx: Ctx) -> TNodeId {
@@ -48,13 +49,31 @@ impl Typer<'_> {
         let qual = match *self.ast.tree(qualifier) {
             Tree::Super { qual, .. } if name.is_type => qual,
             _ if name.is_type && self.ast.is_type(qualifier) => return self.typed_type(qualifier, ctx),
-            _ => return self.typed(qualifier, Pt::Any, ctx),
+            _ => {
+                let path = self.typed(qualifier, Pt::Any, ctx);
+                if name.is_type {
+                    self.check_super_path(path);
+                }
+                return path;
+            }
         };
         let this = self.typed(qual, Pt::Any, ctx);
         if let Some(cls) = self.tpd.sym(this) {
             self.check_super_in_inline(qualifier, cls, ctx);
         }
         this
+    }
+
+    /// Reports value or object `path` of a type `super.p.T` (dotty's `transformSuperSelect`).
+    fn check_super_path(&mut self, path: TNodeId) {
+        let T::Select { qualifier, .. } = *self.tpd.tree(path) else { return };
+        if !matches!(self.tpd.tree(qualifier), T::Super { .. }) {
+            return;
+        }
+        let Some(value) = self.tpd.sym(path).filter(|&s| self.u.symbol(s).kind != Kind::Def) else { return };
+        let value = self.syms.described(self.u, value);
+        let text = format!("super may be not be used on {value}");
+        self.post_typer_error(self.tpd.span(path), text.into());
     }
 
     /// Reports `super` tree `id` of class `cls` if an inline method encloses it but not `cls`.

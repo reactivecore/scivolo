@@ -59,7 +59,7 @@ impl Typer<'_> {
     /// Enters the prototype of the function of type application `id`, to type arguments `args` and
     /// expected to be `pt`, with the member being selected of `id`: its index.
     pub fn poly_proto(&mut self, id: NodeId, args: Vec<NodeId>, pt: Pt, ctx: Ctx) -> usize {
-        let member = self.selected_members.get(&id).copied();
+        let member = self.selected_members.get(&id).map(|s| s.member);
         self.poly_protos.push(PolyProto { args, ctx, pt, member, typed: None });
         self.poly_protos.len() - 1
     }

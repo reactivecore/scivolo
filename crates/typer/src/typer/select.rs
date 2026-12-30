@@ -11,6 +11,15 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
+use syntax::names::Name;
+
+/// The term member a qualifier is selected for.
+pub struct SelectedMember {
+    /// Its name and what is expected of it (dotty's `SelectionProto`).
+    pub member: (Name, Pt),
+    /// The selection.
+    pub select: NodeId,
+}
 
 impl Typer<'_> {
     pub fn typed_select(&mut self, id: NodeId, qualifier: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -28,7 +37,7 @@ impl Typer<'_> {
         let pattern = ctx.mode.is(Mode::PATTERN_TYPE) && self.ast.is_type(qualifier);
         let mode = if pattern { mode.with(Mode::PATTERN_TYPE) } else { mode };
         if !name.is_type {
-            self.selected_members.insert(qualifier, (name.name, pt));
+            self.selected_members.insert(qualifier, SelectedMember { member: (name.name, pt), select: id });
         }
         let (mut qual, mut forced) = match self.late_views.take_forced(id) {
             Some((qual, view)) => (qual, Some(view)),
@@ -71,7 +80,8 @@ impl Typer<'_> {
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
-            let syms = self.selected_members(qual_tpe, (&text, name.is_type), ctx);
+            let mut syms = self.selected_members(qual_tpe, (&text, name.is_type), ctx);
+            self.retain_root_members(qual, &mut syms);
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }
@@ -262,14 +272,16 @@ impl Typer<'_> {
             return self.unsupported(id, what);
         }
         if let Err(what) = self.check_value(sym, name, pt, ctx) {
-            let Some(object) = self.package_object_value(sym, ctx) else { return self.unsupported(id, what) };
+            let Some(object) = self.package_object_value(sym, ctx) else {
+                return self.refused_value(id, sym, what);
+            };
             let mode = ctx.mode.with(Mode::QUALIFIER);
             let path = self.typed_select(id, qualifier, name, Pt::Any, ctx.with_mode(mode));
             let span = self.ast.span(id);
             return self.build().select(path, object, span);
         }
         let new = matches!(self.tpd.tree(qual), T::New { .. });
-        if let Err(what) = self.check_protected_path(sym, qual_tpe, new, ctx) {
+        if let Err(what) = self.check_protected_path((id, sym), qual_tpe, new, ctx) {
             return self.unsupported(id, what);
         }
         if let Some(projection) = self.typed_projection(id, (qualifier, qual), qual_tpe, (sym, name)) {

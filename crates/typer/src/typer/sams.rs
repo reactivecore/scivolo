@@ -19,6 +19,8 @@ pub struct Sam {
     pub result: TypeId,
     pub parent: TypeId,
     pub fits: bool,
+    /// Whether the method takes `using` parameters.
+    pub contextual: bool,
     pub clause: SamClause,
 }
 
@@ -58,6 +60,19 @@ impl Typer<'_> {
 
     /// `sam_shape` of a method of any number of parameters.
     pub fn sam_type(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
+        self.sam_of(t, false)
+    }
+
+    /// The single abstract method type `t` whose method takes `using` parameters, as
+    /// `trait S { def go(using a: Int): Int }`, or `implicit` ones: a context function or a
+    /// function implements it (dotty's `toFunctionType` of the method).
+    pub fn implicit_sam(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
+        self.sam_of(t, true)
+    }
+
+    /// The single abstract method type `t` whose method takes one clause, of `using` or `implicit`
+    /// parameters if `implicit`.
+    fn sam_of(&mut self, t: TypeId, implicit: bool) -> Result<Option<Sam>, Refusal> {
         let Some(base) = self.sam_base(t)? else { return Ok(None) };
         let (parent, fits) = self.refined_sam_parent(&base);
         let method = base.method;
@@ -68,14 +83,13 @@ impl Typer<'_> {
             }
             false => self.u.info(method),
         };
-        let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
-            return Ok(None);
-        };
+        let method_type = self.u.method(info).filter(|m| m.implicit == implicit);
+        let Some(Binding { binder, params, result, contextual, .. }) = method_type else { return Ok(None) };
         if matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
             return Ok(None);
         }
         let (names, params) = params.iter().cloned().unzip();
-        Ok(Some(Sam { params, result, parent, fits, clause: (binder, names, method) }))
+        Ok(Some(Sam { params, result, parent, fits, contextual, clause: (binder, names, method) }))
     }
 
     /// Finds the single abstract method of `t`, a class type maybe refined, and `t`'s

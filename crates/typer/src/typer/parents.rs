@@ -8,6 +8,7 @@ use super::Typer;
 use crate::ctx::{Ctx, Mode};
 use names::nme;
 use syntax::ast::{NodeId, Tree};
+use syntax::diag::Level;
 use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
@@ -52,15 +53,35 @@ impl Typer<'_> {
         }
     }
 
+    /// Reports parent `tpt`, typed as an error since `reported` diagnostics, as no class type and,
+    /// after `before` such parents, as extended twice: the errors `typeCheckErrors` lists after
+    /// `Not found: type Missing` (dotty's `checkClassType` and `checkParents` of an error type).
+    fn report_erroneous_parent(&mut self, tpt: NodeId, reported: usize, before: usize) {
+        let mut errors = self.diags.items[reported..].iter().rev();
+        let Some(error) = errors.find(|d| d.level == Level::Error) else { return };
+        let shown = format!("<error {}>", error.message);
+        let at = self.ast.span(tpt);
+        self.error_at(at, super::errors::not_class_type(&shown));
+        if before > 0 {
+            self.error_at(at, "<none> is extended twice");
+        }
+    }
+
     /// The parent types of class `cls`, defined by `tree`, from parent trees `parents`, typed in
     /// `ctx` and dealiased, with a class first.
     pub fn parent_types(&mut self, cls: SymbolId, tree: NodeId, parents: &[NodeId], ctx: Ctx) -> Vec<TypeId> {
         let mut types = Vec::new();
+        let mut erroneous = 0;
         for &p in parents {
             let tpt = self.parent_tpt(p);
+            let reported = self.diags.items.len();
             let typed = self.typed_type(tpt, ctx.with_mode(ctx.mode.with(Mode::PENDING_CLASSES)));
             self.typed_ahead(tpt, typed, ctx);
             let mut tpe = self.tpd.tpe(typed);
+            if *self.u.ty(tpe) == Type::Error {
+                self.report_erroneous_parent(tpt, reported, erroneous);
+                erroneous += 1;
+            }
             let dealiased = self.u.dealias(tpe);
             let dependent = self
                 .u
@@ -106,12 +127,14 @@ impl Typer<'_> {
                 self.unsupported(p, "cyclic reference");
             }
             self.check_simple_kinded(tpe, tpt);
-            let composed = self.u.is_singleton(tpe) || matches!(self.u.ty(tpe), Type::And(..) | Type::Or(..));
+            let composed = matches!(self.u.ty(tpe), Type::And(..) | Type::Or(..) | Type::Refined(..));
+            let composed = composed || self.u.is_singleton(tpe);
             if self.is_opaque_ref(tpe) {
                 self.unsupported(p, "parent that is not a class type");
             } else if composed || alias && self.is_abstract_type(tycon) {
                 let shown = self.u.show_user(tpe);
-                self.error_at(self.ast.span(tpt), super::errors::not_class_type(&shown));
+                let at = self.ast.parens_span(tpt).unwrap_or_else(|| self.ast.span(tpt));
+                self.error_at(at, super::errors::not_class_type(&shown));
                 continue;
             }
             if let Some(c) = self.u.class_symbol(tpe) {

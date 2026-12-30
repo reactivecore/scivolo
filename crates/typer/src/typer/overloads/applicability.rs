@@ -104,11 +104,11 @@ pub fn applicable_with_vars(
             let placed = i == params.len() && i + 1 == args.len()
                 || i >= params.len()
                     && t.feature_enabled(Features::MULTI_SPREADS, "experimental.multiSpreads", ctx);
-            let p = t.from_java_object(Some(alt), p);
+            let p = t.java_formal(Some(alt), i, p);
             all &= placed && elem.is_some() && t.conforms(e, p);
             continue;
         }
-        let p = t.from_java_object(Some(alt), p);
+        let p = t.java_formal(Some(alt), i, p);
         let a = method_value_type(t, a, p)?;
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
         let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);

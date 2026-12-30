@@ -39,7 +39,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<TNodeId, Refusal> {
         if let Some(seq) = v.seq {
-            let elem = self.from_java_object(v.meth, v.elem);
+            let elem = self.java_formal(v.meth, usize::MAX, v.elem);
             return Ok(self.named_sequence_arg(seq, v.seq_pre, elem, ctx));
         }
 

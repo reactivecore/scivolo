@@ -91,6 +91,9 @@ impl Typer<'_> {
         let bases = self.u.linearization(cls);
         for (i, &base) in bases.iter().enumerate().skip(1).filter(|(_, b)| !inherited.contains(b)) {
             for dcl in self.u.decls(base).unwrap_or_default() {
+                if self.u.symbol(dcl).kind == Kind::Val && self.syms.flags_of(dcl).is(f::GIVEN) {
+                    self.complete_declared(dcl);
+                }
                 let name = self.u.symbol(dcl).name.clone();
                 if !self.is_deferred_given(dcl) || self.has_value_named(&bases, &name) {
                     continue;

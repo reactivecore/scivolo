@@ -38,6 +38,7 @@ mod refined_and;
 mod refined_members;
 mod refs;
 mod singletons;
+mod stability;
 mod third;
 mod uncaptured;
 pub mod union_members;

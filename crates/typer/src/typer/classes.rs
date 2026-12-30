@@ -97,9 +97,7 @@ impl Typer<'_> {
         if let Err(what) = self.check_parent_selves(cls, name_span) {
             return self.unsupported(id, what);
         }
-        if self.defines_enum_ordinal(cls) {
-            return self.unsupported(id, "enum class with its own ordinal");
-        }
+        self.check_enum_ordinal(cls, id);
         let ctor = self.syms.primary_ctors.get(&cls).copied();
         if self.u.symbol(cls).flags.has(tasty::tags::CASE)
             && let Some(c) = ctor

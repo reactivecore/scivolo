@@ -37,7 +37,7 @@ impl Typer<'_> {
         let proto = self.protos.len();
         let dual = self.infix_tuple_elems(id, &arg_ids);
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
-        let member = self.selected_members.get(&id).copied();
+        let member = self.selected_members.get(&id).map(|s| s.member);
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, member, deep: false, dual, using };
         self.protos.push(fun_proto);
@@ -179,7 +179,7 @@ impl Typer<'_> {
         let mut before_elems = None;
         for (i, &a) in positional.iter().enumerate().filter(|&(_, &a)| Some(a) != seq_arg) {
             before_elems = before_elems.or((i == params.len()).then(|| self.before_harmonic()));
-            let mut formal = self.from_java_object(meth, formals[i.min(formals.len() - 1)]);
+            let mut formal = self.java_formal(meth, i, formals[i.min(formals.len() - 1)]);
             if param_dependent {
                 formal = self.dependent_formal(formal, clause, &typed_args);
             }
@@ -249,7 +249,7 @@ impl Typer<'_> {
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {
-                    let elem = self.from_java_object(meth, varargs.elem);
+                    let elem = self.java_formal(meth, params.len(), varargs.elem);
                     let pre = pretyped.as_ref().and_then(|typed| typed[arg_ids.len() - 1]);
                     self.named_sequence_arg(a, pre, elem, ctx)
                 }

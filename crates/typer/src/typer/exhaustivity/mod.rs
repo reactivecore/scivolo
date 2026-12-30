@@ -3,7 +3,7 @@
 //   compiler/src/dotty/tools/dotc/reporting/messages.scala
 //! The warning that a match may not be exhaustive (dotty's `SpaceEngine.checkExhaustivity`).
 
-mod checkable;
+pub(super) mod checkable;
 mod children;
 mod decompose;
 mod display;

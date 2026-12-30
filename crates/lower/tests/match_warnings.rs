@@ -899,3 +899,79 @@ object En:
 ";
     check(text, &["13:9 E121", "19:9 E030", "25:9 E121", "27:9 E030", "29:9 E121"]);
 }
+
+/// A wildcard case after a constant that is the selector's only value is unreachable (E030, #1612).
+#[test]
+fn wildcards_after_the_constant_of_the_selector() {
+    let text = "def f = 1 match { case 1 => 1; case _ => 2 }
+def g = { val c: 1 = 1; c match { case 1 => 1; case _ => 2 } }
+def h(c: Int) = c match { case 1 => 1; case _ => 2 }
+";
+    check(text, &["1:36 E030", "2:52 E030"]);
+}
+
+/// A match on a sealed trait with a refinement misses the children that fit it (E029, #1634).
+#[test]
+fn matches_on_refined_sealed_traits() {
+    let text = "sealed trait P { type In }
+case class A(x: Int) extends P { type In = Int }
+case class C(x: Int) extends P { type In = Int }
+case class S(x: Int) extends P { type In = String }
+def f(x: P { type In = Int }) = x match { case A(_) => 1 }
+def g(x: P { type In = Int }) = x match { case A(_) => 1; case C(_) => 2 }
+";
+    check(text, &["5:32 E029"]);
+}
+
+/// `@unchecked` on a selector does not cover the type patterns in an extractor's arguments (E092,
+/// #1402).
+#[test]
+fn unchecked_selectors_do_not_cover_extractor_arguments() {
+    let text = "object Ext { def unapply(x: Any): Option[Any] = Some(x) }
+def k(x: Any) = (x: @unchecked) match
+  case Ext(l: List[Int]) => 1
+  case l: List[Int] => 2
+  case Ext(l: Set[Int] @unchecked) => 3
+  case _ => 4
+";
+    check(text, &["3:11 E092"]);
+}
+
+/// A method reference converted to a single abstract method type whose method takes `using`
+/// parameters is warned about where its trait is not `@FunctionalInterface` (#1586).
+#[test]
+fn method_references_for_single_abstract_methods_with_using_clauses() {
+    let text = "import scala.language.implicitConversions
+trait S { def go(using a: Int): Int }
+given Conversion[Int => Int, S] = f => new S { def go(using a: Int) = f(1) }
+def f(x: Int): Int = x
+def r(r: S) = r.go(using 2)
+val a = r(f)
+";
+    check(text, &["6:10 -"]);
+}
+
+/// An annotation other than `@unchecked` on a selector, and a singleton in its intersection type,
+/// make no case unreachable.
+#[test]
+fn annotated_and_intersected_selectors_reach_their_cases() {
+    let text = "import scala.annotation.switch
+def kind(c: Char): Int = (c: @switch) match
+  case 'a' => 1
+  case 'b' | 'c' => 2
+  case '\\n' => 3
+  case _ => 4
+def both(x: Int) =
+  val y: x.type & Int = x
+  y match { case 1 => 1; case 2 | 3 => 2; case 5 => 6 }
+def twice(c: Char): Int = (c: @switch) match
+  case 'a' => 1
+  case 'b' | 'c' => 2
+  case 'b' => 3
+  case _ => 4
+class note extends annotation.StaticAnnotation
+enum E { case P, Q, R }
+def open(e: E) = (e: @note) match { case E.P | E.Q => 1 }
+";
+    check(text, &["13:7 E030", "17:18 E029"]);
+}

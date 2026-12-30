@@ -5,20 +5,17 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
-use crate::typer::Refusal;
 use rustc_hash::FxHashMap;
 use syntax::ast::constant::Constant as C;
 use tasty::{SymbolId, Type};
 
-/// The error of an `inline if` whose condition is not constant, before the condition shown.
-const NOT_CONSTANT: &str = "Cannot reduce `inline if` because its condition is not a constant value: ";
-/// The refusal of such an `inline if` whose condition the error cannot show.
-const UNSHOWN_CONDITION: Refusal = Refusal::dotty_error("inline if whose condition is not a constant value");
+/// The error of an `inline if` whose condition is not constant, before the condition if it can be
+/// shown.
+const NOT_CONSTANT: &str = "Cannot reduce `inline if` because its condition is not a constant value";
 
 impl Inlining<'_> {
     /// Retypes `t` if it is an `if`: the branch a constant condition selects, or the `if` with
-    /// both branches retyped; an `inline if` on another condition is an error, refused for a
-    /// condition the message cannot show.
+    /// both branches retyped; an `inline if` on another condition is an error.
     pub fn retype_if(
         &mut self,
         t: TNodeId,
@@ -38,7 +35,7 @@ impl Inlining<'_> {
         }
 
         if inline {
-            let shown = self.code(cond, false).ok_or((span, UNSHOWN_CONDITION))?;
+            let shown = self.code(cond, false).map(|c| format!(": {c}")).unwrap_or_default();
             self.note_error_source(span);
             self.report_inlined(span, format!("{NOT_CONSTANT}{shown}").into());
             self.tpd.get_mut(t).tpe = Some(self.u.intern_type(Type::Error));

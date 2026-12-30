@@ -630,6 +630,12 @@ impl<'a> Lower<'a> {
         self.mixin.accessors.get(&m).or_else(|| self.mixin.forwarders.get(&m)).copied()
     }
 
+    /// Whether `m` is a method that calls a trait's (dotty's `MixedIn`), not the accessor of a trait's
+    /// value.
+    pub fn is_mixin_forwarder(&self, m: SymbolId) -> bool {
+        self.mixin.forwarders.contains_key(&m)
+    }
+
     /// The JDK trait method that forwarder `m` calls.
     pub fn jdk_forwarded_from(&self, m: SymbolId) -> Option<SymbolId> {
         self.mixin.jdk_forwarders.get(&m).copied()

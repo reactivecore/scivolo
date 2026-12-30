@@ -15,10 +15,12 @@ pub const ALONE: &[&str] = &[
     // Their output names their classes, or they load classes by name.
     "attributes",
     "boundvalueclasses",
+    "classinterfaces",
     "enumcompanionanon",
     "enumsinclassbodies",
     "erasedcontexts",
     "inlinedlocaltags",
+    "intersectionsignatures",
     "javaannotations",
     "javafieldforwarders",
     "lambdaclassnames",
@@ -2137,6 +2139,39 @@ pub const PROGRAMS: &[Program] = &[
         "a given two paths reach, a conversion beside an inherited one that fails (#1600, #1611)",
     ),
     program(
+        "targetnameparams",
+        "targetnameparams",
+        "parameters with a `@targetName` keep their names (#1504)",
+    ),
+    program("deepclasses", "deepclasses", "classes 80 levels below another conform to it (#1636)"),
+    program(
+        "laterdeferredgivens",
+        "laterdeferredgivens",
+        "deferred givens of a trait defined after its classes (#1554)",
+    ),
+    program(
+        "classinterfaces",
+        "classinterfaces",
+        "the interfaces and static forwarders reflection lists (#809, #1030)",
+    ),
+    program(
+        "intersectionsignatures",
+        "intersectionsignatures",
+        "signatures and class tags of intersections (#929, #1014, #1064, #1624)",
+    ),
+    program(
+        "refinementimports",
+        "refinementimports",
+        "type members of refinements imported from values (#1503)",
+    ),
+    program("arraysequences", "arraysequences", "sequence arguments of types deriving from Array (#1493)"),
+    program(
+        "tupleconstructormirrors",
+        "tupleconstructormirrors",
+        "mirrors of tuple type constructors (#774)",
+    ),
+    program("packageobjectvars", "packageobjectvars", "variables of package objects are not copied (#1496)"),
+    program(
         "aliasedmembers",
         "aliasedmembers",
         "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
@@ -2278,5 +2313,16 @@ pub const PROGRAMS: &[Program] = &[
         "polykindevidence",
         "polykindevidence",
         "context bounds of higher-kinded parameters of polymorphic functions (#1596)",
+    ),
+    program("synthesizednames", "synthesizednames", "members named as synthesized ones do not suppress them"),
+    program(
+        "usingfunctionvalues",
+        "usingfunctionvalues",
+        "function values of abstract methods with using clauses",
+    ),
+    program(
+        "failedassignments",
+        "failedassignments",
+        "checks of failing assignment operators with definitions in the argument",
     ),
 ];

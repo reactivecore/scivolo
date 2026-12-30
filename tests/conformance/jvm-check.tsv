@@ -30,7 +30,7 @@ jvm/annotationconstants	same
 jvm/annotationimpls	same		
 jvm/annotationtrees	differ	Inlined$.class	#954
 jvm/anonlocalobj	same		
-jvm/anonparentargs	differ	Named.class	#1030
+jvm/anonparentargs	same		
 jvm/anykindalias	same		
 jvm/anykindaliases	same		
 jvm/anykindbound	same		
@@ -40,8 +40,8 @@ jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/approximatedgivens	same		
 jvm/arith	same		
 jvm/arityviews	same		
+jvm/attributes	same		
 jvm/assignmentcalls	same		
-jvm/attributes	differ	IntOrd$.class	#1030
 jvm/avoidedapplications	same		
 jvm/avoidparambound	same		
 jvm/backquotedbinds	same		
@@ -183,7 +183,7 @@ jvm/guardclasses	differ	guardclasses$$anon$6.class guardclasses$$anon$7.class gu
 jvm/handlershapes	same		
 jvm/hardunionvars	same		
 jvm/hello	same		
-jvm/higherkindedargs	differ	HigherKindedArgs$Curried.class	#1014
+jvm/higherkindedargs	same		
 jvm/higherkindedviews	same		
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/hkarrays	same		
@@ -910,7 +910,7 @@ programs/lazylocals	differ	ByName.class	#859
 programs/lazyouternames	same		
 programs/lazyvals	same		
 programs/legacymatchtypes	same		
-programs/librarytraits	differ	ByLength.class	#1030
+programs/librarytraits	same		
 programs/liftadapted	same		
 programs/liftedanonouter	same		
 programs/liftorder	same		
@@ -1138,3 +1138,15 @@ jvm/lazyconstants	differ	Mixed.class	a lazy value of a trait is computed once (d
 jvm/refinedsams	same		
 jvm/unusedmatchtypes	same		
 jvm/relatedunions	same		
+jvm/targetnameparams	same		
+jvm/deepclasses	same		
+jvm/laterdeferredgivens	same		
+jvm/classinterfaces	same		
+jvm/intersectionsignatures	same		
+jvm/refinementimports	same		
+jvm/arraysequences	same		
+jvm/tupleconstructormirrors	same		
+jvm/packageobjectvars	differ	packageobjectvars$package$.class	upstream bug 49 (case 3)
+jvm/synthesizednames	same		
+jvm/usingfunctionvalues	same		
+jvm/failedassignments	differ	failedassignments$package$.class	no "did you mean" hint in a message (cosmetic)

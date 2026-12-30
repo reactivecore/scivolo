@@ -279,6 +279,7 @@ mod reachability;
 mod realizable_members;
 mod reassignment;
 mod recorded_children;
+mod refined_imports;
 mod refined_lookups;
 mod refined_method_params;
 mod refined_projections;
@@ -293,11 +294,13 @@ mod refinement_scope;
 mod refl_supplier;
 mod refusal;
 mod refusal_errors;
+mod refused_values;
 mod reordered_args;
 mod repeated;
 mod report;
 mod reported_bounds;
 mod right_assoc;
+mod root_names;
 mod sam_closures;
 mod sam_method_values;
 mod sam_parents;
@@ -386,6 +389,7 @@ mod unresolved_terms;
 mod unsafe_nulls;
 mod untold_results;
 mod untupled;
+mod update_methods;
 mod valid_infix;
 mod var_explanations;
 mod var_uppers;
@@ -492,9 +496,8 @@ pub struct Typer<'a> {
     /// Identifiers made for one of several imported extension methods, with what each refers to
     /// (dotty's `TypedSplice(ref(alt))` in `tryExtension`).
     pub preset_refs: FxHashMap<NodeId, idents::Found>,
-    /// The term member each qualifier being typed is selected for, and what is expected of the
-    /// member (dotty's `SelectionProto`).
-    pub selected_members: FxHashMap<NodeId, (syntax::names::Name, Pt)>,
+    /// The term member each qualifier being typed is selected for.
+    pub selected_members: FxHashMap<NodeId, select::SelectedMember>,
     /// The constructors that `C.apply` of constructor proxies refers to (`marked_proxy_apply`).
     pub proxy_applies: FxHashMap<TNodeId, proxy_applies::ProxyApply>,
     /// Whether a lookup only asks if an extension method of a name is visible, and so completes

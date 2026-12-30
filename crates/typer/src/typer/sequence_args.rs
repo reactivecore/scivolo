@@ -105,7 +105,7 @@ impl Typer<'_> {
             return self.tpd.node(T::Typed { expr, tpt }, self.ast.span(a), Some(widened), None);
         }
         let from = if self.u.base_type(widened, array_class).is_some() { array_class } else { seq_class };
-        if from == array_class && self.is_compound_sequence(widened) {
+        if from == array_class && self.is_compound_sequence(widened, array_class) {
             return self.unsupported(a, "sequence argument of a union or intersection of arrays");
         }
         let Some(arg) = self.sequence_elem(widened, from) else {
@@ -117,15 +117,17 @@ impl Typer<'_> {
         self.tpd.node(T::Typed { expr, tpt }, self.ast.span(a), Some(simplified), None)
     }
 
-    /// Checks whether `tpe`, its sides of a bottom type dropped, is a union or intersection, as
-    /// `Array[Int] | Array[String]`.
-    fn is_compound_sequence(&mut self, tpe: TypeId) -> bool {
+    /// Checks whether `tpe`, its sides of a bottom type and those of an intersection that are no
+    /// instance of class `array` dropped, is a union or intersection, as `Array[Int] | Array[String]`.
+    fn is_compound_sequence(&mut self, tpe: TypeId, array: SymbolId) -> bool {
         let tpe = self.u.widen(tpe);
         let tpe = self.u.dealias(tpe);
         let ty = *self.u.ty(tpe);
         match ty {
-            Type::Or(a, b, _) if self.is_bottom_type(a) => self.is_compound_sequence(b),
-            Type::Or(a, b, _) if self.is_bottom_type(b) => self.is_compound_sequence(a),
+            Type::Or(a, b, _) if self.is_bottom_type(a) => self.is_compound_sequence(b, array),
+            Type::Or(a, b, _) if self.is_bottom_type(b) => self.is_compound_sequence(a, array),
+            Type::And(a, b) if self.u.base_type(a, array).is_none() => self.is_compound_sequence(b, array),
+            Type::And(a, b) if self.u.base_type(b, array).is_none() => self.is_compound_sequence(a, array),
             Type::Or(..) | Type::And(..) => true,
             _ => false,
         }

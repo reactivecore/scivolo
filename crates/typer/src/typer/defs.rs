@@ -18,6 +18,7 @@ const INLINE_GIVEN_FUNCTION: &str = "An inline given alias with a function value
 impl Typer<'_> {
     pub fn typed_val_def(&mut self, id: NodeId, ctx: Ctx) -> TNodeId {
         let Tree::ValDef { name, tpt, rhs, .. } = *self.ast.tree(id) else { unreachable!() };
+        self.check_non_root_name(id, name);
         let sym = self.syms.by_tree.get(&id).copied();
         let info = sym.map(|s| {
             self.complete(s);
@@ -89,8 +90,10 @@ impl Typer<'_> {
 
     pub fn typed_def_def(&mut self, id: NodeId, ctx: Ctx) -> TNodeId {
         let Tree::DefDef { name, tpt, rhs, .. } = *self.ast.tree(id) else { unreachable!() };
+        self.check_non_root_name(id, name);
         let sym = self.syms.by_tree[&id];
         self.complete(sym);
+        self.check_update_method(sym, id);
         let mctx = self.method_ctx(sym, ctx);
         self.enter_params(sym, id, mctx);
         let mut typed_clauses = Vec::new();

@@ -8,11 +8,15 @@ use syntax::ast::{NodeId, Span, Tree};
 use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Tells whether script class `c` declares a self type.
+    /// Tells whether script class `c` declares a self type, not only a name of `this`.
     pub fn declares_self_type(&self, c: SymbolId) -> bool {
         let Some(template) = self.script_template(c) else { return false };
         let Tree::Template { self_, .. } = *self.ast.tree(template) else { return false };
-        self_.is_some_and(|s| !self.is_module_self(c, s))
+        let given = |s| match *self.ast.tree(s) {
+            Tree::ValDef { tpt, .. } => self.ast.span(tpt).start() != self.ast.span(tpt).end(),
+            _ => false,
+        };
+        self_.is_some_and(|s| given(s) && !self.is_module_self(c, s))
     }
 
     /// Tells whether script class `c` has an export clause in it, whose forwarders its declarations

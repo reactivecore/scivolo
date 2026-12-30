@@ -211,10 +211,6 @@ const CASES: &[(&str, &str)] = &[
         "right-hand side of an erased value that is not pure",
     ),
     (
-        "class D { def g(xs: Array[Int]): Int = 0; @annotation.varargs def g(xs: Int*): Int = 1 }",
-        "a varargs forwarder conflicting with a member of its signature",
-    ),
-    (
         "object O { @annotation.compileTimeOnly(\"no\") def g: Int = 1; def h = g }",
         "reference to a @compileTimeOnly definition",
     ),

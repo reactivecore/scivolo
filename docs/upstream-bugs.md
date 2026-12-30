@@ -1393,9 +1393,7 @@ the release binaries, run from the repository root:
     - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
       `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
     - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.0; 3.10.1 prints `1`.
-    - **scivolo**: no — `scivolo-jvm` refuses it (`the JVM backend does not support Ident on the
-      JVM` at 9:4), the VM too (`the lowering does not support a selection of a value that is not
-      a field` at 9:7; #1496).
+    - **scivolo**: no — prints `1` on the JVM and the VM (`tests/jvm/packageobjectvars`).
 
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
@@ -4323,3 +4321,20 @@ the release binaries, run from the repository root:
      - **Evidence**: a wrong value without an error. No upstream report searched.
      - **Checked**: 2026-12-30, reproduces on the JVM.
      - **scivolo**: no — `List(m4, m1)` (a572dedc7).
+
+225. **The generic signature of a member names a type parameter by its `@targetName`**, which the class
+     signature does not declare.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Box.scala`.
+
+       ```scala
+       // Box.scala
+       import scala.annotation.targetName
+       class Box[@targetName("U") T](val x: T)
+       @main def run(): Unit = println(classOf[Box[?]].getMethod("x").getGenericReturnType)
+       ```
+
+     - **Expected**: `T`.
+     - **Observed**: `null`; the class declares `<T:…>`, the method returns `TU;`.
+     - **Evidence**: an undeclared type variable in a class file. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `T`.

@@ -5,6 +5,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! Checks of references: access, values, `Local` members; the accessible members selected.
 
+use super::refused_values::NOT_A_VALUE;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use names::nme;
@@ -56,10 +57,10 @@ impl Typer<'_> {
             return Ok(());
         }
         if self.u.symbol(sym).kind == tasty::Kind::Package {
-            return Err(Refusal::gap("package used as a value"));
+            return Err(NOT_A_VALUE);
         }
         if self.u.symbol(sym).flags.has(tasty::tags::OBJECT) && self.is_java_class_name(sym) {
-            return Err(Refusal::gap("object of a Java class used as a value"));
+            return Err(NOT_A_VALUE);
         }
         Ok(())
     }

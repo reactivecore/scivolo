@@ -152,7 +152,7 @@ impl Typer<'_> {
         if syms.len() > 1 && !matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
             self.late_views.note_overloaded(id);
         }
-        let member = self.selected_members.get(&id).copied();
+        let member = self.selected_members.get(&id).map(|s| s.member);
         Resolution { prefix, pt, ctx, member, tupling: true }.choose(self, &syms)
     }
 

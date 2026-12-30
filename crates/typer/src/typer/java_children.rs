@@ -9,7 +9,6 @@ use super::{Refusal, Typer};
 use crate::inlining::SUSPENDED;
 use crate::tpd::TNodeId;
 use syntax::ast::Span;
-use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::SymbolId;
 
 /// The refusal of the constants of an enum of a class file first asked for after an earlier unit
@@ -99,8 +98,7 @@ impl Typer<'_> {
             return;
         }
         let name = self.u.symbol(s).name.clone();
-        let id = MessageId { code: ErrorMessageId::SymbolIsNotAValue, kind: "Type", explained: false };
-        let msg = Message { text: format!("Java defined class {name} is not a value"), id: Some(id) };
+        let msg = super::errors::not_a_value(&format!("Java defined class {name}"));
         self.late.erasure.error_at(at.start(), at.end(), at.point(), msg);
     }
 

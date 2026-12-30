@@ -11,6 +11,7 @@ use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{List, NodeId, Span, TName, Tree};
+use syntax::diag::Level;
 
 /// Whether `name` is an assignment operator such as `+=` (dotty's `isOpAssignmentName`).
 fn is_op_assignment_name(name: &str) -> bool {
@@ -95,7 +96,7 @@ impl Typer<'_> {
         let has_member = if clean { self.has_member(typed_lhs, &text, ctx) } else { Ok(true) };
         let assigned = !matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. });
         match has_member {
-            Ok(false) if assigned => Some(self.assigned_by_op(id, typed_lhs, &text, args, ctx)),
+            Ok(false) if assigned => self.assigned_or_missing((id, fun), (lhs, typed_lhs), &text, args, ctx),
             Err(what) => Some(self.unsupported(id, what)),
             Ok(has_member) => {
                 self.typed_ahead(lhs, typed_lhs, ctx);
@@ -123,6 +124,54 @@ impl Typer<'_> {
                 Some(assign)
             }
         }
+    }
+
+    /// Types application `id` of `fun`, `lhs.name=`, to `args` as `lhs = lhs op args`, where `lhs`,
+    /// typed as `typed_lhs`, has no member `op=`; `None` if the assignment has errors, for the
+    /// application to report the missing member. Errors only in arguments with other assignment
+    /// operators are kept beside the missing member's, those arguments typed once.
+    fn assigned_or_missing(
+        &mut self,
+        (id, fun): (NodeId, NodeId),
+        (lhs, typed_lhs): (NodeId, TNodeId),
+        name: &str,
+        args: List,
+        ctx: Ctx,
+    ) -> Option<TNodeId> {
+        let entered = self.syms.entered();
+        let before = TyperMark::trial(self);
+        let assign = self.assigned_by_op(id, typed_lhs, name, args, ctx);
+        if before.reports.refused(self) || !before.reports.failed(self) {
+            before.commit();
+            return Some(assign);
+        }
+
+        let trees = self.ast.items(args).to_vec();
+        if self.errs_only_in(&trees, before.reports.diags()) && trees.iter().any(|&a| self.assigns_by_op(a)) {
+            before.commit();
+            self.typed_ahead(lhs, typed_lhs, ctx);
+            self.typed(fun, Pt::Any, ctx);
+            return Some(self.error_tree(self.ast.span(id)));
+        }
+        before.abandon(self);
+        self.forget_definitions_since(&trees, entered);
+        self.typed_ahead(lhs, typed_lhs, ctx);
+        None
+    }
+
+    /// Tells whether the errors after the first `before` diagnostics are all in `trees`.
+    fn errs_only_in(&self, trees: &[NodeId], before: usize) -> bool {
+        let spans: Vec<Span> = trees.iter().map(|&t| self.ast.span(t)).collect();
+        let mut errors = self.diags.items[before..].iter().filter(|d| d.level == Level::Error);
+        errors.all(|d| spans.iter().any(|s| (s.start()..s.end()).contains(&d.start)))
+    }
+
+    /// Tells whether `tree` has an application of an assignment operator.
+    fn assigns_by_op(&self, tree: NodeId) -> bool {
+        self.ast.exists_subtree(tree, &|ast, n| match *ast.tree(n) {
+            Tree::Select { name, .. } => is_op_assignment_name(self.text(name.name)),
+            _ => false,
+        })
     }
 
     /// Types `lhs = lhs op args` for application `id` of assignment operator `name` of `typed_lhs`.

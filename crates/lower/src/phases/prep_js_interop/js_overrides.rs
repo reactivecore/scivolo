@@ -3,11 +3,12 @@
 //! The consistency of how JS calls a member of a JS type and the members it overrides (the
 //! `OverridingPairs` check of dotty's `transformJSClassDef`).
 
+use super::super::shown_symbols::described;
 use super::JS_NATIVE;
 use super::calling_conventions::{computed_name, convention_name};
 use crate::Lower;
 use syntax::ast::Span;
-use tasty::tags::{LAZY, MUTABLE, PRIVATE};
+use tasty::tags::PRIVATE;
 use tasty::{Kind, SymbolId, TypeId};
 use typer::tpd::{TNodeId, Tree};
 
@@ -113,26 +114,15 @@ fn is_js_optional(l: &mut Lower, m: SymbolId) -> bool {
 /// Shows member `m` as dotty's override errors do: `method bar in class A1 of type (): Int
 /// called from JS as 'method 'foo''`, its class if `located`.
 fn shown(l: &mut Lower, site: TypeId, m: SymbolId, convention: &str, located: bool) -> String {
-    let s = l.u.symbol(m);
-    let kind = match s.kind {
-        Kind::Def => "method",
-        _ if s.flags.has(LAZY) => "lazy value",
-        _ if s.flags.has(MUTABLE) => "variable",
-        _ => "value",
-    };
-    let name = s.name.clone();
-    let owner = s.owner.expect("a member's owner");
+    let (member, method) = (described(l.u, m), l.u.symbol(m).kind == Kind::Def);
     let info = l.u.member_info(site, m);
     let mut info = l.u.show_scala2_full(info);
-    if kind == "method" && !info.starts_with(['(', '[', '=']) {
+    if method && !info.starts_with(['(', '[', '=']) {
         info = format!("=> {info}");
     }
     let place = match located {
-        true => {
-            let owner_kind = if l.u.is_trait(owner) { "trait" } else { "class" };
-            format!(" in {owner_kind} {}", l.u.symbol(owner).name)
-        }
+        true => format!(" in {}", described(l.u, l.u.symbol(m).owner.expect("a member's owner"))),
         false => String::new(),
     };
-    format!("{kind} {name}{place} of type {info} called from JS as '{convention}'")
+    format!("{member}{place} of type {info} called from JS as '{convention}'")
 }

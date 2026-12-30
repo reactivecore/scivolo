@@ -5,7 +5,7 @@
 //! types.
 
 use super::type_ops::{FUNCTION, TypeOps};
-use super::{Pt, Typer};
+use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::flags as f;
@@ -53,7 +53,11 @@ impl Typer<'_> {
             _ => p,
         };
         if contextual {
-            return Ok((self.context_function_parts(p).filter(|(params, _)| params.len() == n), None));
+            let parts = match self.context_function_parts(p) {
+                Some(parts) => Some(parts),
+                None => self.implicit_sam_parts(p).map_err(|what| self.unsupported(id, what))?,
+            };
+            return Ok((parts.filter(|(params, _)| params.len() == n), None));
         }
         if let Some(parts) = self.function_parts(p, n) {
             return Ok((Some(parts), None));
@@ -71,9 +75,24 @@ impl Typer<'_> {
                 Err(self.unsupported(id, "single abstract method with a context function result"))
             }
             Ok(Some(s)) => Ok((Some((s.params, s.result)), Some((s.parent, s.clause)))),
-            Ok(None) => Ok((self.unrelated_sam_parts(p, n), None)),
+            Ok(None) => {
+                let parts = self.implicit_sam_parts(p).map_err(|what| self.unsupported(id, what))?;
+                let parts = parts.filter(|(params, _)| params.len() == n);
+                Ok((parts.or_else(|| self.unrelated_sam_parts(p, n)), None))
+            }
             Err(what) => Err(self.unsupported(id, what)),
         }
+    }
+
+    /// The parameter and result types of the method of single abstract method type `t`, which takes
+    /// `using` or `implicit` parameters; `Err` if its result refers to them.
+    fn implicit_sam_parts(&mut self, t: TypeId) -> Result<Option<Parts>, Refusal> {
+        let Some(sam) = self.implicit_sam(t)?.filter(|sam| sam.fits) else { return Ok(None) };
+        let (binder, _, method) = sam.clause;
+        if self.mentions_params(sam.result, binder, Some(method)) {
+            return Err(Refusal::gap("single abstract method whose result refers to its using parameters"));
+        }
+        Ok(Some((sam.params, sam.result)))
     }
 
     /// Function type `(args) => body` as `FunctionN[args, body]`, `(args) ?=> body` of modifiers

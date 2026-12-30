@@ -8,8 +8,10 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::OPAQUE;
 use crate::types::{Type, TypeId};
 
-/// How many aliases and parents `base_type` follows.
+/// How many aliases `base_type` follows between two classes.
 pub const MAX_DEPTH: u32 = 64;
+/// With fewer steps left than this, `base_type` gets all of them back at a parent.
+const LOW_DEPTH: u32 = MAX_DEPTH / 2;
 
 impl Universe {
     /// `t` seen as an instance of class `base`: `base` applied to the arguments `t` passes it
@@ -170,9 +172,11 @@ impl Universe {
             parents.reverse();
         }
         for parent in parents {
-            if !self.class_symbol(parent).is_some_and(|p| self.derives_from(p, base)) {
+            let Some(class) = self.class_symbol(parent).filter(|&p| self.derives_from(p, base)) else {
                 continue;
-            }
+            };
+            let nearer = depth < LOW_DEPTH && self.linearization(class).len() < self.linearization(s).len();
+            let depth = if nearer { MAX_DEPTH } else { depth };
             let parent = match (prefix, self.symbol(s).owner) {
                 (Some(p), Some(o)) if self.symbol(o).kind == Kind::Class => self.as_seen_from(parent, p, o),
                 _ => parent,

@@ -53,7 +53,7 @@ impl Typer<'_> {
     /// type `pt`, with the member selected of `id` if it is a qualifier itself.
     pub fn selection_goal<'a>(&self, id: NodeId, name: &'a str, pt: Pt) -> Goal<'a> {
         match (pt, self.selected_members.get(&id)) {
-            (Pt::Any, Some(&member)) => Goal::Selected(name, member),
+            (Pt::Any, Some(s)) => Goal::Selected(name, s.member),
             _ => Goal::of_select(name, pt),
         }
     }

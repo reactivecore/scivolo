@@ -567,15 +567,15 @@ fn reports_the_refusals_of_every_group_when_one_refuses_first() {
         (
             "A.scala",
             "package p\nfinal case class Conf private (n: Int, a: Any)\n\
-             object Conf extends Plat { def apply(n: Int): Conf = new Conf(1 << n, 0) }\n",
+             object Conf extends Plat { @annotation.targetName(\"t\") type U = Int; def apply(n: Int): Conf = new Conf(1 << n, 0) }\n",
         ),
         (
             "B.scala",
-            "package p\nabstract class Plat { this: Conf.type => def default = { val a: Any = 2; apply(1, a) } }\n",
+            "package p\nabstract class Plat { @annotation.targetName(\"t\") type T = Int; def default = 1 }\n",
         ),
         (
             "Main.scala",
-            "package p\nobject Main:\n  def main(a: Array[String]): Unit =\n    println(Conf.default)\n    println(Conf(3))\n",
+            "package p\nobject Main:\n  @annotation.targetName(\"t\") type V = Int\n  def main(a: Array[String]): Unit =\n    println(Conf.default)\n    println(Conf(3))\n",
         ),
     ];
     let one = refusals("refusals", &files, &[], 1);
