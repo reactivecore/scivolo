@@ -64,7 +64,11 @@ fn alias_on_skolem(u: &mut Universe, t: TypeId) -> Option<TypeId> {
     }
     let info = deskolemized(u, info);
     let member = u.refinement_info(info, s).unwrap_or_else(|| u.member_info(info, s));
-    u.type_alias(member)
+    match *u.ty(member) {
+        Type::Alias(alias) => Some(alias),
+        Type::Bounds(..) => None,
+        _ => u.alias_of(s).map(|_| member),
+    }
 }
 
 /// Replaces the alias members `t` selects on skolems by their right-hand sides, as `Spec[Int]` for

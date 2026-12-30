@@ -3,7 +3,7 @@
 //! Members selected on a type variable of the constraint.
 
 use super::Cmp;
-use crate::types::{Type, TypeId, VarId};
+use crate::types::{MAX_STEPS, Type, TypeId, VarId};
 use crate::{Kind, SymbolId, Universe};
 
 impl Universe {
@@ -45,7 +45,26 @@ impl Cmp<'_> {
         while let Some(settled) = on.0.and_then(|p| self.settled_path(p)) {
             on = (Some(settled), self.u.reselected(settled, on.1));
         }
-        on
+        match on.0 {
+            Some(p) if matches!(self.u.ty(p), Type::Or(..)) => (Some(self.with_instances(p)), on.1),
+            _ => on,
+        }
+    }
+
+    /// Replaces the type variables in `t` that have instances by them, also in those.
+    fn with_instances(&mut self, mut t: TypeId) -> TypeId {
+        let vars = &*self.vars;
+        for _ in 0..MAX_STEPS {
+            if !self.u.has_var(t) {
+                break;
+            }
+            let next = self.u.map_type(t, &mut |u, part| u.var(part).and_then(|v| vars.instance(v)));
+            if next == t {
+                break;
+            }
+            t = next;
+        }
+        t
     }
 
     /// The instance of type variable `prefix`, or the path `prefix` with the variable it starts

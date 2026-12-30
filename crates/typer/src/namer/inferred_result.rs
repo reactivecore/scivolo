@@ -95,7 +95,7 @@ impl Typer<'_> {
         let widened = if defined == widened {
             defined
         } else {
-            self.simplified_inferred_as(defined, raw_default.is_some())
+            self.simplified_defined(defined, raw_default.is_some())
         };
         deskolemized(self.u, widened)
     }
