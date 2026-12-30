@@ -40,6 +40,7 @@ jvm/anyops	differ	Kind$const.class Show$one.class anyops$package$.class	#954
 jvm/approximatedgivens	same		
 jvm/arith	same		
 jvm/arityviews	same		
+jvm/assignmentcalls	same		
 jvm/attributes	differ	IntOrd$.class	#1030
 jvm/avoidedapplications	same		
 jvm/avoidparambound	same		

@@ -16,9 +16,21 @@ use tasty::{Kind, NameId, Type, TypeId};
 
 impl Typer<'_> {
     pub fn typed_apply(&mut self, id: NodeId, fun: NodeId, args: List, pt: Pt, fun_ctx: Ctx) -> TNodeId {
-        if let Some(assign) = self.op_assign(id, fun, args, fun_ctx) {
-            return assign;
+        match self.op_assign(id, fun, args, pt, fun_ctx) {
+            Some(assign) => assign,
+            None => self.typed_member_apply(id, fun, args, pt, fun_ctx),
         }
+    }
+
+    /// Types application `id` of `fun` to `args`, not as an assignment (dotty's `realApply`).
+    pub fn typed_member_apply(
+        &mut self,
+        id: NodeId,
+        fun: NodeId,
+        args: List,
+        pt: Pt,
+        fun_ctx: Ctx,
+    ) -> TNodeId {
         let plain_ctx = fun_ctx.with_mode(fun_ctx.mode.without(Mode::EXTENSION_METHOD));
         let ctx = self.arg_ctx(fun, plain_ctx);
         let arg_ids = self.ast.items(args).to_vec();

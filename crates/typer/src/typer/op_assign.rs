@@ -2,11 +2,12 @@
 //   compiler/src/dotty/tools/dotc/core/NameOps.scala
 //   compiler/src/dotty/tools/dotc/typer/Applications.scala
 //   compiler/src/dotty/tools/dotc/typer/EtaExpansion.scala
-//! Assignment operators `x op= y` typed as `x = x op y` when `x` has no member `op=` (dotty's
-//! `typedOpAssign`).
+//! Assignment operators `x op= y` typed as `x = x op y` when `x` has no member `op=` that takes `y`
+//! (dotty's `typedOpAssign`).
 
 use super::implicits::Goal;
 use super::lift::LIFTING;
+use super::state::TyperMark;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -81,10 +82,11 @@ impl Typer<'_> {
         self.typed_apply(call, update, update_args, Pt::Any, ctx)
     }
 
-    /// `lhs = lhs op args` for application `id` of `fun`, `lhs.op=`, to `args`; `None` if `fun`
-    /// is no assignment operator, `lhs` has a member `op=`, or `lhs` cannot be assigned as it is
-    /// the cast value of a structural member or a type application.
-    pub fn op_assign(&mut self, id: NodeId, fun: NodeId, args: List, ctx: Ctx) -> Option<TNodeId> {
+    /// Types application `id` of `fun`, `lhs.op=`, to `args` as `lhs = lhs op args` where `lhs` has
+    /// no member `op=`, or one the call of which has errors that the assignment has not; `None` if
+    /// `fun` is no assignment operator, or `lhs` cannot be assigned as it is the cast value of a
+    /// structural member or a type application.
+    pub fn op_assign(&mut self, id: NodeId, fun: NodeId, args: List, pt: Pt, ctx: Ctx) -> Option<TNodeId> {
         let Tree::Select { qualifier: lhs, name } = *self.ast.tree(fun) else { return None };
         let text = self.text(name.name).to_owned();
         if name.is_type || !is_op_assignment_name(&text) || self.ast.items(args).is_empty() {
@@ -94,25 +96,54 @@ impl Typer<'_> {
         let typed_lhs = self.typed(lhs, Pt::Any, ctx);
         let clean = self.reports == reports && self.diags.error_count() == errors;
         let has_member = if clean { self.has_member(typed_lhs, &text, ctx) } else { Ok(true) };
+        let assigned = !matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. });
         match has_member {
-            Ok(true) => {
+            Ok(false) if assigned => Some(self.assigned_by_op(id, typed_lhs, &text, args, ctx)),
+            Err(what) => Some(self.unsupported(id, what)),
+            Ok(has_member) => {
                 self.typed_ahead(lhs, typed_lhs, ctx);
-                return None;
+                if !(has_member && clean && assigned) {
+                    return None;
+                }
+                let entered = self.syms.entered();
+                let before = TyperMark::trial(self);
+                let call = self.typed_member_apply(id, fun, args, pt, ctx);
+                if before.reports.refused(self) || !before.reports.failed(self) {
+                    before.commit();
+                    return Some(call);
+                }
+                let called = before.park(self);
+                let trees = self.ast.items(args).to_vec();
+                self.forget_definitions_since(&trees, entered);
+                let before = TyperMark::trial(self);
+                let assign = self.assigned_by_op(id, typed_lhs, &text, args, ctx);
+                if before.reports.refused(self) || before.reports.failed(self) {
+                    before.abandon(self);
+                    called.resume(self);
+                    return Some(call);
+                }
+                before.commit();
+                Some(assign)
             }
-            Err(what) => return Some(self.unsupported(id, what)),
-            Ok(false) => {}
         }
-        if matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. }) {
-            self.typed_ahead(lhs, typed_lhs, ctx);
-            return None;
-        }
+    }
+
+    /// Types `lhs = lhs op args` for application `id` of assignment operator `name` of `typed_lhs`.
+    fn assigned_by_op(
+        &mut self,
+        id: NodeId,
+        typed_lhs: TNodeId,
+        name: &str,
+        args: List,
+        ctx: Ctx,
+    ) -> TNodeId {
         let mut defs = Vec::new();
         let lifted = match self.lift_assigned(&mut defs, typed_lhs, ctx) {
             Ok(lifted) => lifted,
-            Err(what) => return Some(self.unsupported(id, what)),
+            Err(what) => return self.unsupported(id, what),
         };
-        let assign = self.lifted_op_assign(id, lifted, op_text(&text), args, ctx);
-        Some(self.wrap_defs(defs, assign))
+        let assign = self.lifted_op_assign(id, lifted, op_text(name), args, ctx);
+        self.wrap_defs(defs, assign)
     }
 
     /// Assignment target `lhs` with the prefix of its selection and the arguments of its call

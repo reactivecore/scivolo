@@ -2125,6 +2125,7 @@ pub const PROGRAMS: &[Program] = &[
         "nestedboundedcalls",
         "deeply nested calls whose type parameters bound each other",
     ),
+    program("assignmentcalls", "assignmentcalls", "x += y as an assignment where += does not take y"),
     program("nestedaliases", "nestedaliases", "nested generic calls on values of aliased type lambdas"),
     program(
         "reordereddependents",
