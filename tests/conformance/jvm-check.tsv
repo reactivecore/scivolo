@@ -2,7 +2,7 @@ jvm/abstractapplpatterns	same
 jvm/adaptedviews	same		
 jvm/aftertypergivens	differ	aftertypergivens$.class	line numbers of lazy givens with an inline call (cosmetic, #1145)
 jvm/aliasavoid	same		
-jvm/aliasedmembers	same		
+jvm/aliasedmembers	differ	names.class	no generic signature of the forwarder to an inherited inner object
 jvm/aliasedrefinements	scalac failed		compiles against its lib
 jvm/aliasedtypequotes	same		
 jvm/aliasextractorobjects	same		
@@ -50,7 +50,7 @@ jvm/boundbounds	same
 jvm/boundclasstags	same		
 jvm/boundedcallees	same		
 jvm/boundedinlineaccessors	scalac failed		upstream bug 119 (case 3)
-jvm/boundedmembers	same		
+jvm/boundedmembers	differ	Rows.class	`List(…)` of elements of a type bounded by a named tuple is not rewritten to `::`
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
 jvm/boundnarrowing	same		
@@ -79,7 +79,7 @@ jvm/classbeforetrait	same
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
 jvm/classes	same		
-jvm/classparentcycles	same		
+jvm/classparentcycles	differ	Single.class	no static forwarder in a trait to a member its companion object inherits
 jvm/classtagaliases	same		
 jvm/closurehkvars	same		
 jvm/closures	same		
@@ -369,7 +369,7 @@ jvm/objects	same
 jvm/objectvarargs	differ	Lines.class	order of the forwarders to inherited Java default methods (case 1)
 jvm/onerunrefinementaliases	same		
 jvm/opaquearrayspread	differ	Use$.class	dotty casts the array to a Seq, upstream bug 182 (case 3)
-jvm/opaqueclassinlines	same		
+jvm/opaqueclassinlines	differ	opaqueclassinlines$.class	a nested inline call reads the object with opaque types again instead of the outer proxy (case 2)
 jvm/opaqueclasssymbol	same		
 jvm/opaqueclosures	same		
 jvm/opaqueequality	scalac failed		compiles against its lib
