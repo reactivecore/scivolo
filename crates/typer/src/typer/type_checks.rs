@@ -123,8 +123,7 @@ impl Typer<'_> {
 
     /// `MissingIdent` for identifier `id` named `name` of the code of `typeChecks`, outside a
     /// pattern, if no binding of all levels of `ctx` and no root package of the JDK has its name
-    /// (`may_be_bound`);
-    /// `None` otherwise. Without dotty's hint of a close name.
+    /// (`may_be_bound`); `None` otherwise. Without dotty's hint of a close name.
     pub fn unbound_in_checked_code(&mut self, id: NodeId, name: TName, ctx: Ctx) -> Option<TNodeId> {
         if ctx.mode.is(Mode::PATTERN) || !self.in_checked_code(id) {
             return None;
