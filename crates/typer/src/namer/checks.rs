@@ -53,7 +53,10 @@ impl Typer<'_> {
                     None => Some(DOUBLE_DEFINITION),
                 }
             }
-            None if self.u.symbol(owner).kind == Kind::Package && self.has_package(owner, &name) => {
+            None if self.u.symbol(owner).kind == Kind::Package
+                && owner != self.u.root()
+                && self.has_package(owner, &name) =>
+            {
                 Some(Refusal::gap("definition named like a package"))
             }
             None => None,

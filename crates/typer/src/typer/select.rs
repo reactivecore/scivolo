@@ -11,7 +11,6 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
-use tasty::SymbolId;
 
 impl Typer<'_> {
     pub fn typed_select(&mut self, id: NodeId, qualifier: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -72,11 +71,7 @@ impl Typer<'_> {
         let before = self.u.refused_lookups();
         let (qual_tpe, syms) = loop {
             let qual_tpe = self.selected_qualifier_type(qual, instantiated);
-            let syms: Vec<SymbolId> = self
-                .type_members_in(qual_tpe, &text, ctx)
-                .into_iter()
-                .filter(|&s| self.u.is_type_symbol(s) == name.is_type)
-                .collect();
+            let syms = self.selected_members(qual_tpe, (&text, name.is_type), ctx);
             if let Some(refused) = self.lookup_refusal(id, before) {
                 return refused;
             }

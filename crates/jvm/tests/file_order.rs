@@ -438,3 +438,32 @@ fn an_export_through_a_private_value_forwards_the_types_of_a_class_in_a_later_fi
     let files = [("Exporting.scala", EXPORTING), ("Uses.scala", EXPORT_USES), ("Exported.scala", EXPORTED)];
     prints_in_orders("export_order", &files, THREE_FILES, "3\n");
 }
+
+const ROOT_NAMES: &str = "def java(x: Int) = x + 1
+val scala = \"text\"
+object org { val x = 3 }
+class javax(val i: Int)
+case class com(a: Int)
+class Inner { def java(x: Int) = 7; def f = java(2) }
+";
+
+const IN_PACKAGE: &str = "package org.lib
+import java.util.ArrayList
+object Library { def size = new ArrayList[Int]().size + java.lang.Integer.valueOf(3) }
+";
+
+const ROOT_USES: &str = "object Main {
+  def main(args: Array[String]): Unit = {
+    println((java(1), scala + scala.length, org.x, new javax(3).i + javax(4).i, com(1), new Inner().f))
+    println((_root_.java.lang.Integer.valueOf(java(1)), _root_.org.lib.Library.size))
+  }
+}
+";
+
+/// The definitions of the empty package precede the root packages, but not for a named package.
+#[test]
+fn definitions_named_like_root_packages() {
+    let files = [("Names.scala", ROOT_NAMES), ("Library.scala", IN_PACKAGE), ("Uses.scala", ROOT_USES)];
+    let printed = "(2,text4,3,7,com(1),7)\n(2,3)\n";
+    prints_in_orders("root_names", &files, &[&[0, 1, 2], &[2, 1, 0], &[1, 0, 2], &[2, 0, 1]], printed);
+}

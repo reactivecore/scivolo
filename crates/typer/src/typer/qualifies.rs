@@ -10,24 +10,59 @@ use super::{Refusal, Typer};
 use crate::ctx::{Ctx, Level, LevelId, Mode};
 use crate::defn::ref_type;
 use syntax::ast::Tree;
-use tasty::{Kind, SymbolId, Type};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// `found` at level `l` without the members of the empty package if `ctx` is in another
     /// package or `l` is the outermost level; the root package stands for both, the outermost
     /// level for the root package only; for an extractor's name, none of methods with
-    /// parameters only; for an extension method's, its extension methods.
+    /// parameters only; for an extension method's, its extension methods. In the empty package its
+    /// definitions precede the packages of the same name, as the method for `def java(x: Int) = x`.
     pub fn qualifying(&mut self, mut found: Found, l: LevelId, ctx: Ctx) -> Option<Found> {
         let root = self.u.root();
-        if matches!(*self.levels.get(l), Level::Members(o) if o == root)
-            && (self.levels.outer(l).is_none() || self.enclosing_package(ctx.owner) != root)
-        {
-            found.syms.retain(|&s| self.u.symbol(s).kind == Kind::Package);
+        if matches!(*self.levels.get(l), Level::Members(o) if o == root) {
+            match self.levels.outer(l).is_none() || self.enclosing_package(ctx.owner) != root {
+                true => found.syms.retain(|&s| self.u.symbol(s).kind == Kind::Package),
+                false => self.drop_shadowed_packages(&mut found.syms),
+            }
         }
         if ctx.mode.is(Mode::EXTRACTOR) && found.syms.iter().all(|&s| self.is_real_method(s)) {
             return None;
         }
         self.extensions_only(found, ctx)
+    }
+
+    /// Drops from `syms`, the members of one name of the root package, the package beside a
+    /// definition of the empty package, also beside a class with a constructor proxy: `java(4)` for
+    /// `class java(i: Int)`.
+    fn drop_shadowed_packages(&mut self, syms: &mut Vec<SymbolId>) {
+        let is_package = |t: &Self, s: SymbolId| t.u.symbol(s).kind == Kind::Package;
+        let Some(&package) = syms.iter().find(|&&s| is_package(self, s)) else { return };
+
+        let name = self.u.symbol(package).name.clone();
+        let beside = self.u.decls_named(self.u.root(), name.as_str());
+        let has_proxy = beside.iter().any(|&d| self.syms.is_script(d) && self.has_constructor_companion(d));
+        if has_proxy || syms.iter().any(|&s| !is_package(self, s)) {
+            syms.retain(|&s| !is_package(self, s));
+        }
+    }
+
+    /// Finds the members named `name`, types if `is_type`, that a selection on a value of type
+    /// `prefix` sees; of the root package the package only, if there is one of that name, as for
+    /// `_root_.scala` beside `val scala = 1` in the empty package.
+    pub fn selected_members(
+        &mut self,
+        prefix: TypeId,
+        (name, is_type): (&str, bool),
+        ctx: Ctx,
+    ) -> Vec<SymbolId> {
+        let mut syms = self.type_members_in(prefix, name, ctx);
+        syms.retain(|&s| self.u.is_type_symbol(s) == is_type);
+        if syms.len() > 1 && self.u.package_of(prefix) == Some(self.u.root()) {
+            let package = syms.iter().copied().find(|&s| self.u.symbol(s).kind == Kind::Package);
+            syms = package.map_or(syms, |p| vec![p]);
+        }
+        syms
     }
 
     /// Whether `syms` has a symbol the source file being typed defines (dotty's

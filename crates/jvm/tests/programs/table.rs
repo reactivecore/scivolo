@@ -2143,6 +2143,11 @@ pub const PROGRAMS: &[Program] = &[
         "blockarguments",
         "blocks with local values as arguments of methods with dependent results (#1629)",
     ),
+    program(
+        "polyboxedresults",
+        "polyboxedresults",
+        "results of polymorphic functions that wrap their arguments in an invariant class (#1675)",
+    ),
     program("unionpathmembers", "unionpathmembers", "type members of values that are one of two"),
     program("unionsignatures", "unionsignatures", "signatures of methods taking unions of opaque types"),
     program(

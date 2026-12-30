@@ -457,6 +457,7 @@ jvm/patterntraits	scalac failed		compiles against its lib
 jvm/patterntypecases	same		
 jvm/pkginit	same		
 jvm/placeholderdefaults	same		
+jvm/polyboxedresults	same		
 jvm/polycontextfunctions	same		
 jvm/polyfunctiongivens	same		
 jvm/polyinferredresults	same		
