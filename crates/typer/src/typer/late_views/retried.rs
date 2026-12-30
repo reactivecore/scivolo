@@ -4,14 +4,13 @@
 //! The selections whose qualifier is viewed where a call of them fails (dotty's
 //! `tryInsertImplicitOnQualifier`).
 
-use super::super::Typer;
+use super::super::{Pt, Typer, callee::Callee};
 use super::Call;
 use super::trial::CallTrial;
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, Span, TName, Tree};
-use syntax::diag::Diagnostic;
 use tasty::{SymbolId, Type, TypeId};
 
 /// A selection `qual.name` at `span` of members `syms` as seen from `prefix`, called with arguments
@@ -93,6 +92,24 @@ impl Typer<'_> {
         select
     }
 
+    /// Types `call` on the qualifier of `retried` viewed; `None`, and nothing typed, if no view
+    /// applies or the call fails with it.
+    pub fn viewed_call(&mut self, call: Call, retried: Retried) -> Option<TNodeId> {
+        let select = self.retried_tree(&retried);
+        let typed = |t: &mut Self| {
+            let f = t.typed(select, Pt::Fun(call.proto), call.fun_ctx);
+            let mut callee = t.callee_of_args(call, f);
+            while let Callee::Applied(f) = callee {
+                callee = t.callee_of_args(call, f);
+            }
+            match callee {
+                Callee::Function(fun) => t.applied_and_checked(call, fun),
+                Callee::Done(tree) | Callee::Failed(tree) | Callee::Applied(tree) => tree,
+            }
+        };
+        self.with_view(select, retried, call.proto, typed)
+    }
+
     /// Runs `typed`, which types selection `select` called with the arguments of `proto`, with
     /// `select`, that of `retried`, first after a type variable of its qualifier is instantiated
     /// (`instantiates_applied`), then typed with a view of its qualifier (`qualifier_view`);
@@ -140,39 +157,5 @@ impl Typer<'_> {
             self.late_views.kept.remove(&proto);
         }
         None
-    }
-
-    /// Records that `call` of `fun` failed also on its qualifier viewed, with the errors of its
-    /// arguments typed without expected types for that (`qualifier_view`).
-    pub fn note_failed(&mut self, call: Call, fun: TNodeId) {
-        let from = self.failing_type(fun);
-        let alone = std::mem::take(&mut self.late_views.alone);
-        self.late_views.failed.insert((call.fun, from), alone);
-    }
-
-    /// Tells whether `note_failed` recorded `call` of a function of the type of `fun`.
-    pub fn failed_before(&mut self, call: Call, fun: TNodeId) -> bool {
-        if self.late_views.failed.is_empty() {
-            return false;
-        }
-        let from = self.failing_type(fun);
-        self.late_views.failed.contains_key(&(call.fun, from))
-    }
-
-    /// Gives the errors `note_failed` recorded with `call` of a function of the type of `fun`.
-    pub fn failure(&mut self, call: Call, fun: TNodeId) -> Vec<Diagnostic> {
-        let from = self.failing_type(fun);
-        self.late_views.failed.get(&(call.fun, from)).cloned().unwrap_or_default()
-    }
-
-    /// The type of the qualifier of `fun`, of `fun` if it is no selection.
-    fn failing_type(&mut self, fun: TNodeId) -> TypeId {
-        let select = self.retried_select(fun).unwrap_or(fun);
-        let from = match *self.tpd.tree(select) {
-            T::Select { qualifier, .. } => qualifier,
-            _ => fun,
-        };
-        let tpe = self.tpd.tpe(from);
-        self.zonk(tpe)
     }
 }

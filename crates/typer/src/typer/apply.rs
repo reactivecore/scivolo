@@ -209,9 +209,11 @@ impl Typer<'_> {
         if let Some(aligned) = &aligned {
             self.missing_after_error(id, f, &all_params, (aligned, &typed_args));
         }
-        if self.checked_code.is_some() && self.diags.has_errors() {
+        if self.diags.has_errors() && (self.checked_code.is_some() || self.late_views.is_tried(proto)) {
             let typed =
                 TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals, params: &all_params };
+            self.late_views.function_errs =
+                aligned.is_none() && self.function_errs_inside(&arg_ids, f, &typed);
             let alone = match pretyped.is_some() && !self.late_views.kept_args(proto) {
                 true => AloneErrors::None,
                 false => self.alone_errors(f, &typed),

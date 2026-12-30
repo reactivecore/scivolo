@@ -13,16 +13,22 @@ use crate::tpd::TNodeId;
 use crate::typer::{Pt, Typer};
 use tasty::{SymbolId, TypeId};
 
+/// The types of the arguments of `proto` if `all`, else of the elements of its tuple.
+pub struct ArgTypes<'a> {
+    pub proto: usize,
+    pub types: &'a [TypeId],
+    pub all: bool,
+}
+
 impl Typer<'_> {
-    /// Checks whether one of `syms`, members of `prefix`, may take arguments of `types`, those of
-    /// `proto` if `all`, else the elements of its tuple, also through implicit conversions, a value
+    /// Checks whether one of `syms`, members of `prefix`, may take arguments of the types `args`, also through implicit conversions, a value
     /// by the `apply` members of its type, as `val f: Int => Int` takes `1`; so also if that is
     /// undecided. A constant is taken at the type of the lone member's parameter it converts to,
     /// as `1` for a `Long` (dotty's `adaptConstant`).
     pub fn members_take(
         &mut self,
         (syms, prefix): (&[SymbolId], TypeId),
-        (proto, types, all): (usize, &[TypeId], bool),
+        ArgTypes { proto, types, all }: ArgTypes,
         ctx: Ctx,
     ) -> bool {
         let resolution =

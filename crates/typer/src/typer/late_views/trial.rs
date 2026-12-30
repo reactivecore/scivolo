@@ -91,7 +91,8 @@ impl CallTrial {
 
     /// Takes the constraint back to after `args` and tells whether they may be kept: if
     /// constraints changed before or between them, their trees mention no variable left open by
-    /// the trial or changed by them, and, with changes between, none is a method with parameters not applied yet.
+    /// the trial or changed by them, and, with changes between, none is a method with parameters
+    /// not applied yet.
     fn keeps_constraint(&self, t: &mut Typer<'_>, args: &TrialArgs) -> bool {
         let [trial, before, after] = [&self.mark, &args.before, &args.after].map(|m| m.state.constraint);
         t.constraint.abandon(after);

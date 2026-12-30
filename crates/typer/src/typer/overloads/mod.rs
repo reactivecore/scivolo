@@ -33,6 +33,7 @@ mod tupled_args;
 mod unmatched_select;
 
 pub use applicability::{ArgMatch, applicable_slots};
+pub use called_types::ArgTypes;
 pub use clause_params::refers_to_params;
 pub use compatible::view_exists;
 pub use errors::method_text;

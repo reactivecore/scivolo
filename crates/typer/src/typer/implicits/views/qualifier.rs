@@ -6,7 +6,7 @@
 //! (dotty's `tryWithImplicitOnQualifier`, `tryInsertImplicitOnQualifier`).
 
 use super::super::super::late_views::Retried;
-use super::super::super::overloads::unknown_param_function;
+use super::super::super::overloads::{ArgTypes, unknown_param_function};
 use super::super::super::{Pt, Typer, state::TyperMark};
 use super::super::divergence::THROUGH_CONVERSION;
 use super::member_fits::constrain_by_member;
@@ -43,6 +43,7 @@ impl Typer<'_> {
     /// find no view, all are typed again that way (docs/upstream-bugs.md, 40).
     pub fn qualifier_view(&mut self, retried: Retried, proto: usize) -> Option<QualifierView> {
         let Retried { qual, prefix, syms, name, ctx, .. } = retried;
+        self.late_views.alone.clear();
         if self.functions_err_inside((prefix, &syms), proto, ctx) || !self.args_retypable(proto) {
             return None;
         }
@@ -54,7 +55,10 @@ impl Typer<'_> {
         let types = match untupled {
             true => self.explored_types(&args, proto)?,
             false => match self.typed_alone(proto) {
-                Ok(types) => types,
+                Ok(types) => {
+                    self.late_views.alone.clear();
+                    types
+                }
                 Err(errors) => {
                     self.late_views.alone = errors;
                     return None;
@@ -62,7 +66,9 @@ impl Typer<'_> {
             },
         };
         let overloaded = args.iter().any(|&a| self.late_views.is_overloaded(a));
-        if !overloaded && self.members_take((&syms, prefix), (proto, &types, !untupled), ctx) {
+        if !overloaded
+            && self.members_take((&syms, prefix), ArgTypes { proto, types: &types, all: !untupled }, ctx)
+        {
             return None;
         }
         if self.extension_visible(&name, ctx) && !self.extensions_reject(qual, &name, Pt::Any, ctx) {

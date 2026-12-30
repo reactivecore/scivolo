@@ -6,7 +6,9 @@
 
 mod arg_outcomes;
 mod chosen;
+mod failed;
 mod mark;
+mod method_args;
 mod retried;
 pub(super) mod trial;
 mod unadapted;
@@ -28,7 +30,8 @@ use unadapted::{Captured, Unadapted};
 /// references to several alternatives that are not applied; the calls, by their function and the
 /// type it is selected from, that failed also on their qualifier converted while the outermost
 /// application open was typed, with the errors of their arguments typed without expected types;
-/// these errors of the call typed last, and whether dotty lists them; the prototypes of the calls
+/// these errors of the call typed last, whether a function argument of it has an error inside
+/// its body, and whether dotty lists the errors; the prototypes of the calls
 /// tried that keep their typed arguments, those of one method that keep them before their
 /// adaptation, and those whose typed arguments are kept from a failed call; the argument whose
 /// typing is to record it before its adaptation, and that record; how the arguments of the calls
@@ -40,6 +43,7 @@ pub struct LateViews {
     viewed: FxHashSet<TNodeId>,
     failed: FxHashMap<(NodeId, TypeId), Vec<Diagnostic>>,
     pub alone: Vec<Diagnostic>,
+    pub function_errs: bool,
     pub alone_listed: Option<AloneErrors>,
     open: usize,
     trials: FxHashMap<usize, Option<TrialArgs>>,
@@ -66,6 +70,11 @@ impl LateViews {
     /// Tells whether `note_overloaded` recorded `id`.
     pub fn is_overloaded(&self, id: NodeId) -> bool {
         self.overloaded.contains(&id)
+    }
+
+    /// Tells whether the call to the arguments of `proto` is tried.
+    pub fn is_tried(&self, proto: usize) -> bool {
+        self.trials.contains_key(&proto)
     }
 
     /// Tells whether the typed arguments of `proto` are those a failed call to them kept.
@@ -163,6 +172,7 @@ impl Typer<'_> {
             return self.failed_applied(call, fun);
         }
         let trial = CallTrial::start_keeping_unadapted(self, call.proto);
+        self.late_views.function_errs = false;
         let tree = self.applied_and_checked(call, fun);
         if !trial.failed(self, tree) || trial.refused(self) {
             trial.succeed(self, call.proto);
@@ -170,7 +180,8 @@ impl Typer<'_> {
         }
 
         trial.undo(self, call.proto);
-        let retried = self.retried_selection(fun, call.fun_ctx);
+        let viewable = !std::mem::take(&mut self.late_views.function_errs);
+        let retried = viewable.then(|| self.retried_selection(fun, call.fun_ctx)).flatten();
         if let Some(tree) = retried.and_then(|r| self.viewed_call(call, r)) {
             return tree;
         }
@@ -178,51 +189,14 @@ impl Typer<'_> {
         self.failed_applied(call, fun)
     }
 
-    /// Applies `fun` to the arguments of `call`, which failed also on its qualifier viewed, for its
-    /// errors; in the code of `typeChecks` those of its arguments typed without expected types
-    /// come first, where dotty lists them (`alone_errors`).
-    fn failed_applied(&mut self, call: Call, fun: TNodeId) -> TNodeId {
-        let alone = self.failure(call, fun);
-        self.late_views.alone_listed = None;
-        let start = self.diags.items.len();
-        let tree = self.applied_and_checked(call, fun);
-        if alone.is_empty() || self.checked_code.is_none() {
-            return tree;
-        }
-        match self.late_views.alone_listed {
-            Some(AloneErrors::Listed) => drop(self.diags.items.splice(start..start, alone)),
-            Some(AloneErrors::None) => {}
-            Some(AloneErrors::Unknown) | None => self.unlisted_messages(),
-        }
-        tree
-    }
-
     /// Applies `fun` to the arguments of `call` and checks an infix call that does not fail
     /// (dotty's `checkValidInfix` in `typedInfixOp`).
-    fn applied_and_checked(&mut self, call: Call, fun: TNodeId) -> TNodeId {
+    pub fn applied_and_checked(&mut self, call: Call, fun: TNodeId) -> TNodeId {
         let tree = self.apply_to_args(call, fun);
         let method = self.tpd.sym(self.tpd.meth_part(fun));
         if !self.is_error(tree) && self.is_invalid_infix(call.id, call.fun, method) {
             return self.unsupported(call.id, "alphanumeric infix operator under -source future");
         }
         tree
-    }
-
-    /// Types `call` on the qualifier of `retried` viewed; `None`, and nothing typed, if no view
-    /// applies or the call fails with it.
-    fn viewed_call(&mut self, call: Call, retried: Retried) -> Option<TNodeId> {
-        let select = self.retried_tree(&retried);
-        let typed = |t: &mut Self| {
-            let f = t.typed(select, Pt::Fun(call.proto), call.fun_ctx);
-            let mut callee = t.callee_of_args(call, f);
-            while let Callee::Applied(f) = callee {
-                callee = t.callee_of_args(call, f);
-            }
-            match callee {
-                Callee::Function(fun) => t.applied_and_checked(call, fun),
-                Callee::Done(tree) | Callee::Failed(tree) | Callee::Applied(tree) => tree,
-            }
-        };
-        self.with_view(select, retried, call.proto, typed)
     }
 }

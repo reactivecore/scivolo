@@ -5,7 +5,7 @@
 
 use super::late_views::Call;
 use super::{Pt, Typer};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Tree;
 
 /// The function of a call adapted to its arguments.
@@ -37,8 +37,10 @@ impl Typer<'_> {
                 return Callee::Done(self.dynamic_apply(id, f, proto, pt, fun_ctx));
             }
             Ok(f) if self.is_error(f) => {
-                self.type_args_of_erroneous(f, proto);
-                return Callee::Failed(self.error_tree(self.ast.span(id)));
+                let args = self.type_args_of_erroneous(f, proto);
+                let args = self.tpd.list(&args);
+                let (span, tpe) = (self.ast.span(id), self.u.intern_type(tasty::Type::Error));
+                return Callee::Failed(self.tpd.node(T::Apply { fun: f, args }, span, Some(tpe), None));
             }
             Ok(f) => f,
             Err(super::apply_insertion::NOT_APPLICABLE) => {

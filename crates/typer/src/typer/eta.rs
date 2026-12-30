@@ -17,10 +17,6 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::config::Migration;
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId, Type, TypeId};
 
-/// The error of `x _` for an `x` that is no function, as for `val x = 1`.
-const NOT_A_FUNCTION: Refusal =
-    Refusal::error("`_` after a value that is not a function").reported_as(UNDERSCORE_AFTER_VALUE);
-
 impl Typer<'_> {
     /// The arity of the function method reference `tree` is eta-expanded to against `pt`, `None`
     /// if it is not, as against a singleton type (dotty's `needsEta` and `arity` in `adaptNoArgs`).
@@ -183,7 +179,8 @@ impl Typer<'_> {
             let tpe = self.tpd.tpe(res);
             let widened = self.u.widen(tpe);
             if self.function_arity(widened).is_none() {
-                return self.unsupported(id, NOT_A_FUNCTION);
+                let what = Refusal::error("`_` after a value that is not a function");
+                return self.unsupported(id, what.reported_as(UNDERSCORE_AFTER_VALUE));
             }
         }
         let span = self.ast.span(id);

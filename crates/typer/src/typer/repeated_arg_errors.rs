@@ -68,6 +68,18 @@ impl Typer<'_> {
         }
     }
 
+    /// Tells whether a function with a parameter without a type among `args`, the positional
+    /// arguments of a call of `callee`, typed as `typed`, has an error inside its body, as
+    /// `x => x.length + 1` for an `Int => Int`, so that dotty converts no qualifier for the call
+    /// (`FunProto.hasErrorArg`); not as `x => x.length`, whose whole body is erroneous.
+    pub fn function_errs_inside(&mut self, args: &[NodeId], callee: TNodeId, typed: &TypedArgs) -> bool {
+        let Some(method) = self.tpd.sym(self.tpd.meth_part(callee)) else { return false };
+        args.iter().zip(typed.args).enumerate().any(|(i, (&a, &arg))| {
+            unknown_param_function(self, a).is_some()
+                && typed.param(method, i).is_some_and(|p| self.arg_errors(arg, p) == ArgErrors::Inner)
+        })
+    }
+
     /// Determines what the errors of each of the arguments `typed` of a call of `method` say
     /// about a second typing; of a lifted one or a packed sequence with errors, it is not known.
     fn errors_by_arg(&mut self, typed: &TypedArgs, method: SymbolId) -> Vec<ArgErrors> {

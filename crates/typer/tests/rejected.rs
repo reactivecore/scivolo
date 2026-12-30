@@ -117,6 +117,26 @@ fn failing_extension_methods_do_not_give_way_to_conversions() {
     );
 }
 
+/// A call whose function argument has an error inside its body does not convert its qualifier, one
+/// whose whole body is erroneous does (dotty's `FunProto.hasErrorArg`).
+#[test]
+fn functions_with_an_error_inside_convert_no_qualifier() {
+    let program = |body: &str| {
+        format!(
+            "class A {{ def h(i: Int, g: Int => Int): Any = 1 }}\n\
+             class B {{ def h(i: String, g: String => Int): Any = g(i) }}\n\
+             given Conversion[A, B] = _ => B()\nval r = A().h(\"a\", x => {body})\n"
+        )
+    };
+    check(
+        &[
+            (&program("x.length + 1"), "length is not a member of Int"),
+            (&program("{ println(x.trim); 3 }"), "trim is not a member of Int"),
+        ],
+        &[&program("x.length"), &program("x.charAt(0)")],
+    );
+}
+
 /// Under `-source 3.6` a candidate that ranks above one with an ambiguous argument only by the other
 /// scheme does not replace it, also if it is the last; dotty reports the ambiguity.
 #[test]

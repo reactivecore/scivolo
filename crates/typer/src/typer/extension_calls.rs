@@ -14,11 +14,6 @@ use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::tags::EXTENSION;
 use tasty::{Kind, SymbolId};
 
-/// The error of an extension method that an enclosing scope defines and an inner one imports from
-/// elsewhere.
-const AMBIGUOUS_EXTENSION: Refusal =
-    Refusal::error("extension method among other definitions").reported_as(AMBIGUOUS_NAME);
-
 /// `ctx` looking up extension methods only.
 pub fn extension_ctx(ctx: Ctx) -> Ctx {
     ctx.with_mode(ctx.mode.with(Mode::EXTENSION_METHOD))
@@ -49,7 +44,10 @@ impl Typer<'_> {
         let mut alts = Vec::new();
         let found = match self.find_ref_with(&text, false, ctx, Some(&mut alts)) {
             Ok(Some(found)) => found,
-            Err(AMBIGUOUS_REFERENCE) => return self.unsupported(id, AMBIGUOUS_EXTENSION),
+            Err(AMBIGUOUS_REFERENCE) => {
+                let what = Refusal::error("extension method among other definitions");
+                return self.unsupported(id, what.reported_as(AMBIGUOUS_NAME));
+            }
             _ => return self.unsupported(id, "extension method among other definitions"),
         };
         if self.is_error_found(&found) {

@@ -19,7 +19,8 @@ impl Typer<'_> {
     /// `typedApply` with an `ErrorType` function, `FunProto.typedArgs`). Not after a refusal,
     /// which may have left `f` erroneous without an error. An argument refused outside the code
     /// of `typeCheckErrors` leaves its messages and the arguments after it out, not refused.
-    pub fn type_args_of_erroneous(&mut self, f: TNodeId, proto: usize) {
+    /// Gives the arguments typed.
+    pub fn type_args_of_erroneous(&mut self, f: TNodeId, proto: usize) -> Vec<TNodeId> {
         let erroneous_qualifier = match *self.tpd.tree(f) {
             T::Select { qualifier, .. } => {
                 self.tpd.get(qualifier).tpe.is_some() && self.selects_from_error(qualifier)
@@ -32,8 +33,9 @@ impl Typer<'_> {
             || self.unsupported.is_some()
             || self.protos[proto].typed.is_some()
         {
-            return;
+            return Vec::new();
         }
+        let mut typed = Vec::new();
         let (args, ctx) = (self.protos[proto].args.clone(), self.protos[proto].ctx);
         for a in args {
             let arg = match *self.ast.tree(a) {
@@ -48,12 +50,13 @@ impl Typer<'_> {
                 _ => arg,
             };
             let before = TyperMark::trial(self);
-            self.typed(arg, Pt::Any, ctx);
+            typed.push(self.typed(arg, Pt::Any, ctx));
             if self.unsupported.is_some() && self.checked_code.is_none() {
                 before.abandon(self);
-                return;
+                return typed;
             }
             before.commit();
         }
+        typed
     }
 }
