@@ -27,13 +27,17 @@ impl Constraint {
         let Some(hr) = self.avoided(u, hr, ek.at, -1) else { return false };
         let (lo, hi) = both_bounds(u, (ek.lo, hk), (lo_r, hr));
         let held = [(ek.lo, hk), (lo_r, hr)].contains(&(lo, hi));
+        let bottom_bounded = match (lo, hi) {
+            bounds if bounds == (lo_r, hr) => er.bottom_bounded,
+            bounds => bounds == (ek.lo, hk) && ek.bottom_bounded,
+        };
         let mark = self.mark();
         let kept_ref = u.intern_type(Type::Var(kept));
         self.instantiate(removed, kept_ref);
         let (lo, hi) = (self.without_self(u, lo, kept, true), self.without_self(u, hi, kept, false));
         self.set(kept, lo, hi);
         self.vars[kept.0 as usize].hard |= er.hard;
-        self.vars[kept.0 as usize].bottom_bounded |= er.bottom_bounded;
+        self.vars[kept.0 as usize].bottom_bounded = bottom_bounded;
         let ok = hi == ANY || held || self.satisfiable(u, lo, hi);
         if !ok {
             self.rollback(mark);

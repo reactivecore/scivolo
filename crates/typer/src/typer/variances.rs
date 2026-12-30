@@ -66,22 +66,31 @@ impl TypeOps<'_> {
         (self.operands_without(lo, declared.0, true), self.operands_without(hi, declared.1, false))
     }
 
-    /// Joins the operands of `bound`, a union if `or`, else an intersection, that are none of
-    /// `declared`; variables are kept.
+    /// Joins the operands of `bound`, a union if `or`, else an intersection, without the variables
+    /// without instance that `declared` has; those of the instances of its others are kept, as
+    /// `?A` of `?T >: ?S` for `?S := List[?A]`.
     fn operands_without(&mut self, bound: TypeId, declared: TypeId, or: bool) -> TypeId {
         if !self.u.has_var(bound) || !self.u.has_var(declared) {
             return bound;
         }
-        let declared = self.zonk(declared);
-        let declared = self.u.operands(declared, or);
+        let known = self.zonk(declared);
+        let known = self.u.operands(known, or);
         let bound = self.zonk(bound);
         let parts = self.u.operands(bound, or).into_iter();
-        let added: Vec<TypeId> =
-            parts.filter(|p| self.u.var(*p).is_some() || !declared.contains(p)).collect();
-        let joined = added
-            .into_iter()
-            .reduce(|a, b| self.u.intern_type(if or { Type::Or(a, b, false) } else { Type::And(a, b) }));
-        joined.unwrap_or(if or { NOTHING } else { ANY })
+        let mut kept: Vec<TypeId> =
+            parts.filter(|p| self.u.var(*p).is_some() || !known.contains(p)).collect();
+        kept.push(self.without_open_vars(declared));
+        let join = |a, b| self.u.intern_type(if or { Type::Or(a, b, false) } else { Type::And(a, b) });
+        kept.into_iter().reduce(join).unwrap_or(if or { NOTHING } else { ANY })
+    }
+
+    /// Replaces each variable of `t` by its instance, one without by `Nothing`.
+    fn without_open_vars(&mut self, t: TypeId) -> TypeId {
+        let constraint = &*self.constraint;
+        self.u.map_type(t, &mut |u, part| {
+            let v = u.var(part)?;
+            Some(constraint.instance(v).unwrap_or(NOTHING))
+        })
     }
 
     /// For each type variable, the uninstantiated ones that bound it directly from below and

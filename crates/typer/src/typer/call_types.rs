@@ -47,53 +47,6 @@ impl Typer<'_> {
         self.define_tree(call)
     }
 
-    /// Finds the type members of arguments in the type of `call` whose variables stay open in its
-    /// expansion, as `s.St` of `ig(of(1))` for `ig(s: S): s.St`: those of an argument whose type
-    /// has a type variable without instance, unless the argument has a type argument inferred
-    /// before, as `of(Some(1))` has that of `Some`, for which dotty's expansion no longer knows the
-    /// argument (its `SkolemizedArgs`).
-    pub fn open_members(&mut self, call: TNodeId) -> Vec<TypeId> {
-        let tpe = self.zonk(self.tpd.tpe(call));
-        if !self.u.has_var(tpe) {
-            return Vec::new();
-        }
-        let (mut members, mut unknown) = (Vec::new(), Vec::new());
-        self.u.for_each_part(tpe, &mut |u, part| {
-            if let Type::TypeRef(prefix, _) | Type::Sym(Some(prefix), _) = *u.ty(part)
-                && let Type::Skolem(_, value) = *u.ty(prefix)
-            {
-                members.push((part, value));
-            }
-        });
-
-        let mut t = call;
-        while let T::Apply { fun, args } | T::TypeApply { fun, args } = *self.tpd.tree(t) {
-            for a in self.tpd.items(args).to_vec() {
-                if matches!(self.tpd.tree(t), T::Apply { .. }) && self.has_settled_type_arg(a) {
-                    let tpe = self.zonk(self.tpd.tpe(a));
-                    unknown.push(self.u.widen(tpe));
-                }
-            }
-            t = fun;
-        }
-        members.retain(|(_, value)| !unknown.contains(value));
-        members.into_iter().map(|(member, _)| member).collect()
-    }
-
-    /// Checks whether `t` contains an inferred type argument that is no type variable without
-    /// instance.
-    fn has_settled_type_arg(&mut self, t: TNodeId) -> bool {
-        if let T::TypeApply { args, .. } = *self.tpd.tree(t) {
-            for a in self.tpd.items(args).to_vec() {
-                let tpe = self.zonk(self.tpd.tpe(a));
-                if matches!(self.tpd.tree(a), T::TypeTree { inferred: true }) && self.u.var(tpe).is_none() {
-                    return true;
-                }
-            }
-        }
-        self.tpd.children(t).into_iter().any(|c| self.has_settled_type_arg(c))
-    }
-
     /// Whether a type in `t` has a type variable without instance whose bound widens to an alias
     /// of a union.
     fn has_union_bounded_var(&mut self, t: TNodeId) -> bool {

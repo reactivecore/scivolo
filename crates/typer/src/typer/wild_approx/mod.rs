@@ -145,7 +145,7 @@ fn approx_applied(
         return u.beta_reduced(applied);
     };
 
-    let takes_args = |u: &Universe, t: TypeId| u.lambda(t).is_some_and(|l| l.names().len() == args.len());
+    let takes_args = |u: &mut Universe, t: TypeId| u.hk_arity(t) == Some(args.len());
     let Some((lo, hi)) = bounds.and_then(|b| u.bounds(b)).filter(|&(_, hi)| takes_args(u, hi)) else {
         return u.intern_type(Type::Wildcard(None));
     };

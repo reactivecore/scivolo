@@ -25,6 +25,20 @@ def constructor[F[+_], A, B >: A](f: F[A])(g: F[B] => B): (F[B], B) = (f, g(f))
 def step[A](a: A)(f: A => A): A = f(a)
 def below[A, B <: List[A]](x: A, y: B)(f: (B, A) => B)(using a: Sh[A], b: Sh[B]): String = a.s + ", " + b.s
 
+// The fresh variable of the first function stays open for the later ones.
+def init[S, T >: S](s: S)(up: S => T)(fin: T => T): T = fin(up(s))
+def init2[S, T >: S](s: S)(up: S => S)(fin: T => T): T = fin(up(s))
+def three[A, B >: A, C >: B](a: A)(f: A => A)(g: B => B)(h: C => C): C = h(g(f(a)))
+
+trait Lower:
+  given [A] => Kind[A] = new Kind[A] { def k = "other" }
+trait Kind[A]:
+  def k: String
+object Kind extends Lower:
+  given any: Kind[Option[Any]] = new Kind[Option[Any]] { def k = "Option[Any]" }
+  given nothing: Kind[Option[Nothing]] = new Kind[Option[Nothing]] { def k = "Option[Nothing]" }
+def kind[A](a: A)(using k: Kind[A]): String = k.k
+
 @main def improvedinstances(): Unit =
   println(pair(Some(1), "a")(p => p._2))
   println(folded(List(1, 2), "a")(p => p._1 * 2))
@@ -50,3 +64,8 @@ def below[A, B <: List[A]](x: A, y: B)(f: (B, A) => B)(using a: Sh[A], b: Sh[B])
   // A parameter whose type is a variable bounds that variable.
   println(step(Nil)(x => x.foldRight(Nil)((a, b) => a :: b)))
   println(List(1).foldRight(Nil)((y, x) => x.foldRight(Nil)((a, b) => a :: b)))
+  println(init(Nil)(x => x)(x => 1 :: x))
+  println(init2(Nil)(x => x)(x => 1 :: x))
+  println(init(None)(x => x)(x => Some(1)))
+  val z = three(None)(x => x.zip(x).map(_._1))(x => Option(x).flatten)(x => x)
+  println(kind(z))

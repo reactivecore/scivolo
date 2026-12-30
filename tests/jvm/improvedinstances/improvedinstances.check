@@ -18,3 +18,7 @@ None
 Option[Nothing], List[Option[other]]
 List()
 List()
+List(1)
+List(1)
+Some(1)
+Option[Any]

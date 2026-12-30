@@ -70,24 +70,6 @@ impl Typer<'_> {
         }
     }
 
-    /// Gives expansion `inlined` of call `call` the type of the call where that selects a type
-    /// member of an argument with the same meaning, as `s.St` for `ig(s: S): s.St`: the variables
-    /// in it stay those of the argument until the member is resolved.
-    fn keep_member_type(&mut self, call: TNodeId, inlined: TNodeId) {
-        let members = self.open_members(call);
-        if members.is_empty() {
-            return;
-        }
-        let expanded = self.zonk(self.tpd.tpe(inlined));
-        let called = self.zonk(self.tpd.tpe(call));
-        for selected in std::iter::once(called).chain(members) {
-            if self.conforms(expanded, selected) && self.conforms(selected, expanded) {
-                self.tpd.get_mut(inlined).tpe = Some(selected);
-                return;
-            }
-        }
-    }
-
     fn expand_transparent(
         &mut self,
         call: TNodeId,
