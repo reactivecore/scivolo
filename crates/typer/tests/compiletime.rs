@@ -1253,6 +1253,7 @@ const RETYPED_ARGS: &[(&str, Option<usize>)] = &[
     ("O.q2(a = sh(new Plain))", Some(2)),
     ("O.q2(a = x.foo)", Some(2)),
     ("List(\\\"a\\\").map(_.foo).map(_.bar)", None),
+    ("O.g(x => O.f(1), O.q2(\\\"s\\\"))", Some(3)),
 ];
 
 #[test]
@@ -1269,6 +1270,7 @@ fn type_check_errors_of_arguments_dotty_types_twice() {
             let mut u = Universe::open(&jars).expect("the library");
             let text = format!(
                 "trait Sh[A]; class Plain; object O {{ def q(): String = \"a\"; def q2(a: Int): Int = a; \
+                 def f(a: Int => Int): Int = 1; def g(a: Int => Int, b: Int): Int = 1; \
                  def sh[A](a: A)(using Sh[A]): Int = 1; \
                  def a = scala.compiletime.testing.{intrinsic}(\"val x: Int = 1; {code}\") }}\n"
             );

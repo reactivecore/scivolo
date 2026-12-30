@@ -536,7 +536,9 @@ jvm/repeatedtrees	differ	Steps.class	names of the parameters of closure methods
 jvm/requireconsterrors	same		
 jvm/resultapplies	same		
 jvm/resultapplyoverloads	same		
+jvm/retriedargs	same		
 jvm/retriedcalls	same		
+jvm/retypederrors	same		
 jvm/sambridgesgeneric	same		
 jvm/samerunmacro	skipped		not only Scala sources of one run (its own Java, class or resource files)
 jvm/scala2	skipped		not only Scala sources of one run (its own Java, class or resource files)

@@ -33,10 +33,11 @@ impl Typer<'_> {
     /// typed again: as an extension call if an extension method in scope takes its qualifier, else
     /// on the qualifier converted to have a member of its name that takes the arguments, as
     /// `1.max(big)` with `big: BigInt`, or, if its only member takes them as a tuple, that takes
-    /// their tuple, as `Box(1).pair(3, 4)` for `def pair(x: Int)` beside a view's
-    /// `def pair(x: Int, y: Int)`. `None` if a member may take the arguments, also converted ones,
-    /// if one has an error of its own, or if there is no view. A reference to several alternatives
-    /// fits no member, so only an extension method may take one (dotty's `TestApplication.argOK`).
+    /// their tuple, as `Box(1).pair(3, 4)` for `def pair(x: Int)` beside a view's `def pair(x: Int,
+    /// y: Int)`, unless the call failed for an error inside that tuple. `None` if a member may take
+    /// the arguments, also converted ones, if one has an error of its own, or if there is no view.
+    /// A reference to several alternatives fits no member, so only an extension method may take one
+    /// (dotty's `TestApplication.argOK`).
     ///
     /// The arguments the call did not keep typed are typed without an expected type and stay typed
     /// for the call that follows, but functions with parameters of unknown types; if those kept
@@ -44,6 +45,7 @@ impl Typer<'_> {
     pub fn qualifier_view(&mut self, retried: Retried, proto: usize) -> Option<QualifierView> {
         let Retried { qual, prefix, syms, name, ctx, .. } = retried;
         self.late_views.alone.clear();
+        let tuple_errs = std::mem::take(&mut self.late_views.tuple_errs);
         if self.functions_err_inside((prefix, &syms), proto, ctx) || !self.args_retypable(proto) {
             return None;
         }
@@ -65,7 +67,7 @@ impl Typer<'_> {
                 }
             },
         };
-        let overloaded = args.iter().any(|&a| self.late_views.is_overloaded(a));
+        let overloaded = args.iter().any(|&a| self.is_kept_overloaded(proto, a));
         if !overloaded
             && self.members_take((&syms, prefix), ArgTypes { proto, types: &types, all: !untupled }, ctx)
         {
@@ -75,7 +77,8 @@ impl Typer<'_> {
             return Some(QualifierView::Extension);
         }
         if overloaded {
-            return None;
+            let view = self.converted_for(qual, &name, (proto, !untupled), (&types, false), ctx);
+            return view.filter(|v| matches!(v, QualifierView::Implicit(_)));
         }
 
         let dual = tupled_dual(self, &syms, types.clone(), ctx);
@@ -83,7 +86,9 @@ impl Typer<'_> {
         if tupled && let Some(q) = self.converted_for(qual, &name, (proto, !untupled), (&types, false), ctx) {
             return Some(q);
         }
-        if let Some(q) = self.converted_for(qual, &name, (proto, !untupled), (&dual, tupled), ctx) {
+        if !(tupled && tuple_errs)
+            && let Some(q) = self.converted_for(qual, &name, (proto, !untupled), (&dual, tupled), ctx)
+        {
             return Some(q);
         }
         if !kept || args.iter().any(|&a| unknown_param_function(self, a).is_some()) {
@@ -101,7 +106,7 @@ impl Typer<'_> {
         let names = self.name_mark();
         let tried = self.forgetting_definitions(args, |t| {
             t.explored(|t| {
-                let types = args.iter().map(|&a| t.type_alone(a, ctx).map(|(_, tpe)| tpe));
+                let types = args.iter().map(|&a| t.type_alone((proto, a), ctx).map(|(_, tpe)| tpe));
                 types.collect::<Option<Vec<TypeId>>>()
             })
         });

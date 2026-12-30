@@ -5,7 +5,7 @@
 //! (dotty's `FunProto.typedArgs`).
 
 use super::super::super::Typer;
-use super::super::super::overloads::{unknown_param_function, untyped_arg_type};
+use super::super::super::overloads::{formal_of_arg, unknown_param_function, untyped_arg_type};
 use super::super::super::trial::Trial;
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -31,7 +31,7 @@ impl Typer<'_> {
                     let tpe = self.zonk(self.tpd.tpe(tree));
                     (Some(tree), self.empty_method_result(tpe).unwrap_or(tpe))
                 }
-                None => match self.type_alone(a, ctx) {
+                None => match self.type_alone((proto, a), ctx) {
                     Some(alone) => alone,
                     None => {
                         erroneous = true;
@@ -58,15 +58,15 @@ impl Typer<'_> {
         Ok(types)
     }
 
-    /// Types argument `a`, the value of a named one, without an expected type, and gives its tree
-    /// and type; no tree for a function with a parameter of unknown type, and, with an unknown
+    /// Types argument `a` of `proto`, the value of a named one, without an expected type, and gives
+    /// its tree and type; no tree for a function with a parameter of unknown type, and, with an unknown
     /// type, for a reference to several alternatives, as `f` of `x.m(f)`, that the failed call
     /// typed; `None` for one of an error type or a function whose type is not known.
-    pub fn type_alone(&mut self, a: NodeId, ctx: Ctx) -> Option<(Option<TNodeId>, TypeId)> {
+    pub fn type_alone(&mut self, (proto, a): (usize, NodeId), ctx: Ctx) -> Option<(Option<TNodeId>, TypeId)> {
         if unknown_param_function(self, a).is_some() {
             return Some((None, untyped_arg_type(self, a, ctx).ok()?));
         }
-        if self.late_views.is_overloaded(a) {
+        if self.is_kept_overloaded(proto, a) {
             return Some((None, self.u.intern_type(Type::Wildcard(None))));
         }
         let value = match *self.ast.tree(a) {
@@ -89,9 +89,26 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> bool {
         let args = self.protos[proto].args.clone();
-        let errs = args.iter().any(|&a| {
-            unknown_param_function(self, a).is_some_and(|f| super::inner_errors::errs_inside(self, f))
+        let errs = args.iter().enumerate().any(|(i, &a)| {
+            let Some(f) = unknown_param_function(self, a) else { return false };
+            super::inner_errors::errs_inside(self, f) && self.misses_arity((prefix, syms), (f, &args, i))
         });
         errs && self.excluded_by_shapes((prefix, syms), proto, ctx)
+    }
+
+    /// Tells whether function value `f`, argument `i` of `args`, may be of another arity than the
+    /// parameter it is passed for; not where the lone one of `syms`, members of `prefix`, has no
+    /// such parameter, as for `p = x => x` and a `def m(q: Int => Int)`, so that the call failed
+    /// before `f` was typed.
+    fn misses_arity(
+        &mut self,
+        (prefix, syms): (TypeId, &[SymbolId]),
+        (f, args, i): (NodeId, &[NodeId], usize),
+    ) -> bool {
+        let &[sym] = syms else { return true };
+        let Tree::Function { args: params, .. } = *self.ast.tree(f) else { return true };
+        let arity = self.ast.items(params).len();
+        let formal = formal_of_arg(self, (sym, prefix), args, i);
+        formal.is_some_and(|p| !self.takes_function_of(p, arity))
     }
 }

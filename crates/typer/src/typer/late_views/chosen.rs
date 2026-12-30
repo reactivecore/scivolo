@@ -24,7 +24,9 @@ impl Typer<'_> {
     /// denotes, as `choose_reference` does; if none applies to the arguments of `proto`, as
     /// `1.max(big)` with `big: BigInt`, the choice is undone and the selection typed with a view of
     /// its qualifier, if one applies (dotty's `adaptOverloaded` falling back to
-    /// `tryInsertImplicitOnQualifier`). A choice refused, or failed before, is not tried again.
+    /// `tryInsertImplicitOnQualifier`). A choice refused, or failed before, is not tried again, nor
+    /// one with an error in an argument typed for it, as `x.length` of `a.m(x => x.length, "s")`
+    /// where all alternatives take an `Int => Int` first (dotty's `pretypeArgs`).
     pub fn chosen_or_viewed(
         &mut self,
         (id, name): (NodeId, TName),
@@ -44,7 +46,9 @@ impl Typer<'_> {
         }
 
         let trial = CallTrial::start_keeping_args(self, proto);
+        self.late_views.pretyping_errs = false;
         let chosen = choose(self, &selection.syms);
+        let pretyping_errs = std::mem::take(&mut self.late_views.pretyping_errs);
         let erred = matches!(&chosen, Chosen::Unchosen(e) if e.what.kind == RefusalKind::Error);
         if !erred || trial.refused(self) {
             trial.succeed(self, proto);
@@ -52,6 +56,9 @@ impl Typer<'_> {
         }
         trial.undo(self, proto);
 
+        if pretyping_errs {
+            return choose(self, &selection.syms);
+        }
         let syms = selection.syms.clone();
         let viewed = self.spliced(selection.qual);
         let typed = |t: &mut Self| t.typed_select(id, viewed, name, pt, ctx);

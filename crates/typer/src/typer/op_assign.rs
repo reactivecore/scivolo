@@ -92,15 +92,18 @@ impl Typer<'_> {
         }
         let (reports, errors) = (self.reports, self.diags.error_count());
         let typed_lhs = self.typed(lhs, Pt::Any, ctx);
-        self.typed_ahead(lhs, typed_lhs, ctx);
         let clean = self.reports == reports && self.diags.error_count() == errors;
         let has_member = if clean { self.has_member(typed_lhs, &text, ctx) } else { Ok(true) };
         match has_member {
-            Ok(true) => return None,
+            Ok(true) => {
+                self.typed_ahead(lhs, typed_lhs, ctx);
+                return None;
+            }
             Err(what) => return Some(self.unsupported(id, what)),
             Ok(false) => {}
         }
         if matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. }) {
+            self.typed_ahead(lhs, typed_lhs, ctx);
             return None;
         }
         let mut defs = Vec::new();

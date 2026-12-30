@@ -22,9 +22,10 @@ pub struct ArgTypes<'a> {
 
 impl Typer<'_> {
     /// Checks whether one of `syms`, members of `prefix`, may take arguments of the types `args`,
-    /// also through implicit conversions, a value by the `apply` members of its type, as `val f: Int => Int` takes `1`; so also if that is
-    /// undecided. A constant is taken at the type of the lone member's parameter it converts to,
-    /// as `1` for a `Long` (dotty's `adaptConstant`).
+    /// also through implicit conversions, a value by the `apply` members of its type, as
+    /// `val f: Int => Int` takes `1`; so also if that is undecided. A constant is taken at the
+    /// type of the lone member's parameter it converts to, as `1` for a `Long` (dotty's
+    /// `adaptConstant`).
     pub fn members_take(
         &mut self,
         (syms, prefix): (&[SymbolId], TypeId),

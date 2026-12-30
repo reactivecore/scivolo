@@ -75,7 +75,7 @@ impl Typer<'_> {
     }
 
     /// Checks whether `p` is a function or single abstract method type of `n` parameters.
-    fn takes_function_of(&mut self, p: TypeId, n: usize) -> bool {
+    pub fn takes_function_of(&mut self, p: TypeId, n: usize) -> bool {
         let z = self.zonk(p);
         let p = self.function_type_in(z).unwrap_or(z);
         self.function_parts(p, n).is_some() || matches!(self.sam_parts(p, n, true), Ok(Some(_)))

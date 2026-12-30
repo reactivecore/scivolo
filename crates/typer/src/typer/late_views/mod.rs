@@ -12,6 +12,7 @@ mod method_args;
 mod retried;
 pub(super) mod trial;
 mod unadapted;
+mod value_calls;
 
 use super::{Pt, Typer, callee::Callee, implicits::QualifierView, repeated_arg_errors::AloneErrors};
 use crate::ctx::Ctx;
@@ -31,11 +32,13 @@ use unadapted::{Captured, Unadapted};
 /// type it is selected from, that failed also on their qualifier converted while the outermost
 /// application open was typed, with the errors of their arguments typed without expected types;
 /// these errors of the call typed last, whether a function argument of it has an error inside
-/// its body, and whether dotty lists the errors; the prototypes of the calls
-/// tried that keep their typed arguments, those of one method that keep them before their
-/// adaptation, and those whose typed arguments are kept from a failed call; the argument whose
-/// typing is to record it before its adaptation, and that record; how the arguments of the calls
-/// tried fared.
+/// its body, whether dotty lists the errors, and whether its function arguments' errors are all
+/// reported; whether typing the arguments of a call of an overloaded method reported an error, and
+/// whether the tuple that the arguments of the call typed last were passed as has an error inside;
+/// the prototypes of the calls tried that keep their typed arguments, those of one method that
+/// keep them before their adaptation, and those whose typed arguments are kept from a failed call;
+/// the argument whose typing is to record it before its adaptation, and that record; how the
+/// arguments of the calls tried fared.
 #[derive(Default)]
 pub struct LateViews {
     overloaded: FxHashSet<NodeId>,
@@ -45,6 +48,9 @@ pub struct LateViews {
     pub alone: Vec<Diagnostic>,
     pub function_errs: bool,
     pub alone_listed: Option<AloneErrors>,
+    pub functions_listed: bool,
+    pub pretyping_errs: bool,
+    pub tuple_errs: bool,
     open: usize,
     trials: FxHashMap<usize, Option<TrialArgs>>,
     unadapted: FxHashMap<usize, Unadapted>,
@@ -118,47 +124,6 @@ impl Typer<'_> {
         tree
     }
 
-    /// Adapts `f`, the function of `call`, to its arguments (`callee_of_args`), each application to
-    /// a leading `using` clause in turn. A value whose `apply` does not take the arguments, by the
-    /// choice among overloaded ones or for a missing `using` argument, is converted to one with an
-    /// `apply` that does, else its own qualifier is, as `x` of `x.m(true)` for `val m: Foo` of
-    /// `class Foo { def apply(using Miss)(s: String) }` and a view of `x` with `def m(b: Boolean)`:
-    /// the whole call is then `Done` (dotty's `tryInsertApplyOrImplicit`).
-    fn callee_or_viewed(&mut self, call: Call, f: TNodeId) -> Callee {
-        let f = self.value_type_applied(f);
-        let callee = match self.is_applied_value(f) && !self.failed_before(call, f) {
-            true => self.value_callee_or_viewed(call, f),
-            false => self.callee_of_args(call, f),
-        };
-        match callee {
-            Callee::Applied(f) => self.callee_or_viewed(call, f),
-            callee => callee,
-        }
-    }
-
-    /// Adapts value `f` as `callee_or_viewed` does.
-    fn value_callee_or_viewed(&mut self, call: Call, f: TNodeId) -> Callee {
-        let trial = CallTrial::start_keeping_args(self, call.proto);
-        let callee = self.callee_of_args(call, f);
-        let failed = matches!(callee, Callee::Failed(_)) || trial.reported(self);
-        if !failed || trial.refused(self) {
-            trial.succeed(self, call.proto);
-            return callee;
-        }
-
-        trial.undo(self, call.proto);
-        let apply = self.applied_value(f, call.fun_ctx);
-        if let Some(tree) = apply.and_then(|r| self.viewed_call(call, r)) {
-            return Callee::Done(tree);
-        }
-        let own = self.retried_selection(f, call.fun_ctx);
-        if let Some(tree) = own.and_then(|r| self.viewed_call(call, r)) {
-            return Callee::Done(tree);
-        }
-        self.note_failed(call, f);
-        self.callee_of_args(call, f)
-    }
-
     /// Applies `fun`, adapted to the arguments of `call`, to them. If it is a selection, also with
     /// inferred type arguments, and the call fails, as `n.max(big)` with `n: Int` and
     /// `big: BigInt`, the call is typed on its qualifier viewed (dotty's
@@ -172,13 +137,16 @@ impl Typer<'_> {
             return self.failed_applied(call, fun);
         }
         let trial = CallTrial::start_keeping_unadapted(self, call.proto);
-        self.late_views.function_errs = false;
+        let passed = self.protos[call.proto].args.len();
+        (self.late_views.function_errs, self.late_views.alone_listed) = (false, None);
         let tree = self.applied_and_checked(call, fun);
         if !trial.failed(self, tree) || trial.refused(self) {
             trial.succeed(self, call.proto);
             return tree;
         }
 
+        let tupled = self.protos[call.proto].args.len() < passed;
+        self.late_views.tuple_errs = tupled && self.late_views.alone_listed == Some(AloneErrors::None);
         trial.undo(self, call.proto);
         let viewable = !std::mem::take(&mut self.late_views.function_errs);
         let retried = viewable.then(|| self.retried_selection(fun, call.fun_ctx)).flatten();

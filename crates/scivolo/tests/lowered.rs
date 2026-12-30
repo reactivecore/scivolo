@@ -174,6 +174,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("retriedcalls", "Test"),
     ("extensionfallbacks", "Test"),
     ("repeatederrors", "Test"),
+    ("retriedargs", "Test"),
+    ("retypederrors", "Test"),
 ];
 
 #[test]

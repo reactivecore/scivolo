@@ -2544,9 +2544,10 @@ fn givens_of_one_singleton_type_are_not_ambiguous() {
 fn tuple_selectors_do_not_name_tuple_elements() {
     let value = "object O { val t = (_1 = 1, _2 = \"s\") }\n";
     let tpe = "object O { val t: (_1: Int, b: String) = null }\n";
-    let error = "tuple selector `_N` as the name of a tuple element";
+    let reported = "_1 cannot be used as the name of a tuple element because it is a regular tuple selector";
+    let refused = "tuple selector `_N` as the name of a tuple element";
     let named = "object O { val t: (_a: Int, _1x: String) = (_a = 1, _1x = \"s\") }\n";
-    check(&[(value, error), (tpe, error)], &[named]);
+    check(&[(value, reported), (tpe, refused)], &[named]);
 }
 
 #[test]
