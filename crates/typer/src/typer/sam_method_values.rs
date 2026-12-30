@@ -4,7 +4,7 @@
 
 use super::{Refusal, Typer};
 use crate::tpd::TNodeId;
-use tasty::{Type, TypeId};
+use tasty::TypeId;
 
 impl Typer<'_> {
     /// Whether the parameters of a method eta-expanded against `pt` take their types from it: it is
@@ -21,7 +21,8 @@ impl Typer<'_> {
 
         let outside = Refusal::gap("method value of a single abstract method type");
         let Some(sam) = self.sam_type(function).map_err(|_| outside)?.filter(|sam| sam.fits) else {
-            return Ok((false, self.using_sam_parent(function)?.filter(|_| self.lacks_annotation(pt))));
+            let using = self.implicit_sam(function)?.filter(|sam| sam.fits);
+            return Ok((false, using.filter(|_| self.lacks_annotation(pt)).map(|sam| sam.parent)));
         };
         Ok((true, self.lacks_annotation(pt).then_some(sam.parent)))
     }
@@ -31,21 +32,6 @@ impl Typer<'_> {
         let dealiased = self.u.dealias(pt);
         let (unrefined, _) = self.u.without_refinements(dealiased);
         self.u.class_symbol(unrefined).is_some_and(|c| !self.is_functional_interface(c))
-    }
-
-    /// The parent of `t` if it is a single abstract method type whose method takes one clause, of
-    /// `using` parameters, as `trait S { def go(using a: Int): Int }`.
-    fn using_sam_parent(&mut self, t: TypeId) -> Result<Option<TypeId>, Refusal> {
-        let Some(base) = self.sam_base(t)? else { return Ok(None) };
-        let (parent, fits) = self.refined_sam_parent(&base);
-        if !fits {
-            return Ok(None);
-        }
-        let info = self.u.member_info(parent, base.method);
-        let result = self.u.method(info).filter(|m| m.implicit).map(|m| m.result);
-        Ok(result
-            .filter(|&r| !matches!(self.u.ty(r), Type::Method { .. } | Type::Poly { .. }))
-            .map(|_| parent))
     }
 
     /// Warns that method reference `tree` is eta-expanded to `parent`, of a class not

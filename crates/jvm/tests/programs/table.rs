@@ -2285,6 +2285,11 @@ pub const PROGRAMS: &[Program] = &[
     ),
     program("synthesizednames", "synthesizednames", "members named as synthesized ones do not suppress them"),
     program(
+        "usingfunctionvalues",
+        "usingfunctionvalues",
+        "function values of abstract methods with using clauses",
+    ),
+    program(
         "failedassignments",
         "failedassignments",
         "checks of failing assignment operators with definitions in the argument",

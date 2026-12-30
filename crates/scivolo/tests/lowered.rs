@@ -140,6 +140,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("polyfunctiongivens", "polyfunctiongivens"),
     ("objectparents", "objectparents"),
     ("failedassignments", "failedassignments"),
+    ("usingfunctionvalues", "usingfunctionvalues"),
     ("synthesizednames", "synthesizednames"),
     ("packageobjectvars", "packageobjectvars"),
     ("tupleconstructormirrors", "tupleconstructormirrors"),
