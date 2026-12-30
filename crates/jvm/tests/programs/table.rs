@@ -1971,4 +1971,9 @@ pub const PROGRAMS: &[Program] = &[
         "`implicitNotFound` texts that name classes and types of a class (#1512)",
     ),
     program("contextdefaults", "contextdefaults", "default arguments of context function types (#1584)"),
+    program(
+        "inlinefunctionargs",
+        "inlinefunctionargs",
+        "functions, methods and blocks as arguments of transparent inline methods (#1597)",
+    ),
 ];

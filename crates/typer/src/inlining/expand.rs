@@ -200,7 +200,7 @@ impl<'i, 'a> Expansion<'i, 'a> {
         {
             self.arg_span.insert(p, span);
             let arg = self.opaque_cast(p, arg, span)?;
-            let skolem = self.i.arg_skolem(arg, skolem, retyped)?;
+            let skolem = self.i.arg_skolem(arg, skolem, retyped);
             let tpe = self.i.tpd.tpe(arg);
             let bound = if self.i.is_singleton_path(tpe) && self.i.pure().is_idempotent_path(arg) {
                 let path = crate::package_paths::package_path_type(self.i.u, self.i.tpd, arg);
