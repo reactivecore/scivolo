@@ -950,3 +950,25 @@ val a = r(f)
 ";
     check(text, &["6:10 -"]);
 }
+
+/// An annotation other than `@unchecked` on a selector, and a singleton in its intersection type,
+/// make no case unreachable.
+#[test]
+fn annotated_and_intersected_selectors_reach_their_cases() {
+    let text = "import scala.annotation.switch
+def kind(c: Char): Int = (c: @switch) match
+  case 'a' => 1
+  case 'b' | 'c' => 2
+  case '\\n' => 3
+  case _ => 4
+def both(x: Int) =
+  val y: x.type & Int = x
+  y match { case 1 => 1; case 2 | 3 => 2; case 5 => 6 }
+def twice(c: Char): Int = (c: @switch) match
+  case 'a' => 1
+  case 'b' | 'c' => 2
+  case 'b' => 3
+  case _ => 4
+";
+    check(text, &["13:7 E030"]);
+}

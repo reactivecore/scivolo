@@ -17,7 +17,7 @@ use projection::{Prod, Projected};
 use spaces::Spaces;
 use syntax::ast::tree::MatchKind;
 use syntax::diag::{Diagnostic, Diagnostics, ErrorMessageId, Level, Message, MessageId, Phase};
-use tasty::TypeId;
+use tasty::{Type, TypeId};
 
 /// Builds dotty's `MatchCaseUnreachable` message.
 pub fn unreachable_case() -> Message {
@@ -74,7 +74,8 @@ impl Typer<'_> {
     /// or a second `case Some(_: List[Int])` of a custom `unapply`. A pattern neither models, an
     /// `unapplySeq` one among them, is not checked and counts as matching nothing, but a
     /// wildcard or variable as matching all. A selector naming an object or enum case or of a
-    /// constant type keeps its singleton type, nullable as its class is. A case matching no value
+    /// constant type keeps its singleton type, nullable as its class is; one of `x.type & Int` is
+    /// checked as `Int`. A case matching no value
     /// is reported once a later case is reachable, one only the spaces found once they decide a
     /// later case; a later one they refuse whose type does not fit the selector's (`may_fit`)
     /// counts for neither.
@@ -83,7 +84,12 @@ impl Typer<'_> {
         if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
             return;
         }
-        let target = selector_type(self, sel);
+        let mut target = selector_type(self, sel);
+        while let Type::And(a, b) = *self.u.ty(target)
+            && let Some(other) = [(a, b), (b, a)].into_iter().find(|&(s, _)| self.u.is_singleton(s))
+        {
+            target = self.dealiased(other.1);
+        }
         let widened = self.u.widen(sel_tpe);
         let widened = self.dealiased(widened);
         let nullable = self.is_nullable_selector(widened);

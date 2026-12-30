@@ -58,12 +58,16 @@ fn is_checkable(t: &mut Typer<'_>, tp: TypeId) -> bool {
 
 /// Determines the type of the values the match on `sel` checks (dotty's `toUnderlying`): an object,
 /// enum case or constant by its singleton type, also of a `val c: 1`, another selector by its
-/// widened type.
+/// widened type, without annotations.
 pub fn selector_type(t: &mut Typer<'_>, sel: TNodeId) -> TypeId {
     let tpe = t.tpd.tpe(sel);
     let mut tpe = t.zonk(tpe);
     while !t.is_unique_value_ref(tpe) && !matches!(t.u.ty(tpe), Type::Constant(..) | Type::Str(_)) {
-        let Some(next) = t.u.by_name(tpe).or_else(|| t.u.widen_once(tpe)) else { break };
+        let next = match *t.u.ty(tpe) {
+            Type::Annotated(underlying, _) => Some(underlying),
+            _ => t.u.by_name(tpe).or_else(|| t.u.widen_once(tpe)),
+        };
+        let Some(next) = next else { break };
         tpe = next;
     }
     t.dealiased(tpe)
