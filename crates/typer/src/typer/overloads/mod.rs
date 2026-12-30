@@ -140,7 +140,7 @@ impl Typer<'_> {
         ctx: Ctx,
     ) -> Result<SymbolId, Unchosen> {
         let syms = self.without_clashing(syms.to_vec());
-        let member = self.selected_members.get(&id).copied();
+        let member = self.selected_members.get(&id).map(|s| s.member);
         Resolution { prefix, pt, ctx, member, tupling: true }.choose(self, &syms)
     }
 

@@ -8186,3 +8186,68 @@ fn numbers_are_not_boxed_for_variables_bounded_by_object() {
         &[&bounded_constructor],
     );
 }
+
+/// `x op= y` where neither `x.op=` nor the assignment `x = x op y` is typed is reported as a missing
+/// member `op=` at the operator (E008, dotty's `typedApply` after a failed `typedOpAssign`), for a
+/// value, a call and an assignment of a wrong type (#989, #1637).
+#[test]
+fn failed_operator_assignments_report_the_operator() {
+    let call = "class S(val n: Int)\ndef tick: S = S(1)\nval a = tick >>= (n => tick)\n";
+    check_codes(&[
+        ("object O { val x = 1; def f(): Unit = { x += 1 } }\n", &[(8, "+= 1")]),
+        (call, &[(8, ">>=")]),
+        ("object O { var x = 1; def f(): Unit = { x += \"a\" } }\n", &[(8, "+= \"a\"")]),
+        ("object O { val a = Array(1); def f(): Unit = { a(0) += foo } }\n", &[(8, "+= foo"), (6, "foo")]),
+    ]);
+    check(&[], &["object O { var xs = List(1); def f(): Unit = { xs ++= xs.map(a => a); xs ::= 3 } }\n"]);
+}
+
+/// A member selected from a constructor proxy is missing from its object (E008); the proxy itself is
+/// no value (E195) (#1415).
+#[test]
+fn missing_members_of_constructor_proxies() {
+    check_codes(&[
+        ("class Foo { def bar = Foo.Bar(1) }\n", &[(8, "Bar")]),
+        ("class Foo { def bar = Foo.Bar }\n", &[(8, "Bar")]),
+        ("class Foo[T](x: T)\nval a = Foo.of(1)\n", &[(8, "of")]),
+        ("class Foo\nval f = Foo;\n", &[(195, "Foo;")]),
+    ]);
+}
+
+/// A given hides an outer one of its name also where it does not fit itself (#1422).
+#[test]
+fn givens_hide_outer_givens_of_their_name() {
+    let program = |name: &str| {
+        format!(
+            "trait T1[A] {{ def s: String }}
+given x: [A] => T1[A] = new T1[A] {{ def s = \"outer\" }}
+object K:
+  given {name}: [F[X] <: Iterable[X], A] => T1[F[A]] = new T1[F[A]] {{ def s = \"inner\" }}
+  def g[A](a: A)(using t: T1[A]) = t.s
+  val r = g(Option(1));
+"
+        )
+    };
+    check_codes(&[(&program("x"), &[(172, ";")])]);
+    check(&[], &[&program("y")]);
+}
+
+/// A conversion from the type behind an opaque type does not apply to a value of the opaque type
+/// named by its path, inside the object that defines it (#1398).
+#[test]
+fn conversions_do_not_see_through_opaque_paths() {
+    let program = |t: &str| {
+        format!(
+            "import scala.language.implicitConversions
+class Foo(val shown: String)
+given Conversion[Int, Foo] = i => new Foo(\"o\" + i)
+object Ids:
+  opaque type Id = Int
+  val x: {t} = 3
+  val a = x.shown
+"
+        )
+    };
+    check_codes(&[(&program("Ids.Id"), &[(8, "shown\n")])]);
+    check(&[], &[&program("Int")]);
+}

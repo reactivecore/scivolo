@@ -4,7 +4,8 @@
 //! Constructor proxies outside calls: `C.apply` as a function value or with type arguments, and
 //! the constructor the body of `C(_)` calls.
 
-use super::errors::message;
+use super::errors::{message, not_a_member};
+use super::select::SelectedMember;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
@@ -37,7 +38,7 @@ impl Typer<'_> {
         if matches!(pt, Pt::Fun(_) | Pt::PolyFun(_)) {
             return Some(pt);
         }
-        let &(name, selected) = self.selected_members.get(&id)?;
+        let (name, selected) = self.selected_members.get(&id)?.member;
         (self.text(name) == nme::APPLY).then_some(selected)
     }
 
@@ -102,13 +103,19 @@ impl Typer<'_> {
     }
 
     /// Reports constructor proxy `id` named `text` used as a value, as `val f = C` (dotty's
-    /// `ConstructorProxyNotValue`), if `text` names a class with proxies.
+    /// `ConstructorProxyNotValue`), or for a member it lacks, as `C.missing` (`NotAMember`), if
+    /// `text` names a class with proxies.
     pub fn proxy_not_value(&mut self, id: NodeId, text: &str, ctx: Ctx) -> Option<TNodeId> {
         let (_, class) = self.proxied_class(text, ctx)?;
         if self.is_exported_class(class) {
             return None;
         }
-        Some(self.error(id, phantom_symbol_not_value(&format!("object {text}"))))
+        let shown = format!("object {text}");
+        if let Some(&SelectedMember { member: (name, _), select }) = self.selected_members.get(&id) {
+            let missing = not_a_member(self.text(name), false, &shown, "");
+            return Some(self.error(select, missing));
+        }
+        Some(self.error(id, phantom_symbol_not_value(&shown)))
     }
 
     /// Reports `tree`, a `C.apply` of a constructor proxy whose first clause is implicit, used as

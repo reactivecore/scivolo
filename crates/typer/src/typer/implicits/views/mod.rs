@@ -32,7 +32,7 @@ mod view_scope;
 pub use call_arg_views::CallArg;
 pub use goal::Goal;
 pub use open_views::ViewProto;
-pub use plain_args::is_plain_arg;
+pub use plain_args::{is_plain_arg, is_retypable_arg};
 pub use qualifier::QualifierView;
 
 use super::super::{Refusal, Typer};

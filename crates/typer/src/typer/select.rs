@@ -11,7 +11,16 @@ use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::{NodeId, TName, Tree as S};
+use syntax::names::Name;
 use tasty::SymbolId;
+
+/// The term member a qualifier is selected for.
+pub struct SelectedMember {
+    /// Its name and what is expected of it (dotty's `SelectionProto`).
+    pub member: (Name, Pt),
+    /// The selection.
+    pub select: NodeId,
+}
 
 impl Typer<'_> {
     pub fn typed_select(&mut self, id: NodeId, qualifier: NodeId, name: TName, pt: Pt, ctx: Ctx) -> TNodeId {
@@ -29,7 +38,7 @@ impl Typer<'_> {
         let pattern = ctx.mode.is(Mode::PATTERN_TYPE) && self.ast.is_type(qualifier);
         let mode = if pattern { mode.with(Mode::PATTERN_TYPE) } else { mode };
         if !name.is_type {
-            self.selected_members.insert(qualifier, (name.name, pt));
+            self.selected_members.insert(qualifier, SelectedMember { member: (name.name, pt), select: id });
         }
         let (mut qual, mut forced) = match self.late_views.take_forced(id) {
             Some((qual, view)) => (qual, Some(view)),

@@ -5,8 +5,9 @@
 //! Assignment operators `x op= y` typed as `x = x op y` when `x` has no member `op=` (dotty's
 //! `typedOpAssign`).
 
-use super::implicits::Goal;
+use super::implicits::{Goal, is_retypable_arg};
 use super::lift::LIFTING;
+use super::trial::Trial;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -82,8 +83,9 @@ impl Typer<'_> {
     }
 
     /// `lhs = lhs op args` for application `id` of `fun`, `lhs.op=`, to `args`; `None` if `fun`
-    /// is no assignment operator, `lhs` has a member `op=`, or `lhs` cannot be assigned as it is
-    /// the cast value of a structural member or a type application.
+    /// is no assignment operator, `lhs` has a member `op=`, `lhs` cannot be assigned as it is the
+    /// cast value of a structural member or a type application, or the assignment has an error:
+    /// the application then reports that `lhs` has no member `op=` (dotty's `tryEither`).
     pub fn op_assign(&mut self, id: NodeId, fun: NodeId, args: List, ctx: Ctx) -> Option<TNodeId> {
         let Tree::Select { qualifier: lhs, name } = *self.ast.tree(fun) else { return None };
         let text = self.text(name.name).to_owned();
@@ -103,12 +105,19 @@ impl Typer<'_> {
         if matches!(self.tpd.tree(typed_lhs), T::TypeApply { .. }) {
             return None;
         }
+        let trial = Trial::start(self);
         let mut defs = Vec::new();
         let lifted = match self.lift_assigned(&mut defs, typed_lhs, ctx) {
             Ok(lifted) => lifted,
             Err(what) => return Some(self.unsupported(id, what)),
         };
         let assign = self.lifted_op_assign(id, lifted, op_text(&text), args, ctx);
+        let retypable = |&a: &NodeId| is_retypable_arg(self.ast, a);
+        if trial.erred(self) && !trial.refused(self) && self.ast.items(args).iter().all(retypable) {
+            trial.rollback(self);
+            self.typed_ahead(lhs, typed_lhs, ctx);
+            return None;
+        }
         Some(self.wrap_defs(defs, assign))
     }
 
