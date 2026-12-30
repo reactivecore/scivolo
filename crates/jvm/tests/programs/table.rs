@@ -1985,4 +1985,9 @@ pub const PROGRAMS: &[Program] = &[
         "opaqueclassinlines",
         "inline methods of classes and traits inside an object or a class with opaque types (#1491)",
     ),
+    program(
+        "usingresults",
+        "usingresults",
+        "a value applied after the `using` arguments of the call that gives it (#1632)",
+    ),
 ];

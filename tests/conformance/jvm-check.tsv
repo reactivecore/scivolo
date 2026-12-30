@@ -627,6 +627,7 @@ jvm/universalcycleparents	same
 jvm/unrelatedbounds	same		
 jvm/unseencontainers	same		
 jvm/unstableinlineprefix	same		
+jvm/usingresults	same		
 jvm/usingsetters	same		
 jvm/valextractor	same		
 jvm/valthistype	same		

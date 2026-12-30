@@ -71,6 +71,9 @@ impl Typer<'_> {
         let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
         let f = match typed.and_then(|f| self.with_using_args(f, using, Pt::Fun(proto), fun_ctx)) {
             Ok(g) if g != f => {
+                if let Err(what) = self.interpolate_zonked(g, Pt::Fun(proto), self.locked_vars) {
+                    return self.unsupported(id, what);
+                }
                 let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
                 let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
                 applied.and_then(|h| self.with_all_type_vars(h))
