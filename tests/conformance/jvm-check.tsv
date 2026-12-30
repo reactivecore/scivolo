@@ -59,6 +59,7 @@ jvm/boundedmembers	differ	Rows.class	`List(…)` of elements of a type bounded b
 jvm/boundedoverloads	same		
 jvm/boundedoverrides	same		
 jvm/boundnarrowing	same		
+jvm/boundpatterns	same		
 jvm/boundvalueclasses	same		
 jvm/boxedcasts	same		
 jvm/boxedoperands	same		
@@ -358,6 +359,7 @@ jvm/namedtupleinit	same
 jvm/namedtuplelambdas	same		
 jvm/namedvarargs	same		
 jvm/nativemethods	same		
+jvm/nestedaliases	same		
 jvm/nestedanonouter	same		
 jvm/nestedextractors	same		
 jvm/nestedgadtbinds	same		
@@ -522,6 +524,7 @@ jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
 jvm/renamedgivens	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
+jvm/reordereddependents	same		
 jvm/reorderedtraitargs	same		
 jvm/repeateddependents	same		
 jvm/repeatederrors	same		
@@ -655,6 +658,7 @@ jvm/unionargs	same
 jvm/unionclauses	same		
 jvm/unionjoins	differ	unionjoins$.class	#954
 jvm/unionprefixes	scalac failed		compiles against its lib
+jvm/unionsignatures	same		
 jvm/unionvarargs	scalac failed		dotty crashes, upstream bug 200 (case 3)
 jvm/unitaliases	scalac failed		compiles against its lib
 jvm/units	differ	units/Words$.class	#1032
