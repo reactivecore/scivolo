@@ -56,6 +56,7 @@ impl Typer<'_> {
         }
         match self.expand_transparent(tree, meth, pt, ctx) {
             Ok(inlined) => {
+                self.keep_member_type(tree, inlined);
                 self.rescope_calls(inlined, ctx);
                 if let T::Inlined { call: Some(call), .. } = *self.tpd.tree(inlined) {
                     self.inline_ctxs.insert(call, ctx.outside_candidate());
@@ -66,6 +67,20 @@ impl Typer<'_> {
                 self.unsupported_at(e.at, e.refusal);
                 None
             }
+        }
+    }
+
+    /// Gives expansion `inlined` of call `call` the type of the call where that selects a type
+    /// member of an argument with the same meaning, as `s.St` for `ig(s: S): s.St`: the variables
+    /// in it stay those of the argument until the member is resolved.
+    fn keep_member_type(&mut self, call: TNodeId, inlined: TNodeId) {
+        if !self.selects_open_member(call) {
+            return;
+        }
+        let (called, expanded) = (self.tpd.tpe(call), self.tpd.tpe(inlined));
+        let (called, expanded) = (self.zonk(called), self.zonk(expanded));
+        if self.conforms(expanded, called) && self.conforms(called, expanded) {
+            self.tpd.get_mut(inlined).tpe = Some(called);
         }
     }
 

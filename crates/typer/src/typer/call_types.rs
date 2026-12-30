@@ -9,8 +9,8 @@ use tasty::{Type, TypeId, TypeVars};
 impl Typer<'_> {
     /// Instantiates the type arguments of `call` (dotty's `isFullyDefined` with
     /// `ForceDegree.flipBottom` on `callTypeArgs`), the type variables of its implicit arguments and
-    /// those of its other arguments, which dotty expands open, as `?T` of `of(1)` in `ig(of(1))`,
-    /// then substitutes the instances in its types.
+    /// those of its other arguments, unless its type selects a member of one
+    /// (`selects_open_member`), then substitutes the instances in its types.
     pub fn define_call_types(&mut self, call: TNodeId) -> Result<(), Refusal> {
         let (mut t, mut implicit_args) = (call, Vec::new());
         loop {
@@ -41,7 +41,26 @@ impl Typer<'_> {
             }
             self.define_tree(a)?;
         }
+        if self.selects_open_member(call) {
+            return Ok(());
+        }
         self.define_tree(call)
+    }
+
+    /// Determines whether the type of `call` selects a type member of an argument whose type has a
+    /// type variable without instance, as `s.St` of `ig(of(1))` for `ig(s: S): s.St`; its
+    /// expansion keeps the variable open, as dotty's does.
+    pub fn selects_open_member(&mut self, call: TNodeId) -> bool {
+        let tpe = self.zonk(self.tpd.tpe(call));
+        if !self.u.has_var(tpe) {
+            return false;
+        }
+        self.u.any_part(tpe, &mut |u, part| match *u.ty(part) {
+            Type::TypeRef(prefix, _) | Type::Sym(Some(prefix), _) => {
+                matches!(u.ty(prefix), Type::Skolem(..))
+            }
+            _ => false,
+        })
     }
 
     /// Whether a type in `t` has a type variable without instance whose bound widens to an alias
