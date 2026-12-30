@@ -107,7 +107,8 @@ impl Typer<'_> {
             let tpt = self.ast.node(Tree::TypeTree);
             self.ast.with_span(tpt, start);
             if !inferred {
-                let typed = self.type_tree(*p, start, false);
+                let formal = if last && params.len() == xarity { self.fully_defined(*p)? } else { *p };
+                let typed = self.type_tree(formal, start, false);
                 self.splices.insert(tpt, typed);
             }
             let name = if java { name_kinds::synthetic_param(i) } else { self.u.name(*name).to_owned() };
