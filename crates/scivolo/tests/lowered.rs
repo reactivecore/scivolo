@@ -133,6 +133,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("checkedunknownnames", "checkedunknownnames"),
     ("inlinefunctionresults", "inlinefunctionresults"),
     ("polyinferredresults", "polyinferredresults"),
+    ("wildcardarguments", "wildcardarguments"),
 ];
 
 #[test]

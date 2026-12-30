@@ -39,6 +39,7 @@ mod refined_members;
 mod refs;
 mod singletons;
 mod third;
+mod uncaptured;
 mod unions;
 mod var_prefixes;
 mod walk;
@@ -82,6 +83,12 @@ pub trait TypeVars {
     /// of an inline match or quote pattern do, so a comparison with the GADT constraint frozen
     /// may only consult them.
     fn gadt_symbols(&self) -> bool {
+        false
+    }
+    /// Tells whether a wildcard inside a type argument, as in `Option[List[? <: Int]]`, is compared
+    /// with a type by the bounds of its type parameter alone, as while typing, else also by its own
+    /// (dotty's `compareCaptured`, which captures any wildcard after the typer).
+    fn uncaptured_in_args(&self) -> bool {
         false
     }
     fn mark(&self) -> Mark;
@@ -239,6 +246,8 @@ pub struct Cmp<'a> {
     gadt_needed: bool,
     /// The left-hand type of the outermost comparison or the last fresh one (dotty's `leftRoot`).
     left_root: Option<TypeId>,
+    /// Whether the comparison is of parts of type arguments.
+    in_args: bool,
 }
 
 /// How many steps computing atoms and `Nothing`-ness may take in one comparison.
@@ -270,6 +279,7 @@ impl<'a> Cmp<'a> {
             hidden_gadt: None,
             gadt_needed: false,
             left_root: None,
+            in_args: false,
         }
     }
 

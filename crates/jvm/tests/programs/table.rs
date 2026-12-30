@@ -2007,4 +2007,9 @@ pub const PROGRAMS: &[Program] = &[
         "polyinferredresults",
         "types inferred for the results of polymorphic function literals (#1595)",
     ),
+    program(
+        "wildcardarguments",
+        "wildcardarguments",
+        "wildcards within type arguments, as givens and overloads see them",
+    ),
 ];

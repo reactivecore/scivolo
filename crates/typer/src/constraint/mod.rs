@@ -382,6 +382,10 @@ impl TypeVars for Constraint {
         false
     }
 
+    fn uncaptured_in_args(&self) -> bool {
+        true
+    }
+
     fn mark(&self) -> Mark {
         Mark(self.log.len())
     }
