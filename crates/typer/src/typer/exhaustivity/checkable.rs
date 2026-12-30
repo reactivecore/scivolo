@@ -47,7 +47,8 @@ fn is_checkable(t: &mut Typer<'_>, tp: TypeId) -> bool {
         let info = t.u.info(s);
         return matches!(t.u.bounds(info), Some((_, hi)) if hi != NOTHING && is_checkable(t, hi));
     }
-    let Some(cls) = t.u.class_symbol(tp) else { return false };
+    let (unrefined, _) = t.u.without_refinements(tp);
+    let Some(cls) = t.u.class_symbol(unrefined) else { return false };
     let flags = t.u.symbol(cls).flags;
     if t.u.has_full_name(cls, GENERIC_TUPLE) {
         return false;
@@ -55,14 +56,17 @@ fn is_checkable(t: &mut Typer<'_>, tp: TypeId) -> bool {
     flags.has(SEALED) || flags.has(CASE) || t.u.has_full_name(cls, BOOLEAN) || t.u.is_java_enum(cls)
 }
 
-/// The type of the values the match on `sel` checks (dotty's `toUnderlying`): an object, enum
-/// case or constant by its singleton type, another selector by its widened type.
+/// Determines the type of the values the match on `sel` checks (dotty's `toUnderlying`): an object,
+/// enum case or constant by its singleton type, also of a `val c: 1`, another selector by its
+/// widened type.
 pub fn selector_type(t: &mut Typer<'_>, sel: TNodeId) -> TypeId {
     let tpe = t.tpd.tpe(sel);
-    let tpe = t.zonk(tpe);
-    let singleton = t.is_unique_value_ref(tpe) || matches!(t.u.ty(tpe), Type::Constant(..) | Type::Str(_));
-    let underlying = if singleton { tpe } else { t.u.widen(tpe) };
-    t.dealiased(underlying)
+    let mut tpe = t.zonk(tpe);
+    while !t.is_unique_value_ref(tpe) && !matches!(t.u.ty(tpe), Type::Constant(..) | Type::Str(_)) {
+        let Some(next) = t.u.by_name(tpe).or_else(|| t.u.widen_once(tpe)) else { break };
+        tpe = next;
+    }
+    t.dealiased(tpe)
 }
 
 /// Whether `tp` refers to a type parameter where it is not `covariant` (dotty's

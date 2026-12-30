@@ -398,3 +398,28 @@ fn java_bound_errors_are_placed_behind_escapes_in_each_java_file() {
     }
     assert!(stderr.contains("K_2.java:1:27: Type argument Integer does not conform"), "{stderr}");
 }
+
+/// A match on a Java enum is checked by its constants: E121 for a last wildcard after all of them,
+/// E029 where one is missing (#1430).
+#[test]
+fn matches_on_the_constants_of_a_java_enum() {
+    let dir = root().join("tmp/jvm-test/java-enum-matches");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let source = dir.join("Matches.scala");
+    let text = "import java.nio.file.StandardCopyOption as S
+def f(x: S) = x match { case S.REPLACE_EXISTING => 0; case S.COPY_ATTRIBUTES | S.ATOMIC_MOVE => 1; case _ => 2 }
+def g(x: S) = x match { case S.REPLACE_EXISTING => 0; case _ => 2 }
+def h(x: S) = x match { case S.REPLACE_EXISTING => 0; case S.COPY_ATTRIBUTES => 1 }
+";
+    std::fs::write(&source, text).expect("the source");
+
+    let mut scivolo = Command::new(env!("CARGO_BIN_EXE_scivolo-jvm"));
+    let result = output(scivolo.arg("-d").arg(dir.join("out")).arg(&source));
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    let warnings: Vec<&str> = stderr.lines().filter(|l| l.contains("Matches.scala:")).collect();
+    assert!(result.status.success(), "{stderr}");
+    assert_eq!(warnings.len(), 2, "{stderr}");
+    assert!(warnings[0].contains("Matches.scala:2:") && stderr.contains("Unreachable case except for null"));
+    assert!(warnings[1].contains("Matches.scala:4:") && stderr.contains("match may not be exhaustive"));
+}

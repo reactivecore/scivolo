@@ -55,6 +55,16 @@ impl Exhaustivity {
         Ok(Some(parts))
     }
 
+    /// Finds the types of the constants of Java enum `cls`. Refuses an enum with another child.
+    pub fn enum_constants(&self, t: &mut Typer<'_>, cls: SymbolId) -> Res<Option<Vec<TypeId>>> {
+        let Some(Ok(children)) = t.u.java_children(cls) else { return Err(Unsupported) };
+        if children.iter().any(|&c| t.u.is_class(c)) {
+            return Err(Unsupported);
+        }
+        let constants: Vec<TypeId> = children.into_iter().map(|c| reachable_ref(t.u, c)).collect();
+        Ok(Some(constants).filter(|constants| !constants.is_empty()))
+    }
+
     /// Collects `children` of a sealed class into `out` in their order, those of sealed abstract
     /// children by their own children (dotty's `getChildren`), but for the reachability check not
     /// of one with an anonymous or local child not typed yet. Refuses a local or anonymous child.
@@ -100,7 +110,8 @@ fn fitting_child(t: &mut Typer<'_>, c: SymbolId, tp: TypeId) -> Option<TypeId> {
 fn has_abstract_part(t: &mut Typer<'_>, tp: TypeId) -> bool {
     let tp = t.u.dealias(tp);
     t.u.any_part_mut(tp, &mut |u, part| match *u.ty(part) {
-        Type::Param(..) | Type::Bounds(..) | Type::Wildcard(_) | Type::Var(_) => true,
+        Type::Param(..) | Type::Wildcard(_) | Type::Var(_) => true,
+        Type::Bounds(lo, hi) => lo != hi,
         Type::Sym(_, s) => match u.symbol(s).kind {
             Kind::TypeParam => true,
             Kind::Type => u.dealias(part) == part,
