@@ -1973,11 +1973,17 @@ pub const PROGRAMS: &[Program] = &[
     program(
         "extensionfallbacks",
         "Test",
-        "failing extension methods beside conversions, needy candidates (#1483, #1538, #1539, #1565, #1615, #1487, #1542, #1552, #1555, #1559, #1581)",
+        "failing extension methods beside conversions, needy candidates (#1483, the first program of #1538, #1539, #1565, #1615, #1487, #1542, #1552, #1555, #1559, #1581)",
     ),
     program(
         "repeatederrors",
         "Test",
         "errors in the arguments of failed calls listed as often as dotty does (#1513)",
     ),
+    program(
+        "retriedargs",
+        "Test",
+        "arguments of failed calls typed again: after a failure, tupled, named, with definitions, an assignment or a using clause (#1482)",
+    ),
+    program("retypederrors", "Test", "errors inside the arguments of failed calls (#1513)"),
 ];

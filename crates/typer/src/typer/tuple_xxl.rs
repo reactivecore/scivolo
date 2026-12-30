@@ -19,7 +19,8 @@ impl Typer<'_> {
                 return self.typed_named_tuple_pattern(id, trees, pt, ctx);
             }
             Some(Ok(named)) => return self.typed_named_tuple(id, named, pt, ctx),
-            Some(Err(what)) => return self.unsupported(id, what),
+            Some(Err(what)) if ctx.mode.is(Mode::PATTERN) => return self.unsupported(id, what),
+            Some(Err(_)) => return self.typed_ill_formed_tuple(id, trees, pt, ctx),
             None => {}
         }
         let elems = self.ast.items(trees).to_vec();

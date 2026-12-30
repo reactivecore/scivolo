@@ -8,11 +8,8 @@ use super::find_ref::AMBIGUOUS_REFERENCE;
 use super::refusal_errors::AMBIGUOUS_NAME;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::symbols::Completion;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::tags::EXTENSION;
-use tasty::{Kind, SymbolId};
 
 /// `ctx` looking up extension methods only.
 pub fn extension_ctx(ctx: Ctx) -> Ctx {
@@ -148,64 +145,6 @@ impl Typer<'_> {
             }
             _ => Span::new(span.point(), span.end(), span.point()),
         }
-    }
-
-    /// Identifier `id` naming a sibling of the enclosing extension method, typed as a selection
-    /// from their shared receiver (dotty's `localExtensionSelection`).
-    pub fn local_extension_selection(
-        &mut self,
-        id: NodeId,
-        name: TName,
-        found: &[SymbolId],
-        pt: Pt,
-        ctx: Ctx,
-    ) -> Option<TNodeId> {
-        if let Pt::Fun(i) = pt
-            && let [a] = self.protos[i].args[..]
-            && self.splices.contains_key(&a)
-        {
-            return None;
-        }
-        let mut owner = Some(ctx.owner);
-        let xmethod = loop {
-            let sym = self.u.symbol(owner?);
-            if sym.kind == Kind::Def && sym.flags.has(EXTENSION) {
-                break owner?;
-            }
-            owner = sym.owner;
-        };
-        let xparam = self.lead_param(xmethod)?;
-        let span_of = |t: &Self, p: SymbolId| t.syms.param_trees.get(&p).map(|&d| t.ast.span(d));
-        let xspan = span_of(self, xparam);
-        let sibling = found.iter().any(|&s| {
-            self.u.symbol(s).flags.has(EXTENSION)
-                && self
-                    .lead_param(s)
-                    .is_some_and(|p| p == xparam || xspan.is_some() && span_of(self, p) == xspan)
-        });
-        if !sibling {
-            return None;
-        }
-        let span = self.ast.span(id);
-        let xname = self.build().term_name(xparam);
-        let tpe = self.ref_type(None, xparam);
-        let at = Span::synthetic(span.start(), span.start());
-        let receiver = self.tpd.node(T::Ident { name: xname }, at, Some(tpe), Some(xparam));
-        let qualifier = self.spliced(receiver);
-        let select = self.ast.node(Tree::Select { qualifier, name });
-        self.ast.with_span(select, span);
-        Some(self.typed(select, pt, ctx))
-    }
-
-    /// The receiver parameter of script extension method `m` (dotty's `leadParamOf`).
-    fn lead_param(&mut self, m: SymbolId) -> Option<SymbolId> {
-        if matches!(self.syms.completions.get(&m), Some(Completion::Pending { .. })) {
-            self.complete(m);
-        }
-        let clauses = self.syms.param_clauses.get(&m)?;
-        let right = self.u.symbol(m).name.ends_with(':');
-        let [p] = clauses.get(usize::from(right))?[..] else { return None };
-        Some(p)
     }
 
     /// An untyped node standing for typed tree `t`, at its span.

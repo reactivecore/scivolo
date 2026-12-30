@@ -5,7 +5,7 @@
 
 use super::Typer;
 use super::param_origins::{CallParam, Relation};
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::Span;
 use syntax::diag::{Diagnostic, ErrorMessageId, Level};
 use tasty::TypeId;
@@ -46,8 +46,10 @@ impl Typer<'_> {
         let shown = if open { Vec::new() } else { self.shown_formal(param.formal) };
         let relations = self.nested_args(arg, param);
         let (mut retyped, mut others, mut unknown) = (Vec::new(), false, false);
+        let mut own_mismatches = Vec::new();
         for (at, required) in self.leaf_errors(arg) {
             if has_span(&own, at) && required.is_some() {
+                own_mismatches.push(at);
                 continue;
             }
             let innermost = relations.iter().rfind(|(s, _)| same_span(*s, at));
@@ -63,11 +65,23 @@ impl Typer<'_> {
         if retyped.is_empty() && !others {
             return ArgErrors::Own;
         }
+        if !self.is_function_value(arg) {
+            retyped.extend(own_mismatches);
+        }
         match self.has_inner_errors(arg, &retyped) {
             None => ArgErrors::Unknown,
             Some(true) => ArgErrors::Inner,
             Some(false) if unknown => ArgErrors::Unknown,
             Some(false) => ArgErrors::Repeated,
+        }
+    }
+
+    /// Tells whether `arg`, also named, is a function value.
+    fn is_function_value(&self, arg: TNodeId) -> bool {
+        match *self.tpd.tree(arg) {
+            T::NamedArg { arg, .. } => self.is_function_value(arg),
+            T::Block { expr, .. } => matches!(self.tpd.tree(expr), T::Closure { .. }),
+            _ => false,
         }
     }
 

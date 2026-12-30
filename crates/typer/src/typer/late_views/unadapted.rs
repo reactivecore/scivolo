@@ -6,18 +6,17 @@
 use super::super::{Typer, trial::Trial};
 use super::mark::CallMark;
 use super::trial::{CallTrial, TrialArgs};
-use crate::constraint::attempt::Attempt;
 use crate::ctx::Ctx;
-use crate::tpd::TNodeId;
+use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Tree};
-use tasty::{TypeId, TypeVars, VarId};
+use tasty::TypeId;
 
 /// The arguments of a call of one method typed while the call is tried, in the order they were
 /// typed, each as it was before its adaptation: the state before the first and before the last's
 /// adaptation, how many definition trees were entered then, and whether constraints changed
 /// between them; closed once an argument's adaptation failed, the arguments after it not
 /// kept (dotty caches no argument typed while an error is pending); broken once an argument
-/// reported something, or changed more than constraints after the one before.
+/// reported an error or a refusal, or changed more than constraints after the one before.
 #[derive(Default)]
 pub struct Unadapted {
     first: Option<CallMark>,
@@ -41,7 +40,7 @@ pub struct Captured {
 impl CallTrial {
     /// Like `start_keeping_args`, for a call of one method: keeps its arguments typed before their
     /// adaptation if the call fails, provided typing them is the first change of the trial and
-    /// reports nothing.
+    /// reports at most warnings.
     pub fn start_keeping_unadapted(t: &mut Typer<'_>, proto: usize) -> Self {
         let p = &t.protos[proto];
         if p.dual.is_none() && p.typed.is_none() {
@@ -52,10 +51,11 @@ impl CallTrial {
 }
 
 impl Unadapted {
-    /// Gives those of `args`, the arguments of the call that failed, that it kept.
+    /// Gives those of `args`, the arguments of the call that failed, that it kept; `None` if it
+    /// typed others, their tuple or the elements of one.
     pub fn finished(self, args: &[NodeId]) -> Option<TrialArgs> {
         let (Some(before), Some(after)) = (self.first, self.last) else { return None };
-        if self.broken {
+        if self.broken || !self.typed.iter().all(|(a, _)| args.contains(a)) {
             return None;
         }
         let kept = |a: &NodeId| self.typed.iter().find(|(b, _)| a == b).map(|&(_, t)| t);
@@ -70,8 +70,9 @@ impl Typer<'_> {
     /// is not typed yet and `start_keeping_unadapted` keeps the arguments of `proto`, records `a`
     /// typed before its adaptation, also for a by-name parameter; a method not applied yet stays
     /// one, as `ident` of `a.f(ident)`, which fits `Int => Int` in a view's `f` after `f(b: Boolean)`,
-    /// but one with a leading implicit clause is not recorded, nor is a function literal that does
-    /// not fit `formal`, which dotty adapts as it types it (`typedFunctionValue`).
+    /// but one with a leading implicit clause that is not found is not recorded, nor is a function
+    /// literal that does not fit `formal`, which dotty adapts as it types it
+    /// (`typedFunctionValue`); the value of a named argument is recorded as adapted.
     pub fn trial_arg_against(
         &mut self,
         proto: usize,
@@ -118,9 +119,12 @@ impl Typer<'_> {
         let overloaded = self.late_views.is_overloaded(a);
         let erred = before.state.reports.failed(self);
         if captured.as_ref().is_some_and(|c| self.takes_implicits_first(c.tree)) {
-            let clean = captured.take().is_some_and(|c| c.mark.reports_nothing_since(&before));
+            let clean = captured.as_ref().is_some_and(|c| c.mark.reports_nothing_since(&before));
             if erred && clean && value == a {
                 self.note_lacks_implicit(proto, a);
+            }
+            if erred {
+                captured = None;
             }
         }
 
@@ -129,10 +133,15 @@ impl Typer<'_> {
             captured = None;
         }
 
+        if value != a {
+            captured = (!erred).then(|| self.captured_value(value, arg));
+        }
+
+        let unerred = captured.as_ref().is_some_and(|c| c.mark.only_warns_since(&before, self));
         let Some(u) = self.late_views.unadapted.get_mut(&proto) else { return arg };
         let follows = u.last.as_ref().is_none_or(|last| before.is_same_but_constraint(last));
         match captured {
-            Some(c) if c.arg == value && follows && c.mark.reports_nothing_since(&before) => {
+            Some(c) if c.arg == value && follows && unerred => {
                 u.gaps |= u.last.as_ref().is_some_and(|last| before.constrained_since(last));
                 u.first.get_or_insert(before);
                 if !overloaded {
@@ -147,6 +156,16 @@ impl Typer<'_> {
         arg
     }
 
+    /// Records `value`, the value of a named argument typed as `named`, as adapted, which dotty
+    /// keeps (`typedNamedArg`): `x = 5` against a `Long` as a `Long`.
+    fn captured_value(&mut self, value: NodeId, named: TNodeId) -> Captured {
+        let tree = match *self.tpd.tree(named) {
+            T::NamedArg { arg, .. } => arg,
+            _ => named,
+        };
+        Captured { arg: value, tree, mark: CallMark::take(self), entered: self.syms.entered() }
+    }
+
     /// Tells whether typing `id` is to record it before its adaptation, as an argument of a call
     /// that is tried, and stops that for the trees typed under it.
     pub fn unadapted_capture(&mut self, id: NodeId) -> bool {
@@ -157,27 +176,5 @@ impl Typer<'_> {
     pub fn capture_unadapted(&mut self, arg: NodeId, tree: TNodeId) {
         let entered = self.syms.entered();
         self.late_views.captured = Some(Captured { arg, tree, mark: CallMark::take(self), entered });
-    }
-
-    /// Tells whether the type of `tree` or of a tree under it mentions, also through instances, a
-    /// variable made since `a` and not instantiated, or one of `changed`.
-    pub fn mentions_vars_since(&mut self, (a, changed): (Attempt, &[VarId]), tree: TNodeId) -> bool {
-        let mut types: Vec<_> =
-            self.tpd.subtrees(tree).into_iter().filter_map(|n| self.tpd.get(n).tpe).collect();
-        let (mut seen, mut found) = (Vec::new(), false);
-        while let Some(tpe) = types.pop() {
-            self.u.map_type(tpe, &mut |u, part| {
-                if let Some(v) = u.var(part).filter(|v| !seen.contains(v)) {
-                    seen.push(v);
-                    match self.constraint.instance(v) {
-                        _ if changed.contains(&v) => found = true,
-                        Some(inst) => types.push(inst),
-                        None => found |= self.constraint.made_since(a, v),
-                    }
-                }
-                None
-            });
-        }
-        found
     }
 }

@@ -112,7 +112,7 @@ impl Typer<'_> {
 
     /// Runs `typed`, which types selection `select` called with the arguments of `proto`, with
     /// `select`, that of `retried`, first after a type variable of its qualifier is instantiated
-    /// (`instantiates_applied`), then typed with a view of its qualifier (`qualifier_view`);
+    /// (`instantiates_applied`), else typed with a view of its qualifier (`qualifier_view`);
     /// `None`, and what it did undone, if there is no view or `typed` fails; a refusal is kept.
     pub fn with_view(
         &mut self,
@@ -130,9 +130,10 @@ impl Typer<'_> {
             if !trial.failed(self, tree) {
                 return Some(tree);
             }
+            trial.undo(self, proto);
+            self.tpd.get_mut(qual).tpe = tpe;
+            return None;
         }
-        trial.undo(self, proto);
-        self.tpd.get_mut(qual).tpe = tpe;
 
         let trial = CallTrial::start(self, proto);
         let tree = match self.qualifier_view(retried, proto) {

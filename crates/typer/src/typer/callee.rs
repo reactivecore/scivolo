@@ -6,7 +6,7 @@
 use super::late_views::Call;
 use super::{Pt, Typer};
 use crate::tpd::{TNodeId, Tree as T};
-use syntax::ast::Tree;
+use syntax::ast::{NodeId, Tree};
 
 /// The function of a call adapted to its arguments.
 pub enum Callee {
@@ -36,17 +36,12 @@ impl Typer<'_> {
             Ok(f) if self.is_pending_dynamic(f) => {
                 return Callee::Done(self.dynamic_apply(id, f, proto, pt, fun_ctx));
             }
-            Ok(f) if self.is_error(f) => {
-                let args = self.type_args_of_erroneous(f, proto);
-                let args = self.tpd.list(&args);
-                let (span, tpe) = (self.ast.span(id), self.u.intern_type(tasty::Type::Error));
-                return Callee::Failed(self.tpd.node(T::Apply { fun: f, args }, span, Some(tpe), None));
-            }
+            Ok(f) if self.is_error(f) => return self.erroneous_applied(id, f, proto),
             Ok(f) => f,
             Err(super::apply_insertion::NOT_APPLICABLE) => {
                 match self.non_method_applied((id, fun), f, proto, fun_ctx) {
                     Ok(f) => f,
-                    Err(error) => return Callee::Failed(error),
+                    Err(error) => return self.erroneous_applied(id, error, proto),
                 }
             }
             Err(what) => return Callee::Failed(self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx)),
@@ -72,5 +67,14 @@ impl Typer<'_> {
             },
             Err(what) => Callee::Failed(self.unsupported(id, what)),
         }
+    }
+
+    /// Applies erroneous function `f` of application `id` to the arguments of `proto`, typed for
+    /// their errors.
+    fn erroneous_applied(&mut self, id: NodeId, f: TNodeId, proto: usize) -> Callee {
+        let args = self.type_args_of_erroneous(f, proto);
+        let args = self.tpd.list(&args);
+        let (span, tpe) = (self.ast.span(id), self.u.intern_type(tasty::Type::Error));
+        Callee::Failed(self.tpd.node(T::Apply { fun: f, args }, span, Some(tpe), None))
     }
 }

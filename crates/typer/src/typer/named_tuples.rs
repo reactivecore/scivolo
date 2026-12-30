@@ -5,39 +5,15 @@
 //! cast from their values tuple, and element selection `x.a` as `NamedTuple.apply(x)(i)`.
 
 use super::small_tuples::MAX_TUPLE_ARITY;
-use super::{Pt, Refusal, Typer};
+use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
 use names::nme;
 use syntax::ast::constant::Constant;
-use syntax::ast::{List, NodeId, Span, TName, Tree};
+use syntax::ast::{NodeId, Span, TName, Tree};
 use tasty::TypeId;
 
 impl Typer<'_> {
-    /// The names and values of tuple `trees` if any element is a named argument; `Err` if only
-    /// some are, a name repeats or a name is a tuple selector `_1`, `_2`, ….
-    pub fn named_elements(&self, trees: List) -> Option<Result<Vec<(String, NodeId)>, Refusal>> {
-        let elems = self.ast.items(trees);
-        let named: Vec<(String, NodeId)> = elems
-            .iter()
-            .filter_map(|&e| match *self.ast.tree(e) {
-                Tree::NamedArg { name, arg } => Some((self.text(name.name).to_owned(), arg)),
-                _ => None,
-            })
-            .collect();
-        match named.len() {
-            0 => None,
-            n if n < elems.len() => Some(Err(Refusal::gap("tuple of named and unnamed elements"))),
-            _ if named.iter().enumerate().any(|(i, (n, _))| named[..i].iter().any(|(m, _)| m == n)) => {
-                Some(Err(Refusal::gap("duplicate tuple element name")))
-            }
-            _ if named.iter().any(|(n, _)| n.strip_prefix('_').is_some_and(|i| i.parse::<i32>().is_ok())) => {
-                Some(Err(Refusal::gap("a regular tuple selector `_N` as the name of a tuple element")))
-            }
-            _ => Some(Ok(named)),
-        }
-    }
-
     /// Whether pattern `id` is a tuple with named elements and `pt` a named tuple (dotty's
     /// `isNamedTuplePattern`).
     pub fn is_named_tuple_pattern(&mut self, id: NodeId, pt: TypeId) -> bool {
@@ -69,22 +45,17 @@ impl Typer<'_> {
         let names: Vec<String> = elems.iter().map(|(n, _)| n.clone()).collect();
         let args: Vec<NodeId> = elems.iter().map(|&(_, e)| e).collect();
         let span = self.ast.span(id);
-        let values = if args.len() > MAX_TUPLE_ARITY {
-            let trees = self.ast.list(&args);
-            let values = self.ast.node(Tree::Tuple { trees });
-            self.ast.with_span(values, span);
-            values
-        } else {
-            self.tuple_apply(&args, self.ast.span(args[0]).start_pos(), span)
-        };
+        let values = self.values_tuple(&args, span);
         let named_pt = match pt {
             Pt::Type(t) => self.named_tuple_parts(t).filter(|(n, _)| *n == names).map(|(_, v)| (t, v)),
             _ => None,
         };
         let values_pt = named_pt.as_ref().and_then(|(_, v)| self.values_type(v));
         let typed = self.typed(values, values_pt.map_or(Pt::Any, Pt::Type), ctx);
+        if self.is_error(typed) {
+            return typed;
+        }
         if args.len() <= MAX_TUPLE_ARITY
-            && !self.is_error(typed)
             && let Some(built) = self.named_tuple_build(&names, typed, span, ctx)
         {
             return built;
@@ -101,6 +72,17 @@ impl Typer<'_> {
             Some(to) => self.type_cast(typed, to),
             None => self.unsupported(id, "named tuple classes missing from the library"),
         }
+    }
+
+    /// Makes the tuple at `span` of `args`, as `scala.TupleN(args…)` up to 22 elements.
+    pub fn values_tuple(&mut self, args: &[NodeId], span: Span) -> NodeId {
+        if args.len() <= MAX_TUPLE_ARITY {
+            return self.tuple_apply(args, self.ast.span(args[0]).start_pos(), span);
+        }
+        let trees = self.ast.list(args);
+        let values = self.ast.node(Tree::Tuple { trees });
+        self.ast.with_span(values, span);
+        values
     }
 
     /// `scala.TupleN(args…)` at `span`, its function at `fun_at`.

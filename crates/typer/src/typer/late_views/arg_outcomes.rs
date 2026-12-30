@@ -19,6 +19,9 @@ pub enum ArgOutcome {
     /// Typed without a report, then failed for its implicit arguments, as `sh(new Plain)` for a
     /// `def sh[A](a: A)(using Sh[A])` without a given: dotty keeps it, so reports it once.
     LacksImplicit,
+    /// Typed after an argument that failed, as `{ val y = 1; y }` in `a.m(_ + 1, { val y = 1; y })`
+    /// for a `def m(x: String, w: Int)`: typed again (`FunProto.cacheTypedArg`).
+    AfterFailure,
 }
 
 impl Typer<'_> {
@@ -29,11 +32,27 @@ impl Typer<'_> {
         if !self.late_views.trials.contains_key(&proto) {
             return;
         }
-        if before.failed(self) {
+        if self.follows_failed_arg(proto, a) {
+            self.late_views.typed_args.insert((proto, a), ArgOutcome::AfterFailure);
+        } else if before.failed(self) {
             self.late_views.typed_args.entry((proto, a)).or_insert(ArgOutcome::Erroneous);
         } else {
             self.late_views.typed_args.insert((proto, a), ArgOutcome::Clean);
         }
+    }
+
+    /// Tells whether an argument of `proto` other than `a` is recorded as failed.
+    fn follows_failed_arg(&self, proto: usize, a: NodeId) -> bool {
+        let others = self.protos[proto].args.iter().filter(|&&b| b != a);
+        let mut outcomes = others.filter_map(|&b| self.late_views.typed_args.get(&(proto, b)));
+        outcomes.any(|o| matches!(o, ArgOutcome::Erroneous | ArgOutcome::LacksImplicit))
+    }
+
+    /// Tells whether argument `a` of `proto` is a reference to several alternatives that the call
+    /// typed before an argument failed, so that dotty keeps it as such.
+    pub fn is_kept_overloaded(&self, proto: usize, a: NodeId) -> bool {
+        let outcome = self.late_views.typed_args.get(&(proto, a));
+        self.late_views.is_overloaded(a) && !matches!(outcome, Some(ArgOutcome::AfterFailure))
     }
 
     /// Records that argument `a` of `proto` failed only for its implicit arguments.

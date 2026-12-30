@@ -141,7 +141,11 @@ impl Typer<'_> {
             )
         });
         let (f, mut typed_args, lifted) = match aligned_args {
-            Some(Err(super::report::MISSING_ARGUMENT)) => return self.missing_argument(id, f, &all_params),
+            Some(Err(super::report::MISSING_ARGUMENT)) => {
+                self.late_views.functions_listed =
+                    arg_ids.len() == 1 && self.reports_all_of_functions(&arg_ids, &formals);
+                return self.missing_argument(id, f, &all_params);
+            }
             Some(Err(what)) => return self.unsupported(id, what),
             Some(Ok(parts)) => parts,
             None => (f, Vec::new(), Vec::new()),
@@ -212,13 +216,17 @@ impl Typer<'_> {
         if self.diags.has_errors() && (self.checked_code.is_some() || self.late_views.is_tried(proto)) {
             let typed =
                 TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals, params: &all_params };
-            self.late_views.function_errs =
-                aligned.is_none() && self.function_errs_inside(&arg_ids, f, &typed);
+            self.late_views.function_errs = match aligned {
+                None => self.function_errs_inside(&arg_ids, f, &typed),
+                Some(_) => self.named_function_errs(&arg_ids),
+            };
             let alone = match pretyped.is_some() && !self.late_views.kept_args(proto) {
                 true => AloneErrors::None,
                 false => self.alone_errors(f, &typed),
             };
             self.late_views.alone_listed = Some(alone);
+            self.late_views.functions_listed = (aligned.is_none() || arg_ids.len() == 1)
+                && self.reports_all_of_functions(&arg_ids, &formals);
         }
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {

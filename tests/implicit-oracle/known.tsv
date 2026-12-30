@@ -42,7 +42,7 @@
 3/c346	accepted	#1457
 3/c351	accepted	#1566 extension of a companion beside ambiguous conversions
 3/c385	accepted	#1457
-3/c407	refused	#1538 lambda without parameter types for a member with a using clause before it
+3/c407	refused	#1538 (its second program) an ambiguous given of an extension method beside a conversion, which dotty takes only for a call with an expected type
 3/c416	accepted	#1457
 3/c469	accepted	#1457
 3/c472	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
