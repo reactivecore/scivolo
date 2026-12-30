@@ -12,7 +12,7 @@ use super::{At, Constraint};
 use crate::typer::avoid::class_param::class_param_bounds;
 use crate::typer::zonk::zonked;
 use classes::declares_members;
-use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
 impl Constraint {
     /// Finds the tree typed when a local symbol first escaped into the bound of a variable made
@@ -48,10 +48,7 @@ impl Constraint {
         match ty {
             Type::Var(x) => match self.vars[x.0 as usize].instance {
                 Some(i) => self.avoided(u, i, at, v),
-                None if v > 0 => {
-                    let above = self.fresh_at(u, at);
-                    self.add_upper(u, x, above).then_some(above)
-                }
+                None if v > 0 => self.above_at(u, x, at),
                 None if v == 0 => self.unified_at(u, x, at),
                 None => self.below_at(u, x, at),
             },

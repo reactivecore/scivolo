@@ -73,6 +73,8 @@ pub struct Constraint {
     declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The earlier variables that are declared upper bounds of a variable.
     declared_upper_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The variables `above_at` made above a variable.
+    avoided_above: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
     /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
     bottom_bounded: rustc_hash::FxHashSet<u32>,

@@ -2006,6 +2006,11 @@ pub const PROGRAMS: &[Program] = &[
         "type members that a parameter's refinement makes an alias of a type parameter (#1639)",
     ),
     program(
+        "summonedcontextfunctions",
+        "summonedcontextfunctions",
+        "`summon` of a context function type (#1597)",
+    ),
+    program(
         "openselectedmembers",
         "openselectedmembers",
         "members of a value typed by a type member of a call whose type argument is open (#1579)",

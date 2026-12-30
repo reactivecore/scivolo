@@ -106,6 +106,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("suitesofgivens", "suitesofgivens"),
     ("checkedcodes", "checkedcodes"),
     ("openselectedmembers", "openselectedmembers"),
+    ("summonedcontextfunctions", "summonedcontextfunctions"),
     ("joinedbranchmembers", "joinedbranchmembers"),
     ("joinedresultmembers", "joinedresultmembers"),
     ("joineddependentcalls", "joineddependentcalls"),

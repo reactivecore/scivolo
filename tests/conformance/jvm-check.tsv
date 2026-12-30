@@ -574,6 +574,7 @@ jvm/substitutedlambdas	scalac failed		compiles against its lib
 jvm/suitesofgivens	same		
 jvm/summonallmap	same		
 jvm/summonedallinlines	same		
+jvm/summonedcontextfunctions	same		
 jvm/summonedinlines	scalac failed		compiles against its lib
 jvm/summonfromfailing	same		
 jvm/summonowners	differ	summonowners$package$.class summonowners$package$K$2.class summonowners/Macros$.class summonowners/Method$.class	numbers of closure and local methods, names of unused parameters (cosmetic)

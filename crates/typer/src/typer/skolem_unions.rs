@@ -80,6 +80,14 @@ pub fn joined_skolems(u: &mut Universe, t: TypeId) -> TypeId {
     })
 }
 
+/// Whether a skolem in `t` stands for a union.
+pub fn has_union_skolem(u: &mut Universe, t: TypeId) -> bool {
+    u.any_part_mut(t, &mut |u, part| match *u.ty(part) {
+        Type::Skolem(_, info) => matches!(u.ty(info), Type::Or(..)),
+        _ => false,
+    })
+}
+
 /// Whether a skolem in `t` stands for a union with equal parts.
 pub fn has_repeated_union(u: &mut Universe, t: TypeId) -> bool {
     u.any_part_mut(t, &mut |u, part| match *u.ty(part) {

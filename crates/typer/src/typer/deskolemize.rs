@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/Types.scala
 //! Types without skolems.
 
-use super::skolem_unions::{has_repeated_union, joined_skolems, without_repeated_parts};
+use super::skolem_unions::{has_repeated_union, has_union_skolem, joined_skolems, without_repeated_parts};
 use super::type_ops::TypeOps;
 use tasty::approx::{self, Approx};
 use tasty::{Kind, NOTHING, Type, TypeId, Universe};
@@ -22,15 +22,16 @@ impl TypeOps<'_> {
     /// hides it, as in `val z = get(if c then of(1) else of(2))`.
     pub fn is_inferred_from(&mut self, t: TypeId, rhs: TypeId) -> bool {
         let rhs = self.zonk(rhs);
-        if !has_repeated_union(self.u, rhs) {
+        if !has_union_skolem(self.u, rhs) {
             return false;
         }
-        let joined = joined_skolems(self.u, rhs);
-        if deskolemized(self.u, joined) == t {
-            return true;
-        }
         let approximated = deskolemized(self.u, rhs);
-        approximated == t || matches!(self.u.ty(rhs), Type::Or(..)) && self.u.is_subtype(approximated, t)
+        if approximated == t || !has_repeated_union(self.u, rhs) {
+            return approximated == t;
+        }
+        let joined = joined_skolems(self.u, rhs);
+        deskolemized(self.u, joined) == t
+            || matches!(self.u.ty(rhs), Type::Or(..)) && self.u.is_subtype(approximated, t)
     }
 }
 

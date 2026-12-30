@@ -8,6 +8,23 @@ use crate::typer::avoid::is_path;
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Constraint {
+    /// Gives a variable made `at` above `x`, nested more deeply: the one an earlier call gave if
+    /// it still bounds `x`, as where adding it compares `x` with the same type again, else a fresh
+    /// one (dotty's `legalVar` at a positive variance with its `findParam`).
+    pub fn above_at(&mut self, u: &mut Universe, x: VarId, at: At) -> Option<TypeId> {
+        let given = self.avoided_above.get(&x.0).cloned().unwrap_or_default();
+        let bounding = self.open_parts(u, self.vars[x.0 as usize].hi, false);
+        let reused = bounding
+            .into_iter()
+            .find(|&w| given.contains(&w) && self.vars[w.0 as usize].at.nesting <= at.nesting);
+        if let Some(w) = reused {
+            return Some(u.intern_type(Type::Var(w)));
+        }
+        let above = self.fresh_at(u, at);
+        self.avoided_above.entry(x.0).or_default().extend(u.var(above));
+        self.add_upper(u, x, above).then_some(above)
+    }
+
     /// A variable made `at` below `x`, nested more deeply: the one an earlier call gave if it is
     /// `x`'s lower bound, else a fresh one (dotty's `legalVar` at a negative variance).
     pub fn below_at(&mut self, u: &mut Universe, x: VarId, at: At) -> Option<TypeId> {

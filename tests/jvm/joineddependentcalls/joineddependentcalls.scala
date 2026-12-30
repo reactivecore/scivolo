@@ -23,6 +23,7 @@ object Zipped {
   class Fun[-R, +A] {
     def zip[R1 <: R, B](o: Fun[R1, B]): Fun[R1, (A, B)] = new Fun
     def get: Option[A] = None
+    def fm[R1 <: R, B](f: A => Fun[R1, B]): Fun[R1, B] = new Fun
     def or[R1 <: R, A1 >: A](o: Fun[R1, A1]): Fun[R1, A1] = new Fun
   }
   def env[R]: Fun[R, R] = new Fun
@@ -36,10 +37,13 @@ object Zipped {
 
   class S { type St }
   class V[T](val v: T) extends S { type St = T }
+  class Env
   class Cn[-T]
   def qn(s: S): Cn[s.St] = new Cn
   def srv[A](c: Cn[A]): Fun[A, A] = new Fun
   def succ[A](a: A): Fun[Any, A] = new Fun
+  class Co[+T]
+  def acc[R, A](a: Co[A]): Fun[R, A] = new Fun
   trait Of[A] { def s: String }
   trait Other { given low: [A] => Of[A] = new Of[A] { def s = "other" } }
   object Of extends Other {
@@ -59,6 +63,8 @@ object Zipped {
     println(typeChecks("val r: Fun[Int, ((String, Int), String)] = chained"))
     println(both(srv(new Cn[Int]).or(srv(new Cn[Int])), srv(new Cn[Int])))
     println(both(env, srv(new Cn[String]).or(srv(new Cn[String]))))
+    val nested = env.fm(x => env.or(srv(new Cn[Env])).or(acc(new Co[Env])))
+    println(show(nested.get))
     println(typeChecks("both(srv(new Cn[String]).or(env), env)"))
     println(typeChecks("val r: Fun[Any, ((String, Int), String)] = chained"))
 }
