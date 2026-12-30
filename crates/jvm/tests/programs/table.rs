@@ -1970,4 +1970,9 @@ pub const PROGRAMS: &[Program] = &[
         "aliasedmembers",
         "a class alias through an object of a generic trait erased as seen from its prefix (#1599)",
     ),
+    program(
+        "classparentcycles",
+        "classparentcycles",
+        "class parents that name an object or value whose type needs the class (#1641, #1630)",
+    ),
 ];

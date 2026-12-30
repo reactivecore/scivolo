@@ -494,8 +494,8 @@ pub struct Typer<'a> {
     pub selection_protos: Vec<implicits::SelectionProto>,
     /// The `new`s of parents, applied constructor types and annotations.
     pub news: new_abstract_type::News,
-    /// The traits whose class parent was taken as `Object` while their parents were completed.
-    pub object_parents_assumed: Vec<SymbolId>,
+    /// The classes whose class parent was found while base classes lacked their parents.
+    pub provisional_superclasses: Vec<SymbolId>,
     /// The imports of the unit, root imports first, by `Level::Import` index.
     pub imports: Vec<imports::ImportEntry>,
     /// How many classes of objects are being completed with the values of the objects.
@@ -672,7 +672,7 @@ impl<'a> Typer<'a> {
             hint_names: Default::default(),
             selection_protos: Vec::new(),
             news: Default::default(),
-            object_parents_assumed: Vec::new(),
+            provisional_superclasses: Vec::new(),
             imports: Vec::new(),
             object_classes_completing: 0,
             scope_levels: Default::default(),

@@ -78,6 +78,7 @@ jvm/classbeforetrait	same
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
 jvm/classes	same		
+jvm/classparentcycles	same		
 jvm/classtagaliases	same		
 jvm/closurehkvars	same		
 jvm/closures	same		
@@ -466,6 +467,7 @@ jvm/quotesbound	same
 jvm/quotetypevariables	differ	Macros$.class	no position of a type variable used again in a pickled quote pattern (cosmetic)
 jvm/rebuiltinlined	same		
 jvm/receivermembers	differ	receivermembers$package$Made$1.class receivermembers$package$Made$2.class receivermembers$package$Made$3.class receivermembers$package$Made$4.class receivermembers$package$Own$1.class	the line of the constructor of a class a macro makes (cosmetic)
+jvm/recompiledparent	scalac failed		compiles against its lib
 jvm/recompiledprefix	scalac failed		compiles against its lib
 jvm/recompiledselfprefix	scalac failed		compiles against its lib
 jvm/recursiveinlinegivens	differ	recursiveinlinegivens$package$$_lazy_implicit_$12$1.class recursiveinlinegivens$package$$_lazy_implicit_$15$1.class recursiveinlinegivens$package$$_lazy_implicit_$18$1.class recursiveinlinegivens$package$$_lazy_implicit_$2$1.class recursiveinlinegivens$package$$_lazy_implicit_$5$1.class recursiveinlinegivens$package$$_lazy_implicit_$8$1.class recursiveinlinegivens$package$$anon$12.class recursiveinlinegivens$package$$anon$14.class recursiveinlinegivens$package$$anon$7.class recursiveinlinegivens$package$$anon$8.class recursiveinlinegivens$package$$anon$9.class recursiveinlinegivens$package$.class	the proxies of by-name arguments that refer to the given itself, line numbers (cosmetic)

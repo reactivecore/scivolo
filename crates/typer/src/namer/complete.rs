@@ -89,6 +89,9 @@ impl Typer<'_> {
         self.u.set_opaque_view(outer);
         self.u.set_null_mode(outer_nulls);
         self.syms.completions.insert(sym, Completion::Done);
+        if matches!(self.ast.tree(tree), Tree::ValDef { .. } | Tree::DefDef { .. }) && !object_val {
+            self.complete_named_classes(sym);
+        }
         if !object_val {
             self.scope_levels.path_objects = import_path_objects;
         }
@@ -133,15 +136,6 @@ impl Typer<'_> {
         let mut found: Vec<SymbolId> = pending.map(|(&s, _)| s).filter(|&s| p(self.u, s)).collect();
         found.sort_unstable_by_key(|s| s.0);
         found
-    }
-
-    /// The type of value type tree `tpt`, typed ahead in `ctx`.
-    pub fn value_type_ahead(&mut self, tpt: NodeId, ctx: Ctx) -> TypeId {
-        let typed = self.typed_type(tpt, ctx);
-        self.typed_ahead(tpt, typed, ctx);
-        let tpe = self.tpd.tpe(typed);
-        self.check_simple_kinded(tpe, tpt);
-        tpe
     }
 
     fn method_type(&mut self, sym: SymbolId, tree: NodeId, ctx: Ctx) -> TypeId {

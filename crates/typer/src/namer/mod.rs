@@ -56,6 +56,7 @@ mod toplevel_conflicts;
 mod tracked_members;
 mod value_classes;
 mod written_parents;
+mod written_types;
 
 use crate::ctx::{Ctx, Level};
 use crate::symbols::Completion;
