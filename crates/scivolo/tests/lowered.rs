@@ -135,6 +135,7 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("polyinferredresults", "polyinferredresults"),
     ("wildcardarguments", "wildcardarguments"),
     ("dependentoverloads", "dependentoverloads"),
+    ("polykindevidence", "polykindevidence"),
 ];
 
 #[test]

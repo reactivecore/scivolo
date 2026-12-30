@@ -4,7 +4,7 @@
 //! The type parameters and parameters of polymorphic functions and their types.
 
 use super::Typer;
-use super::poly_context_bounds::Evidence;
+use super::poly_evidence::Evidence;
 use crate::ctx::{Ctx, Level};
 use crate::tpd::TNodeId;
 use names::name_kinds;

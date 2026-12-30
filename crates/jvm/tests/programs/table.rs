@@ -2017,4 +2017,9 @@ pub const PROGRAMS: &[Program] = &[
         "dependentoverloads",
         "overloaded methods whose parameter types name an earlier parameter (#1525)",
     ),
+    program(
+        "polykindevidence",
+        "polykindevidence",
+        "context bounds of higher-kinded parameters of polymorphic functions (#1596)",
+    ),
 ];
