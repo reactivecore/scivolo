@@ -82,7 +82,7 @@ impl Gen<'_, '_> {
                 true => self.bridged(owner, m, &desc),
                 false => {
                     let mixed = self.l.mixed_in_from(m);
-                    if mixed.is_some() && self.overrides_deferred(owner, m, &desc) {
+                    if self.l.is_mixin_forwarder(m) && self.overrides_deferred(owner, m, &desc) {
                         continue;
                     }
                     Some(mixed.or_else(|| self.l.jdk_forwarded_from(m)).unwrap_or(m))
