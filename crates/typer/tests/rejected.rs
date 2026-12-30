@@ -8247,6 +8247,22 @@ fn failed_operator_assignments_report_the_operator() {
     check(&[], &["object O { var xs = List(1); def f(): Unit = { xs ++= xs.map(a => a); xs ::= 3 } }\n"]);
 }
 
+/// A context function implements an abstract method with a `using` clause only, a function one with
+/// an `implicit` or a plain clause.
+#[test]
+fn function_values_of_another_kind_than_the_abstract_method() {
+    let traits = "trait U { def a(using Int): Int }\ntrait P { def a(x: Int): Int }\n\
+                  trait I { def a(implicit x: Int): Int }\n";
+    let using = format!("{traits}val s: U = (x: Int) => x + 1\n");
+    let plain = format!("{traits}val s: P = (x: Int) ?=> x + 1\n");
+    let implicit = format!("{traits}val s: I = (x: Int) ?=> x + 1\n");
+    check_codes(&[
+        (&using, &[(7, "(x: Int) =>")]),
+        (&plain, &[(7, "(x: Int) ?=>")]),
+        (&implicit, &[(7, "(x: Int) ?=>")]),
+    ]);
+}
+
 /// Failed assignments nested in each other's arguments are each typed once: 2^30 times if each
 /// argument was typed twice.
 #[test]

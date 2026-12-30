@@ -33,8 +33,11 @@ pub fn is_checked_selector(t: &mut Typer<'_>, sel: TNodeId) -> bool {
     is_checkable(t, widened)
 }
 
-/// Whether values of type `tp` are checked (dotty's `isCheckable`).
+/// Whether values of type `tp` are checked (dotty's `isCheckable`), a singleton type below an
+/// annotation as its underlying type.
 fn is_checkable(t: &mut Typer<'_>, tp: TypeId) -> bool {
+    let tp = t.dealiased(tp);
+    let tp = t.u.widen(tp);
     let tp = t.dealiased(tp);
     match *t.u.ty(tp) {
         Type::Or(..) => return true,
