@@ -6,7 +6,7 @@
 //! its branch.
 #![allow(non_upper_case_globals)]
 
-use super::getters::is_constant_value;
+use super::getters::is_inline_value;
 use super::module_purity::is_pure_value;
 use super::walk::walk_class_up;
 use crate::Lower;
@@ -15,7 +15,7 @@ use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
 use tasty::tags::{
-    BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INLINE, INTconst, LAZY, LONGconst,
+    BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INTconst, LAZY, LONGconst,
     MUTABLE, SHORTconst, STRINGconst, TRUEconst,
 };
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -54,8 +54,8 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) {
 }
 
 /// Makes `t` a literal if it is a pure path to a value of constant type, the path through
-/// objects without `inits` and lazy values unless the value is `final`, or a block of constant type
-/// with only a constant.
+/// objects without `inits` and lazy values unless the value is `final` or `inline`, or a block of
+/// constant type with only a constant.
 fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     if let Some(tpe) = class_of_arg(l, t) {
         let node = l.tpd.get_mut(t);
@@ -85,12 +85,13 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
         }
     }
     let Some(s) = l.tpd.sym(t) else { return };
-    let inlined = is_constant_value(l, s) || has(l.u, s, INLINE);
+    let inlined = is_inline_value(l, s);
     let foldable = is_pure_with_by_name(l, t) && (inlined || !through(l, t, inits));
     if !foldable && !(inlined && is_idempotent(l, t)) {
         return;
     }
     let info = term_ref_underlying(l, l.tpd.tpe(t));
+    let info = l.u.dealias(info);
     let Some(lit) = literal(l.u, info) else { return };
     let node = l.tpd.get_mut(t);
     node.tree = lit;

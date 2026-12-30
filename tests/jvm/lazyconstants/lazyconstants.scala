@@ -23,6 +23,16 @@ trait Sevens {
 
 class Mixed extends Sevens
 
+// Constant types behind an alias, a singleton type and a type argument.
+
+type Ten = 10
+
+class Aliased[A <: Int](value: A) {
+  final lazy val ten: Ten = { said("alias", ()); 10 }
+  final lazy val param: A = { said("parameter", ()); value }
+  given eleven: Ones.two.type = { said("singleton", ()); Ones.two }
+}
+
 @main def lazyconstants(): Unit = {
   Ones.touch()
   println(Ones.one + Ones.two)
@@ -35,4 +45,9 @@ class Mixed extends Sevens
   val mixed = Mixed()
   println("made")
   println(s"${mixed.seven} ${mixed.eight} ${mixed.nine}")
+
+  val aliased = Aliased[12](12)
+  println(aliased.ten)
+  println(aliased.param)
+  println(aliased.eleven)
 }
