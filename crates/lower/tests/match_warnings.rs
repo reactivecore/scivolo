@@ -977,6 +977,10 @@ case class A(i: Int) extends T
 def product(t: T, u: t.type & A) = u match
   case A(i) => 1
   case _ => 2
+def unchecked(e: E) =
+  val v: E @unchecked = e
+  v match { case E.P | E.Q => 1 }
+def ascribed(e: E) = (e: @unchecked) match { case E.P | E.Q => 1 }
 ";
-    check(text, &["13:7 E030", "17:18 E029", "22:7 E121"]);
+    check(text, &["13:7 E030", "17:18 E029", "22:7 E121", "25:2 E029"]);
 }

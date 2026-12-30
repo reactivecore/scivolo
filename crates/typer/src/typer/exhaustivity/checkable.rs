@@ -19,7 +19,7 @@ const BOOLEAN: &str = "scala.Boolean";
 /// nor `runtimeChecked`, and its type is sealed, a case class, `Boolean`, a union, an
 /// intersection with one of them, or an abstract type bounded by one of them.
 pub fn is_checked_selector(t: &mut Typer<'_>, sel: TNodeId) -> bool {
-    if t.is_unchecked_selector(sel) {
+    if t.is_ascribed_unchecked(sel) {
         return false;
     }
     let tpe = t.tpd.tpe(sel);

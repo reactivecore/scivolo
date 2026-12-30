@@ -132,7 +132,7 @@ impl Typer<'_> {
         let cctx = Ctx { level, mode: ctx.mode.without(Mode::INLINE_CASE), ..ctx };
         let first = self.gadt.bound.len();
         let gadt_mark = self.u.gadt().mark();
-        let unchecked = sel.is_some_and(|s| self.is_unchecked_selector(s));
+        let unchecked = sel.is_some_and(|s| self.is_ascribed_unchecked(s));
         let outer = std::mem::replace(&mut self.pattern.unchecked_selector, unchecked.then_some(selector));
         let pat = self.typed(pat, Pt::Type(selector), cctx.with_mode(ctx.mode.with(Mode::PATTERN)));
         self.pattern.unchecked_selector = outer;

@@ -81,7 +81,7 @@ impl Typer<'_> {
     /// counts for neither.
     /// Matches on an `@unchecked` selector and inline matches are not checked.
     pub fn check_reachability(&mut self, sel: TNodeId, sel_tpe: TypeId, cases: &[TNodeId], kind: MatchKind) {
-        if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
+        if kind == MatchKind::Inline || self.is_ascribed_unchecked(sel) {
             return;
         }
         let target = selector_type(self, sel);
