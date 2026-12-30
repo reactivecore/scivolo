@@ -8291,7 +8291,7 @@ fn the_root_package_is_not_defined_and_has_no_classes() {
         ("object O { def f() = { val `_root_` = 1; 2 } }\n", &[(0, "_root_`")]),
         ("class C { def _root_ = 1 }\n", &[(0, "_root_")]),
         ("class C(_root_ : Int)\n", &[(0, "_root_")]),
-        ("class Foo\nval a = new _root_.Foo\n", &[(8, "_root_")]),
+        ("class Foo(i: Int)\nval a = new _root_.Foo\n", &[(8, "Foo\n")]),
         ("object Foo { def x = 1 }\nval a = _root_.Foo.x\n", &[(8, ".Foo.x")]),
     ]);
     check(

@@ -23,7 +23,7 @@ impl Typer<'_> {
         let Some(sam) = self.sam_type(function).map_err(|_| outside)?.filter(|sam| sam.fits) else {
             return Ok((false, self.using_sam_parent(function)?.filter(|_| self.lacks_annotation(pt))));
         };
-        Ok((true, Some(sam.parent).filter(|_| self.lacks_annotation(pt))))
+        Ok((true, self.lacks_annotation(pt).then_some(sam.parent)))
     }
 
     /// Whether the class of single abstract method type `pt` is not `@FunctionalInterface`.

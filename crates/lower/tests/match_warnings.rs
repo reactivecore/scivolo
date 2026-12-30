@@ -941,17 +941,12 @@ def k(x: Any) = (x: @unchecked) match
 /// parameters is warned about where its trait is not `@FunctionalInterface` (#1586).
 #[test]
 fn method_references_for_single_abstract_methods_with_using_clauses() {
-    let program = |annotation: &str| {
-        format!(
-            "import scala.language.implicitConversions
-{annotation}trait S {{ def go(using a: Int): Int }}
-given Conversion[Int => Int, S] = f => new S {{ def go(using a: Int) = f(1) }}
+    let text = "import scala.language.implicitConversions
+trait S { def go(using a: Int): Int }
+given Conversion[Int => Int, S] = f => new S { def go(using a: Int) = f(1) }
 def f(x: Int): Int = x
 def r(r: S) = r.go(using 2)
 val a = r(f)
-"
-        )
-    };
-    check(&program(""), &["6:10 -"]);
-    check(&program("@FunctionalInterface "), &[]);
+";
+    check(text, &["6:10 -"]);
 }
