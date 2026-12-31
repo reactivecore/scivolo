@@ -7,7 +7,7 @@ use tasty::{SymbolId, Type, TypeId};
 /// right-hand sides of its opaque types, as `Ids$_this` of type `Ids.type { type Id = Int }`, or
 /// one selected from such a path; that type stands for the value at any variance.
 pub fn is_opaque_path(u: &mut tasty::Universe, mut t: TypeId, locals: &[SymbolId]) -> bool {
-    while let Some((prefix, x)) = u.sym_ref(t)
+    while let Some((prefix, x)) = u.path_ref(t)
         && !u.is_type_symbol(x)
     {
         t = match prefix {
@@ -28,7 +28,7 @@ pub fn only_opaque_paths(u: &mut tasty::Universe, t: TypeId, locals: &[SymbolId]
     if !mentions_any(u, t, locals) {
         return true;
     }
-    if u.sym_ref(t).is_some_and(|(_, x)| !u.is_type_symbol(x)) {
+    if u.path_ref(t).is_some_and(|(_, x)| !u.is_type_symbol(x)) {
         return is_opaque_path(u, t, locals);
     }
     let parts: Vec<TypeId> = u.parts(t).collect();

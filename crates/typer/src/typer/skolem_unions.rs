@@ -93,11 +93,25 @@ pub fn map_union_parts(
 ) -> TypeId {
     let Type::Or(a, b, soft) = *u.ty(t) else { return f(u, t) };
     let (a, b) = (map_union_parts(u, a, f), map_union_parts(u, b, f));
-    if a == b && is_class_type(u, a) { a } else { u.intern_type(Type::Or(a, b, soft)) }
+    if is_class_type(u, a) && is_same_type(u, a, b) { a } else { u.intern_type(Type::Or(a, b, soft)) }
 }
 
-/// Whether `t` is a class or an applied one, not an alias of either.
-fn is_class_type(u: &mut Universe, t: TypeId) -> bool {
+/// Whether `a` and `b` are the same reference applied to the same arguments, one of them possibly by the
+/// name that TASTy gives it.
+fn is_same_type(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
+    if a == b {
+        return true;
+    }
+    let (x, xs) = u.applied(a).map_or((a, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));
+    let (y, ys) = u.applied(b).map_or((b, Vec::new()), |(tycon, args)| (tycon, args.to_vec()));
+    let named = |u: &Universe, t| matches!(u.ty(t), Type::Sym(..) | Type::TypeRef(..));
+    xs.len() == ys.len()
+        && (x == y || named(u, x) && named(u, y) && u.is_subtype(x, y) && u.is_subtype(y, x))
+        && xs.into_iter().zip(ys).all(|(x, y)| is_same_type(u, x, y))
+}
+
+/// Checks whether `t` is a class or an applied one, referred to by symbol or by name, not an alias of either.
+pub fn is_class_type(u: &mut Universe, t: TypeId) -> bool {
     let class = u.applied(t).map_or(t, |(tycon, _)| tycon);
     u.sym_of(class).or_else(|| u.resolve_ref(class)).is_some_and(|s| u.symbol(s).kind == Kind::Class)
 }
@@ -144,7 +158,7 @@ fn without_aliased_parts(u: &mut Universe, t: TypeId) -> TypeId {
 pub fn without_repeated_parts(u: &mut Universe, t: TypeId) -> TypeId {
     let Type::Or(a, b, soft) = *u.ty(t) else { return t };
     match (without_repeated_parts(u, a), without_repeated_parts(u, b)) {
-        (x, y) if x == y => x,
+        (x, y) if is_same_type(u, x, y) => x,
         (x, y) => u.intern_type(Type::Or(x, y, soft)),
     }
 }

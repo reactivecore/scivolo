@@ -2,7 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
 //! Instantiating type variables (dotty's `instanceType`).
 
-use super::skolem_unions::joined_skolems;
+use super::skolem_unions::{is_class_type, joined_skolems};
 use super::{Refusal, Typer, Widen};
 use tasty::{Type, TypeId, TypeVars, VarId};
 
@@ -86,7 +86,7 @@ impl Typer<'_> {
                 self.instantiate_var(value, true)?;
             }
         }
-        if self.u.class_args(inst).is_some() {
+        if self.u.applied(inst).is_some() && is_class_type(self.u, inst) {
             self.open_vars(inst).into_iter().for_each(|w| self.join_value(w));
         }
         Ok(())

@@ -357,6 +357,11 @@ pub const PROGRAMS: &[Program] = &[
         "arguments that select a member of a call, and variables bounded by them",
     ),
     program("unionmembers", "unionmembers", "type members of unions of values"),
+    program(
+        "librarymembers",
+        "librarymembers",
+        "Type members in the types of inline methods, bounds and variables from a library",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

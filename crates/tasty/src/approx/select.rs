@@ -96,6 +96,7 @@ fn widened_member(u: &mut Universe, hi: TypeId, s: SymbolId, v: i8, m: &mut Part
             }
             let refined = refined.or_else(|| u.overriding_bounds(hi, s));
             let i = refined.unwrap_or_else(|| u.member_info(hi, s));
+            let i = u.lambda_bounds(i);
             matches!(u.ty(i), Type::Alias(_) | Type::Bounds(..)).then(|| info(u, i, v, m))
         }
         k if k.is_term() => {

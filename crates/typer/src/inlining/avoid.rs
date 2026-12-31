@@ -12,7 +12,7 @@ impl Inlining<'_> {
     /// `tpe` widened until it refers to none of `locals`; `None` if it cannot be.
     pub fn avoid(&mut self, mut tpe: TypeId, locals: &[SymbolId]) -> Option<TypeId> {
         while locals.iter().any(|&s| self.mentions(tpe, s)) {
-            if let Some((Some(pre), s)) = self.u.sym_ref(tpe)
+            if let Some((Some(pre), s)) = self.u.path_ref(tpe)
                 && let Some(alias) = self.proxy_alias(pre, s, locals)
             {
                 tpe = alias;
@@ -82,7 +82,7 @@ impl Inlining<'_> {
             return tpe;
         }
         self.u.map_type(tpe, &mut |u, part| {
-            let (p, x) = u.sym_ref(part)?;
+            let (p, x) = u.path_ref(part)?;
             if locals.contains(&x) && !u.is_type_symbol(x) {
                 return Some(u.info(x)).filter(|&i| i != part);
             }
@@ -109,6 +109,7 @@ impl Inlining<'_> {
         }
         match *self.u.ty(t) {
             Type::Sym(_, x) if !self.u.is_type_symbol(x) => self.misplaced_value(t, locals, variance, depth),
+            Type::TermRef(..) => self.misplaced_value(t, locals, variance, depth),
             Type::Sym(..) | Type::TypeRef(..) => {
                 let d = self.u.dealias(t);
                 if d != t {
@@ -147,7 +148,7 @@ impl Inlining<'_> {
 
     /// Whether `misplaced_local` finds a local value in value reference `t`.
     fn misplaced_value(&mut self, t: TypeId, locals: &[SymbolId], variance: i8, depth: u32) -> bool {
-        let Some((p, x)) = self.u.sym_ref(t) else { return false };
+        let Some((p, x)) = self.u.path_ref(t) else { return false };
         if locals.contains(&x) {
             return match self.u.symbol(x).flags.has(INLINEPROXY) {
                 true => variance < 0,

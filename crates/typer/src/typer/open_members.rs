@@ -8,7 +8,7 @@
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Kind, SymbolId, TypeId, TypeVars};
+use tasty::{Kind, Symbol, SymbolId, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Gives expansion `inlined` of call `call` the type of the call where that selects a type
@@ -62,7 +62,10 @@ impl Typer<'_> {
     fn written_with_member(&mut self, t: TNodeId) -> Option<bool> {
         match *self.tpd.tree(t) {
             T::Inlined { expansion: e, .. } | T::Block { expr: e, .. } => return self.written_with_member(e),
-            T::Typed { tpt, .. } => return Some(self.mentions_type_member(self.tpd.tpe(tpt))),
+            T::Typed { tpt, .. } => {
+                let written = self.tpd.tpe(tpt);
+                return Some(self.mentions_type_member(written));
+            }
             _ => {}
         }
         let member = self.tpd.sym(self.tpd.meth_part(t))?;
@@ -91,13 +94,11 @@ impl Typer<'_> {
         }
         if let T::TypeApply { args, .. } = *self.tpd.tree(call) {
             let args = self.tpd.items(args).to_vec();
-            return Some(args.into_iter().any(|a| self.mentions_type_member(self.tpd.tpe(a))));
+            let types: Vec<TypeId> = args.into_iter().map(|a| self.tpd.tpe(a)).collect();
+            return Some(types.into_iter().any(|t| self.mentions_type_member(t)));
         }
         let class = self.u.symbol(member).owner.filter(|&o| self.u.is_class(o))?;
-        let of_class = self.u.any_part(declared, &mut |u, part| {
-            let s = u.sym_of(part).map(|s| u.symbol(s));
-            s.is_some_and(|s| s.kind == Kind::TypeParam && s.owner == Some(class))
-        });
+        let of_class = self.refers_to_type(declared, |s| s.kind == Kind::TypeParam && s.owner == Some(class));
         if !of_class {
             return None;
         }
@@ -108,8 +109,15 @@ impl Typer<'_> {
     }
 
     /// Checks whether `t` has a type that is a member of a class or an alias, not a parameter.
-    fn mentions_type_member(&self, t: TypeId) -> bool {
-        self.u.any_part(t, &mut |u, part| u.sym_of(part).is_some_and(|s| u.symbol(s).kind == Kind::Type))
+    fn mentions_type_member(&mut self, t: TypeId) -> bool {
+        self.refers_to_type(t, |s| s.kind == Kind::Type)
+    }
+
+    /// Checks whether `t` refers to a type for which `is` holds, by symbol or by name.
+    fn refers_to_type(&mut self, t: TypeId, is: impl Fn(&Symbol) -> bool) -> bool {
+        let mut parts = Vec::new();
+        self.u.for_each_part(t, &mut |_, part| parts.push(part));
+        parts.into_iter().any(|part| self.u.referenced(part).is_some_and(|s| is(self.u.symbol(s))))
     }
 
     /// Finds the type members of arguments in the type of `call` whose variables stay open in its

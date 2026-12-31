@@ -19,6 +19,10 @@
   val p = shut(of(pair(Own(B()))))
   println(name(p))
   println(name(get(if true then of(1) else of(shut(Ow(1))))))
+  // Equal parts, one by the name that a library gives its class.
+  println(Map(1 -> key(if i == 1 then fixed else Fixed(3))).map((k, v) => k + v))
+  val f = List(fn(if i == 1 then same(1) else same(2)))
+  println(f.head(8))
   // A member seen from a value typed by an applied alias.
   println(name(List(shut(of(B()).me))))
   println(name(shut(of(B()).me) :: Nil))

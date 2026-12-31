@@ -17,3 +17,9 @@ class Own[T](t: T) extends S { type St = List[T]; def get: List[T] = List(t) }
 def pair(s: S): List[s.St] = List(s.get)
 class Ow[T](t: T) extends S { type St = T; def get: T = t }
 transparent inline def get(s: S): Any = s.get
+trait G { type K; type R; def k: K; def f: K => R }
+class Fixed[A](a: A) extends G { type K = Int; type R = Int; def k = 1; def f = _ + 1 }
+def fixed = Fixed(1)
+def same[A](a: A): G { type K = A } = new G { type K = A; type R = A; def k = a; def f = x => x }
+def key(g: G): g.K = g.k
+def fn(g: G): g.K => g.R = g.f

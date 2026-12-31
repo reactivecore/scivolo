@@ -7,7 +7,7 @@
 use super::meaning::{meaning, refined_meaning};
 use super::refs::Meaning;
 use crate::types::{NameId, Type, TypeId};
-use crate::{Kind, MAX_STEPS, Universe};
+use crate::{Kind, MAX_STEPS, SymbolId, Universe};
 
 impl Universe {
     /// Checks whether `t` refers to a member of a value that is no path, as `H().g`.
@@ -37,19 +37,31 @@ impl Universe {
 }
 
 /// Finds the alias that both `p` and `q`, the sides of a union of values, give type member `name`,
-/// one of them at least by a refinement, as `Int` for the `R` of two values of `G { type R = Int }`.
+/// one of them at least by a refinement, as `Int` for the `R` of two values of `G { type R = Int }`,
+/// or the class that both apply, as `Int` for the `R` of `T[A] | T[B]` with `class T[X] { type R = Int }`.
 pub fn shared_alias(u: &mut Universe, (p, q): (TypeId, TypeId), name: NameId) -> Option<TypeId> {
-    if !joins_refinements(u, p, q) {
+    let of_class = applied_class(u, p).is_some_and(|c| applied_class(u, q) == Some(c));
+    if !of_class && !joins_refinements(u, p, q) {
         return None;
     }
-    let (on_p, on_q) = (u.refinement_named(p, name), u.refinement_named(q, name));
-    let info = on_p.or(on_q).filter(|&i| matches!(u.ty(i), Type::Alias(_)))?;
-    let [on_p, on_q] = [p, q].map(|side| {
-        let member = u.intern_type(Type::TypeRef(side, name));
-        u.dealias(member)
-    });
+    let members = [p, q].map(|side| u.intern_type(Type::TypeRef(side, name)));
+    let [on_p, on_q] = members.map(|member| u.dealias(member));
+    if of_class {
+        return (on_p == on_q && on_p != members[0]).then(|| u.intern_type(Type::Alias(on_p)));
+    }
+
+    let info = u.refinement_named(p, name).or_else(|| u.refinement_named(q, name));
+    let info = info.filter(|&i| matches!(u.ty(i), Type::Alias(_)))?;
     let Type::Alias(alias) = *u.ty(info) else { return None };
     (on_p == on_q && u.dealias(alias) == on_p).then_some(info)
+}
+
+/// Finds the class that `t` applies to arguments, as `T` for `T[Int]`.
+fn applied_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    let t = u.dealias(t);
+    let (tycon, _) = u.applied(t)?;
+    let class = u.sym_of(tycon).or_else(|| u.resolve_ref(tycon))?;
+    (u.symbol(class).kind == Kind::Class).then_some(class)
 }
 
 /// Finds the two sides of the union that `prefix` is, or that it is a value of, as `u` of

@@ -389,7 +389,8 @@ impl TypeVars for Constraint {
         }
         let added = hi;
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
-        let hi = if e.hi == ANY {
+        let any = u.defn().any;
+        let hi = if e.hi == ANY || u.is_exactly(e.hi, any) {
             hi
         } else if self.is_open_var(u, hi) && !u.has_var(e.hi) && !u.is_subtype(e.hi, hi) {
             u.intern_type(Type::And(e.hi, hi))

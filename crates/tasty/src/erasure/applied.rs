@@ -138,6 +138,16 @@ impl Universe {
         (self.class_name(c) == Some(format!("scala.Tuple{n}"))).then_some(n)
     }
 
+    /// Finds the prefix and the symbol of reference `t`, by symbol as `sym_ref` or by name, as TASTy
+    /// refers to the members of a prefix.
+    pub fn path_ref(&mut self, t: TypeId) -> Option<(Option<TypeId>, crate::SymbolId)> {
+        match *self.ty(t) {
+            Type::Sym(p, s) => Some((p, s)),
+            Type::TypeRef(p, _) | Type::TermRef(p, _) => self.resolve_ref(t).map(|s| (Some(p), s)),
+            _ => None,
+        }
+    }
+
     /// The symbol a `Sym` or `TypeRef` refers to.
     pub fn referenced(&mut self, t: TypeId) -> Option<crate::SymbolId> {
         match *self.ty(t) {

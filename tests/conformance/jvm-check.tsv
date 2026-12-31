@@ -312,6 +312,7 @@ jvm/lazyvals	same
 jvm/legacymatchvars	same		
 jvm/libraryblocks	scalac failed		compiles against its lib
 jvm/librarymembergivens	scalac failed		compiles against its lib
+jvm/librarymembers	same		
 jvm/libraryrefinements	scalac failed		compiles against its lib
 jvm/librarystatics	scalac failed		compiles against its lib
 jvm/librarytopoverride	scalac failed		compiles against its lib

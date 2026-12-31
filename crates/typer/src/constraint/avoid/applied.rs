@@ -23,8 +23,8 @@ impl Constraint {
     }
 
     /// Tells whether `tycon` names an alias, a match alias, an abstract type or a type parameter.
-    pub fn is_type_member_or_param(&self, u: &Universe, tycon: TypeId) -> bool {
-        matches!(*u.ty(tycon), Type::Sym(_, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))
+    pub fn is_type_member_or_param(&self, u: &mut Universe, tycon: TypeId) -> bool {
+        u.referenced(tycon).is_some_and(|s| matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))
     }
 
     /// Approximates `t`, the application `tycon[args]` of an alias, match alias, abstract type or
