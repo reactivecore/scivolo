@@ -120,6 +120,16 @@ impl Universe {
         sym.kind == Kind::Type && sym.flags.has(OPAQUE) && sym.tree.is_some() && !self.modes.opaques_elided
     }
 
+    /// Determines the bounds of abstract type, type parameter or opaque type `s` outside the scope of its
+    /// right-hand side: `Nothing` and `Any` for an opaque type that states none.
+    pub fn outside_bounds(&mut self, s: SymbolId) -> Option<(TypeId, TypeId)> {
+        if self.is_hidden_opaque(s) {
+            return Some(self.opaque_bounds(s).unwrap_or((crate::NOTHING, crate::ANY)));
+        }
+        let info = self.info(s);
+        self.bounds(info)
+    }
+
     /// Determines the right-hand side of the opaque type read from TASTy that `prefix` widens to,
     /// or of one side of the intersection it widens to, for selections of inline bodies, which
     /// are typed inside the scope of their opaque types.

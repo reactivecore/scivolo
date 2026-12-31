@@ -24,15 +24,16 @@ impl Cmp<'_> {
         let refs: Vec<TypeId> =
             (0..a.1.len() as u32).map(|i| self.u.intern_type(Type::Param(common, i))).collect();
         let bounds_ok = a.1.iter().zip(b.1).all(|(&(_, bound_a), &(_, bound_b))| {
-            let (bound_a, bound_b) = (self.renamed(a, bound_a, &refs), self.renamed(b, bound_b, &refs));
+            let (bound_a, bound_b) =
+                (self.u.params_replaced(a, bound_a, &refs), self.u.params_replaced(b, bound_b, &refs));
             let (bound_a, bound_b) = (self.u.lambda_bounds(bound_a), self.u.lambda_bounds(bound_b));
             within(self, bound_b, bound_a)
         });
         if !bounds_ok {
             return false;
         }
-        let bounds = a.1.iter().map(|&(_, bound)| self.renamed(a, bound, &refs)).collect();
-        let (body_a, body_b) = (self.renamed(a, a.2, &refs), self.renamed(b, b.2, &refs));
+        let bounds = a.1.iter().map(|&(_, bound)| self.u.params_replaced(a, bound, &refs)).collect();
+        let (body_a, body_b) = (self.u.params_replaced(a, a.2, &refs), self.u.params_replaced(b, b.2, &refs));
         self.u.compared_bounds.push((common, bounds));
         let below = self.recur_fresh(body_a, body_b);
         self.u.compared_bounds.pop();
@@ -52,14 +53,15 @@ impl Cmp<'_> {
         };
         va.len() == vb.len() && va.iter().zip(&vb).all(|(&x, &y)| x & y == y)
     }
+}
 
-    /// `t` with the parameters of binding `binding` replaced by `refs`: its parameter
-    /// references, and the symbols of the same names of type parameters of a method whose type
-    /// has that binder.
-    fn renamed(&mut self, binding: Binding, t: TypeId, refs: &[TypeId]) -> TypeId {
+impl Universe {
+    /// Replaces the parameters of `binding` in `t` by `refs`: its parameter references, and the
+    /// symbols of the same names of type parameters of a method whose type has that binder.
+    pub fn params_replaced(&mut self, binding: Binding, t: TypeId, refs: &[TypeId]) -> TypeId {
         let names: Vec<NameId> = binding.1.iter().map(|&(n, _)| n).collect();
-        let t = self.u.subst(t, binding.0, &names, refs);
-        self.u.map_type(t, &mut |u, x| match *u.ty(x) {
+        let t = self.subst(t, binding.0, &names, refs);
+        self.map_type(t, &mut |u, x| match *u.ty(x) {
             Type::Sym(_, s) if u.symbol(s).kind == Kind::TypeParam => {
                 let owner = u.symbol(s).owner.filter(|&o| u.symbol(o).kind == Kind::Def)?;
                 let i = names.iter().position(|&n| u.name(n) == u.symbol(s).name)?;
@@ -70,9 +72,7 @@ impl Cmp<'_> {
             _ => None,
         })
     }
-}
 
-impl Universe {
     /// Gives the bounds of parameter `t` of a type lambda or polymorphic method type being compared,
     /// if it is one and has any (dotty's `bounds` of a `TypeParamRef`).
     pub fn compared_param_bounds(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {

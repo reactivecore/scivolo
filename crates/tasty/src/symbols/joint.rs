@@ -102,7 +102,10 @@ impl Universe {
                 Type::Method { binder: b2, params: p2, result: r2, implicit: i2, .. },
             ) => {
                 let (params, p2) = (self.params_of(params).to_vec(), self.params_of(p2).to_vec());
-                let own = |u: &mut Self, t| u.param_syms_as_refs(t, &params, binder);
+                let own = |u: &mut Self, t| {
+                    let t = u.param_syms_as_refs(t, &params, binder);
+                    u.with_binder(t, (binder, &params), binder)
+                };
                 let theirs = |u: &mut Self, t| {
                     let t = u.param_syms_as_refs(t, &p2, b2);
                     u.with_binder(t, (b2, &p2), binder)
@@ -123,11 +126,13 @@ impl Universe {
                 if self.params_of(params).len() == self.params_of(p2).len() =>
             {
                 let (params, p2) = (self.params_of(params).to_vec(), self.params_of(p2).to_vec());
+                let own = self.with_binder(result, (binder, &params), binder);
                 let r2 = self.with_binder(r2, (b2, &p2), binder);
-                let result = self.info_meet(result, r2)?;
+                let result = self.info_meet(own, r2)?;
                 let names = merged_names(self, &params, &p2, "X");
                 let mut merged = Vec::new();
                 for ((n, &(_, x)), &(_, y)) in names.into_iter().zip(&params).zip(&p2) {
+                    let x = self.with_binder(x, (binder, &params), binder);
                     let y = self.with_binder(y, (b2, &p2), binder);
                     merged.push((n, self.bounds_meet(x, y)));
                 }
@@ -153,10 +158,9 @@ impl Universe {
         (binder, params): (Binder, &[(NameId, TypeId)]),
         to: Binder,
     ) -> TypeId {
-        let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let refs: Vec<TypeId> =
-            (0..names.len() as u32).map(|i| self.intern_type(Type::Param(to, i))).collect();
-        self.subst(t, binder, &names, &refs)
+            (0..params.len() as u32).map(|i| self.intern_type(Type::Param(to, i))).collect();
+        self.params_replaced((binder, params, t), t, &refs)
     }
 
     /// The intersection of type parameter bounds `a` and `b`.

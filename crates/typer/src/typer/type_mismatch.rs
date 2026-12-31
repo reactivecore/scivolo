@@ -199,8 +199,7 @@ impl Typer<'_> {
             if !matches!(self.u.symbol(s).kind, Kind::TypeParam | Kind::Type) {
                 return s == self.u.defn().nothing;
             }
-            let info = self.u.info(s);
-            let Type::Bounds(lo, _) = *self.u.ty(info) else { return false };
+            let Some((lo, _)) = self.u.outside_bounds(s) else { return false };
             t = lo;
         }
         false

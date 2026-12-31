@@ -154,11 +154,13 @@ impl Typer<'_> {
         self.info_arity(info, depth)
     }
 
-    /// How many type parameters a type member of info `info` takes.
+    /// How many type parameters a type member of info `info` takes: of an alias also without `Alias`, as
+    /// one read from TASTy.
     fn info_arity(&mut self, info: TypeId, depth: u32) -> usize {
         match *self.u.ty(info) {
             Type::Alias(a) | Type::Bounds(_, a) => self.type_arity_within(a, depth),
             Type::Lambda { params, .. } => self.u.params_of(params).len(),
+            Type::Sym(..) | Type::TypeRef(..) => self.type_arity_within(info, depth),
             _ => 0,
         }
     }

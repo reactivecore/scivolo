@@ -23,6 +23,16 @@ fn higher_kinded_and_dependent_members_are_the_same_from_tasty() {
     compiles_after_its_library("librarykinds");
 }
 
+#[test]
+fn givens_refinements_and_opaque_types_are_the_same_from_tasty() {
+    compiles_after_its_library("librarygivens");
+}
+
+#[test]
+fn capture_sets_are_the_same_from_tasty() {
+    compiles_after_its_library("librarycaptures");
+}
+
 fn compiles_after_its_library(program: &str) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");

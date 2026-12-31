@@ -89,6 +89,7 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, Refusal> {
 /// (dotty's `typeSymbol`); `None` for a union, a lambda or a type of no symbol.
 fn underlying_type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
     match *u.ty(t) {
+        Type::TypeRef(..) => u.resolve_ref(t),
         Type::Sym(_, s) if u.is_type_symbol(s) => Some(s),
         Type::Sym(_, s) => {
             let info = u.info(s);
@@ -106,6 +107,7 @@ fn underlying_type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
 fn type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
     match *u.ty(t) {
         Type::Sym(_, s) => Some(s),
+        Type::TypeRef(..) => u.resolve_ref(t),
         Type::Applied(c, _) => type_symbol(u, c),
         _ => u.class_symbol(t),
     }

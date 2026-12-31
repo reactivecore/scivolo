@@ -367,6 +367,12 @@ pub const PROGRAMS: &[Program] = &[
         "librarykinds",
         "Arrays of a library's higher-kinded types and members on paths of a library method's parameters",
     ),
+    program(
+        "librarygivens",
+        "librarygivens",
+        "Givens, refinements, joined results and opaque types of a library",
+    ),
+    program("librarycaptures", "librarycaptures", "Capture sets in a library's parameters"),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",
