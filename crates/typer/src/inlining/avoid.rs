@@ -6,10 +6,11 @@ use super::Inlining;
 use super::avoid_members::members_by_bounds;
 use super::opaque_paths::{is_opaque_path, only_opaque_paths};
 use tasty::tags::INLINEPROXY;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
-    /// `tpe` widened until it refers to none of `locals`; `None` if it cannot be.
+    /// `tpe` widened until it refers to none of `locals`, a method first to its result; `None` if it
+    /// cannot be.
     pub fn avoid(&mut self, mut tpe: TypeId, locals: &[SymbolId]) -> Option<TypeId> {
         while locals.iter().any(|&s| self.mentions(tpe, s)) {
             if let Some((Some(pre), s)) = self.u.path_ref(tpe)
@@ -18,8 +19,9 @@ impl Inlining<'_> {
                 tpe = alias;
                 continue;
             }
+            let is_method = self.u.path_ref(tpe).is_some_and(|(_, s)| self.u.symbol(s).kind == Kind::Def);
             let bounded = members_by_bounds(self.u, tpe, locals);
-            if bounded != tpe {
+            if bounded != tpe && !is_method {
                 tpe = bounded;
                 continue;
             }

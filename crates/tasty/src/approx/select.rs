@@ -23,7 +23,16 @@ pub fn derived_select(
     }
     let member = selected_member(u, t);
     let (lo, hi) = match pre {
-        Approx::Exact(q) => return select_on(u, t, q, member, v),
+        Approx::Exact(q) => {
+            let alias = member.and_then(|s| {
+                let name = u.symbol(s).name.clone();
+                u.lookup_refined(p, &name)
+            });
+            return match alias {
+                Some(alias) => m(u, alias, v),
+                None => select_on(u, t, q, member, v),
+            };
+        }
         Approx::Range(lo, hi) => (lo, hi),
     };
     if let Some(s) = member
@@ -94,7 +103,7 @@ fn widened_member(u: &mut Universe, hi: TypeId, s: SymbolId, v: i8, m: &mut Part
                     return Some(m(u, alias, v));
                 }
             }
-            let refined = refined.or_else(|| u.overriding_bounds(hi, s));
+            let refined = refined.or_else(|| sides_member(u, hi, s)).or_else(|| u.overriding_bounds(hi, s));
             let i = refined.unwrap_or_else(|| u.member_info(hi, s));
             let i = u.lambda_bounds(i);
             matches!(u.ty(i), Type::Alias(_) | Type::Bounds(..)).then(|| info(u, i, v, m))
@@ -110,6 +119,23 @@ fn widened_member(u: &mut Universe, hi: TypeId, s: SymbolId, v: i8, m: &mut Part
         }
         _ => None,
     }
+}
+
+/// Finds the bounds of type member `s` of union `t` whose sides both give it an alias: `Int & String` and
+/// `Int | String` for the `St` of `Own[Int] | Own[String]` with `class Own[T] extends S { type St = T }`.
+fn sides_member(u: &mut Universe, t: TypeId, s: SymbolId) -> Option<TypeId> {
+    let Type::Or(p, q, _) = *u.ty(t) else { return None };
+    let mut side = |t: TypeId| {
+        if let Some(bounds) = sides_member(u, t, s) {
+            return u.bounds(bounds);
+        }
+        let selected = u.intern_type(Type::Sym(Some(t), s));
+        let alias = u.dealias(selected);
+        (alias != selected).then_some((alias, alias))
+    };
+    let ((lo_p, hi_p), (lo_q, hi_q)) = (side(p)?, side(q)?);
+    let (lo, hi) = (u.glb(lo_p, lo_q), u.lub(hi_p, hi_q));
+    Some(u.intern_type(Type::Bounds(lo, hi)))
 }
 
 /// An alias as its type, bounds as their range, anything else as it is, mapped.

@@ -34,3 +34,8 @@ object Kind extends LowKinds {
 def kind[T](t: T)(using k: Kind[T]): String = k.n
 class Boxed[X](x: X) { type Y = X; def y: Y = x; val v: Y = x }
 def boxed: Boxed[Int] = Boxed(1)
+trait Stored { type St; def get: St; def me: Stored { type St = Stored.this.St } = this }
+class Owner[X](x: X) extends Stored { type St = X; def get: X = x }
+def owner: Owner[Int] | Owner[String] = Owner(1)
+transparent inline def got(s: Stored): Any = s.get
+transparent inline def mine(s: Stored): Any = s.me.get

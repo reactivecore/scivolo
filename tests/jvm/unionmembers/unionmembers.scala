@@ -33,3 +33,5 @@
   println(kind((i match { case 1 => boxed; case _ => Boxed("s") }).v))
   val y = (if i == 1 then boxed else Boxed("s")).y
   println(kind(y))
+  // The result of a transparent inline method, whose argument goes out of scope.
+  println(kind(got(owner)) + ", " + kind(mine(owner)))
