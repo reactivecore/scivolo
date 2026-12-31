@@ -22,6 +22,6 @@ The compiler allocates many small, short-lived blocks: malloc and free take 11.5
 
 ## Consequences
 - The three programs need a C compiler to build, as `crates/snrt` already does.
-- mimalloc's licence (MIT) is shipped as `licenses/mimalloc.txt`: the crate's own licence file does
-  not name its authors.
+- mimalloc's licence (MIT) is shipped as `licenses/mimalloc.txt`: the crates have
+  no licence file.
 - Rust code must not pass a `Box`, `Vec` or `CString` to C to free, nor free a C block itself.
