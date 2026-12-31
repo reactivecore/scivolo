@@ -35,6 +35,12 @@ fn substituted(u: &mut Universe, c: &Constraint, t: TypeId, changed: &mut bool, 
                 let s = if on == prefix { s } else { u.reselected(on, s) };
                 Some(u.intern_type(Type::Sym(Some(on), s)))
             }
+            Type::TermRef(prefix, name) if u.has_var(prefix) => {
+                let on = substituted(u, c, prefix, changed, keep);
+                let by_name = u.intern_type(Type::TermRef(on, name));
+                let member = if u.has_var(on) { None } else { u.resolve_ref(by_name) };
+                Some(member.map_or(by_name, |s| u.intern_type(Type::Sym(Some(on), s))))
+            }
             _ => None,
         }
     })

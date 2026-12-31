@@ -103,6 +103,7 @@ impl Universe {
     fn is_abstract(&mut self, tycon: TypeId) -> bool {
         let Some(s) = self.referenced(tycon) else { return false };
         let info = self.info(s);
+        let info = self.lambda_bounds(info);
         matches!(self.symbol(s).kind, Kind::Type | Kind::TypeParam) && self.bounds(info).is_some()
     }
 

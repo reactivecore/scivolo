@@ -36,6 +36,24 @@ impl Universe {
         }
     }
 
+    /// Determines the range of alias `alias` of class `c` seen from `prefix`, a union whose sides give a
+    /// type parameter in it different arguments: `Int & X` and `Int | X` for `type Y = A` of
+    /// `class P[A]` seen from `P[Int] | P[X]`; `None` where `alias` stands for one type.
+    pub fn alias_ranged_on_union(
+        &mut self,
+        alias: TypeId,
+        prefix: TypeId,
+        c: SymbolId,
+    ) -> Option<(TypeId, TypeId)> {
+        let widened = self.widen(prefix);
+        let base = self.base_type(widened, c).filter(|&b| matches!(self.ty(b), Type::Or(..)))?;
+        let args = self.merged_base_args(c, base)?;
+        match self.approximated(alias, 0, Subst { class: Some(c), args: &args, unstable: None }) {
+            Approx::Range(lo, hi) => Some((lo, hi)),
+            Approx::Exact(_) => None,
+        }
+    }
+
     /// `t` at variance `v` with the parameters replaced, a range where a wildcard stays open
     /// (dotty's `SubstApproxMap`).
     fn approximated(&mut self, t: TypeId, v: i8, s: Subst<'_>) -> Approx {

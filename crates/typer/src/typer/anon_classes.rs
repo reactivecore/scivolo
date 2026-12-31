@@ -11,7 +11,7 @@ use syntax::ast::flags as f;
 use syntax::ast::modifiers::Modifiers;
 use syntax::ast::{NodeId, Span, TName, Tree};
 use syntax::config::Features;
-use tasty::{NOTHING, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// `new` of template `template` at `id`, against `pt`.
@@ -146,7 +146,7 @@ impl Typer<'_> {
         let unbounded = params.iter().all(|&p| {
             let info = self.u.info(p);
             let (lo, hi, arity) = self.bounds_of(info);
-            lo.is_none_or(|lo| lo == NOTHING) && arity == 0 && self.is_exactly_any(hi)
+            lo.is_none_or(|lo| self.u.is_nothing_bound(lo)) && arity == 0 && self.is_exactly_any(hi)
         });
         if !unbounded {
             return None;

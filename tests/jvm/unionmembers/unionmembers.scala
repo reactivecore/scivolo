@@ -27,3 +27,9 @@
   println(name(List(shut(of(B()).me))))
   println(name(shut(of(B()).me) :: Nil))
   println(name(List(shut(of(B())))))
+  // A member that two sides alias to other types, one of them not inferred yet.
+  println(kind((if i == 1 then boxed else Boxed("s")).y))
+  println(kind((if i == 1 then Boxed("s") else boxed).y))
+  println(kind((i match { case 1 => boxed; case _ => Boxed("s") }).v))
+  val y = (if i == 1 then boxed else Boxed("s")).y
+  println(kind(y))

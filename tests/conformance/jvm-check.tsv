@@ -311,6 +311,7 @@ jvm/lazysuperargs	differ	SuperVarargs.class ThisMatch.class ThisVarargs.class la
 jvm/lazyvals	same		
 jvm/legacymatchvars	same		
 jvm/libraryblocks	scalac failed		compiles against its lib
+jvm/librarykinds	same		
 jvm/librarymembergivens	scalac failed		compiles against its lib
 jvm/librarymembers	same		
 jvm/libraryrefinements	scalac failed		compiles against its lib

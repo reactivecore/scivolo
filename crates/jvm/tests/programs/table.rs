@@ -362,6 +362,11 @@ pub const PROGRAMS: &[Program] = &[
         "librarymembers",
         "Type members in the types of inline methods, bounds and variables from a library",
     ),
+    program(
+        "librarykinds",
+        "librarykinds",
+        "Arrays of a library's higher-kinded types and members on paths of a library method's parameters",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

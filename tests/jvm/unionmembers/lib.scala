@@ -23,3 +23,14 @@ def fixed = Fixed(1)
 def same[A](a: A): G { type K = A } = new G { type K = A; type R = A; def k = a; def f = x => x }
 def key(g: G): g.K = g.k
 def fn(g: G): g.K => g.R = g.f
+
+/** A member that stands for the parameter of its class: of a union neither `Any` nor `Int | String`. */
+trait Kind[T] { def n: String }
+trait LowKinds { given low: [T] => Kind[T] = new Kind[T] { def n = "other" } }
+object Kind extends LowKinds {
+  given any: Kind[Any] = new Kind[Any] { def n = "Any" }
+  given union: Kind[Int | String] = new Kind[Int | String] { def n = "Int | String" }
+}
+def kind[T](t: T)(using k: Kind[T]): String = k.n
+class Boxed[X](x: X) { type Y = X; def y: Y = x; val v: Y = x }
+def boxed: Boxed[Int] = Boxed(1)

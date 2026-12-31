@@ -46,14 +46,16 @@ pub fn shared_alias(u: &mut Universe, (p, q): (TypeId, TypeId), name: NameId) ->
     }
     let members = [p, q].map(|side| u.intern_type(Type::TypeRef(side, name)));
     let [on_p, on_q] = members.map(|member| u.dealias(member));
+    let same = on_p == on_q || u.is_subtype(on_p, on_q) && u.is_subtype(on_q, on_p);
     if of_class {
-        return (on_p == on_q && on_p != members[0]).then(|| u.intern_type(Type::Alias(on_p)));
+        return (same && on_p != members[0]).then(|| u.intern_type(Type::Alias(on_p)));
     }
 
     let info = u.refinement_named(p, name).or_else(|| u.refinement_named(q, name));
     let info = info.filter(|&i| matches!(u.ty(i), Type::Alias(_)))?;
     let Type::Alias(alias) = *u.ty(info) else { return None };
-    (on_p == on_q && u.dealias(alias) == on_p).then_some(info)
+    let alias = u.dealias(alias);
+    (same && (alias == on_p || alias == on_q)).then_some(info)
 }
 
 /// Finds the class that `t` applies to arguments, as `T` for `T[Int]`.

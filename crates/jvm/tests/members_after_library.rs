@@ -18,6 +18,11 @@ fn members_of_values_are_the_same_for_inline_methods_from_tasty() {
     compiles_after_its_library("librarymembers");
 }
 
+#[test]
+fn higher_kinded_and_dependent_members_are_the_same_from_tasty() {
+    compiles_after_its_library("librarykinds");
+}
+
 fn compiles_after_its_library(program: &str) {
     if Command::new("java").arg("-version").output().is_err() {
         eprintln!("no java on the PATH: skipped");

@@ -185,6 +185,7 @@ mod js_internal_annotations;
 mod kept_trees;
 mod late_views;
 mod legal_paths;
+mod library_members;
 mod lift;
 mod lift_assigned;
 mod linter;
