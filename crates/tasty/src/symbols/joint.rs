@@ -48,7 +48,14 @@ impl Universe {
             Type::And(a, b) => self.joint_site(a, m).or_else(|| self.joint_site(b, m)),
             _ => None,
         };
-        nested.and_then(|n| self.joint_at(prefix, n, m)).unwrap_or_else(|| self.own_member_info(prefix, m))
+        nested.and_then(|n| self.joint_at(prefix, n, m)).unwrap_or_else(|| {
+            let seen = self.own_member_info(prefix, m);
+            let plain = self.symbol(m).owner.is_some_and(|o| {
+                let info = self.info(m);
+                self.poly(info).is_some() && self.as_seen_from(info, prefix, o) == seen
+            });
+            if plain { self.own_params_info(prefix, m) } else { seen }
+        })
     }
 
     /// The intersection with joint member `m` that `prefix` selects it on, through its
@@ -158,9 +165,10 @@ impl Universe {
         (binder, params): (Binder, &[(NameId, TypeId)]),
         to: Binder,
     ) -> TypeId {
+        let names: Vec<NameId> = params.iter().map(|&(n, _)| n).collect();
         let refs: Vec<TypeId> =
-            (0..params.len() as u32).map(|i| self.intern_type(Type::Param(to, i))).collect();
-        self.params_replaced((binder, params, t), t, &refs)
+            (0..names.len() as u32).map(|i| self.intern_type(Type::Param(to, i))).collect();
+        self.subst(t, binder, &names, &refs)
     }
 
     /// The intersection of type parameter bounds `a` and `b`.

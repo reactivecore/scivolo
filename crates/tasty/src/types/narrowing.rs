@@ -15,6 +15,13 @@ impl Universe {
     pub fn narrowing_refinement(&mut self, prefix: TypeId, m: SymbolId, info: TypeId) -> Option<TypeId> {
         let name = self.interned_name(m);
         let refined = self.refinement_or_bound_named(prefix, name).filter(|&r| r != info)?;
+        let info = match *self.ty(info) {
+            Type::Poly { binder, .. } => {
+                let own = self.type_params(m);
+                self.type_params_as_refs(info, &own, binder)
+            }
+            _ => info,
+        };
         let (narrows, refined) = match (*self.ty(refined), *self.ty(info)) {
             (Type::Method { .. }, Type::Method { .. }) => (self.method_narrows(refined, info), refined),
             (

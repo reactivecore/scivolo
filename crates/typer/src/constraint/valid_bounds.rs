@@ -167,8 +167,8 @@ impl Constraint {
 pub fn dealiased(u: &mut Universe, t: TypeId, lower: bool) -> TypeId {
     let alias = u.dealias(t);
     match u.union_member_bounds(alias) {
-        Some((_, hi)) if lower && hi != ANY => hi,
-        Some((lo, _)) if !lower && lo != NOTHING => lo,
+        Some((_, hi)) if lower && !u.is_exactly(hi, u.defn().any) => hi,
+        Some((lo, _)) if !lower && !u.is_nothing(lo) => lo,
         _ => alias,
     }
 }

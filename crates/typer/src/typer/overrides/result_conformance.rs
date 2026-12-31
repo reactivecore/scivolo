@@ -5,7 +5,7 @@
 //! `Type.overrides` of `checkOverride`, with its `upwardsSelf` retry).
 
 use super::super::Typer;
-use super::clauses::{clause, clause_overrides, own_params_info, param_skolems, params_as_skolems};
+use super::clauses::{clause, clause_overrides, param_skolems, params_as_skolems};
 use super::overriding_aliases::{conforms_after_typer, conforms_overridden};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
@@ -22,7 +22,7 @@ pub fn result_conforms(t: &mut Typer<'_>, site: TypeId, d: SymbolId, m: SymbolId
 /// else with abstract types replaced by the aliases overriding them and a
 /// type parameter result by its bound; false if a clause of `d` may not override `m`'s.
 fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: SymbolId, m: SymbolId) -> bool {
-    let (mut rd, mut rm) = (own_params_info(t, prefix, d), own_params_info(t, prefix, m));
+    let (mut rd, mut rm) = (t.u.own_params_info(prefix, d), t.u.own_params_info(prefix, m));
     let (mut bounds, mut own_clauses, mut type_clauses) = (Vec::new(), Vec::new(), Vec::new());
     loop {
         match (clause(t, rd), clause(t, rm)) {

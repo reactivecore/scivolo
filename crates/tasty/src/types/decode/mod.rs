@@ -1,7 +1,6 @@
 //! Decoding the types of a file's type trees, types and paths.
 
 mod annotations;
-mod bounds;
 mod defs;
 mod lambdas;
 mod match_type;
@@ -176,7 +175,7 @@ impl<'a> Decoder<'a> {
                 match types[..] {
                     [alias] if n.tag == TYPEBOUNDS => Type::Alias(self.ty(alias)),
                     [lo] => Type::Bounds(self.ty(lo), self.ty(lo)),
-                    [lo, hi] => self.stated_bounds(lo, hi),
+                    [lo, hi] => Type::Bounds(self.ty(lo), self.ty(hi)),
                     [_, _, alias, ..] => Type::Alias(self.ty(alias)),
                     [] => Type::Other(n.tag),
                 }
