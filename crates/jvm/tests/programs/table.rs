@@ -342,6 +342,11 @@ pub const PROGRAMS: &[Program] = &[
         "opaqueobjectinits",
         "objects with opaque types around them are initialised by inline calls as in dotty",
     ),
+    program(
+        "mismatchedkindgivens",
+        "mismatchedkindgivens",
+        "a given for a constructor of another kind is not taken (docs/upstream-bugs.md 227)",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

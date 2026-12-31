@@ -4367,3 +4367,33 @@ the release binaries, run from the repository root:
        `Int | (?2 : W[T])#St`: a type defined by itself. No upstream report searched.
      - **Checked**: 2026-12-31, reproduces on the JVM.
      - **scivolo**: no — `Int`, `Int`, and `two` compiles.
+
+227. **A given of another kind is found for a contravariant type class**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Kinds.scala`.
+
+       ```scala
+       // Kinds.scala
+       class M[-T](val n: String)
+       trait Lo { given low: [T] => M[T] = M("low") }
+       object M extends Lo { given two: [F[+_, +_], A, B] => M[F[A, B]] = M("two") }
+       trait K[+A, +CC[_]]
+       trait Pair[+A, +B]
+       trait Other[+A] extends K[A, List]
+       trait Fitting[+A] extends Pair[A, Int]
+       trait Simple[+A]
+       def found[T](using m: M[T]): String = m.n
+
+       @main def run(): Unit =
+         println(found[Other[Int]])
+         println(found[Fitting[Int]])
+         println(found[Simple[Int]])
+       ```
+
+     - **Expected**: `low`, `two`, `low`.
+     - **Observed**: `two`, `two`, `low`. The same for `M[Vector[String]]`, but not for `M[Option[String]]`.
+     - **Evidence**: `two` is taken since `K[Int, List]` is compared with `F[A, B]` although `CC` is a type
+       constructor and `B` is not; written out, `M.two[K, Int, List]` is refused (E057, E141). The type
+       variables then become `two[[_, _] =>> Any, Any, Any]` (`-Xprint:typer`), which would fit
+       `Simple[Int]` too, where the general given is taken. No upstream report searched.
+     - **Checked**: 2026-12-31, reproduces on the JVM.
+     - **scivolo**: no — `low`, `two`, `low`.

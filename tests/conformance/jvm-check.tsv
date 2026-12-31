@@ -361,6 +361,7 @@ jvm/methodbodybounds	same
 jvm/mirrormisfits	same		
 jvm/misfitderivation	differ	misfitderivation$package$.class	the number of a lifted parameter (cosmetic)
 jvm/misfitviews	same		
+jvm/mismatchedkindgivens	differ	mismatchedkindgivens$package$.class	upstream bug 227 (case 3)
 jvm/missingargumenterrors	same		
 jvm/namedarrayspread	differ	Test$.class	upstream bug 25 (case 3)
 jvm/namedimportproxies	same		
