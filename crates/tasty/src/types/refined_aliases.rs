@@ -49,18 +49,23 @@ impl Universe {
         }
     }
 
-    /// `t` with its type members selected on `prefix`, a skolem or a refined type, replaced by
+    /// `t` with its type members selected on `prefix`, a skolem, a refined or an applied type, replaced by
     /// the alias a refinement of `prefix` gives them (dotty's `derivedSelect`).
     pub fn refined_selects(&mut self, t: TypeId, prefix: TypeId) -> TypeId {
-        if !matches!(self.ty(prefix), Type::Skolem(..) | Type::Refined(..) | Type::Rec(..)) {
+        if !matches!(
+            self.ty(prefix),
+            Type::Skolem(..) | Type::Refined(..) | Type::Rec(..) | Type::Applied(..)
+        ) {
             return t;
         }
         self.map_type(t, &mut |u, x| {
-            let Type::Sym(Some(p), s) = *u.ty(x) else { return None };
-            if p != prefix || u.symbol(s).kind != Kind::Type {
-                return None;
-            }
-            let name = u.symbol(s).name.clone();
+            let name = match *u.ty(x) {
+                Type::Sym(Some(p), s) if p == prefix && u.symbol(s).kind == Kind::Type => {
+                    u.symbol(s).name.clone()
+                }
+                Type::TypeRef(p, name) if p == prefix => u.name(name).into(),
+                _ => return None,
+            };
             u.lookup_refined(prefix, &name)
         })
     }

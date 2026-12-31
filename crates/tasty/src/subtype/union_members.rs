@@ -7,7 +7,7 @@
 use super::meaning::{meaning, refined_meaning};
 use super::refs::Meaning;
 use crate::types::{NameId, Type, TypeId};
-use crate::{MAX_STEPS, Universe};
+use crate::{Kind, MAX_STEPS, Universe};
 
 impl Universe {
     /// Determines the bounds of `t`, a type member selected on a union, where it is abstract, as
@@ -64,17 +64,28 @@ pub fn union_parts(u: &mut Universe, prefix: TypeId) -> Option<(TypeId, TypeId)>
 }
 
 /// Tells whether the join of `p` and `q` keeps the refinements both have: not if both are classes
-/// with refinements, as `G { type R = Int } | G { type R = Int }`, which join to `G`, but if one is
-/// a value (dotty's `approximateOr`, which widens a value and drops the part below the other
-/// before it intersects the base classes).
+/// with refinements, as `G { type R = Int } | G { type R = Int }`, which join to `G`, or both
+/// members of values that are no paths, as `H().g | H().g`, but if one is a value (dotty's
+/// `approximateOr`, which widens a value and drops the part below the other before it intersects
+/// the base classes).
 pub fn joins_refinements(u: &mut Universe, p: TypeId, q: TypeId) -> bool {
+    if is_unstable_member(u, p) && is_unstable_member(u, q) {
+        return false;
+    }
     [p, q].into_iter().any(|t| {
         let mut t = u.dealias(t);
         while let Type::Refined(parent, ..) = *u.ty(t) {
             t = u.dealias(parent);
         }
-        u.class_args(t).is_none() && !u.is_class_by_path(t)
+        let class = u.applied(t).map_or(t, |(tycon, _)| tycon);
+        !u.sym_of(class).or_else(|| u.resolve_ref(class)).is_some_and(|s| u.symbol(s).kind == Kind::Class)
     })
+}
+
+/// Checks whether `t` refers to a member of a value that is no path, as `H().g`.
+fn is_unstable_member(u: &mut Universe, t: TypeId) -> bool {
+    let term = u.sym_of(t).or_else(|| u.resolve_ref(t)).is_some_and(|s| u.symbol(s).kind.is_term());
+    term && !u.is_value_path(t)
 }
 
 /// Determines what a type member of a union of values stands for that both give an alias, `on_p`

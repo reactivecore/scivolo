@@ -689,6 +689,7 @@ jvm/unionargresults	scalac failed		dotty crashes, upstream bug (case 3)
 jvm/unionargs	same		
 jvm/unionclauses	same		
 jvm/unionjoins	differ	unionjoins$.class	#954
+jvm/unionmembers	same		
 jvm/unionpathmembers	same		
 jvm/unionprefixes	scalac failed		compiles against its lib
 jvm/unionsignatures	same		

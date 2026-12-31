@@ -8,7 +8,9 @@ use tasty::{Type, TypeId};
 
 impl Typer<'_> {
     /// Finds the member of an argument that expansion `t` of `call` selects, as `s.get` for `ig(x)`,
-    /// `def x: W[Int]` and `inline def ig(s: S): s.St = s.get`, whose type the call has.
+    /// `def x: W[Int]` and `inline def ig(s: S): s.St = s.get`, whose type the call has and
+    /// which stands for another; one that is only bounded is replaced by its bound where the argument
+    /// goes out of scope.
     pub fn argument_member(&mut self, call: TNodeId, t: TNodeId) -> Option<TypeId> {
         let called = self.tpd.tpe(call);
         if self.u.has_var(called) || self.selected_on_skolems(called).is_empty() {
@@ -24,7 +26,8 @@ impl Typer<'_> {
         let (Type::Sym(Some(value), _) | Type::TypeRef(value, _)) = *self.u.ty(called) else { return None };
         let reference = self.u.intern_type(Type::Sym(Some(value), member));
         let selected = self.u.widen(reference);
-        (self.u.dealias(selected) == self.u.dealias(called)).then_some(reference)
+        let alias = self.u.dealias(called);
+        (alias != called && self.u.dealias(selected) == alias).then_some(reference)
     }
 
     /// Lists the members in `t` selected on a stand-in of an argument, each with the argument's type.

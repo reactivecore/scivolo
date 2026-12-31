@@ -97,9 +97,9 @@ pub fn map_union_parts(
 }
 
 /// Whether `t` is a class or an applied one, not an alias of either.
-fn is_class_type(u: &Universe, t: TypeId) -> bool {
-    let class = u.class_args(t).map_or(t, |(tycon, _)| tycon);
-    u.sym_of(class).is_some_and(|s| u.symbol(s).kind == Kind::Class)
+fn is_class_type(u: &mut Universe, t: TypeId) -> bool {
+    let class = u.applied(t).map_or(t, |(tycon, _)| tycon);
+    u.sym_of(class).or_else(|| u.resolve_ref(class)).is_some_and(|s| u.symbol(s).kind == Kind::Class)
 }
 
 /// Replaces each skolem in `t` of a union with equal parts by a new one of the union without the
