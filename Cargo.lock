@@ -854,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "libc",
@@ -875,7 +875,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-aot"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "cranelift-codegen",
@@ -902,7 +902,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-classfile"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "hashbrown 0.17.2",
  "rustc-hash",
@@ -911,11 +911,11 @@ dependencies = [
 
 [[package]]
 name = "scivolo-dist"
-version = "0.3.5"
+version = "0.3.6-RC1"
 
 [[package]]
 name = "scivolo-fetch"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "roxmltree",
@@ -926,7 +926,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-js"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "mimalloc",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-jvm"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "mimalloc",
@@ -968,7 +968,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-libimage"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "libc",
  "rustc-hash",
@@ -977,7 +977,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-libs"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "scivolo-dist",
@@ -989,7 +989,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-lower"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "mimalloc",
@@ -1010,7 +1010,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-macros"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "rustc-hash",
  "scivolo-classfile",
@@ -1025,14 +1025,14 @@ dependencies = [
 
 [[package]]
 name = "scivolo-names"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "unicode-general-category",
 ]
 
 [[package]]
 name = "scivolo-nir"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "rustc-hash",
  "zip",
@@ -1040,7 +1040,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-nir-dump"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "rustc-hash",
@@ -1050,14 +1050,14 @@ dependencies = [
 
 [[package]]
 name = "scivolo-oracle"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "scivolo-classfile",
 ]
 
 [[package]]
 name = "scivolo-repl"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "libc",
  "scivolo-libimage",
@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-sjsir"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "rustc-hash",
  "sha1",
@@ -1083,14 +1083,14 @@ dependencies = [
 
 [[package]]
 name = "scivolo-snrt"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "scivolo-dist",
 ]
 
 [[package]]
 name = "scivolo-syntax"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "hashbrown 0.17.2",
@@ -1101,7 +1101,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-tasty"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "hashbrown 0.17.2",
  "md-5",
@@ -1116,11 +1116,11 @@ dependencies = [
 
 [[package]]
 name = "scivolo-testprograms"
-version = "0.3.5"
+version = "0.3.6-RC1"
 
 [[package]]
 name = "scivolo-typer"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "clap",
  "md-5",
@@ -1134,11 +1134,11 @@ dependencies = [
 
 [[package]]
 name = "scivolo-version"
-version = "0.3.5"
+version = "0.3.6-RC1"
 
 [[package]]
 name = "scivolo-vm"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "corosensei",
  "libc",
@@ -1151,7 +1151,7 @@ dependencies = [
 
 [[package]]
 name = "scivolo-web"
-version = "0.3.5"
+version = "0.3.6-RC1"
 dependencies = [
  "scivolo-libimage",
  "scivolo-libs",
