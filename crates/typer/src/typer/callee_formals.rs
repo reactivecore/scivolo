@@ -5,7 +5,7 @@
 
 use super::Typer;
 use super::typed_callees::CalleeParam;
-use tasty::{Type, TypeId, TypeVars, Universe, VarId};
+use tasty::{NOTHING, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Typer<'_> {
     /// Determines whether the callee's parameter type may give a parameter of expected type
@@ -73,9 +73,10 @@ impl Typer<'_> {
         None
     }
 
+    /// Checks whether `formal` is a type or a variable with a lower bound other than `Nothing`.
     fn has_lower_bound(&mut self, formal: TypeId) -> bool {
         let var = self.zonk(formal);
-        self.u.var(var).is_none_or(|v| self.constraint.has_lower_bound(v, self.constraint.bounds(v).0))
+        self.u.var(var).map_or(var, |v| self.constraint.bounds(v).0) != NOTHING
     }
 
     fn is_bottom_wildcard(&mut self, formal: TypeId) -> bool {

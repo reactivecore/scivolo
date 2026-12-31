@@ -42,6 +42,16 @@ def nn[T]: List[T] = Nil
 def second[T, U <: T](t: T, u: U): U = u
 def repeated(): Unit = println(second(1, app(nn)(x => List(x))).head.size)
 
+// Its lower bound `Nothing` conforms to a repeated parameter.
+trait Elems[T] { def n: String }
+object Elems {
+  given any: Elems[List[Any]] = new Elems[List[Any]] { def n = "Any" }
+  given nothing: Elems[List[Nothing]] = new Elems[List[Nothing]] { def n = "Nothing" }
+}
+def elems[T](t: T)(using e: Elems[T]): String = e.n
+def copied(): Unit =
+  println(elems(List(1, 2).foldLeft(Nil)((xs, i) => xs.flatMap(y => List(y)))))
+
 // One type by its alias and written out in the branches of an argument.
 transparent inline def open(s: S): Any = s.get
 def branches(): Unit = println(len(open(if true then of("a") else written("a"))))
@@ -57,5 +67,6 @@ def values(): Unit =
   round()
   nested()
   repeated()
+  copied()
   branches()
   values()
