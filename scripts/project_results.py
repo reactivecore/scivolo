@@ -14,12 +14,14 @@ HEADER = ["module", "state", "passed", "failed", "ignored", "failing tests"]
 @dataclass
 class Result:
     """What became of a module: its state, the counts of its tests, the names of the failing
-    ones and, for the report only, those that passed when run again and the reason of the state."""
+    ones and, for the report only, those that passed when run again, how many of the ignored ones may
+    be skipped (`may-skip`) and the reason of the state."""
     state: str = "missing"
     passed: int = 0
     ignored: int = 0
     failing: list[str] = field(default_factory=list)
     again: list[str] = field(default_factory=list)
+    may_skip: int = 0
     reason: str = ""
 
     def compiled(self):
@@ -47,7 +49,7 @@ def differences(name, old, new):
         (worse if STATES.index(new.state) < STATES.index(old.state) else changed).append(
             f"{name}: {new.state}, was {old.state}" + (f" ({new.reason})" if new.state != "ok" else ""))
     if old.passed != new.passed:
-        (worse if new.passed < old.passed else changed).append(f"{name}: {new.passed} tests pass, were {old.passed}")
+        (worse if new.passed + new.may_skip < old.passed else changed).append(f"{name}: {new.passed} tests pass, were {old.passed}")
     worse += [f"{name}: fails: {test}" for test in new.failing if test not in old.failing]
     changed += [f"{name}: fails no more: {test}" for test in old.failing if test not in new.failing]
     if old.ignored != new.ignored:
@@ -67,8 +69,9 @@ def compare(expected, results, tests):
     return worse, changed
 
 
-def junit(path):
-    """The counts of one JUnit XML file, the failing tests as `suite: test`."""
+def junit(path, may_skip=()):
+    """The counts of one JUnit XML file, the failing tests as `suite: test`; `may_skip` names the tests
+    the project skips on some machines."""
     result = Result("ok")
     for case in ET.parse(path).iter("testcase"):
         kinds = {child.tag for child in case}
@@ -76,6 +79,7 @@ def junit(path):
             result.failing.append(f"{case.get('classname')}: {' '.join(case.get('name').split())}".replace(";", ","))
         elif "skipped" in kinds:
             result.ignored += 1
+            result.may_skip += case.get("name") in may_skip
         else:
             result.passed += 1
     return result

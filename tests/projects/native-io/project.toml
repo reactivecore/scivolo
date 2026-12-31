@@ -10,3 +10,5 @@ modules = [
 ]
 # Programs without tests: their executables are linked.
 commands = ["loadtestNative/nativeLink", "autobahnNative/nativeLink"]
+# They need an address whose connects block; the project skips them where the network refuses at once.
+may-skip = ["an interrupt ends a blocked connect", "a connect without an answer times out"]

@@ -150,9 +150,11 @@ class Project:
 
     def result(self, name, cmds, log):
         done, target = log.succeeded(name), log.target(name)
-        tests = [junit(f) for f in sorted((self.clone / target / "test-reports").glob("TEST-*.xml"))] if target else []
+        reports = sorted((self.clone / target / "test-reports").glob("TEST-*.xml")) if target else []
+        tests = [junit(f, self.config.get("may-skip", ())) for f in reports]
         result = Result("ok", sum(t.passed for t in tests), sum(t.ignored for t in tests),
-                        [n for t in tests for n in t.failing], reason=log.reason(name))
+                        [n for t in tests for n in t.failing], may_skip=sum(t.may_skip for t in tests),
+                        reason=log.reason(name))
         if done < len(cmds) and (not result.failing or name == log.unfinished):
             result.state = "tests aborted" if done == len(cmds) - 1 and "/test" in cmds[-1] else ["refused", "tests refused"][done]
         return result
