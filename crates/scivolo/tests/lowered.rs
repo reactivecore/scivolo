@@ -198,6 +198,8 @@ const JVM_PROGRAMS: &[(&str, &str)] = &[
     ("contexttuples", "contexttuples"),
     ("polyopenbounds", "polyopenbounds"),
     ("sinkbounds", "sinkbounds"),
+    ("kindsofmembers", "kindsofmembers"),
+    ("hiddenextensions", "hiddenextensions"),
     ("capturedpredicates", "capturedpredicates"),
     ("polypaths", "polypaths"),
     ("polycontextfunctions", "polycontextfunctions"),
