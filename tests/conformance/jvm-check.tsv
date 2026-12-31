@@ -242,6 +242,7 @@ jvm/intersectiongivens	same
 jvm/intersectionimports	same		
 jvm/invariantintersection	same		
 jvm/inversemaplambdas	same		
+jvm/issueexamples	differ	i1528/Test$.class i1555/issueexamples$package$$_lazy_implicit_$6$1.class i1555/issueexamples$package$$_lazy_implicit_$7$1.class i1555/issueexamples$package$$anon$24.class i1555/issueexamples$package$.class i1581b/Main$$_lazy_implicit_$3$1.class i1581b/Main$$_lazy_implicit_$4$1.class i1581b/Main$.class i1643/Main$.class	`map` called through Seq, numbers of the classes of lazy givens, the text of a compile error (cosmetic)
 jvm/javaannotations	same		
 jvm/javaenummirrors	same		
 jvm/javaenums	same		

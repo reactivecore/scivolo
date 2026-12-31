@@ -332,6 +332,11 @@ pub const PROGRAMS: &[Program] = &[
         "inlinememberbounds",
         "type members of an inline call's argument by their bounds",
     ),
+    program(
+        "issueexamples",
+        "issueexamples",
+        "the examples of solved issues on givens, conversions and extension methods",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",
