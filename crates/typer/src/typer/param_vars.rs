@@ -78,7 +78,7 @@ impl Typer<'_> {
             let (lo, hi) = self.constraint.bounds(v);
             let (lo, hi) = (self.zonk(lo), self.zonk(hi));
             let direction = self.constraint.direction(self.u, v);
-            if direction <= 0 && self.constraint.has_lower_bound(v, lo) {
+            if direction <= 0 && self.constraint.has_lower_bound_below(self.u, v, lo) {
                 self.instantiate_var(v, true)?;
             } else if direction >= 0 && !self.is_no_upper_bound(hi) && self.u.var(hi).is_none() {
                 self.instantiate_var(v, false)?;

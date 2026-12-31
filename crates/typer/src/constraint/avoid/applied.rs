@@ -63,6 +63,17 @@ impl Constraint {
         }
     }
 
+    /// Avoids `t`, the right-hand side of a refinement by an alias, as `?T` of `S { type St = ?T }` for
+    /// `x => Hold(x).e`; `None`, with the constraint as it was, if no single type stands for it.
+    pub fn avoided_exactly(&mut self, u: &mut Universe, t: TypeId, at: At) -> Option<TypeId> {
+        let mark = self.mark();
+        let avoided = self.avoided(u, t, at, 0);
+        if avoided.is_none() {
+            self.rollback(mark);
+        }
+        avoided
+    }
+
     /// Argument `a` avoided at variance `v`; at 0 the range of its approximations unless one type
     /// stands for it.
     fn avoided_arg(&mut self, u: &mut Universe, a: TypeId, at: At, v: i8) -> Option<Approx> {

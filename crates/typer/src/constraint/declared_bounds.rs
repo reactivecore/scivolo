@@ -88,11 +88,20 @@ impl Constraint {
     /// `siblings`, the variables of its clause: a type that bounds `v`, not an ordering between the
     /// two, as `T` of `V` in `def m[T](a: T)[V <: T](v: V)` (dotty's `stripParams`).
     pub fn declare_upper_vars(&mut self, u: &Universe, v: VarId, hi: TypeId, siblings: &[TypeId]) {
+        let vars = || siblings.iter().filter_map(|&s| u.var(s));
+        if let (Some(first), Some(last)) = (vars().next(), vars().next_back()) {
+            self.clauses.insert(v.0, (first, last));
+        }
         for part in u.operands(hi, false) {
             if let Some(w) = u.var(part).filter(|_| !siblings.contains(&part)) {
                 self.declared_upper_vars.entry(v.0).or_default().push(w);
             }
         }
+    }
+
+    /// Whether `w` may be a variable of the same clause of type parameters as `v`.
+    pub fn may_be_sibling(&self, v: VarId, w: VarId) -> bool {
+        self.clauses.get(&v.0).is_none_or(|&(first, last)| (first.0..=last.0).contains(&w.0))
     }
 
     /// Records the declared upper bounds of `through` that are variables as such bounds of `v`, which

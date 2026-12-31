@@ -51,19 +51,33 @@ impl Members<'_> {
         if u.symbol(s).kind != Kind::Type || u.referenced_alias(t).is_some_and(|a| a != t) {
             return None;
         }
-        if !self.expanding.is_empty() && u.is_unstable_prefix(p) {
+        let in_bounds = !self.expanding.is_empty();
+        if in_bounds && u.is_unstable_prefix(p) {
             return Some((p, (p, s)));
         }
-        if !mentions_any(u, p, self.locals) || is_opaque_path(u, t, self.locals) {
+        let local = mentions_any(u, p, self.locals) && !is_opaque_path(u, t, self.locals);
+        if !local && !(in_bounds && starts_unstable(u, p)) {
             return None;
         }
 
         let (_, x) = u.sym_ref(p)?;
         if u.is_type_symbol(x) {
-            return None;
+            return Some((p, (p, s)));
         }
         let info = widened_value(u, p)?;
         let info = u.dealias(info);
         (!u.is_singleton(info)).then_some((p, (info, s)))
     }
+}
+
+/// Whether path `t` selects its first value on a type that is no path, as `P.i.type` for `val i` of a
+/// value of type `P`.
+fn starts_unstable(u: &mut Universe, mut t: TypeId) -> bool {
+    while let Some((Some(p), _)) = u.sym_ref(t) {
+        if u.is_unstable_prefix(p) {
+            return true;
+        }
+        t = p;
+    }
+    false
 }

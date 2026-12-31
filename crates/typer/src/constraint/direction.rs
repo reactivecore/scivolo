@@ -53,6 +53,14 @@ impl Constraint {
         lo != NOTHING || self.vars[v.0 as usize].bottom_bounded
     }
 
+    /// Determines whether lower bound `lo` of `v` counts as one or a variable ordered below `v` has
+    /// one, which dotty's `addLess` copies to `v`.
+    pub fn has_lower_bound_below(&self, u: &Universe, v: VarId, lo: TypeId) -> bool {
+        let has_own = |w| self.has_lower_bound(w, self.bounds(w).0);
+        self.has_lower_bound(v, lo)
+            || self.pending_from(0).any(|w| w != v && has_own(w) && self.is_less(u, w, v))
+    }
+
     /// The declared lower bound of `v`, `Nothing` if it has none.
     pub fn declared_lower(&self, v: VarId) -> TypeId {
         self.declared.get(v.0 as usize).map_or(NOTHING, |&(lo, _)| lo)

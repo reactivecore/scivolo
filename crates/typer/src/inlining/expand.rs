@@ -192,7 +192,13 @@ impl<'i, 'a> Expansion<'i, 'a> {
         let applied = self.i.tpd.tpe(apply);
         let skolems = match call_skolems(self.i.u, (result, applied), (binder, &syms), &tpes) {
             Some(s) => s,
-            None if has_skolem(self.i.u, applied) => return Err(self.err("argument without its skolem")),
+            None if has_skolem(self.i.u, applied) => {
+                let types = [&[result, applied][..], &tpes].concat();
+                let types: Vec<_> =
+                    types.into_iter().map(|t| self.i.host.instantiated(self.i.u, t)).collect();
+                call_skolems(self.i.u, (types[0], types[1]), (binder, &syms), &types[2..])
+                    .ok_or(self.err("argument without its skolem"))?
+            }
             None => vec![None; args.len()],
         };
         for ((((&p, &arg), (_, formal)), skolem), span) in

@@ -21,6 +21,9 @@ impl Constraint {
     /// in its place, which may be among them. If `t` is a variable, it takes the bounds of `v` too.
     pub fn replace(&mut self, u: &mut Universe, v: VarId, t: TypeId) {
         let (below, above) = self.bounds(v);
+        if t == NOTHING {
+            self.drop_selected_on(u, v);
+        }
         self.instantiate(v, t);
         if !self.open_vars_in(u, t).is_empty() {
             self.drop_from_upper_bounds(u, v, above);

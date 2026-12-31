@@ -103,7 +103,7 @@ impl Expansion<'_, '_> {
         }
         let mut proxies = Vec::new();
         if uses || impure {
-            let path = Some(qt).filter(|_| !impure);
+            let path = (!impure).then_some(qt);
             proxies.push((cls, self.static_opaque_this(cls, path, 0)?));
         }
         if let Some(outer) = self.i.u.symbol(cls).owner {

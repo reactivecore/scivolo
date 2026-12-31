@@ -8,7 +8,7 @@
 
 use super::Typer;
 use crate::tpd::{TNodeId, Tree as T};
-use tasty::{Kind, Type, TypeId, TypeVars};
+use tasty::{Kind, SymbolId, TypeId, TypeVars};
 
 impl Typer<'_> {
     /// Gives expansion `inlined` of call `call` the type of the call where that selects a type
@@ -19,6 +19,9 @@ impl Typer<'_> {
     pub fn keep_member_type(&mut self, call: TNodeId, inlined: TNodeId) {
         let members = self.open_members(call);
         if members.is_empty() {
+            if let Some(reference) = self.argument_member(call, inlined) {
+                self.tpd.get_mut(inlined).tpe = Some(reference);
+            }
             return;
         }
         let written = self.written_with_member(inlined);
@@ -28,7 +31,8 @@ impl Typer<'_> {
 
         let expanded = self.zonk(self.tpd.tpe(inlined));
         let called = self.zonk(self.tpd.tpe(call));
-        for selected in std::iter::once(called).chain(members.iter().copied()) {
+        let whole = self.selected_on_skolems(called).iter().all(|(m, _)| members.contains(m));
+        for selected in whole.then_some(called).into_iter().chain(members.iter().copied()) {
             if self.conforms(expanded, selected) && self.conforms(selected, expanded) {
                 self.tpd.get_mut(inlined).tpe = Some(selected);
                 return;
@@ -53,7 +57,8 @@ impl Typer<'_> {
     /// Determines whether the type of expansion `t` as dotty infers it is written with a type member,
     /// as that of `s.get` declared `def get: St`, or only with class parameters, as for
     /// `class Sb[A](a: A) extends S { type St = A; def get: A = a }`; `None` where neither occurs. A
-    /// `val` keeps its own type and counts as written with a member.
+    /// `val` of a class keeps its own type and counts as written with a member; the type member that is
+    /// the type of a local value is resolved where the value goes out of scope.
     fn written_with_member(&mut self, t: TNodeId) -> Option<bool> {
         match *self.tpd.tree(t) {
             T::Inlined { expansion: e, .. } | T::Block { expr: e, .. } => return self.written_with_member(e),
@@ -62,7 +67,7 @@ impl Typer<'_> {
         }
         let member = self.tpd.sym(self.tpd.meth_part(t))?;
         if self.u.symbol(member).kind == Kind::Val {
-            return Some(true);
+            return Some(self.is_class_member(member) || self.has_inner_member(t));
         }
         self.declared_with_member(t)
     }
@@ -117,14 +122,7 @@ impl Typer<'_> {
         if !self.u.has_var(tpe) {
             return Vec::new();
         }
-        let (mut members, mut unknown) = (Vec::new(), Vec::new());
-        self.u.for_each_part(tpe, &mut |u, part| {
-            if let Type::TypeRef(prefix, _) | Type::Sym(Some(prefix), _) = *u.ty(part)
-                && let Type::Skolem(_, value) = *u.ty(prefix)
-            {
-                members.push((part, value));
-            }
-        });
+        let (mut members, mut unknown) = (self.selected_on_skolems(tpe), Vec::new());
 
         let mut t = call;
         while let T::Apply { fun, args } | T::TypeApply { fun, args } = *self.tpd.tree(t) {
@@ -140,6 +138,19 @@ impl Typer<'_> {
         }
         members.retain(|(_, value)| !unknown.contains(value));
         members.into_iter().map(|(member, _)| member).collect()
+    }
+
+    /// Checks whether `s` is a member of a class.
+    fn is_class_member(&self, s: SymbolId) -> bool {
+        self.u.symbol(s).owner.is_some_and(|o| self.u.is_class(o))
+    }
+
+    /// Checks whether a type member is a part of the type of value reference `t`, not that type.
+    fn has_inner_member(&mut self, t: TNodeId) -> bool {
+        let tpe = self.tpd.tpe(t);
+        let tpe = self.u.widen(tpe);
+        let tpe = self.zonk(tpe);
+        self.u.dealias(tpe) == tpe && self.mentions_type_member(tpe)
     }
 
     /// Checks whether the type of `t` has a type variable with an instance: dotty then types the

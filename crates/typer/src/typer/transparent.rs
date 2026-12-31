@@ -54,6 +54,7 @@ impl Typer<'_> {
         {
             return None;
         }
+        self.join_argument_unions(tree);
         match self.expand_transparent(tree, meth, pt, ctx) {
             Ok(inlined) => {
                 self.keep_member_type(tree, inlined);

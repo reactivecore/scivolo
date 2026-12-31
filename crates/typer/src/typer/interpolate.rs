@@ -7,7 +7,7 @@ use super::type_ops::TypeOps;
 use super::{Pt, Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
-use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, VarId};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, VarId};
 
 /// The variances of the variables in a variable's lower and upper bound.
 type BoundVariances = (FxHashMap<u32, i8>, FxHashMap<u32, i8>);
@@ -22,7 +22,7 @@ impl Typer<'_> {
         let Some(unwidened) = self.tpd.get(tree).tpe else { return Ok(()) };
         let tpe = self.u.widen(unwidened);
         let tpe = self.u.by_name(tpe).unwrap_or(tpe);
-        if from >= self.constraint.count()
+        if self.constraint.pending_from(from).next().is_none()
             || matches!(self.u.ty(tpe), Type::Method { .. } | Type::Poly { .. })
         {
             return Ok(());
@@ -34,7 +34,8 @@ impl Typer<'_> {
         if let Some(p) = pt
             && !matches!(self.tpd.tree(tree), T::Apply { .. })
         {
-            self.constrain_result(tree, unwidened, p);
+            let result = self.parameterless_result(tree, unwidened).unwrap_or(unwidened);
+            self.constrain_result(tree, result, p);
         }
         let variances = self.types().variances(tpe, pt, from);
         let mut pending = Vec::new();
@@ -54,6 +55,21 @@ impl Typer<'_> {
             })
             .collect();
         self.instantiate_in_order(pending)
+    }
+
+    /// Determines the result type of the parameterless method that `tree` of type `tpe` refers to, as
+    /// `A` of `Hx(a).g` for `class Hx[A](a: A) { def g: A = a }`, `None` for a value and for an
+    /// expansion, which keep their references (dotty's `adaptNoArgs` of an `ExprType`).
+    fn parameterless_result(&mut self, tree: TNodeId, tpe: TypeId) -> Option<TypeId> {
+        if !matches!(self.tpd.tree(tree), T::Ident { .. } | T::Select { .. } | T::TypeApply { .. }) {
+            return None;
+        }
+        let (_, method) = self.u.sym_ref(tpe)?;
+        if self.u.symbol(method).kind != Kind::Def {
+            return None;
+        }
+        let info = self.u.widen_once(tpe)?;
+        Some(self.u.by_name(info).unwrap_or(info))
     }
 
     /// Instantiates `vars` from below or above as given, each after the others among its bound's

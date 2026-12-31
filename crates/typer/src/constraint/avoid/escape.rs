@@ -2,7 +2,7 @@
 
 use super::super::{At, Constraint};
 use syntax::ast::Span;
-use tasty::{SymbolId, TypeId, Universe};
+use tasty::{ANY, NOTHING, SymbolId, TypeId, Universe};
 
 /// A local symbol that a variable's bound cannot do without.
 #[derive(Clone, Copy, PartialEq)]
@@ -31,6 +31,25 @@ impl Constraint {
         if self.avoiding.contains(&(s, v)) {
             self.avoids_cyclic = true;
             return None;
+        }
+        self.avoiding.push((s, v));
+        let avoided = self.avoided(u, bound, at, v);
+        self.avoiding.pop();
+        avoided
+    }
+
+    /// Avoids bound `bound` of type member `s` of a local value; within itself, as `p.E` in
+    /// `Ord[p.E]` for `type E <: Ord[E]`, the member is `Any` where covariant and `Nothing` where
+    /// contravariant, so that `List[p.E]` becomes `List[Ord[?]]`.
+    pub fn avoided_member_bound(
+        &mut self,
+        u: &mut Universe,
+        (s, bound): (SymbolId, TypeId),
+        at: At,
+        v: i32,
+    ) -> Option<TypeId> {
+        if self.avoiding.contains(&(s, v)) {
+            return Some(if v > 0 { ANY } else { NOTHING });
         }
         self.avoiding.push((s, v));
         let avoided = self.avoided(u, bound, at, v);

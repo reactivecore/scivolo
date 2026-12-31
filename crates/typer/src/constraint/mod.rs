@@ -77,6 +77,8 @@ pub struct Constraint {
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
     declared_vars: rustc_hash::FxHashSet<u32>,
+    /// The first and the last variable made for the clause of type parameters a variable belongs to.
+    clauses: rustc_hash::FxHashMap<u32, (VarId, VarId)>,
     /// The older variables that are declared lower bounds of a variable.
     declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The earlier variables that are declared upper bounds of a variable.
@@ -391,7 +393,10 @@ impl TypeVars for Constraint {
             hi
         } else if self.is_open_var(u, hi) && !u.has_var(e.hi) && !u.is_subtype(e.hi, hi) {
             u.intern_type(Type::And(e.hi, hi))
-        } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
+        } else if u.is_subtype(e.hi, hi)
+            || self.propagating && u.has_var(e.hi) && self.is_bounded_above_by(u, v, hi)
+            || frozen && u.is_subtype_frozen_in(e.hi, hi, self)
+        {
             e.hi
         } else if u.is_subtype(hi, e.hi) || frozen && u.is_subtype_frozen_in(hi, e.hi, self) {
             hi
@@ -402,9 +407,11 @@ impl TypeVars for Constraint {
         };
         let implied = hi == e.hi && u.has_var(hi) && !self.is_open_var(u, added);
         let mark = self.mark();
-        let ok = self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+        let ok = (implied && self.propagating || self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo))
             && (!implied || self.satisfiable(u, e.lo, added))
-            && self.below_upper(u, v, added);
+            && self.below_upper(u, v, added)
+            && self.below_upper_types(u, v, added)
+            && self.above_lower_types(u, v, added);
         if !ok {
             self.rollback(mark);
             return false;

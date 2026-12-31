@@ -4,6 +4,7 @@
 //! `knownFormal` and `inferredFromTarget` in `typedFunctionValue`).
 
 use super::Typer;
+use super::typed_callees::CalleeParam;
 use tasty::{Type, TypeId, TypeVars, Universe, VarId};
 
 impl Typer<'_> {
@@ -17,16 +18,20 @@ impl Typer<'_> {
     }
 
     /// Determines the type of a parameter whose expected type `formal` wants the callee's
-    /// (`wants_callee_type`), `target` (dotty's `inferredFromTarget`): `target` fully defined, or
-    /// `formal` constrained by it and fully defined; `target` fully defined if `formal` has a
+    /// (`wants_callee_type`), `target`, the type of `param` (dotty's `inferredFromTarget`): `target` fully
+    /// defined, or `formal` constrained by it and fully defined, unconstrained if it has a lower bound and
+    /// `param` is repeated, as no `List[T]` is an `A*`; `target` fully defined if `formal` has a
     /// wildcard in it. Variables below one of `target` become that one (`unify_vars_below`).
-    pub fn callee_formal(&mut self, formal: Option<TypeId>, target: TypeId) -> Option<TypeId> {
+    pub fn callee_formal(&mut self, formal: Option<TypeId>, param: CalleeParam) -> Option<TypeId> {
+        let target = param.tpe;
         self.unify_vars_below(target);
         let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else {
             return self.fully_defined(target).ok();
         };
         let wild = self.has_proto_wildcard(formal);
-        self.conforms(formal, target);
+        if !param.repeated || !self.has_lower_bound(formal) {
+            self.conforms(formal, target);
+        }
         match self.fully_defined(formal) {
             Ok(defined) if !self.has_proto_wildcard(defined) => {
                 (self.u.class_symbol(defined) != Some(self.u.defn().nothing)).then_some(defined)
@@ -66,6 +71,11 @@ impl Typer<'_> {
             }
         }
         None
+    }
+
+    fn has_lower_bound(&mut self, formal: TypeId) -> bool {
+        let var = self.zonk(formal);
+        self.u.var(var).is_none_or(|v| self.constraint.has_lower_bound(v, self.constraint.bounds(v).0))
     }
 
     fn is_bottom_wildcard(&mut self, formal: TypeId) -> bool {

@@ -15,9 +15,16 @@ const UNKNOWN_ARG: &str = "<unknown argument>";
 
 /// The types a callee gives the parameters of a function value, and the function's body.
 pub struct CalleeParams {
-    pub types: Vec<TypeId>,
+    pub types: Vec<CalleeParam>,
     /// The body, the callee in it spliced if it was typed ahead.
     pub body: NodeId,
+}
+
+/// The type a callee gives a parameter, `Seq[A]` for a repeated one of type `A*`.
+#[derive(Clone, Copy)]
+pub struct CalleeParam {
+    pub tpe: TypeId,
+    pub repeated: bool,
 }
 
 impl Typer<'_> {
@@ -88,12 +95,13 @@ impl Typer<'_> {
 
     /// The types of the parameters at `positions` of a method of type `info`, a repeated one as
     /// `Seq`; `None` if one refers to a parameter or `info` is no such method type.
-    pub fn param_types_at(&mut self, info: TypeId, positions: &[usize]) -> Option<Vec<TypeId>> {
+    pub fn param_types_at(&mut self, info: TypeId, positions: &[usize]) -> Option<Vec<CalleeParam>> {
         let formals = self.u.method(info)?.param_types();
         let mut types = Vec::new();
         for &i in positions {
             let &p = formals.get(i)?;
-            let p = match self.repeated_elem(p) {
+            let elem = self.repeated_elem(p);
+            let p = match elem {
                 Some(elem) => self.seq_of(elem)?,
                 None => p,
             };
@@ -105,7 +113,7 @@ impl Typer<'_> {
             if local {
                 return None;
             }
-            types.push(p);
+            types.push(CalleeParam { tpe: p, repeated: elem.is_some() });
         }
         Some(types)
     }

@@ -347,6 +347,15 @@ pub const PROGRAMS: &[Program] = &[
         "mismatchedkindgivens",
         "a given for a constructor of another kind is not taken (docs/upstream-bugs.md 227)",
     ),
+    program("membersettling", "membersettling", "type members settled before givens"),
+    program("inlinemembertypes", "inlinemembertypes", "types of transparent calls with type members"),
+    program("selfboundedmembers", "selfboundedmembers", "local values with members bounded by themselves"),
+    program("refinementbounds", "refinementbounds", "refinements by bounds of a type parameter"),
+    program(
+        "calledmembers",
+        "calledmembers",
+        "arguments that select a member of a call, and variables bounded by them",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

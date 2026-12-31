@@ -6,7 +6,8 @@
 //! `if c then of(1) else of(2)`.
 
 use super::Typer;
-use tasty::{Type, TypeId, Universe};
+use crate::tpd::{TNodeId, Tree as T};
+use tasty::{Kind, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Constrains the type variables of each union that `t` selects a member on through a skolem
@@ -27,6 +28,31 @@ impl Typer<'_> {
         for union in unions.into_iter().filter(|&on| self.u.has_var(on)).collect::<Vec<_>>() {
             // The join itself is not used, only what it constrains.
             let _ = self.widen_union(union);
+        }
+    }
+
+    /// Joins the equal parts of the unions that are the types of the arguments of `call` or that its
+    /// type refers to, as `W[T]` for `if c then of(1) else of(2)` once the type variables of both
+    /// branches are unified.
+    pub fn join_argument_unions(&mut self, call: TNodeId) {
+        let mut t = call;
+        while let T::Apply { fun, args } | T::TypeApply { fun, args } = *self.tpd.tree(t) {
+            for a in self.tpd.items(args).to_vec() {
+                let Some(tpe) = self.tpd.get(a).tpe.filter(|&t| matches!(self.u.ty(t), Type::Or(..))) else {
+                    continue;
+                };
+                let zonked = self.zonk(tpe);
+                let joined = without_aliased_parts(self.u, zonked);
+                if !matches!(self.u.ty(joined), Type::Or(..)) {
+                    self.tpd.get_mut(a).tpe = Some(joined);
+                }
+            }
+            t = fun;
+        }
+        let zonked = self.zonk(self.tpd.tpe(call));
+        let joined = joined_skolems(self.u, zonked);
+        if joined != zonked {
+            self.tpd.get_mut(call).tpe = Some(joined);
         }
     }
 
@@ -57,8 +83,9 @@ impl Typer<'_> {
     }
 }
 
-/// Maps the parts of union `t` by `f`, a part that is a union in the same way, keeping a union of
-/// equal parts.
+/// Maps the parts of union `t` by `f`, a part that is a union in the same way. Equal parts are
+/// joined if they are applied classes, which have the same members as their union, and kept if they
+/// are refinements, whose members a union does not have.
 pub fn map_union_parts(
     u: &mut Universe,
     t: TypeId,
@@ -66,7 +93,13 @@ pub fn map_union_parts(
 ) -> TypeId {
     let Type::Or(a, b, soft) = *u.ty(t) else { return f(u, t) };
     let (a, b) = (map_union_parts(u, a, f), map_union_parts(u, b, f));
-    u.intern_type(Type::Or(a, b, soft))
+    if a == b && is_class_type(u, a) { a } else { u.intern_type(Type::Or(a, b, soft)) }
+}
+
+/// Whether `t` is a class or an applied one, not an alias of either.
+fn is_class_type(u: &Universe, t: TypeId) -> bool {
+    let class = u.class_args(t).map_or(t, |(tycon, _)| tycon);
+    u.sym_of(class).is_some_and(|s| u.symbol(s).kind == Kind::Class)
 }
 
 /// Replaces each skolem in `t` of a union with equal parts by a new one of the union without the
@@ -94,6 +127,14 @@ pub fn has_repeated_union(u: &mut Universe, t: TypeId) -> bool {
         Type::Skolem(_, info) => without_repeated_parts(u, info) != info,
         _ => false,
     })
+}
+
+/// Drops the parts of union `t` that another one is an alias of, as `S { type St = T }` beside `W[T]`
+/// for `type W[T] = S { type St = T }`.
+fn without_aliased_parts(u: &mut Universe, t: TypeId) -> TypeId {
+    let Type::Or(a, b, soft) = *u.ty(t) else { return t };
+    let (x, y) = (without_aliased_parts(u, a), without_aliased_parts(u, b));
+    if u.dealias(x) == u.dealias(y) { x } else { u.intern_type(Type::Or(x, y, soft)) }
 }
 
 /// Drops the repeated parts of union `t`.

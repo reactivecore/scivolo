@@ -5,7 +5,7 @@
 //! constrained by the arguments (dotty's `constrainIfDependentParamRef`), and the members of
 //! instantiated variables.
 
-use super::stability::is_stable_path;
+use super::stability::{is_stable_member, is_stable_path};
 use super::zonk::zonked;
 use super::{Refusal, Typer};
 use tasty::{SymbolId, Type, TypeId, TypeVars, VarId};
@@ -27,6 +27,9 @@ impl Typer<'_> {
     ) -> Result<(), Refusal> {
         for (&var, (&s, &arg)) in approx_vars.iter().zip(singletons.iter().zip(args)) {
             let Some(v) = self.u.var(var).filter(|&v| self.constraint.is_pending(v)) else { continue };
+            if self.is_unstable_selection(arg) {
+                continue;
+            }
             let singleton = match s != arg || is_stable_path(self.u, arg) {
                 true => s,
                 false => {
@@ -46,6 +49,13 @@ impl Typer<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Checks whether `t` selects a stable member on a value that has no stable path, as
+    /// `Hold(1).e` for `val e`: no singleton, which dotty's `widenIfUnstable` keeps as it is.
+    fn is_unstable_selection(&mut self, t: TypeId) -> bool {
+        let Type::Sym(Some(_), s) = *self.u.ty(t) else { return false };
+        self.u.symbol(s).kind.is_term() && is_stable_member(self.u, s) && !is_stable_path(self.u, t)
     }
 
     /// Constrains `v`, approximating a parameter, from below by argument `singleton`, and avoids an

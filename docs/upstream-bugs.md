@@ -1413,7 +1413,7 @@ the release binaries, run from the repository root:
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
     - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — the JVM and the VM refuse it: `the typer does not support refinement with
-      conflicting bounds` at 3:18.
+      conflicting bounds` at 3:18; `type F >: Null <: T` for a type parameter `T` is accepted.
 51. **`Class.getInterfaces` lists every trait of the linearization** (nativelib `Class.scala`,
     tools `Metadata.interfaces`; dotty `tests/run/redundantParents.scala`).
     - The JDK lists the interfaces a class names directly, without those its superclass or

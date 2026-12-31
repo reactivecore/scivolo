@@ -63,13 +63,14 @@ impl TypeOps<'_> {
     fn added_bounds(&mut self, v: VarId) -> (TypeId, TypeId) {
         let (lo, hi) = self.constraint.bounds(v);
         let declared = (self.constraint.declared_lower(v), self.constraint.declared_upper(v).unwrap_or(ANY));
-        (self.operands_without(lo, declared.0, true), self.operands_without(hi, declared.1, false))
+        (self.operands_without(lo, (v, declared.0), true), self.operands_without(hi, (v, declared.1), false))
     }
 
-    /// Joins the operands of `bound`, a union if `or`, else an intersection, without the variables
-    /// without instance that `declared` has; those of the instances of its others are kept, as
-    /// `?A` of `?T >: ?S` for `?S := List[?A]`.
-    fn operands_without(&mut self, bound: TypeId, declared: TypeId, or: bool) -> TypeId {
+    /// Joins the operands of `bound`, a union if `or`, else an intersection, without the variables of
+    /// the clause of `v` that its declared bound `declared` has; those of the instances of its others
+    /// are kept, as `?A` of `?T >: ?S` for `?S := List[?A]`, and those of earlier calls, as `?T` of
+    /// `B >: Lst[?T]` for `List(Lst(1)) ++ xs`.
+    fn operands_without(&mut self, bound: TypeId, (v, declared): (VarId, TypeId), or: bool) -> TypeId {
         if !self.u.has_var(bound) || !self.u.has_var(declared) {
             return bound;
         }
@@ -79,17 +80,18 @@ impl TypeOps<'_> {
         let parts = self.u.operands(bound, or).into_iter();
         let mut kept: Vec<TypeId> =
             parts.filter(|p| self.u.var(*p).is_some() || !known.contains(p)).collect();
-        kept.push(self.without_open_vars(declared));
+        kept.push(self.without_siblings(v, declared));
         let join = |a, b| self.u.intern_type(if or { Type::Or(a, b, false) } else { Type::And(a, b) });
         kept.into_iter().reduce(join).unwrap_or(if or { NOTHING } else { ANY })
     }
 
-    /// Replaces each variable of `t` by its instance, one without by `Nothing`.
-    fn without_open_vars(&mut self, t: TypeId) -> TypeId {
+    /// Replaces each variable of `t` by its instance, one of the clause of `v` without by `Nothing`.
+    fn without_siblings(&mut self, v: VarId, t: TypeId) -> TypeId {
         let constraint = &*self.constraint;
         self.u.map_type(t, &mut |u, part| {
-            let v = u.var(part)?;
-            Some(constraint.instance(v).unwrap_or(NOTHING))
+            let w = u.var(part)?;
+            let instance = constraint.instance(w);
+            instance.or(constraint.may_be_sibling(v, w).then_some(NOTHING))
         })
     }
 

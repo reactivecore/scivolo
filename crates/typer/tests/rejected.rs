@@ -8544,3 +8544,64 @@ fn protected_members_without_a_host_for_their_accessor() {
         )],
     );
 }
+
+/// The bound of a type parameter reaches the variables of the calls in an argument through one or
+/// two further type parameters and a selected member: an `Int` is no `String`.
+#[test]
+fn bounds_reach_variables_through_chains() {
+    let program = |body: &str| {
+        format!(
+            "trait S {{ type St; def get: St }}
+type W[T] = S {{ type St = T }}
+def of[T](t: T): W[T] = new S {{ type St = T; def get: T = t }}
+def shut(s: S): s.St = s.get
+def id[T](t: T): T = t
+def below[T <: String, U <: T](u: U): Int = u.length
+def inList[T <: String, C <: List[T]](c: C): Int = c.head.length
+def wide[T, U >: T](t: T): List[U] = List(t)
+def len[T <: String](t: T): Int = t.length
+{body}
+"
+        )
+    };
+    let bodies = [
+        "val a = below(List(shut(of(id(V)))).head)",
+        "val b = below(shut(of(shut(of(id(V))))))",
+        "val c: List[String] = wide(List(shut(of(id(V)))).head)",
+        "val d = inList(List(List(shut(of(id(V)))).head))",
+        "val e = len(id(Option(shut(of(id(V)))).getOrElse(V)))",
+    ];
+    for body in bodies {
+        let accepted = program(&body.replace('V', "\"a\""));
+        check(&[(&program(&body.replace('V', "1")), "Required: ")], &[&accepted]);
+    }
+}
+
+/// An upper bound reaches the variables ordered below through type members: an `Int` read twice from
+/// keys is no `String`, nor a class it does not extend.
+#[test]
+fn bounds_reach_variables_below_through_members() {
+    let program = |body: &str| {
+        format!(
+            "trait Key {{ type Out; def out: Out }}
+type Aux[T] = Key {{ type Out = T }}
+def key[T](t: T): Aux[T] = new Key {{ type Out = T; def out: T = t }}
+def read(k: Key): k.Out = k.out
+def id[T](t: T): T = t
+def len[T <: CharSequence](t: T): Int = t.length
+{body}
+"
+        )
+    };
+    let (list, bound) = (
+        program("val l: List[String] = List(read(key(id(read(key(1))))))"),
+        program("val n = len(read(key(id(read(key(1))))))"),
+    );
+    check(
+        &[(&list, ".Out\nRequired: String"), (&bound, ".Out\nRequired: CharSequence")],
+        &[
+            &program("val l: List[String] = List(read(key(id(read(key(\"a\"))))))"),
+            &program("val n = len(read(key(id(read(key(\"a\"))))))"),
+        ],
+    );
+}
