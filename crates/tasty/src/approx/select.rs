@@ -87,7 +87,14 @@ fn widened_member(u: &mut Universe, hi: TypeId, s: SymbolId, v: i8, m: &mut Part
             Some(info(u, arg, v, m))
         }
         Kind::Type => {
-            let refined = u.refinement_info(hi, s).or_else(|| u.overriding_bounds(hi, s));
+            let refined = u.refinement_info(hi, s);
+            if refined.is_none() {
+                let selected = u.intern_type(Type::Sym(Some(hi), s));
+                if let Some(alias) = u.referenced_alias(selected) {
+                    return Some(m(u, alias, v));
+                }
+            }
+            let refined = refined.or_else(|| u.overriding_bounds(hi, s));
             let i = refined.unwrap_or_else(|| u.member_info(hi, s));
             matches!(u.ty(i), Type::Alias(_) | Type::Bounds(..)).then(|| info(u, i, v, m))
         }

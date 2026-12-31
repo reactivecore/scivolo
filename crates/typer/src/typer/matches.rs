@@ -7,7 +7,7 @@ use crate::ctx::{Ctx, Level, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::tree::MatchKind;
 use syntax::ast::{Attrs, List, NodeId, Tree};
-use tasty::{NOTHING, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     pub fn typed_match(
@@ -74,7 +74,7 @@ impl Typer<'_> {
             let T::CaseDef { body, .. } = *self.tpd.tree(c) else { return self.unsupported(id, "case") };
             bodies.push(self.tpd.tpe(body));
         }
-        let tpe = bodies.iter().fold(NOTHING, |acc, &b| self.branch_lub(acc, b));
+        let tpe = self.cases_lub(&bodies);
         let pat_def = attrs.contains(Attrs::CHECK_PAT_DEF);
         let sel = if pat_def || attrs.contains(Attrs::CHECK_GEN_FROM) {
             let T::CaseDef { pat, .. } = *self.tpd.tree(typed_cases[0]) else { unreachable!("a case") };

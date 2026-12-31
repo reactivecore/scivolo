@@ -129,12 +129,15 @@ pub fn has_repeated_union(u: &mut Universe, t: TypeId) -> bool {
     })
 }
 
-/// Drops the parts of union `t` that another one is an alias of, as `S { type St = T }` beside `W[T]`
-/// for `type W[T] = S { type St = T }`.
+/// Drops the parts of union `t` that are the same type as another one, as `S { type St = T }` beside
+/// `W[T]` for `type W[T] = S { type St = T }`, or `W[o.St]` beside `W[Int]` for `o: Ow[Int]` with
+/// `class Ow[T] extends S { type St = T }`.
 fn without_aliased_parts(u: &mut Universe, t: TypeId) -> TypeId {
     let Type::Or(a, b, soft) = *u.ty(t) else { return t };
     let (x, y) = (without_aliased_parts(u, a), without_aliased_parts(u, b));
-    if u.dealias(x) == u.dealias(y) { x } else { u.intern_type(Type::Or(x, y, soft)) }
+    let same = u.dealias(x) == u.dealias(y)
+        || !u.has_var(x) && !u.has_var(y) && u.is_subtype(x, y) && u.is_subtype(y, x);
+    if same { x } else { u.intern_type(Type::Or(x, y, soft)) }
 }
 
 /// Drops the repeated parts of union `t`.

@@ -9,7 +9,7 @@ use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
 use syntax::ast::constant::Constant;
 use syntax::ast::{NodeId, Span};
-use tasty::{Kind, SymbolId, TypeId};
+use tasty::{Kind, NOTHING, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     pub fn boolean(&mut self) -> TypeId {
@@ -55,6 +55,7 @@ impl Typer<'_> {
             Err(what) => return self.unsupported(id, what),
         };
         let (a, b) = (self.tpd.tpe(thenp), self.tpd.tpe(elsep));
+        let (a, b) = (self.with_widened_members(a), self.with_widened_members(b));
         let tpe = self.branch_lub(a, b);
         let (thenp, elsep) = (self.gadt_adapted_branch(thenp, tpe), self.gadt_adapted_branch(elsep, tpe));
         self.tpd.node(T::If { cond, thenp, elsep, inline }, span, Some(tpe), None)
@@ -66,6 +67,30 @@ impl Typer<'_> {
     pub fn branch_lub(&mut self, a: TypeId, b: TypeId) -> TypeId {
         self.complete_named_type_members(a, b);
         self.u.lub_in(a, b, &mut self.constraint)
+    }
+
+    /// Determines the least upper bound of `types`, those of the cases of a `match` or of a `try`
+    /// and its cases: unlike that of the branches of an `if`, the union of `H().g` and `G[T]` for
+    /// `val g: G[T]` is not taken for `G[T]` (dotty's `TypeComparer.lub` of a list).
+    pub fn cases_lub(&mut self, types: &[TypeId]) -> TypeId {
+        let lub = types.iter().fold(NOTHING, |acc, &t| self.branch_lub(acc, t));
+        self.with_widened_members(lub)
+    }
+
+    /// Replaces in union `t` with type variables the members of values that are no paths by their
+    /// types, as `H().g` by `G[T]`; another type stays.
+    fn with_widened_members(&mut self, t: TypeId) -> TypeId {
+        if !matches!(self.u.ty(t), Type::Or(..)) || !self.u.has_var(t) {
+            return t;
+        }
+        let parts = self.u.operands(t, true);
+        if !parts.iter().any(|&p| self.u.is_unstable_member(p)) {
+            return t;
+        }
+        parts.into_iter().fold(NOTHING, |acc, p| {
+            let widened = if self.u.is_unstable_member(p) { self.u.widen(p) } else { p };
+            self.branch_lub(acc, widened)
+        })
     }
 
     /// Reports `what` at `span` unless `ctx` is in an inline method (dotty's

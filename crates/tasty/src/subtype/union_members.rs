@@ -10,6 +10,12 @@ use crate::types::{NameId, Type, TypeId};
 use crate::{Kind, MAX_STEPS, Universe};
 
 impl Universe {
+    /// Checks whether `t` refers to a member of a value that is no path, as `H().g`.
+    pub fn is_unstable_member(&mut self, t: TypeId) -> bool {
+        let member = self.sym_of(t).or_else(|| self.resolve_ref(t));
+        member.is_some_and(|s| self.symbol(s).kind.is_term()) && !self.is_value_path(t)
+    }
+
     /// Determines the bounds of `t`, a type member selected on a union, where it is abstract, as
     /// `A & B` and `A | B` for the `R` of a value of `G { type R = A }` or of one of
     /// `G { type R = B }` (dotty's `goOr` of `findMember`); `None` for another type.
@@ -69,7 +75,7 @@ pub fn union_parts(u: &mut Universe, prefix: TypeId) -> Option<(TypeId, TypeId)>
 /// `approximateOr`, which widens a value and drops the part below the other before it intersects
 /// the base classes).
 pub fn joins_refinements(u: &mut Universe, p: TypeId, q: TypeId) -> bool {
-    if is_unstable_member(u, p) && is_unstable_member(u, q) {
+    if u.is_unstable_member(p) && u.is_unstable_member(q) {
         return false;
     }
     [p, q].into_iter().any(|t| {
@@ -80,12 +86,6 @@ pub fn joins_refinements(u: &mut Universe, p: TypeId, q: TypeId) -> bool {
         let class = u.applied(t).map_or(t, |(tycon, _)| tycon);
         !u.sym_of(class).or_else(|| u.resolve_ref(class)).is_some_and(|s| u.symbol(s).kind == Kind::Class)
     })
-}
-
-/// Checks whether `t` refers to a member of a value that is no path, as `H().g`.
-fn is_unstable_member(u: &mut Universe, t: TypeId) -> bool {
-    let term = u.sym_of(t).or_else(|| u.resolve_ref(t)).is_some_and(|s| u.symbol(s).kind.is_term());
-    term && !u.is_value_path(t)
 }
 
 /// Determines what a type member of a union of values stands for that both give an alias, `on_p`
