@@ -3,7 +3,7 @@
 //! Signatures of method types (dotty's `jsig` of `MethodOrPoly`).
 
 use super::{Boxing, Sig};
-use names::nme;
+use names::{nme, tpnme};
 use std::collections::HashSet;
 use tasty::{Erased, Kind, SymbolId, Type, TypeId};
 
@@ -171,7 +171,9 @@ impl Sig<'_> {
         let Some((tycon, args)) = self.u.applied(d) else { return t };
         let mut args = args.to_vec();
         let name = self.u.class_symbol(tycon).map(|c| self.u.symbol(c).name.clone());
-        let Some(arity) = name.as_deref().and_then(|n| n.strip_prefix("ContextFunction")) else { return t };
+        let Some(arity) = name.as_deref().and_then(|n| n.strip_prefix(tpnme::CONTEXT_FUNCTION)) else {
+            return t;
+        };
         if arity.is_empty() || !arity.bytes().all(|b| b.is_ascii_digit()) {
             return t;
         }

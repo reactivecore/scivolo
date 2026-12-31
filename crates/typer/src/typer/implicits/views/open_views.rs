@@ -42,7 +42,11 @@ impl Typer<'_> {
         };
         let (pt, proto) = match goal {
             Goal::Conform(pt) => (pt, None),
-            Goal::Member(_) | Goal::Selected(..) | Goal::Typed(..) | Goal::Call(..) => (wildcard, ignored()),
+            Goal::Member(_)
+            | Goal::TypeApplied(_)
+            | Goal::Selected(..)
+            | Goal::Typed(..)
+            | Goal::Call(..) => (wildcard, ignored()),
             Goal::Applied(_, proto) => (wildcard, Some(proto.clone())),
         };
         self.history.open.push(Open { cand: c, pt, by_name: false, view: true, proto, measure: None });

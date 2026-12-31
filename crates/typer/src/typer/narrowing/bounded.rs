@@ -54,7 +54,10 @@ impl Narrowing {
             return tpe;
         }
         if related_alternatives(t, tpe, sel) > 1 {
-            t.unsupported_at(t.tpd.span(tpt), "type pattern against a union of related classes");
+            match t.gadt.cases {
+                0 => t.unsupported_at(t.tpd.span(tpt), "type pattern against a union of related classes"),
+                _ => self.by_bound_types(t, (tpe, sel), &syms),
+            }
             return tpe;
         }
         let Some(sel) = constrained_selector(t, tpe, sel) else {

@@ -7,7 +7,7 @@ use super::seen_from::member_of;
 use super::{Pt, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::{List, NodeId, Tree};
 use tasty::{Type, TypeId};
 
@@ -42,8 +42,9 @@ impl Typer<'_> {
         }
         let Some((tycon, args)) = self.u.applied(pt) else { return };
         let Some(&formal) = args.get(i).filter(|_| i + 1 < args.len()) else { return };
-        let function =
-            |n: &str| n.trim_start_matches("Impure").trim_start_matches("Context").starts_with("Function");
+        let function = |n: &str| {
+            n.trim_start_matches("Impure").trim_start_matches("Context").starts_with(tpnme::FUNCTION)
+        };
         let is_function = self.u.sym_of(tycon).is_some_and(|s| member_of(self.u, s, "scala", function));
         if is_function && has_captures(self.u, formal) {
             self.tpd.set_captured_type(tpt, formal);

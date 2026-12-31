@@ -95,7 +95,7 @@ fn check_codes(rejected: &[(&str, &[(u16, &str)])]) {
 }
 
 /// An extension method that takes the receiver but fails otherwise is no misfit: no conversion replaces
-/// it if its implicit argument is ambiguous or, overloaded, it has a using clause we refuse.
+/// it if its implicit argument is ambiguous.
 #[test]
 fn failing_extension_methods_do_not_give_way_to_conversions() {
     let program = |extensions: &str, a: &str| {
@@ -111,14 +111,29 @@ fn failing_extension_methods_do_not_give_way_to_conversions() {
     let overloaded = "extension (using DummyImplicit)(a: A) def go(i: Int): String = \"ext\"; \
                       extension (b: String) def go(s: String): String = s";
     let misfit = "extension (b: String) def go(i: Int): String = b";
-    let leading = "extension method with a using clause before its receiver";
+    check(
+        &[(&program(go, given), "ambiguous"), (&program("", go), "ambiguous")],
+        &[&program(misfit, given), &program(overloaded, given)],
+    );
+}
+
+/// A call whose function argument has an error inside its body does not convert its qualifier, one
+/// whose whole body is erroneous does (dotty's `FunProto.hasErrorArg`).
+#[test]
+fn functions_with_an_error_inside_convert_no_qualifier() {
+    let program = |body: &str| {
+        format!(
+            "class A {{ def h(i: Int, g: Int => Int): Any = 1 }}\n\
+             class B {{ def h(i: String, g: String => Int): Any = g(i) }}\n\
+             given Conversion[A, B] = _ => B()\nval r = A().h(\"a\", x => {body})\n"
+        )
+    };
     check(
         &[
-            (&program(go, given), "ambiguous"),
-            (&program("", go), "ambiguous"),
-            (&program(overloaded, given), leading),
+            (&program("x.length + 1"), "length is not a member of Int"),
+            (&program("{ println(x.trim); 3 }"), "trim is not a member of Int"),
         ],
-        &[&program(misfit, given)],
+        &[&program("x.length"), &program("x.charAt(0)")],
     );
 }
 
@@ -2529,9 +2544,10 @@ fn givens_of_one_singleton_type_are_not_ambiguous() {
 fn tuple_selectors_do_not_name_tuple_elements() {
     let value = "object O { val t = (_1 = 1, _2 = \"s\") }\n";
     let tpe = "object O { val t: (_1: Int, b: String) = null }\n";
-    let error = "tuple selector `_N` as the name of a tuple element";
+    let reported = "_1 cannot be used as the name of a tuple element because it is a regular tuple selector";
+    let refused = "tuple selector `_N` as the name of a tuple element";
     let named = "object O { val t: (_a: Int, _1x: String) = (_a = 1, _1x = \"s\") }\n";
-    check(&[(value, error), (tpe, error)], &[named]);
+    check(&[(value, reported), (tpe, refused)], &[named]);
 }
 
 #[test]
@@ -3817,6 +3833,38 @@ fn closures_against_a_function_type_refined_by_another_member_are_e007_errors_on
     assert_eq!(outcome(text), Err("Found:    (42 : Int)\nRequired: R".to_owned()));
     let nothing = text.replace("42", "???");
     assert_eq!(outcome(&nothing), Err("Found:    () => R\nRequired: (() => Int){def foo(): Int}".to_owned()));
+}
+
+#[test]
+fn a_type_pattern_against_a_union_of_related_classes_knows_only_what_both_need() {
+    let classes = "class Box[T](var v: T)\nobject IntBox extends Box[Int](1)\n";
+    for body in [
+        "f[T](u: Box[T] | IntBox.type): T = u match { case b: Box[t] => b.v }",
+        "f[T](u: Box[T] | IntBox.type, x: T): Unit = u match { case b: Box[t] => b.v = x }",
+    ] {
+        let refused = outcome(&format!("{classes}def {body}\n")).expect_err(body);
+        assert!(refused.starts_with("Found: "), "{refused} for {body}");
+    }
+    check(
+        &[],
+        &[&format!(
+            "{classes}def f[T](u: Box[T] | IntBox.type): Any = u match {{ case b: Box[t] => b.v }}\n"
+        )],
+    );
+}
+
+#[test]
+fn functions_against_a_method_type_refined_by_a_member_it_lacks_are_errors() {
+    let traits = "trait S { def go(a: Int): Int }\ntrait R { type Q; def go(a: Int): Int }\n\
+                  def f(x: Int): Int = x\n";
+    for required in ["S { type Q }", "S { type Q = Int }", "R { type Q <: String }"] {
+        for function in ["f", "x => x"] {
+            let text = format!("{traits}def t(s: {required}): Int = 1\ndef u = t({function})\n");
+            let refused = outcome(&text).expect_err(&text);
+            assert!(refused.starts_with("Found: "), "{refused} for {text}");
+        }
+    }
+    check(&[], &[&format!("{traits}def t(s: R {{ type Q = Int }}): Int = 1\ndef u = t(f) + t(x => x)\n")]);
 }
 
 #[test]
@@ -5773,6 +5821,23 @@ fn types_bounded_by_themselves_through_an_alias_exceed_the_recursion_limit() {
 }
 
 #[test]
+fn types_avoided_through_their_own_bound_are_refused() {
+    let local = "object T {\n  def r[X](f: Int => X): X = f(1)\n  \
+         val z = r { i => { type A <: Comparable[A]; val y = null.asInstanceOf[A]; y } }\n}\n";
+    check(&[(local, "Recursion limit exceeded")], &[]);
+    let def = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  ";
+    let rejected =
+        ["(x: A) => x", "(x: A) => List(x)", "(x: A) => new Comparable[A] { def compareTo(y: A) = 0 }"]
+            .map(|body| format!("{def}val z = r([A <: Comparable[A]] => {body})\n}}\n"));
+    check(&rejected.each_ref().map(|t| (t.as_str(), "")), &[]);
+    let mutual = "object T {\n  def r[X](f: [A <: List[B], B <: List[A]] => (A, B) => X): X = f(Nil, Nil)\n  \
+         val z = r([A <: List[B], B <: List[A]] => (x: A, y: B) => x)\n}\n";
+    let given = "object T {\n  def r[X](f: [A <: Comparable[A]] => A => X): X = f(\"s\")\n  \
+         val z = r([A <: Comparable[A]] => (x: A) => x.compareTo(x))\n}\n";
+    check(&[(mutual, "")], &[given]);
+}
+
+#[test]
 fn objects_and_anonymous_classes_not_conforming_to_a_refined_parent_self_type_are_e058_errors() {
     let lib = "trait Env { type Q }\ntrait S8 { self: Env { def extra: Int } => }\n";
     let error = "does not conform to self type Env{def extra: Int}\nof parent trait S8";
@@ -7533,6 +7598,18 @@ class Counter extends Mutable:
     ]);
 }
 
+/// An `update def` stands in a class extending `Stateful`, as `Mutable` classes do (#1097).
+#[test]
+fn update_methods_outside_stateful_classes() {
+    let header = "//> using options -language:experimental.captureChecking,experimental.separationChecking\n";
+    let class =
+        |parent: &str| format!("{header}class C{parent}:\n  var n = 0\n  update def inc(): Unit = n += 1\n");
+    check(
+        &[(&class(""), "Update method inc must be declared in a class extending the `Stateful` trait.")],
+        &[&class(" extends caps.Mutable")],
+    );
+}
+
 /// A wildcard argument nested in an argument of a path's type is not captured on the path, also
 /// when the path's type has the wildcard's class as a base class (E007).
 #[test]
@@ -8152,5 +8229,379 @@ fn numbers_are_not_boxed_for_variables_bounded_by_object() {
             "No given instance of type T & U",
         )],
         &[&bounded_constructor],
+    );
+}
+
+/// `x op= y` where neither `x.op=` nor the assignment `x = x op y` is typed is reported as a missing
+/// member `op=` at the operator (E008, dotty's `typedApply` after a failed `typedOpAssign`), for a
+/// value, a call and an assignment of a wrong type (#989, #1637).
+#[test]
+fn failed_operator_assignments_report_the_operator() {
+    let call = "class S(val n: Int)\ndef tick: S = S(1)\nval a = tick >>= (n => tick)\n";
+    check_codes(&[
+        ("object O { val x = 1; def f(): Unit = { x += 1 } }\n", &[(8, "+= 1")]),
+        (call, &[(8, ">>=")]),
+        ("object O { var x = 1; def f(): Unit = { x += \"a\" } }\n", &[(8, "+= \"a\"")]),
+        ("object O { val a = Array(1); def f(): Unit = { a(0) += foo } }\n", &[(8, "+= foo"), (6, "foo")]),
+    ]);
+    check(&[], &["object O { var xs = List(1); def f(): Unit = { xs ++= xs.map(a => a); xs ::= 3 } }\n"]);
+}
+
+/// A context function implements an abstract method with a `using` clause only, a function one with
+/// an `implicit` or a plain clause; neither is a value of an abstract type bounded by such a trait.
+#[test]
+fn function_values_of_another_kind_than_the_abstract_method() {
+    let traits = "trait U { def a(using Int): Int }\ntrait P { def a(x: Int): Int }\n\
+                  trait I { def a(implicit x: Int): Int }\n";
+    let using = format!("{traits}val s: U = (x: Int) => x + 1\n");
+    let plain = format!("{traits}val s: P = (x: Int) ?=> x + 1\n");
+    let implicit = format!("{traits}val s: I = (x: Int) ?=> x + 1\n");
+    let bounded = format!("{traits}trait Q {{ type T <: U; def f: T = (x: Int) ?=> x }}\n");
+    let function = "trait Q { type T <: Int ?=> Int; def f: T = (x: Int) ?=> x }\n";
+    check_codes(&[
+        (&using, &[(7, "(x: Int) =>")]),
+        (&plain, &[(7, "(x: Int) ?=>")]),
+        (&implicit, &[(7, "(x: Int) ?=>")]),
+        (&bounded, &[(7, "(x: Int) ?=>")]),
+        (function, &[(7, "(x: Int) ?=>")]),
+    ]);
+}
+
+/// Failed assignments nested in each other's arguments are each typed once, the innermost
+/// reported first: 2^20 times if each argument was typed twice.
+#[test]
+fn nested_failed_operator_assignments_are_typed_once() {
+    const DEPTH: usize = 20;
+    let (open, close) = ("{ x += ".repeat(DEPTH), "; 1 }".repeat(DEPTH));
+    let source = format!("object O {{ var x = 1; def f() = {open}foo{close} }}\n");
+    let mut errors: Vec<_> = source.rmatch_indices("+=").map(|(i, _)| (8, &source[i..])).collect();
+    errors.insert(1, (6, &source[source.find("foo").expect("foo")..]));
+    check_codes(&[(&source, &errors)]);
+}
+
+/// A member selected from a constructor proxy is missing from its object (E008); the proxy itself is
+/// no value (E195) (#1415).
+#[test]
+fn missing_members_of_constructor_proxies() {
+    check_codes(&[
+        ("class Foo { def bar = Foo.Bar(1) }\n", &[(8, "Bar")]),
+        ("class Foo { def bar = Foo.Bar }\n", &[(8, "Bar")]),
+        ("class Foo[T](x: T)\nval a = Foo.of(1)\n", &[(8, "of")]),
+        ("class Foo\nval f = Foo;\n", &[(195, "Foo;")]),
+    ]);
+}
+
+/// A given hides an outer one of its name also where it does not fit itself (#1422).
+#[test]
+fn givens_hide_outer_givens_of_their_name() {
+    let program = |name: &str| {
+        format!(
+            "trait T1[A] {{ def s: String }}
+given x: [A] => T1[A] = new T1[A] {{ def s = \"outer\" }}
+object K:
+  given {name}: [F[X] <: Iterable[X], A] => T1[F[A]] = new T1[F[A]] {{ def s = \"inner\" }}
+  def g[A](a: A)(using t: T1[A]) = t.s
+  val r = g(Option(1));
+"
+        )
+    };
+    check_codes(&[(&program("x"), &[(172, ";")])]);
+    check(&[], &[&program("y")]);
+}
+
+/// A conversion from the type behind an opaque type does not apply to a value of the opaque type
+/// named by its path, inside the object that defines it (#1398).
+#[test]
+fn conversions_do_not_see_through_opaque_paths() {
+    let program = |t: &str| {
+        format!(
+            "import scala.language.implicitConversions
+class Foo(val shown: String)
+given Conversion[Int, Foo] = i => new Foo(\"o\" + i)
+object Ids:
+  opaque type Id = Int
+  val x: {t} = 3
+  val a = x.shown
+"
+        )
+    };
+    check_codes(&[(&program("Ids.Id"), &[(8, "shown\n")])]);
+    check(&[], &[&program("Int")]);
+}
+
+/// A type that is missing in a class with a self alias, in an anonymous class or as a parent is
+/// reported as such (E006), a parent then also as no class type in the code of `typeCheckErrors`
+/// (#1623, #1642).
+#[test]
+fn missing_types_of_classes_with_self_aliases_and_of_parents() {
+    let anonymous = "trait FK[F[_], G[_]] { def apply[A](fa: F[A]): G[A] }
+class Tup[F[_], G[_], A]
+class C[F[_]] {
+  type Id[A] = A
+  private val k = new FK[Tup[Id, Id, Missing], Id] { def apply[A](fa: Tup[Id, Id, A]) = ??? }
+}
+";
+    check_codes(&[
+        ("trait Alt[F[_]] { self =>\n  def compose[G[_]]: Alt[Missing] = ???\n}\n", &[(6, "Missing")]),
+        (anonymous, &[(6, "Missing")]),
+        ("class C extends Missing { val a = 1 }\n", &[(6, "Missing")]),
+        ("class B(x: Any)\nclass C extends B(foo) { val foo = 1 }\n", &[(6, "foo")]),
+    ]);
+}
+
+/// Nothing but the root package is named `_root_`, whose members are packages only (#1380, #1511).
+#[test]
+fn the_root_package_is_not_defined_and_has_no_classes() {
+    check_codes(&[
+        ("object O { def f() = { val `_root_` = 1; 2 } }\n", &[(0, "_root_`")]),
+        ("class C { def _root_ = 1 }\n", &[(0, "_root_")]),
+        ("class C(_root_ : Int)\n", &[(0, "_root_")]),
+        ("class Foo(i: Int)\nval a = new _root_.Foo\n", &[(8, "Foo\n")]),
+        ("object Foo { def x = 1 }\nval a = _root_.Foo.x\n", &[(8, "Foo.x")]),
+    ]);
+    check(
+        &[],
+        &["package p { class Foo }\nclass Q { val f = new _root_.p.Foo; val g = _root_.scala.List(1) }\n"],
+    );
+}
+
+/// A package and a Java class are no values (E119, #895).
+#[test]
+fn packages_and_java_classes_are_no_values() {
+    check_codes(&[
+        ("def f(x: java.util.concurrent.TimeUnit.type) = 1\n", &[(119, "TimeUnit")]),
+        ("val a = scala.collection\n", &[(119, "collection")]),
+    ]);
+}
+
+/// The `ordinal` of an enum is not defined by the user nor inherited (#1604).
+#[test]
+fn enums_do_not_define_their_ordinal() {
+    check(
+        &[
+            (
+                "enum E { case X, Y; def ordinal: Int ?=> String = \"o\" }\n",
+                "the ordinal method of enum class E can not be defined by the user",
+            ),
+            (
+                "trait T { def ordinal: Int = 1 }\nenum E extends T { case X, Y }\n",
+                "enum class E can not inherit the concrete ordinal method of trait T",
+            ),
+        ],
+        &["trait T { def ordinal: Int }\nenum E extends T { case X, Y }\n"],
+    );
+}
+
+/// A function of a named tuple counts its parameters as one of a tuple does (E086, #1523).
+#[test]
+fn functions_of_named_tuples_with_a_wrong_number_of_parameters() {
+    let rows = "val rows = List((a = 42, b = \"x\"), (a = 1, b = \"y\"))\n";
+    check_codes(&[(&format!("{rows}val r = rows.map((p, q, r) => p)\n"), &[(86, "=> p")])]);
+    check(&[], &[&format!("{rows}val r = rows.map((p, q) => p)\n")]);
+}
+
+/// A Java method's parameter of a type parameter takes no number where that is `Object`, one declared
+/// `Object` does (#995).
+#[test]
+fn java_type_parameters_given_as_object_take_no_numbers() {
+    check_codes(&[
+        ("val a = java.util.Arrays.asList[Object](1)\n", &[(7, "1)")]),
+        ("val a = java.util.stream.Stream.of[Object](1, 2)\n", &[(7, "1,"), (7, "2)")]),
+        ("val a = java.util.Objects.requireNonNull[Object](1)\n", &[(7, "1)")]),
+    ]);
+    let accepted = "val l = new java.util.ArrayList[Any]; val a = l.add(1); val b = l.contains(1)
+val c = java.util.Arrays.asList[Any](1, \"a\"); val d = java.util.Arrays.asList(1, \"a\")
+val e = java.util.Objects.equals(1, 1); val f = java.util.Arrays.asList[Object](\"a\")
+";
+    check(&[], &[accepted]);
+}
+
+/// A call with explicit type arguments and a named argument its method lacks is not tried on a
+/// converted receiver (#1489).
+#[test]
+fn named_arguments_after_type_arguments_do_not_convert() {
+    let program = |call: &str| {
+        format!(
+            "import scala.language.implicitConversions
+class A {{ def n[T](x: Int): String = \"A.n\" }}
+class B {{ def n[T](y: Int): String = \"B.n\" }}
+implicit def toB(a: A): B = B()
+val r = {call}
+"
+        )
+    };
+    let direct = program("A().n[Int](y = 1)");
+    if universe().is_some() {
+        assert!(outcome(&direct).is_err_and(|e| !e.contains("does not support")), "{:?}", outcome(&direct));
+    }
+}
+
+/// A type path does not go through a value selected from `super` (#1614).
+#[test]
+fn type_paths_through_values_of_super() {
+    let classes = "class I[T]
+trait A { type T }
+object c extends A { type T = Int }
+class Base { val p: c.type = c; type V = Int }
+";
+    let path = format!("{classes}class Sub extends Base {{ val b: I[super.p.T] = I() }}\n");
+    let direct = format!("{classes}class Sub extends Base {{ val b: I[super.V] = I() }}\n");
+    check(&[(&path, "super may be not be used on value p")], &[&direct]);
+}
+
+/// A variable, a by-name parameter and a call are no arguments of a parameter bounded by
+/// `Singleton` (E007); a value and a variable of a singleton type are (#1123).
+#[test]
+fn variables_do_not_conform_to_singleton() {
+    let id = "def id[T <: Singleton](x: T): T = x\n";
+    check_codes(&[
+        (&format!("{id}def f = {{ var v = \"s\"; id(v) }}\n"), &[(7, "v) }")]),
+        (&format!("{id}def f(v: => String) = id(v)\n"), &[(7, "v)\n")]),
+        (&format!("{id}def f = id(\"a\".length)\n"), &[(7, "\"a\"")]),
+    ]);
+    let accepted = format!(
+        "{id}object O {{ val o = new Object; var w: o.type = o; def f(a: Int) = {{ id(a); id(w); id(3); id(O) }} }}\n"
+    );
+    check(&[], &[&accepted]);
+}
+
+/// A pattern that strict equality forbids is reported at its start (E172, #1403).
+#[test]
+fn patterns_not_comparable_are_reported_at_their_start() {
+    let program = "import scala.language.strictEquality
+enum Col { case R, G }
+def f(x: Col) = x match { case Col.R => 1; case _ => 2 }
+";
+    check_codes(&[(program, &[(172, "Col.R")])]);
+}
+
+/// An `inline if` on a condition and an inline match with a guard that are no constants are errors at
+/// the call (#1481).
+#[test]
+fn inline_conditions_that_are_not_constant() {
+    let is = "inline def is(inline b: Boolean): String = inline if b then \"y\" else \"n\"\n";
+    let guard = "inline def g(inline x: Int, y: Int): String = inline x match { case z if y > 1 => \"a\"; case _ => \"b\" }\n";
+    check(
+        &[
+            (
+                &format!("{is}def k = 2\nval a = is(k == 2)\n"),
+                "Cannot reduce `inline if` because its condition is not a constant value",
+            ),
+            (
+                &format!("{guard}def f(y: Int) = g(1, y)\n"),
+                "cannot reduce the match: a guard is not a constant",
+            ),
+        ],
+        &[&format!("{is}{guard}val a = is(1 == 1) + g(1, 2)\n")],
+    );
+}
+
+/// A refined type is no class type to extend (E170, #937), directly or through an alias, unless
+/// `modularity` is enabled.
+#[test]
+fn refined_types_are_no_parents() {
+    let classes = "trait A { type T; def x = 1 }\ntype B = A { type T = Int }\n";
+    let direct = format!("{classes}class C extends (A {{ def x: Int }})\n");
+    let alias = format!("{classes}class C extends B;\n");
+    check_codes(&[(&direct, &[(170, "(A {")]), (&alias, &[(170, "B;")])]);
+    check(&[], &[&format!("import language.experimental.modularity\n{classes}class C extends B\n")]);
+}
+
+/// A result of a JDK method of a wrong type is a mismatch (E007, #706).
+#[test]
+fn results_of_jdk_methods_of_a_wrong_type() {
+    check_codes(&[("def h(x: Thread): Int = x.getState\n", &[(7, "x.getState")])]);
+}
+
+/// A member of an experimental object is reported at the object (#700).
+#[test]
+fn uses_of_experimental_objects_are_reported_at_the_object() {
+    let program = "import scala.annotation.experimental
+@experimental class Marked
+object Marked:
+  def f: Int = 1
+def use: Int = Marked.f
+";
+    let at = program.rfind("Marked");
+    if universe().is_some() {
+        assert_eq!(error_codes(program), [(None, at)]);
+    }
+}
+
+/// An inline method of a trait that reads a protected member of its self type in another package has
+/// no class for the accessor (#1287).
+#[test]
+fn protected_members_without_a_host_for_their_accessor() {
+    let fact = "package a { class Fact { protected def factory: String = \"f\" } }\n";
+    let program = |body: &str| format!("{fact}package b {{ trait Snip {{ outer: a.Fact => {body} }} }}\n");
+    check(
+        &[(
+            &program("inline def direct(n: Int): String = outer.factory + n"),
+            "illegal access to protected method factory in class Fact from trait Snip",
+        )],
+        &[&format!(
+            "{fact}package b {{ class Sub extends a.Fact {{ outer => inline def direct = outer.factory }} }}\n"
+        )],
+    );
+}
+
+/// The bound of a type parameter reaches the variables of the calls in an argument through one or
+/// two further type parameters and a selected member: an `Int` is no `String`.
+#[test]
+fn bounds_reach_variables_through_chains() {
+    let program = |body: &str| {
+        format!(
+            "trait S {{ type St; def get: St }}
+type W[T] = S {{ type St = T }}
+def of[T](t: T): W[T] = new S {{ type St = T; def get: T = t }}
+def shut(s: S): s.St = s.get
+def id[T](t: T): T = t
+def below[T <: String, U <: T](u: U): Int = u.length
+def inList[T <: String, C <: List[T]](c: C): Int = c.head.length
+def wide[T, U >: T](t: T): List[U] = List(t)
+def len[T <: String](t: T): Int = t.length
+{body}
+"
+        )
+    };
+    let bodies = [
+        "val a = below(List(shut(of(id(V)))).head)",
+        "val b = below(shut(of(shut(of(id(V))))))",
+        "val c: List[String] = wide(List(shut(of(id(V)))).head)",
+        "val d = inList(List(List(shut(of(id(V)))).head))",
+        "val e = len(id(Option(shut(of(id(V)))).getOrElse(V)))",
+    ];
+    for body in bodies {
+        let accepted = program(&body.replace('V', "\"a\""));
+        check(&[(&program(&body.replace('V', "1")), "Required: ")], &[&accepted]);
+    }
+}
+
+/// An upper bound reaches the variables ordered below through type members: an `Int` read twice from
+/// keys is no `String`, nor a class it does not extend.
+#[test]
+fn bounds_reach_variables_below_through_members() {
+    let program = |body: &str| {
+        format!(
+            "trait Key {{ type Out; def out: Out }}
+type Aux[T] = Key {{ type Out = T }}
+def key[T](t: T): Aux[T] = new Key {{ type Out = T; def out: T = t }}
+def read(k: Key): k.Out = k.out
+def id[T](t: T): T = t
+def len[T <: CharSequence](t: T): Int = t.length
+{body}
+"
+        )
+    };
+    let (list, bound) = (
+        program("val l: List[String] = List(read(key(id(read(key(1))))))"),
+        program("val n = len(read(key(id(read(key(1))))))"),
+    );
+    check(
+        &[(&list, ".Out\nRequired: String"), (&bound, ".Out\nRequired: CharSequence")],
+        &[
+            &program("val l: List[String] = List(read(key(id(read(key(\"a\"))))))"),
+            &program("val n = len(read(key(id(read(key(\"a\"))))))"),
+        ],
     );
 }

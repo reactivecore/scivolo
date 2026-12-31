@@ -4,7 +4,7 @@
 //   compiler/src/dotty/tools/dotc/typer/Typer.scala
 //! The typer's state before a trial, to which an abandoned trial takes the typer back.
 
-use super::{Typer, implicits::Snapshot, trial::Trial};
+use super::{RefusalMark, Typer, implicits::Snapshot, trial::Trial};
 use crate::constraint::attempt::{Attempt, SetAside};
 use syntax::diag::{Diagnostic, Level};
 use tasty::{GadtChanges, Mark};
@@ -28,6 +28,8 @@ pub struct Parked {
     constraint: SetAside,
     gadt: Option<GadtChanges>,
     diags: Vec<Diagnostic>,
+    /// The refusal or error it recorded, if any.
+    refusals: Option<RefusalMark>,
 }
 
 impl Parked {
@@ -39,6 +41,9 @@ impl Parked {
             t.u.gadt_mut().redo(gadt);
         }
         t.diags.items.extend(self.diags);
+        if let Some(refusals) = self.refusals {
+            t.restore_refusals(refusals);
+        }
     }
 }
 
@@ -87,14 +92,18 @@ impl TyperMark {
         self.abandon_but_diags(t);
     }
 
-    /// Ends a trial that recorded no refusal and undoes its changes, for `Parked::resume`; the
-    /// diagnostics completions reported stay.
+    /// Ends a trial and undoes its changes, for `Parked::resume`; the diagnostics completions
+    /// reported stay.
     pub fn park(self, t: &mut Typer<'_>) -> Parked {
         let diags = t.take_diags(self.reports.diags());
         let gadt = t.u.gadt().changes_since(self.gadt);
         t.u.gadt_mut().rollback(self.gadt);
         let constraint = t.constraint.set_aside(self.constraint);
-        Parked { constraint, gadt, diags }
+        let refusals = self.reports.recorded(t).then(|| t.refusal_mark());
+        if refusals.is_some() {
+            t.restore_refusals(self.reports.refusals);
+        }
+        Parked { constraint, gadt, diags, refusals }
     }
 
     /// Undoes the trial's changes but the diagnostics, keeping its refusal as the one an undone

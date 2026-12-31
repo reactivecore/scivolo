@@ -2,7 +2,7 @@
 //! its parents and the `apply` its `applyOrElse` calls on the default function.
 
 use super::{member, package};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Kind, SymbolId, Universe};
 
 #[derive(Clone, Copy)]
@@ -29,7 +29,7 @@ impl PartialFunctions {
             apply_or_else: member(u, class, nme::APPLY_OR_ELSE, Kind::Def)?,
             abstract_class,
             abstract_ctor: member(u, abstract_class, nme::CONSTRUCTOR, Kind::Def)?,
-            serializable: member(u, package(u, "java.io")?, "Serializable", Kind::Class)?,
+            serializable: member(u, package(u, "java.io")?, tpnme::SERIALIZABLE, Kind::Class)?,
             function1_apply: member(u, function1, nme::APPLY, Kind::Def)?,
         })
     }

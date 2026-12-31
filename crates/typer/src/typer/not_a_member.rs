@@ -7,7 +7,7 @@ use super::Typer;
 use super::type_mismatch::UNSHOWN;
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::{NodeId, TName};
 use tasty::tags::OBJECT;
 use tasty::{SymbolId, Type, TypeId};
@@ -145,7 +145,7 @@ impl Typer<'_> {
         let span = self.tpd.span(qual);
         if !self.diags.has_errors() {
             let required = format!("?{{ {name}: ? }}");
-            let mut msg = super::errors::type_mismatch("Nothing", &required);
+            let mut msg = super::errors::type_mismatch(tpnme::NOTHING, &required);
             msg.text += &super::errors::too_unspecific_note(&required);
             self.diags.error_at(span.start(), span.end(), span.point(), msg);
         }

@@ -5,7 +5,7 @@ use super::{
     Patmat, Sequences, Strings, VarHandles, member, package,
 };
 use crate::{Lower, Result, Unsupported};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::{Kind, SymbolId, Universe};
 
@@ -66,7 +66,7 @@ impl Lower<'_> {
 
     pub fn serialization(&mut self) -> Result<Serialization> {
         resolved(&mut self.defs.serialization, self.u, |u| {
-            let class = member(u, u.defn().java_lang, "Class", Kind::Class)?;
+            let class = member(u, u.defn().java_lang, tpnme::CLASS, Kind::Class)?;
             let proxy = member(u, package(u, "scala.runtime")?, "ModuleSerializationProxy", Kind::Class)?;
             Ok(Serialization { class, proxy, proxy_ctor: member(u, proxy, nme::CONSTRUCTOR, Kind::Def)? })
         })
@@ -78,7 +78,7 @@ impl Lower<'_> {
 
     /// The trait `scala.Product`.
     pub fn product(&mut self) -> Result<SymbolId> {
-        resolved(&mut self.defs.product, self.u, |u| member(u, u.defn().scala, "Product", Kind::Class))
+        resolved(&mut self.defs.product, self.u, |u| member(u, u.defn().scala, tpnme::PRODUCT, Kind::Class))
     }
 
     /// The object `scala.runtime.ScalaRunTime`.

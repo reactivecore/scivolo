@@ -1,6 +1,7 @@
 //! Types as `scripts/typer-oracle` prints them.
 
 use super::symbols::full_name;
+use names::tpnme;
 use syntax::ast::constant::Constant;
 use syntax::ast::print::quote;
 use tasty::{Binder, Kind, NameId, SymbolId, Type, TypeId, Universe, jdk_type_param};
@@ -248,15 +249,15 @@ fn constant(tag: u8, bits: i64) -> String {
     let (name, value) = match tag {
         UNITconst => return "#Unit".into(),
         NULLconst => return "#Null".into(),
-        TRUEconst => ("Boolean", "true".to_string()),
-        FALSEconst => ("Boolean", "false".to_string()),
-        BYTEconst => ("Byte", bits.to_string()),
-        SHORTconst => ("Short", bits.to_string()),
+        TRUEconst => (tpnme::BOOLEAN, "true".to_string()),
+        FALSEconst => (tpnme::BOOLEAN, "false".to_string()),
+        BYTEconst => (tpnme::BYTE, bits.to_string()),
+        SHORTconst => (tpnme::SHORT, bits.to_string()),
         CHARconst => return format!("#Char:{}", quote(&[bits as u16])),
-        INTconst => ("Int", bits.to_string()),
-        LONGconst => ("Long", bits.to_string()),
-        FLOATconst => ("Float", text(Constant::Float(f32::from_bits(bits as u32)))),
-        DOUBLEconst => ("Double", text(Constant::Double(f64::from_bits(bits as u64)))),
+        INTconst => (tpnme::INT, bits.to_string()),
+        LONGconst => (tpnme::LONG, bits.to_string()),
+        FLOATconst => (tpnme::FLOAT, text(Constant::Float(f32::from_bits(bits as u32)))),
+        DOUBLEconst => (tpnme::DOUBLE, text(Constant::Double(f64::from_bits(bits as u64)))),
         _ => return format!("#{}", tasty::tags::name(tag)),
     };
     format!("#{name}:{}", quote(&value.encode_utf16().collect::<Vec<_>>()))

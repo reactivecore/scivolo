@@ -71,6 +71,17 @@ impl Universe {
         std::mem::replace(&mut self.modes.checks_bounds_or_self_type, on)
     }
 
+    /// Sets whether comparisons capture the wildcards within type arguments, as dotty does after the
+    /// typer; the previous setting.
+    pub fn set_captures_wildcards(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.modes.captures_wildcards, on)
+    }
+
+    /// Tells whether comparisons capture the wildcards within type arguments.
+    pub fn captures_wildcards(&self) -> bool {
+        self.modes.captures_wildcards || self.modes.checks_bounds_or_self_type
+    }
+
     /// Tells whether comparisons check a type argument's bounds or a self type.
     pub fn checks_bounds_or_self_type(&self) -> bool {
         self.modes.checks_bounds_or_self_type
@@ -107,6 +118,16 @@ impl Universe {
     pub fn is_hidden_opaque(&self, s: SymbolId) -> bool {
         let sym = self.symbol(s);
         sym.kind == Kind::Type && sym.flags.has(OPAQUE) && sym.tree.is_some() && !self.modes.opaques_elided
+    }
+
+    /// Determines the bounds of abstract type, type parameter or opaque type `s` outside the scope of its
+    /// right-hand side: `Nothing` and `Any` for an opaque type that states none.
+    pub fn outside_bounds(&mut self, s: SymbolId) -> Option<(TypeId, TypeId)> {
+        if self.is_hidden_opaque(s) {
+            return Some(self.opaque_bounds(s).unwrap_or((crate::NOTHING, crate::ANY)));
+        }
+        let info = self.info(s);
+        self.bounds(info)
     }
 
     /// Determines the right-hand side of the opaque type read from TASTy that `prefix` widens to,

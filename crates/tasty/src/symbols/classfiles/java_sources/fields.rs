@@ -7,6 +7,7 @@ use super::parser::Parser;
 use super::scanner::Token;
 use super::syntax::{Class, Field, Type};
 use classfile::{ACC_FINAL, ACC_STATIC, ConstantValue};
+use names::tpnme;
 
 impl Parser {
     /// Reads the fields `name, …` of one declaration of type `ty` up to its `;`, a constant
@@ -77,7 +78,7 @@ fn literal_constant(p: &mut Parser, ty: &Type) -> Option<ConstantValue> {
         return None;
     }
     match (literal, ty) {
-        (Token::Str(s), Type::Named(parts)) if !negate && parts.len() == 1 && parts[0].0 == "String" => {
+        (Token::Str(s), Type::Named(parts)) if !negate && parts.len() == 1 && parts[0].0 == tpnme::STRING => {
             Some(ConstantValue::String(s))
         }
         (Token::Ident(w), Type::Primitive('Z')) => {

@@ -2,6 +2,7 @@
 
 use super::{Error, Kind, SymbolId, Universe};
 use crate::types::NameId;
+use names::tpnme;
 use rustc_hash::FxHashMap;
 
 /// A name a lookup takes: its id, or its text, interned on the way.
@@ -41,7 +42,7 @@ impl Universe {
     fn decl_id(&mut self, owner: SymbolId, name: NameId) -> Result<Vec<SymbolId>, Error> {
         if self.symbol(owner).kind != Kind::Package {
             if self.name(name).starts_with("__")
-                && self.symbol(owner).name == "Object"
+                && self.symbol(owner).name == tpnme::OBJECT
                 && let Some(jdk) = super::jdk::jdk_member(&self.full_name(owner), self.name(name))
             {
                 return self.decl(owner, &jdk);

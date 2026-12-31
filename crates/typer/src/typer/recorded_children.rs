@@ -106,8 +106,8 @@ impl Typer<'_> {
     }
 
     /// Adds class `cls`, just completed, to the recorded children of its sealed parents, the parent
-    /// itself if `cls` is anonymous or local (dotty's `addChild`); reports dotty's error at `tree`
-    /// if a proof of disjointness or a sum mirror used them already.
+    /// itself if `cls` is anonymous or local (dotty's `addChild`); reports dotty's error at `tree`,
+    /// at the `case` of a `case object`, if a proof of disjointness or a sum mirror used them already.
     pub fn add_late_child(&mut self, cls: SymbolId, tree: NodeId) {
         let parents = self.u.parents(cls);
         for p in parents {
@@ -130,7 +130,9 @@ impl Typer<'_> {
                     "children of {p} were already queried before {c} was discovered.\n\
                      As a remedy, you could move {c} on the same nesting level as {p}."
                 );
-                self.error_at(Span::at(self.ast.span(tree).point()), msg);
+                let span = self.ast.span(tree);
+                let at = if self.u.is_module_class(cls) { span.start() } else { span.point() };
+                self.error_at(Span::at(at), msg);
             }
         }
     }

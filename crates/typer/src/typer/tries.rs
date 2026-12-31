@@ -9,7 +9,7 @@ use crate::defn::type_ref;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::tree::MatchKind;
 use syntax::ast::{NodeId, Tree};
-use tasty::{NOTHING, SymbolId, Type, TypeId};
+use tasty::{SymbolId, Type, TypeId};
 
 impl Typer<'_> {
     /// dotty's `<special-ops>.throw(x: Throwable): Nothing`, defined on first use.
@@ -100,7 +100,7 @@ impl Typer<'_> {
         }
         let tpe = match typed_cases.is_empty() {
             true => expr_tpe,
-            false => types.iter().fold(NOTHING, |acc, &t| self.branch_lub(acc, t)),
+            false => self.cases_lub(&types),
         };
         let unit = crate::defn::type_ref(self.u, self.defn.unit);
         let finalizer_ctx = self.finalizer_ctx(expr, typed_cases, ctx);

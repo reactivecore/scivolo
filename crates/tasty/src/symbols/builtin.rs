@@ -9,7 +9,7 @@
 use super::{Defn, Flags, Kind, Symbol, SymbolId, Universe};
 use crate::tags::{ABSTRACT, FINAL, PRIVATE, PRIVATEqualified, TRAIT, TRANSPARENT};
 use crate::types::{Type, TypeId};
-use names::nme;
+use names::{nme, tpnme};
 
 /// The type `scala.Nothing`, the first type every universe interns.
 pub const NOTHING: TypeId = TypeId(0);
@@ -36,26 +36,26 @@ pub fn synthetic(u: &mut Universe, owner: SymbolId, name: &str, kind: Kind, flag
 /// interned no type yet, and returns the well-known symbols they make.
 pub fn enter(u: &mut Universe) -> Defn {
     let scala = u.enter_package("scala");
-    let nothing = synthetic(u, scala, "Nothing", Kind::Class, &[ABSTRACT, FINAL]);
-    let any = synthetic(u, scala, "Any", Kind::Class, &[ABSTRACT]);
+    let nothing = synthetic(u, scala, tpnme::NOTHING, Kind::Class, &[ABSTRACT, FINAL]);
+    let any = synthetic(u, scala, tpnme::ANY, Kind::Class, &[ABSTRACT]);
     assert_eq!(u.types.intern(Type::Sym(None, nothing)), NOTHING);
     assert_eq!(u.types.intern(Type::Sym(None, any)), ANY);
-    let any_kind = synthetic(u, scala, "AnyKind", Kind::Class, &[ABSTRACT, FINAL]);
-    let matchable = synthetic(u, scala, "Matchable", Kind::Class, &[TRAIT, TRANSPARENT]);
-    let null = synthetic(u, scala, "Null", Kind::Class, &[ABSTRACT, FINAL]);
-    let singleton = synthetic(u, scala, "Singleton", Kind::Class, &[TRAIT]);
+    let any_kind = synthetic(u, scala, tpnme::ANY_KIND, Kind::Class, &[ABSTRACT, FINAL]);
+    let matchable = synthetic(u, scala, tpnme::MATCHABLE, Kind::Class, &[TRAIT, TRANSPARENT]);
+    let null = synthetic(u, scala, tpnme::NULL, Kind::Class, &[ABSTRACT, FINAL]);
+    let singleton = synthetic(u, scala, tpnme::SINGLETON, Kind::Class, &[TRAIT]);
     u.parents.insert(matchable, vec![ANY]);
     u.parents.insert(singleton, vec![ANY]);
     let java_lang = u.enter_package("java.lang");
-    let defined = u.pending.get(&java_lang).is_some_and(|f| f.iter().any(|(stem, _)| stem == "Object"));
+    let defined = u.pending.get(&java_lang).is_some_and(|f| f.iter().any(|(stem, _)| stem == tpnme::OBJECT));
     let object = match defined {
         true => u
-            .decl(java_lang, "Object")
+            .decl(java_lang, tpnme::OBJECT)
             .ok()
             .and_then(|d| d.into_iter().find(|&s| u.symbol(s).kind == Kind::Class)),
         false => None,
     };
-    let object = object.unwrap_or_else(|| synthetic(u, java_lang, "Object", Kind::Class, &[]));
+    let object = object.unwrap_or_else(|| synthetic(u, java_lang, tpnme::OBJECT, Kind::Class, &[]));
     let flags = &mut u.symbols[object.0 as usize].flags;
     *flags = flags.without(PRIVATE).without(PRIVATEqualified);
     let matchable_ref = u.types.intern(Type::Sym(None, matchable));
@@ -63,7 +63,7 @@ pub fn enter(u: &mut Universe) -> Defn {
     let object_ref = u.types.intern(Type::Sym(None, object));
     u.parents.insert(nothing, vec![ANY]);
     u.parents.insert(null, vec![object_ref]);
-    for (pkg, name) in [("java.io", "Serializable"), ("java.lang", "Cloneable")] {
+    for (pkg, name) in [("java.io", tpnme::SERIALIZABLE), ("java.lang", "Cloneable")] {
         let universal = u
             .package(pkg)
             .and_then(|p| u.decl(p, name).ok()?.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
@@ -71,13 +71,15 @@ pub fn enter(u: &mut Universe) -> Defn {
             u.parents.insert(universal, vec![ANY]);
         }
     }
-    let any_ref = synthetic(u, scala, "AnyRef", Kind::Type, &[]);
+    let any_ref = synthetic(u, scala, tpnme::ANY_REF, Kind::Type, &[]);
     u.infos.insert(any_ref, object_ref);
     let ops = u.enter_package(nme::OPS_PACKAGE);
     let from_java_object = synthetic(u, ops, "<FromJavaObject>", Kind::Type, &[]);
     u.infos.insert(from_java_object, object_ref);
-    let any_val =
-        u.decl(scala, "AnyVal").ok().and_then(|d| d.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
+    let any_val = u
+        .decl(scala, tpnme::ANY_VAL)
+        .ok()
+        .and_then(|d| d.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
     super::any_members::enter(u, any, object);
     super::impure_functions::enter(u, scala);
     super::function_classes::enter(u, scala, object_ref);

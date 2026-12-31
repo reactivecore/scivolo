@@ -7,6 +7,7 @@ use super::loaded::{Decoded, Loaded};
 use super::{Error, FileId, Kind, Symbol, SymbolId, Universe, table};
 use crate::NodeId;
 use crate::tags::{ERASED, INLINE, MACRO};
+use names::tpnme;
 
 impl Universe {
     /// Loads the file at `path` and enters its symbols, and the JDK's declarations over them.
@@ -124,7 +125,7 @@ impl Universe {
             return (owner, name);
         }
         if self.symbol(owner).kind != Kind::Package {
-            let renamed = (self.symbol(owner).name == "Object")
+            let renamed = (self.symbol(owner).name == tpnme::OBJECT)
                 .then(|| super::jdk::jdk_member(&self.full_name(owner), &name))
                 .flatten();
             return (owner, renamed.unwrap_or(name));

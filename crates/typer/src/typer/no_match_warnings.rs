@@ -18,8 +18,10 @@ impl Typer<'_> {
     /// a tree's parts before the tree and an inferred result type after the right-hand side, as
     /// dotty warns where it first reduces the type in a term's context; in a class parent, at the
     /// class's constructor. A type first held by a class or type definition elsewhere outside a
-    /// term definition is not warned about.
+    /// term definition is not warned about. A reduction refused here, as of `Rec[Int]` with
+    /// `type Rec[X] = X match { case Int => Rec[X] }` for an unused parameter, refuses no program.
     pub fn warn_matches_no_case(&mut self, roots: &[TNodeId]) {
+        let budgets = self.u.budgets;
         let mut seen = FxHashSet::default();
         for &root in roots {
             let mut todo: Vec<(TNodeId, Option<Span>, bool)> = vec![(root, None, false)];
@@ -52,6 +54,7 @@ impl Typer<'_> {
                 }));
             }
         }
+        self.u.budgets.restore_refusals(&budgets);
     }
 
     /// The children of tree `t`, an inferred result type of a definition last.

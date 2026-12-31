@@ -87,7 +87,8 @@ impl Exhaustivity {
         let reference = if compared { Some(stable_reference(t, fun, sym)?) } else { None };
         let stripped = t.stripped(t.tpd.tpe(pat));
         let tpe = if self.reachability {
-            erased_extractor_type(t, stripped, false)
+            let single = t.without_singletons(stripped);
+            erased_extractor_type(t, single, false)
         } else {
             t.erased_pattern_type(stripped, self.wildcard())
         };

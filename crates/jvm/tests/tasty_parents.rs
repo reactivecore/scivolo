@@ -111,6 +111,16 @@ fn members_inherited_through_an_object_the_unit_recompiles_are_found_before_its_
 }
 
 #[test]
+fn a_class_inherits_a_recompiled_class_through_a_tasty_trait() {
+    runs_against_tasty("recompiledparent", "recompiledparent");
+}
+
+#[test]
+fn unions_of_opaque_types_read_from_tasty_have_the_classes_of_their_bounds() {
+    runs_against_tasty("opaquevaluejoins", "opaquevaluejoins");
+}
+
+#[test]
 fn a_recompiled_object_inherits_through_a_tasty_parent_selecting_from_itself() {
     runs_against_tasty("recompiledselfprefix", "q.recompiledselfprefix");
 }
@@ -238,6 +248,11 @@ fn values_have_their_refined_types_of_aliases_read_from_tasty() {
 #[test]
 fn paths_go_through_a_value_both_sides_of_an_intersection_from_tasty_have() {
     runs_against_tasty("jointpaths", "Test");
+}
+
+#[test]
+fn views_apply_to_types_with_aliases_read_from_tasty_in_an_alias() {
+    runs_against_tasty("aliasedviews", "aliasedviews");
 }
 
 #[test]

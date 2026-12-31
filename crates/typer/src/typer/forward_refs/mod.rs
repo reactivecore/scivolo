@@ -6,6 +6,7 @@
 mod ordinals;
 
 use super::Typer;
+use crate::constant_paths::is_constant_path;
 use crate::tpd::{TNodeId, Tpd, Tree as T};
 use ordinals::OrdinalRefs;
 use rustc_hash::FxHashMap;
@@ -113,6 +114,7 @@ impl<'a> ForwardRefs<'a> {
             }
             _ if tpd.is_type_tree(t) => return,
             T::Import { .. } => return,
+            T::Select { .. } | T::Ident { .. } if is_constant_path(self.tpd, u, t) => return,
             T::DefDef { rhs: Some(rhs), .. } if sym.is_some_and(|s| u.is_constructor(s)) => {
                 self.ctor_rhs = Some(rhs)
             }

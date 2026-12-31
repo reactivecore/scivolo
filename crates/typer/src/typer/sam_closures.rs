@@ -89,19 +89,29 @@ impl Typer<'_> {
 
     /// Determines the type a function value of type `tpe` gets where a `pt` is expected: that of
     /// the single abstract method of `pt`; `None` if `tpe` conforms to `pt` or does not fit the
-    /// method (dotty's `toSAM`).
+    /// method, one with `using` parameters if and only if `tpe` is a context function type (dotty's
+    /// `toSAM`).
     pub fn sam_parent(&mut self, tpe: TypeId, pt: TypeId) -> Option<TypeId> {
         if self.u.is_subtype(tpe, pt) {
             return None;
         }
-        let n = (0..=MAX_IMPLEMENTED_ARITY).find(|&n| self.function_parts(tpe, n).is_some())?;
+        let context = self.context_function_parts(tpe).map(|(params, _)| params.len());
+        let n = context
+            .or_else(|| (0..=MAX_IMPLEMENTED_ARITY).find(|&n| self.function_parts(tpe, n).is_some()))?;
         if !self.function_params(pt).is_empty() || self.function_parts(pt, 0).is_some() {
             return None;
         }
-        let sam = self.sam_shape(pt, n).ok()??;
+        let plain = self.sam_shape(pt, n).ok()?.filter(|_| context.is_none());
+        let sam = match plain {
+            Some(sam) => sam,
+            None => self.implicit_sam(pt).ok()??,
+        };
+        if !sam.fits || sam.params.len() != n || sam.contextual != context.is_some() {
+            return None;
+        }
         let mut parts = sam.params;
         parts.push(sam.result);
-        let fun = self.function_of(parts).ok()?;
-        self.conforms(tpe, fun).then_some(sam.parent)
+        let fun = self.function_of_kind(parts, sam.contextual).ok()?;
+        (self.conforms(tpe, fun) && self.conforms(sam.parent, pt)).then_some(sam.parent)
     }
 }

@@ -9,7 +9,7 @@ use crate::ast::flags::{self, FlagSet};
 use crate::ast::modifiers::Modifiers;
 use crate::ast::{Attrs, NodeId, TName, Tree};
 use crate::diag::{ErrorMessageId, Message};
-use names::nme;
+use names::{nme, tpnme};
 
 impl Parser<'_> {
     /// `(t)` for one tree (unless a named argument), a tuple otherwise.
@@ -119,7 +119,7 @@ impl Parser<'_> {
             Message::syntax(ErrorMessageId::UnboundWildcardType, "Unbound wildcard type"),
             span,
         );
-        let any = self.type_name("Any");
+        let any = self.type_name(tpnme::ANY);
         self.scala_dot(any)
     }
 }

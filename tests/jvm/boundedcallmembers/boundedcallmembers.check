@@ -1,0 +1,11 @@
+Int, another, Int
+Int, Int | String, Int
+Cat, An, Int
+Int | String, String, Int
+String, String, Int
+Dog, An, Int
+Dog, another, Int
+An, An, Int
+An, An, String | An
+An, An, String | An
+Int, Int, Int | String

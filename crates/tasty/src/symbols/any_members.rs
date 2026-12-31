@@ -5,12 +5,13 @@
 //! `Any`'s are hidden, and `java.lang.String`.
 
 use super::builtin::synthetic;
-use super::defn::{PrimitiveClass, UNIT_NAME};
+use super::defn::PrimitiveClass;
 use super::{Kind, SymbolId, Universe};
 use crate::tags::{ARTIFACT, FINAL, INFIX, PROTECTED, STABLE, SYNTHETIC};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
 use names::nme::{self, CLONE, FINALIZE, REF_EQ, REF_NE, SYNCHRONIZED};
+use names::tpnme;
 
 /// The members of `Object`'s TASTy that `Any` declares.
 const HIDDEN: [&str; 4] = [nme::EQUALS, nme::HASH_CODE, nme::TO_STRING, nme::GET_CLASS];
@@ -73,7 +74,7 @@ impl Universe {
 pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
     let boolean = class_type(u, "scala", PrimitiveClass::BOOLEAN.name);
     let int = class_type(u, "scala", PrimitiveClass::INT.name);
-    let string = class_type(u, "java.lang", "String");
+    let string = class_type(u, "java.lang", tpnme::STRING);
     let object_type = u.types.intern(Type::Sym(None, object));
     method(u, any, nme::EQ, &[(nme::X_0, ANY)], boolean, &[FINAL]);
     method(u, any, nme::NE, &[(nme::X_0, ANY)], boolean, &[FINAL]);
@@ -82,7 +83,7 @@ pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
     method(u, any, nme::TO_STRING, &[], string, &[]);
     value_method(u, any, nme::HASHHASH, int, &[FINAL]);
     let any_bounds = u.types.intern(Type::Bounds(NOTHING, ANY));
-    let class = class_type(u, "java.lang", "Class");
+    let class = class_type(u, "java.lang", tpnme::CLASS);
     let any_ref = u.types.intern(Type::Sym(None, any));
     let this_any = u.types.intern(Type::This(any_ref));
     let get_class_bounds = u.types.intern(Type::Bounds(this_any, ANY));
@@ -119,7 +120,7 @@ pub fn enter(u: &mut Universe, any: SymbolId, object: SymbolId) {
     }
     let string_class = u
         .package("java.lang")
-        .and_then(|p| u.decl(p, "String").ok()?.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
+        .and_then(|p| u.decl(p, tpnme::STRING).ok()?.into_iter().find(|&s| u.symbol(s).kind == Kind::Class));
     if let Some(s) = string_class {
         method(u, s, nme::ADD, &[(nme::X_0, ANY)], string, &[FINAL]);
     }
@@ -135,8 +136,11 @@ fn stand_in_object_members(u: &mut Universe, object: SymbolId) {
         let name = u.types.intern_name(name);
         u.types.intern(Type::TypeRef(scala, name))
     };
-    let (unit, long, int) =
-        (scala_type(UNIT_NAME), scala_type(PrimitiveClass::LONG.name), scala_type(PrimitiveClass::INT.name));
+    let (unit, long, int) = (
+        scala_type(tpnme::UNIT),
+        scala_type(PrimitiveClass::LONG.name),
+        scala_type(PrimitiveClass::INT.name),
+    );
     method(u, object, nme::CONSTRUCTOR, &[], unit, &[]);
     method(u, object, nme::FINALIZE, &[], unit, &[PROTECTED]);
     method(u, object, NOTIFY, &[], unit, &[FINAL]);

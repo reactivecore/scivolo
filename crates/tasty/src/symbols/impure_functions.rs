@@ -8,6 +8,7 @@ use super::builtin::synthetic;
 use super::{Kind, SymbolId, Universe};
 use crate::types::Type;
 use crate::{ANY, NOTHING};
+use names::tpnme;
 
 /// The largest arity of a function class.
 const MAX_ARITY: usize = 22;
@@ -16,7 +17,7 @@ const MAX_ARITY: usize = 22;
 pub fn enter(u: &mut Universe, scala: SymbolId) {
     let package = u.types.intern(Type::Package(scala));
     let bounds = u.types.intern(Type::Bounds(NOTHING, ANY));
-    for base in ["Function", "ContextFunction"] {
+    for base in [tpnme::FUNCTION, tpnme::CONTEXT_FUNCTION] {
         for n in 0..=MAX_ARITY {
             let class = u.types.intern_name(&format!("{base}{n}"));
             let class = u.types.intern(Type::TypeRef(package, class));

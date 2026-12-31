@@ -1,6 +1,6 @@
 use super::equality::{Equality, method};
 use super::{java_class, java_static, member, package, type_ref};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Kind, SymbolId, Universe};
 
 /// What the synthetic members of case classes and their companions refer to.
@@ -52,9 +52,9 @@ impl CaseClasses {
         let statics = equality.statics;
         let defn = u.defn();
         let (scala, java_lang, any, object) = (defn.scala, defn.java_lang, defn.any, defn.object);
-        let product = member(u, scala, "Product", Kind::Class)?;
+        let product = member(u, scala, tpnme::PRODUCT, Kind::Class)?;
         let equals = member(u, scala, "Equals", Kind::Class)?;
-        let boolean = member(u, scala, "Boolean", Kind::Class)?;
+        let boolean = member(u, scala, tpnme::BOOLEAN, Kind::Class)?;
         let run_time = package(u, "scala.runtime")?;
         let scala_run_time = member(u, run_time, "ScalaRunTime", Kind::Val)?;
         let run_time_class = module_class(u, scala_run_time)?;
@@ -63,7 +63,7 @@ impl CaseClasses {
         let murmur_class = module_class(u, murmur_hash3)?;
         let ioobe = member(u, java_lang, "IndexOutOfBoundsException", Kind::Class)?;
         let deriving = package(u, "scala.deriving")?;
-        let mirror = member(u, deriving, "Mirror", Kind::Val)?;
+        let mirror = member(u, deriving, tpnme::MIRROR, Kind::Val)?;
         let mirror_class = module_class(u, mirror)?;
         let java_util = package(u, "java.util")?;
         let objects_module = member(u, java_util, "Objects", Kind::Val)
@@ -73,10 +73,10 @@ impl CaseClasses {
             let class = member(u, scala, name, Kind::Class)?;
             Ok(type_ref(u, class))
         };
-        let int = class_type(u, "Int")?;
-        let long = class_type(u, "Long")?;
-        let double = class_type(u, "Double")?;
-        let float = class_type(u, "Float")?;
+        let int = class_type(u, tpnme::INT)?;
+        let long = class_type(u, tpnme::LONG)?;
+        let double = class_type(u, tpnme::DOUBLE)?;
+        let float = class_type(u, tpnme::FLOAT)?;
         let statics_method = |u: &mut Universe, name: &str, params: &[tasty::TypeId]| {
             let info = method(u, params, int);
             java_static(u, statics, name, Kind::Def, info)
@@ -116,12 +116,12 @@ impl CaseClasses {
             murmur_hash3,
             ioobe,
             ioobe_ctor: with_params(u, ioobe, nme::CONSTRUCTOR, 1).and_then(|c| int_param(u, ioobe, c))?,
-            mirror_product: member(u, mirror_class, "Product", Kind::Class)?,
-            mirror_singleton: member(u, mirror_class, "Singleton", Kind::Class)?,
-            mirror_sum: member(u, mirror_class, "Sum", Kind::Class)?,
+            mirror_product: member(u, mirror_class, tpnme::PRODUCT, Kind::Class)?,
+            mirror_singleton: member(u, mirror_class, tpnme::SINGLETON, Kind::Class)?,
+            mirror_sum: member(u, mirror_class, tpnme::SUM, Kind::Class)?,
             enum_ordinal: {
                 let reflect = package(u, "scala.reflect")?;
-                let enum_ = member(u, reflect, "Enum", Kind::Class)?;
+                let enum_ = member(u, reflect, tpnme::ENUM, Kind::Class)?;
                 member(u, enum_, nme::ORDINAL, Kind::Def)?
             },
         })

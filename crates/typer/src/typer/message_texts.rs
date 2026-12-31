@@ -26,8 +26,8 @@ impl Typer<'_> {
     }
 
     /// Shows types `types` as dotty's `implicitNotFound` texts do: as `message_text`, also
-    /// classes local to a method or value (`Unknown`, `A.this.B`, `a.B`) and type parameters of
-    /// methods; `None` if two of the classes or types shown are distinct and share a name, which
+    /// classes local to a method, value or class (`Unknown`, `A.this.B`, `a.B`) and type
+    /// parameters; `None` if two of the classes or types shown are distinct and share a name, which
     /// dotty marks `Box²`.
     pub fn local_message_texts(&mut self, types: &[TypeId]) -> Option<Vec<String>> {
         let texts =
@@ -47,15 +47,15 @@ impl Typer<'_> {
         shown.iter().enumerate().all(|(i, &s)| shown[..i].iter().all(|&o| o == s || name(o) != name(s)))
     }
 
-    /// `message_text`, with classes local to a method or value if `local` and type parameters of
-    /// methods if `params`.
+    /// `message_text`, with classes local to a method, value or class and type parameters of
+    /// classes if `local` and type parameters of methods if `params`.
     fn message_text_named(&mut self, t: TypeId, local: bool, params: bool) -> Option<String> {
         if matches!(self.u.ty(t), Type::This(_) | Type::TermRef(..)) || self.term_symbol(t).is_some() {
             return None;
         }
         let mut wildcard = false;
         for part in self.type_parts(t) {
-            if params && self.is_method_type_param(part) {
+            if params && self.is_method_type_param(part) || local && self.is_type_param(part) {
                 continue;
             }
             let singleton = matches!(self.u.ty(part), Type::Constant(..) | Type::Str(_));
@@ -71,6 +71,11 @@ impl Typer<'_> {
         let text = self.u.show_user(t);
         let plain = wildcard || !text.replace("?=>", "").contains(['<', '?']);
         (plain && text.len() <= MAX_ONE_LINE).then_some(text)
+    }
+
+    /// Whether `part` refers to a type parameter.
+    fn is_type_param(&mut self, part: TypeId) -> bool {
+        self.named_symbol(part).is_some_and(|s| self.u.symbol(s).kind == Kind::TypeParam)
     }
 
     /// Whether `part` refers to an abstract type member, not opaque.
@@ -90,8 +95,8 @@ impl Typer<'_> {
         self.named_in_message(part, false)
     }
 
-    /// `statically_named`, also true for a class or type owned by a method or value, directly or
-    /// through objects, or through classes as `C.this.D`, if `local`.
+    /// `statically_named`, also true for a class or type owned by a method or value, or by a class
+    /// as `C.this.D`, directly or through objects and classes, if `local`.
     fn named_in_message(&mut self, part: TypeId, local: bool) -> bool {
         let sym = match *self.u.ty(part) {
             Type::Sym(_, s) => s,
@@ -109,18 +114,18 @@ impl Typer<'_> {
             Type::TypeRef(p, _) => Some(p),
             _ => None,
         };
-        let projected = prefix.is_some_and(|p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix));
-        let mut through_class = false;
         let object = prefix
             .filter(|&p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix))
             .and_then(|p| self.prefix_object_class(p));
+        let projected = object.is_none()
+            && prefix.is_some_and(|p| !matches!(self.u.ty(p), Type::This(_) | Type::NoPrefix));
         let mut owner = object.or(self.u.symbol(sym).owner);
         while let Some(o) = owner {
             let s = self.u.symbol(o);
             match s.kind {
-                Kind::Package => return !through_class,
+                Kind::Package => return true,
                 Kind::Class if s.flags.has(OBJECT) => owner = s.owner,
-                Kind::Class if local && !projected => (through_class, owner) = (true, s.owner),
+                Kind::Class if local && !projected => owner = s.owner,
                 kind => return local && kind.is_term(),
             }
         }

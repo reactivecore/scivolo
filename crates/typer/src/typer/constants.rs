@@ -181,8 +181,7 @@ impl Typer<'_> {
                 }
             }
             Type::Sym(_, s) if matches!(self.u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
-                let info = self.u.info(s);
-                self.u.bounds(info).and_then(|(lo, _)| self.class_bound_within(lo, depth))
+                self.u.outside_bounds(s).and_then(|(lo, _)| self.class_bound_within(lo, depth))
             }
             Type::Flexible(t) | Type::Annotated(t, _) => self.class_bound_within(t, depth),
             Type::Constant(..) | Type::Str(_) => {

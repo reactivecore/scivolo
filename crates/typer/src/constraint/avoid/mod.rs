@@ -4,22 +4,19 @@
 
 mod applied;
 mod classes;
+mod escape;
 mod variables;
 
 use super::levels::LOCAL_REF_DEPTH;
 use super::unify::meet;
 use super::{At, Constraint};
 use crate::typer::avoid::class_param::class_param_bounds;
+use crate::typer::zonk::zonked;
 use classes::declares_members;
-use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, Universe};
+pub use escape::Escape;
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, Universe};
 
 impl Constraint {
-    /// Finds the tree typed when a local symbol first escaped into the bound of a variable made
-    /// before it.
-    pub fn escaped(&self) -> Option<syntax::ast::Span> {
-        self.escaped
-    }
-
     /// `t` at variance `v` without the local symbols defined since `at`: where covariant, a
     /// local class replaced by its parents, or by its `class_bound` if it declares members, a
     /// local value or method by its type, a class member of a local value selected on the value's
@@ -29,7 +26,7 @@ impl Constraint {
     /// invariant, an application of one by its alias, or by its upper bound applied where
     /// covariant; an invariant argument by the wildcard of its avoided bounds where covariant; a
     /// flexible type `T?` by `T` avoided, flexible; where covariant, the type of a value refinement
-    /// (`{ def b: B }`) avoided; the body of a type lambda avoided; a type member of a variable, also applied, by the
+    /// (`{ def b: B }`) avoided, a type refinement by an alias without another such type dropped; the body of a type lambda avoided; a type member of a variable, also applied, by the
     /// member of the variable avoided at a nonnegative variance (dotty's prefix of `mapOver`), where
     /// covariant one of a variable for a method's parameter (`?k.T`) as that of the argument.
     /// An application of an alias, match alias, abstract type or type parameter as
@@ -47,10 +44,7 @@ impl Constraint {
         match ty {
             Type::Var(x) => match self.vars[x.0 as usize].instance {
                 Some(i) => self.avoided(u, i, at, v),
-                None if v > 0 => {
-                    let above = self.fresh_at(u, at);
-                    self.add_upper(u, x, above).then_some(above)
-                }
+                None if v > 0 => self.above_at(u, x, at),
                 None if v == 0 => self.unified_at(u, x, at),
                 None => self.below_at(u, x, at),
             },
@@ -82,6 +76,7 @@ impl Constraint {
                 let pre = self.avoided(u, pre, at, v.max(0))?;
                 Some(u.intern_type(Type::Sym(Some(pre), s)))
             }
+            Type::Sym(Some(pre), _) if self.leveled_skolem(u, pre, at) => Some(t),
             Type::Applied(tycon, _)
                 if self.is_type_member_or_param(u, tycon)
                     && !self.refers_to_local(u, tycon, at, LOCAL_REF_DEPTH) =>
@@ -111,6 +106,9 @@ impl Constraint {
             }
             Type::Sym(Some(pre), s) if !self.is_local_since(u, s, at) => match u.symbol(s).kind {
                 Kind::Class if v > 0 => {
+                    if let Some(pre) = self.avoided_prefix(u, pre, at, v) {
+                        return Some(u.intern_type(Type::Sym(Some(pre), s)));
+                    }
                     let widened = u.widen(pre);
                     let selected = u.intern_type(Type::Sym(Some(widened), s));
                     if widened == pre { None } else { self.avoided(u, selected, at, v) }
@@ -122,8 +120,8 @@ impl Constraint {
                     }
                     let info = u.member_info(pre, s);
                     match u.bounds(info) {
-                        Some((_, hi)) if v > 0 => self.avoided(u, hi, at, v),
-                        Some((lo, _)) if v < 0 => self.avoided(u, lo, at, v),
+                        Some((_, hi)) if v > 0 => self.avoided_member_bound(u, (s, hi), at, v),
+                        Some((lo, _)) if v < 0 => self.avoided_member_bound(u, (s, lo), at, v),
                         _ => None,
                     }
                 }
@@ -138,14 +136,14 @@ impl Constraint {
                 _ if v > 0 => self.widened(u, t, at, v),
                 _ => None,
             },
-            Type::Sym(None, s) if u.symbol(s).kind == Kind::Type => {
+            Type::Sym(None, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam) => {
                 let info = u.info(s);
                 let info = u.lambda_bounds(info);
                 match *u.ty(info) {
                     Type::Alias(a) => self.avoided(u, a, at, v),
                     Type::Lambda { .. } if !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH) => Some(info),
-                    Type::Bounds(_, hi) if v > 0 => self.avoided(u, hi, at, v),
-                    Type::Bounds(lo, _) if v < 0 => self.avoided(u, lo, at, v),
+                    Type::Bounds(_, hi) if v > 0 => self.avoided_bound(u, (s, hi), at, v),
+                    Type::Bounds(lo, _) if v < 0 => self.avoided_bound(u, (s, lo), at, v),
                     _ => None,
                 }
             }
@@ -176,7 +174,10 @@ impl Constraint {
                 let info_ty = *u.ty(info);
                 let info = match info_ty {
                     _ if !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH) => info,
-                    Type::Alias(_) if v > 0 => return Some(parent),
+                    Type::Alias(member) if v > 0 => match self.avoided_exactly(u, member, at) {
+                        Some(member) => u.intern_type(Type::Alias(member)),
+                        None => return Some(parent),
+                    },
                     Type::Bounds(lo, hi) if v > 0 => {
                         let (lo, hi) = (self.avoided(u, lo, at, -1)?, self.avoided(u, hi, at, 1)?);
                         u.intern_type(Type::Bounds(lo, hi))
@@ -208,6 +209,15 @@ impl Constraint {
             }
             _ => None,
         }
+    }
+
+    /// Tells whether `pre` is an argument without a path, or a variable instantiated to one, whose
+    /// type refers to no local symbol defined since `at` once its variables are made `at`, as
+    /// `W[?T]` of `x.St` for `x: W[?T]` (dotty's `mapOver` of a `SkolemType`).
+    fn leveled_skolem(&mut self, u: &mut Universe, pre: TypeId, at: At) -> bool {
+        let pre = zonked(u, self, pre, false);
+        let Type::Skolem(_, info) = *u.ty(pre) else { return false };
+        self.leveled(u, info, at) && !self.refers_to_local(u, info, at, LOCAL_REF_DEPTH)
     }
 
     /// Value reference `t` widened and dealiased, a match type reduced or kept as the application

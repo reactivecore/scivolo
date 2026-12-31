@@ -8,6 +8,7 @@ use super::compatible::{compatible, sam_takes, wildcard_arg_ok};
 use super::normalized::normalized;
 use super::poly_instances::poly_instance;
 use crate::ctx::Ctx;
+use crate::typer::dependent_params::{applied_result, clause_param};
 use crate::typer::{Pt, Typer};
 use syntax::config::Features;
 use tasty::{SymbolId, Type, TypeId, Universe};
@@ -67,7 +68,11 @@ pub fn applicable_with_vars(
     arg_match: ArgMatch,
     ctx: Ctx,
 ) -> Option<bool> {
-    let (mut params, repeated) = param_types(t, alt, prefix, true)?;
+    let info = applied_info(t, alt, prefix, true)?;
+    let (mut params, repeated) = first_clause(t, info)?;
+    let method = t.u.method(info)?;
+    let binder = method.binder;
+    let names: Vec<_> = method.params.iter().map(|&(name, _)| name).collect();
     let elem = repeated.then(|| params.pop()).flatten();
     if args.len() > params.len() && elem.is_none() {
         return Some(false);
@@ -80,19 +85,30 @@ pub fn applicable_with_vars(
         }
     }
 
+    let original = t.mapped_alts.get(&alt).map_or(alt, |&(o, _)| o);
     let mut all = true;
+    let mut before = Vec::new();
     for (i, &a) in args.iter().enumerate() {
+        let p = params.get(i).copied().or(elem)?;
+        let dependent = i > 0
+            && t.u.any_part(p, &mut |u, x| clause_param(u, x, (binder, &names), Some(original)).is_some());
+        let p = match dependent {
+            true => applied_result(t.u, p, (binder, &names), Some(original), &before),
+            false => p,
+        };
+        if i < params.len() {
+            before.push(a.unwrap_or(p));
+        }
         let Some(a) = a else { continue };
         if let Some(e) = t.repeated_elem(a) {
             let placed = i == params.len() && i + 1 == args.len()
                 || i >= params.len()
                     && t.feature_enabled(Features::MULTI_SPREADS, "experimental.multiSpreads", ctx);
-            let p = elem.map(|p| t.from_java_object(Some(alt), p));
-            all &= placed && p.is_some_and(|p| t.conforms(e, p));
+            let p = t.java_formal(Some(alt), i, p);
+            all &= placed && elem.is_some() && t.conforms(e, p);
             continue;
         }
-        let p = params.get(i).copied().or(elem)?;
-        let p = t.from_java_object(Some(alt), p);
+        let p = t.java_formal(Some(alt), i, p);
         let a = method_value_type(t, a, p)?;
         let (a, p) = (by_name_result(t.u, a), by_name_result(t.u, p));
         let fits = compatible(t, a, p, views, ctx)? || wildcard_arg_ok(t, a, p);
@@ -146,15 +162,20 @@ pub fn param_types(
     prefix: Option<TypeId>,
     poly: bool,
 ) -> Option<(Vec<TypeId>, bool)> {
-    let tpe = t.u.intern_type(Type::Sym(prefix, alt));
-    let mut info = t.method_info(tpe)?;
-    if t.u.poly(info).is_some() {
-        if !poly {
-            return None;
-        }
-        info = poly_instance(t, info, alt, false);
-    }
+    let info = applied_info(t, alt, prefix, poly)?;
     first_clause(t, info)
+}
+
+/// Finds the type of `alt` seen from `prefix`; of a polymorphic `alt` only if `poly`, its type
+/// parameters replaced by fresh type variables within their bounds.
+fn applied_info(t: &mut Typer, alt: SymbolId, prefix: Option<TypeId>, poly: bool) -> Option<TypeId> {
+    let tpe = t.u.intern_type(Type::Sym(prefix, alt));
+    let info = t.method_info(tpe)?;
+    match t.u.poly(info).is_some() {
+        true if !poly => None,
+        true => Some(poly_instance(t, info, alt, false)),
+        false => Some(info),
+    }
 }
 
 /// Finds the parameter types of method type `info`, a repeated last one as its element type,

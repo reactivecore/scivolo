@@ -8,7 +8,7 @@ use super::Gen;
 use super::literal::primitive_name;
 use crate::phases::casts::class_named;
 use crate::{Result, unsupported};
-use names::nme;
+use names::{nme, tpnme};
 use nir::sig::{Scope, Sig};
 use nir::{Body, Defn, DefnKind, GlobalId, Op, PosId, Type, TypeId, Val, ValId};
 use tasty::SymbolId;
@@ -260,7 +260,7 @@ impl Gen<'_, '_> {
     /// (`Type.typeToName`).
     fn param_class(&mut self, t: TypeId) -> GlobalId {
         let primitive = match *self.pool.ty(t) {
-            Type::Ref { name, .. } if self.pool.top_name(name) == "scala.runtime.BoxedUnit" => "Unit",
+            Type::Ref { name, .. } if self.pool.top_name(name) == "scala.runtime.BoxedUnit" => tpnme::UNIT,
             Type::Ref { name, .. } => return name,
             Type::Array { elem, .. } => return self.array_class(elem),
             ref other => primitive_name(other).expect("a parameter type with a class"),

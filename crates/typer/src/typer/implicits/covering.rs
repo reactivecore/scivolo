@@ -52,14 +52,16 @@ pub fn cover(
     Ok(())
 }
 
-/// The parts `cover` folds over for `t`, not a type variable, and the symbol it adds; `None` for
-/// `Any` and `Nothing`.
+/// The parts `cover` folds over for `t`, not a type variable, and the symbol it adds, none for a
+/// member only a refinement declares, as `x.Q` of `x: S { type Q }`; `None` for `Any` and `Nothing`.
 fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, Refusal> {
     let b = u.defn();
     if let Some(p) = u.package_of(t) {
         return Ok(Some((Vec::new(), Some(p))));
     }
-    Ok(Some(match *u.ty(t) {
+    let ty = *u.ty(t);
+    Ok(Some(match ty {
+        Type::TypeRef(p, _) if u.resolve_ref(t).is_none() => (vec![p], None),
         Type::Applied(c, args) => ([&[c][..], u.types_of(args)].concat(), type_symbol(u, c)),
         Type::Refined(p, _, i) => (vec![p, i], type_symbol(u, p)),
         Type::MatchCase(p, b) => {
@@ -67,7 +69,7 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, Refusal> {
             (vec![p, b], u.class_symbol(class))
         }
         Type::Sym(..) | Type::TypeRef(..) | Type::TermRef(..) => {
-            let (p, s) = match *u.ty(t) {
+            let (p, s) = match ty {
                 Type::Sym(p, s) => (p, s),
                 Type::TypeRef(p, _) | Type::TermRef(p, _) => (Some(p), u.resolve_ref(t).ok_or(OUTSIDE)?),
                 _ => return Err(OUTSIDE),
@@ -87,6 +89,7 @@ fn folded(u: &mut Universe, t: TypeId) -> Result<Option<Fold>, Refusal> {
 /// (dotty's `typeSymbol`); `None` for a union, a lambda or a type of no symbol.
 fn underlying_type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
     match *u.ty(t) {
+        Type::TypeRef(..) => u.resolve_ref(t),
         Type::Sym(_, s) if u.is_type_symbol(s) => Some(s),
         Type::Sym(_, s) => {
             let info = u.info(s);
@@ -104,6 +107,7 @@ fn underlying_type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
 fn type_symbol(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
     match *u.ty(t) {
         Type::Sym(_, s) => Some(s),
+        Type::TypeRef(..) => u.resolve_ref(t),
         Type::Applied(c, _) => type_symbol(u, c),
         _ => u.class_symbol(t),
     }

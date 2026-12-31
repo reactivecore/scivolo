@@ -3,9 +3,9 @@
 //! The references of the `ordinal` of a sum mirror, an anonymous class or a local companion
 //! object, to the children of its sealed class (dotty's `ordinalBody`, `case _: K2 => 1`).
 
-use crate::defn::MIRRORED_MONO_TYPE;
 use crate::tpd::{AnonMirror, Tpd};
 use crate::typer::Typer;
+use names::tpnme;
 use rustc_hash::FxHashMap;
 use tasty::{SymbolId, Universe};
 
@@ -43,7 +43,7 @@ impl OrdinalRefs {
         if tpd.anon_mirror(class) != Some(AnonMirror::Sum) {
             return Vec::new();
         }
-        let mono = u.decls_named(class, MIRRORED_MONO_TYPE).first().copied();
+        let mono = u.decls_named(class, tpnme::MIRRORED_MONO_TYPE).first().copied();
         let sealed = mono.and_then(|m| u.alias_of(m)).and_then(|t| u.class_symbol(t));
         let children = sealed.and_then(|s| u.queried_children(s)).unwrap_or_default();
         named_by_cases(u, children)

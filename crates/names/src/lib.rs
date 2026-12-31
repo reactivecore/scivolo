@@ -7,3 +7,4 @@ pub mod name_kind;
 pub mod name_kinds;
 pub mod name_order;
 pub mod nme;
+pub mod tpnme;

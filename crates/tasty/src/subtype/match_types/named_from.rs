@@ -8,6 +8,7 @@ use super::super::Cmp;
 use crate::tags::{CASE, CASEaccessor};
 use crate::types::{Type, TypeId};
 use crate::{Kind, SymbolId};
+use names::tpnme;
 
 /// How many elements a tuple folded to a named tuple may have.
 const MAX_ELEMENTS: usize = 256;
@@ -103,7 +104,7 @@ impl Cmp<'_> {
             decls.into_iter().find(|&d| s.u.symbol(d).kind == kind && s.u.full_name(d) == full)
         };
         let pair = found(self, "*:", Kind::Class, "scala.*:")?;
-        let empty = found(self, "EmptyTuple", Kind::Val, crate::defn::EMPTY_TUPLE)?;
+        let empty = found(self, tpnme::EMPTY_TUPLE, Kind::Val, crate::defn::EMPTY_TUPLE)?;
         let pair = self.u.intern_type(Type::Sym(None, pair));
         let mut t = self.u.intern_type(Type::Sym(None, empty));
         for &e in elems.iter().rev() {

@@ -5,6 +5,7 @@
 //! `PrepJSInterop`, `DoubleDefinition`).
 
 use crate::Lower;
+use names::tpnme;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
 use tasty::{Erased, SymbolId, Type};
@@ -74,9 +75,9 @@ fn erased_name(e: &Erased) -> String {
         Erased::Prim(p) => p.name.to_owned(),
         Erased::RawPtr => "RawPtr".to_owned(),
         Erased::RawSize => "RawSize".to_owned(),
-        Erased::Unit => "Unit".to_owned(),
-        Erased::Nothing => "Nothing".to_owned(),
-        Erased::Null => "Null".to_owned(),
+        Erased::Unit => tpnme::UNIT.to_owned(),
+        Erased::Nothing => tpnme::NOTHING.to_owned(),
+        Erased::Null => tpnme::NULL.to_owned(),
         Erased::Class(binary) | Erased::Value(binary, _) => {
             binary.rsplit(['.', '$']).find(|s| !s.is_empty()).unwrap_or(binary).to_owned()
         }

@@ -50,7 +50,11 @@ impl Desugar<'_> {
         match (class, self.scope.terms) {
             (None, 0) => name.to_string(),
             (Some(c), 0) => format!("{c}.{name}"),
-            (c, t) => format!("{}.{}{name}", c.unwrap_or(nme::EMPTY_PACKAGE), "_$".repeat(t as usize)),
+            (c, t) => format!(
+                "{}.{}{name}",
+                c.unwrap_or(nme::EMPTY_PACKAGE),
+                names::name_kinds::TERM_FILLER.repeat(t as usize)
+            ),
         }
     }
 

@@ -4,10 +4,7 @@ use super::Decoder;
 use crate::NodeId;
 use crate::tags::*;
 use crate::types::{Type, TypeId};
-use names::nme;
-
-/// The simple name of class `scala.Nothing`.
-const NOTHING: &str = "Nothing";
+use names::{nme, tpnme};
 
 impl Decoder<'_> {
     /// A `POLYtype`, `METHODtype` or `TYPELAMBDAtype`: its result, then each parameter's type
@@ -70,7 +67,7 @@ impl Decoder<'_> {
     /// Whether decoded type `t` refers to `scala.Nothing`.
     fn is_nothing(&self, t: TypeId) -> bool {
         matches!(*self.types.get(t), Type::TypeRef(p, n)
-            if self.types.name(n) == NOTHING && self.is_package(p, nme::SCALA))
+            if self.types.name(n) == tpnme::NOTHING && self.is_package(p, nme::SCALA))
     }
 
     /// Runs `f` with the references to the parameters of `LAMBDAtpt` `id` decoded as parameters

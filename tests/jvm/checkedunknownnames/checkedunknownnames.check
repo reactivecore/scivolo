@@ -1,0 +1,12 @@
+List(false, true, true, false)
+List(false, false, false, false)
+List(true, false, true, false)
+List(true, true, false)
+List(false, false)
+List(false, false, true, false)
+List(Not found: othe - did you mean other?)
+List(false, true, true)
+List(false, true, false, true, false)
+false
+List(false, true, true, true, false)
+List(true, true, false)

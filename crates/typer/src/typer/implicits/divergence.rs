@@ -9,6 +9,7 @@ use super::candidates::Candidate;
 use super::measures::Measure;
 use super::search::ImplicitSearch;
 use super::views::ViewProto;
+use names::tpnme;
 use tasty::{Binder, Type, TypeId, Universe};
 
 /// The refusal of a divergence check that a conversion's prototype leaves open.
@@ -137,7 +138,7 @@ fn of_two_classes(u: &mut Universe, a: TypeId, b: TypeId) -> bool {
     let class = |t| {
         let tycon = u.applied(t).map_or(t, |(tycon, _)| tycon);
         let class = u.sym_of(tycon).filter(|&s| u.is_class(s))?;
-        (!u.symbol(class).name.starts_with("Tuple")).then_some(class)
+        (!u.symbol(class).name.starts_with(tpnme::TUPLE)).then_some(class)
     };
     matches!((class(a), class(b)), (Some(a), Some(b)) if a != b)
 }

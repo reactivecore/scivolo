@@ -8,17 +8,26 @@ use tasty::{Kind, SymbolId, Type, TypeId};
 /// Whether `a` conforms to `b`, else with the abstract types they refer to replaced by the aliases
 /// overriding them in the class of `site`.
 pub fn conforms_overridden(t: &mut Typer<'_>, site: TypeId, a: TypeId, b: TypeId) -> bool {
-    if t.conforms(a, b) {
+    if conforms_after_typer(t, a, b) {
         return true;
     }
     complete_overriders(t, site, &[a, b]);
     t.complete_refined_members(a, b);
-    if t.conforms(a, b) {
+    if conforms_after_typer(t, a, b) {
         return true;
     }
     let overridden = |t: &mut Typer<'_>, ty: TypeId| t.u.map_type(ty, &mut |u, x| u.overriding_member(x));
     let (a, b) = (overridden(t, a), overridden(t, b));
-    t.conforms(a, b)
+    conforms_after_typer(t, a, b)
+}
+
+/// Tells whether `a` conforms to `b` with the wildcards of type arguments captured, as dotty
+/// compares after the typer.
+pub fn conforms_after_typer(t: &mut Typer<'_>, a: TypeId, b: TypeId) -> bool {
+    let outer = t.u.set_captures_wildcards(true);
+    let conforms = t.conforms(a, b);
+    t.u.set_captures_wildcards(outer);
+    conforms
 }
 
 /// Completes the type members of the unit in the base classes of `site`'s class and of the

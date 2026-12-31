@@ -5,35 +5,28 @@
 //! improved by fresh variables for their bottom types (dotty's `IsFullyDefinedAccumulator.improve`
 //! under the `canImprove` of `typedFunctionValue`).
 
-use super::Typer;
-use tasty::{ANY, NOTHING, Type, TypeId, TypeVars};
+use super::{Refusal, Typer};
+use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, VarId};
 
 impl Typer<'_> {
-    /// Instantiates each type variable of parameter type `formal` that occurs invariantly in the
-    /// expected function type `pt` and is instantiated from below to its fully defined instance
-    /// with each covariant `Nothing` replaced by a fresh variable, if that is below its upper
-    /// bound. `xs.foldLeft(Nil)((ys, y) => y :: ys)` so types `ys` as `List[?]`, not `List[Nothing]`.
-    pub fn improve_invariant_vars(&mut self, formal: TypeId, pt: TypeId) {
-        let variances = self.types().occurrence_variances(pt);
-        for v in self.open_vars(formal) {
-            if variances.get(&v.0) != Some(&0) || self.constraint.instance(v).is_some() {
-                continue;
-            }
-            let lo = self.constraint.bounds(v).0;
-            let from_below = match self.constraint.direction(self.u, v) {
-                0 => self.constraint.has_lower_bound(v, lo),
-                direction => direction < 0,
-            };
-            let Ok(inst) = self.instance_type(v, (true, true)) else { continue };
-            if !from_below || !self.is_fully_defined(inst) {
-                continue;
-            }
-            let better = self.bottoms_freshened(inst);
-            let hi = self.constraint.bounds(v).1;
-            if better != inst && self.conforms(better, hi) {
-                self.constraint.instantiate(v, better);
-            }
+    /// Instantiates `v` from below to its fully defined instance with each covariant `Nothing`
+    /// replaced by a fresh variable, if there is one and the result is below its upper bound, and
+    /// tells whether it did. `xs.foldLeft(Nil)((ys, y) => y :: ys)` so types `ys` as `List[?]`, not
+    /// `List[Nothing]`.
+    pub fn instantiate_improved(&mut self, v: VarId) -> Result<bool, Refusal> {
+        let inst = self.instance_type(v, (true, true))?;
+        if !self.is_fully_defined(inst) {
+            return Ok(false);
         }
+
+        let better = self.bottoms_freshened(inst);
+        let (mark, hi) = (self.constraint.mark(), self.constraint.bounds(v).1);
+        if better == inst || !self.conforms(better, hi) {
+            self.constraint.rollback(mark);
+            return Ok(false);
+        }
+        self.constraint.instantiate(v, better);
+        Ok(true)
     }
 
     /// `t` with each `Nothing` in a covariant position, not under a contravariant or invariant
@@ -85,6 +78,14 @@ impl Typer<'_> {
                 }
                 let args = self.u.intern_types(&mapped);
                 self.u.intern_type(Type::Applied(tycon, args))
+            }
+            Type::Or(a, b, soft) => {
+                let (x, y) = (self.bottoms_freshened(a), self.bottoms_freshened(b));
+                if (x, y) == (a, b) { t } else { self.u.intern_type(Type::Or(x, y, soft)) }
+            }
+            Type::And(a, b) => {
+                let (x, y) = (self.bottoms_freshened(a), self.bottoms_freshened(b));
+                if (x, y) == (a, b) { t } else { self.u.intern_type(Type::And(x, y)) }
             }
             _ => t,
         }

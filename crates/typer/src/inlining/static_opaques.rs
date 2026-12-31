@@ -80,8 +80,10 @@ impl Expansion<'_, '_> {
     /// The proxy of the `this` of static object class `cls` with opaque types, whose member
     /// `meth` the call reaches through prefix `prefix` and whose `this` body `body` refers to,
     /// bound to the `$proxyN` of the prefix, and those of the objects with opaque types around `cls`
-    /// whose `this` it refers to (`opaque type Meters` beside `object Meters`). None if the call is
-    /// inside `cls` or `cls` sees no opaque types; refused for an `impure` prefix otherwise.
+    /// whose `this` it refers to (`opaque type Meters` beside `object Meters`). An `impure` prefix, as
+    /// `Out.in` for `def in: In.type = In`, binds the `this` of `cls` to the object, not to the
+    /// prefix, also if `body` does not refer to it. None if the call is inside `cls` or `cls` sees no
+    /// opaque types.
     pub fn bind_static_opaque_this(
         &mut self,
         (cls, meth): (SymbolId, SymbolId),
@@ -91,17 +93,18 @@ impl Expansion<'_, '_> {
         let Some(q) = prefix else { return Ok(Vec::new()) };
         let qt = self.i.tpd.tpe(q);
         let this_prefix = self.i.u.this_of(qt).is_some();
-        if this_prefix || !self.sees_tasty_opaques(cls) || !encloses(self, cls, meth) {
-            return Ok(Vec::new());
-        }
-        if impure {
-            return Err(self.err("inline call of an impure prefix"));
-        }
         let (mut uses, mut outers) = (false, Vec::new());
         self.i.this_refs(body, cls, &mut uses, &mut outers);
+        let own = self.i.u.has_opaques(cls);
+        let opaques =
+            self.sees_tasty_opaques(cls) || impure && (own && !uses || !own && self.i.u.sees_opaques(cls));
+        if this_prefix || !opaques || !encloses(self, cls, meth) {
+            return Ok(Vec::new());
+        }
         let mut proxies = Vec::new();
-        if uses {
-            proxies.push((cls, self.static_opaque_this(cls, Some(qt), 0)?));
+        if uses || impure {
+            let path = (!impure).then_some(qt);
+            proxies.push((cls, self.static_opaque_this(cls, path, 0)?));
         }
         if let Some(outer) = self.i.u.symbol(cls).owner {
             proxies.extend(self.bind_seen_static_objects(outer, body, proxies.len())?);

@@ -7,7 +7,7 @@ mod primitives;
 mod stand_ins;
 mod table;
 
-pub use primitives::{PrimitiveClass, UNIT_NAME};
+pub use primitives::PrimitiveClass;
 pub use table::Defn;
 
 /// The largest arity of a `TupleN` class (dotty's `MaxTupleArity`).
@@ -103,8 +103,6 @@ pub const TUPLED_FUNCTION: &str = "scala.util.TupledFunction";
 pub const MIRROR: &str = "scala.deriving.Mirror";
 pub const MIRROR_PRODUCT: &str = "scala.deriving.Mirror$.Product";
 pub const MIRROR_SUM: &str = "scala.deriving.Mirror$.Sum";
-/// The type member of a mirror that names the type it mirrors.
-pub const MIRRORED_MONO_TYPE: &str = "MirroredMonoType";
 
 pub const QUOTED_EXPR: &str = "scala.quoted.Expr";
 pub const QUOTED_TYPE: &str = "scala.quoted.Type";

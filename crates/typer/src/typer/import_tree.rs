@@ -92,7 +92,8 @@ impl Typer<'_> {
             .map(|s| (s.name.clone(), s.rename.clone()))
             .collect();
         for (k, (name, rename)) in named.iter().enumerate() {
-            if self.type_members(qual, name).is_empty() {
+            let member = self.u.intern_name(name);
+            if self.type_members(qual, name).is_empty() && self.u.refinement_named(qual, member).is_none() {
                 return Err(Refusal::gap("import of a missing member"));
             }
             let earlier = &named[..k];

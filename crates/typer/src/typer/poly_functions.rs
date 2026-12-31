@@ -6,30 +6,38 @@
 
 use super::Typer;
 use super::poly_context_bounds::Fit;
-use crate::ctx::{Ctx, Level};
+use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
-use names::{name_kinds, nme};
+use names::nme;
 use syntax::ast::flags as f;
 use syntax::ast::{List, NodeId, TName, Tree};
 use tasty::{Kind, NameId, SymbolId, Type, TypeId};
 
 impl Typer<'_> {
-    /// Polymorphic function type `id`: `PolyFunction { def apply[T](x$1: P): R }` (dotty's
-    /// `makePolyFunctionType`, typed as a refined type).
+    /// Polymorphic function type `id`: `PolyFunction { def apply[T](x$1: P): R }`, for
+    /// `[T] => P ?=> R` with a `using` clause that starts with the evidence of context bounds
+    /// (dotty's `makePolyFunctionType`, typed as a refined type); erased and by-name parameters
+    /// are refused.
     pub fn typed_poly_function_type(&mut self, id: NodeId, targs: List, body: NodeId, ctx: Ctx) -> TNodeId {
         let body = self.normalized_poly_body(body);
         let Tree::Function { args, body: result, ref mods, .. } = *self.ast.tree(body) else {
             return self.unsupported(id, "polymorphic function type of another form");
         };
-        if let Some((m, erased)) = mods
-            && (self.ast.modifiers(*m).flags != f::IMPURE || erased.contains(&true))
-        {
-            return self.unsupported(id, "polymorphic function type of another form");
-        }
-        let (targs, evidence) = self.poly_evidence(targs);
+        let contextual = match mods {
+            Some((m, erased)) => {
+                let flags = self.ast.modifiers(*m).flags;
+                if erased.contains(&true) || !matches!(flags, f::IMPURE | f::GIVEN) {
+                    return self.unsupported(id, "polymorphic function type of another form");
+                }
+                flags == f::GIVEN
+            }
+            None => false,
+        };
+        let (targs, mut evidence) = self.poly_evidence(targs);
         if !evidence.is_empty() && !matches!(self.evidence_fit(&evidence, args), Fit::After) {
             return self.unsupported(id, "polymorphic function type with evidence among its parameters");
         }
+        let joined = if contextual { std::mem::take(&mut evidence) } else { Vec::new() };
         let class = self.refinement_class(ctx);
         let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
         self.u.set_parents(class, vec![parent]);
@@ -42,27 +50,10 @@ impl Typer<'_> {
         let lctx = Ctx { owner, ..lctx };
         let tparam_trees: Vec<TNodeId> =
             self.ast.items(targs).to_vec().into_iter().map(|p| self.typed_type_def(p, lctx)).collect();
-        let (mut params, mut param_trees) = (Vec::new(), Vec::new());
-        for (i, a) in self.ast.items(args).to_vec().into_iter().enumerate() {
-            let (name, tpt, flags) = match *self.ast.tree(a) {
-                Tree::ValDef { name, tpt, .. } => (self.text(name.name).to_owned(), tpt, f::TERM_PARAM),
-                _ => (name_kinds::synthetic_param(i + 1), a, f::TERM_PARAM.or(f::SYNTHETIC)),
-            };
-            if matches!(self.ast.tree(tpt), Tree::ByNameTypeTree { .. }) {
-                return self.unsupported(a, "polymorphic function type with a by-name parameter");
-            }
-            let typed = self.typed_type(tpt, lctx);
-            if self.is_error(typed) {
-                return typed;
-            }
-            let p = self.syms.define(self.u, self.names, &name, Kind::Param, owner, flags.to_term_flags());
-            let tpe = self.tpd.tpe(typed);
-            self.u.set_info(p, tpe);
-            self.levels.enter(lctx.level, &name, p);
-            params.push(p);
-            let span = if a == tpt { self.tpd.span(typed).to_synthetic() } else { self.ast.span(a) };
-            param_trees.push(self.build().val_def(p, typed, None, span));
-        }
+        let params = match self.poly_params(args, joined, contextual, lctx) {
+            Ok(params) => params,
+            Err(refused) => return refused,
+        };
         let result_tree = self.typed_type(result, lctx);
         if self.is_error(result_tree) {
             return result_tree;
@@ -74,15 +65,15 @@ impl Typer<'_> {
         let result = self.tpd.tpe(result_tree);
         let binder = self.syms.fresh_binder();
         let names: Vec<(NameId, TypeId)> =
-            params.iter().map(|&p| (self.u.interned_name(p), self.u.info(p))).collect();
-        let result = self.param_refs(result, &params, binder);
-        let method = self.u.intern_method(binder, &names, result, false, false);
+            params.syms.iter().map(|&p| (self.u.interned_name(p), self.u.info(p))).collect();
+        let result = self.param_refs(result, &params.syms, binder);
+        let method = self.u.intern_method(binder, &names, result, contextual, contextual);
         let tpe = self.poly_function_of(&tparams, method);
         let Type::Refined(parent, _, info) = *self.u.ty(tpe) else { unreachable!("a refined type") };
         self.u.set_info(owner, info);
         let first = tparam_trees.first().map_or(self.tpd.span(result_tree), |&t| self.tpd.span(t));
         let def_span = first.union(self.tpd.span(result_tree)).to_synthetic();
-        let apply = self.build().def_def(owner, &[&tparam_trees, &param_trees], result_tree, None, def_span);
+        let apply = self.build().def_def(owner, &[&tparam_trees, &params.trees], result_tree, None, def_span);
         let tpt = self.type_tree(parent, def_span.start_pos(), false);
         let refinements = self.tpd.list(&[apply]);
         self.tpd.node(T::RefinedTypeTree { tpt, refinements }, self.ast.span(id), Some(tpe), None)
@@ -136,43 +127,6 @@ impl Typer<'_> {
         let parent = self.u.class_ref(crate::defn::POLY_FUNCTION);
         let apply = self.u.intern_name(nme::APPLY);
         self.u.intern_type(Type::Refined(parent, apply, info))
-    }
-
-    /// Type parameters `targs` of a polymorphic function owned by `owner`, entered in a scope of
-    /// their own, with their bounds; the context of that scope.
-    pub fn poly_type_params(
-        &mut self,
-        targs: List,
-        owner: SymbolId,
-        ctx: Ctx,
-    ) -> Result<(Vec<SymbolId>, Ctx), TNodeId> {
-        let level = self.levels.push(Some(ctx.level), Level::Scope(Vec::new()));
-        let lctx = Ctx { level, ..ctx };
-        let params = self.ast.items(targs).to_vec();
-        let mut syms = Vec::new();
-        for &p in &params {
-            let Tree::TypeDef { name, mods, rhs } = *self.ast.tree(p) else {
-                return Err(self.unsupported(p, "polymorphic function type parameter"));
-            };
-            if matches!(self.ast.tree(rhs), Tree::ContextBounds { .. }) {
-                return Err(self.unsupported(p, "polymorphic function with a context bound"));
-            }
-            let text = self.text(name.name).to_owned();
-            let flags = self.ast.modifiers(mods).flags.or(f::TYPE_PARAM).to_type_flags();
-            let s = self.syms.define(self.u, self.names, &text, Kind::TypeParam, owner, flags);
-            self.syms.by_tree.insert(p, s);
-            self.levels.enter(level, &text, s);
-            syms.push(s);
-        }
-        for (&p, &s) in params.iter().zip(&syms) {
-            let Tree::TypeDef { rhs, .. } = *self.ast.tree(p) else { continue };
-            let info = self.type_def_info(rhs, lctx.with_owner(s));
-            if matches!(self.u.ty(info), Type::Error) {
-                return Err(self.error_tree(self.ast.span(p)));
-            }
-            self.u.set_info(s, info);
-        }
-        Ok((syms, lctx))
     }
 
     /// A synthetic method outside its owner's declarations, the owner of the parameters of a

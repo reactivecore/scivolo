@@ -6,7 +6,7 @@ use super::space::{Prod, Space};
 use super::{Exhaustivity, Res};
 use crate::defn::type_ref;
 use crate::typer::Typer;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::tags::CASEaccessor;
 use tasty::{Kind, SymbolId, Type, TypeId};
 
@@ -88,7 +88,7 @@ fn display_type(t: &mut Typer<'_>, tp: TypeId, decomposed: bool, flat: bool) -> 
     }
     if t.is_term_ref(tp) {
         let Some((_, s)) = t.u.sym_ref(tp) else { return shown(t, tp) };
-        let nil = t.u.symbol(s).name == "Nil";
+        let nil = t.u.symbol(s).name == tpnme::NIL;
         return if flat && nil { String::new() } else { t.u.symbol(s).name.clone() };
     }
     let Some(cls) = t.u.class_symbol(tp) else { return format!("_: {}", shown(t, tp)) };

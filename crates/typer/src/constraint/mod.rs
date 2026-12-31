@@ -7,15 +7,19 @@
 
 pub(crate) mod attempt;
 mod avoid;
+mod declared_bounds;
 mod direction;
 mod lambda_params;
 mod levels;
+mod ordering;
+mod selected;
 mod state;
 mod unify;
 mod valid_bounds;
 mod wildcards;
 
 use attempt::Fate;
+use declared_bounds::PassedBound;
 use levels::At;
 pub use levels::Site;
 use state::{Change, States};
@@ -29,6 +33,9 @@ struct Entry {
     instance: Option<TypeId>,
     /// Whether a hard union was added as a lower bound (dotty's hard variable).
     hard: bool,
+    /// Whether the lower bound `Nothing` counts as one, also passed on from a variable below (dotty's
+    /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
+    bottom_bounded: bool,
     at: At,
     /// The oldest local symbol defined after the variable that a lower bound referred to and
     /// adding it avoided.
@@ -61,16 +68,26 @@ pub struct Constraint {
     searches: Vec<usize>,
     /// The tree typed when a lower bound first referred to a local symbol defined after its
     /// variable and could not do without it.
-    escaped: Option<syntax::ast::Span>,
+    escaped: Option<avoid::Escape>,
+    /// The abstract types and type parameters `avoided` is replacing by a bound, with the variance.
+    avoiding: Vec<(SymbolId, i32)>,
+    /// Whether avoiding a type led back to a type it was replacing by a bound.
+    avoids_cyclic: bool,
     /// The declared bounds of each variable, `Nothing` and `Any` past its end.
     declared: Vec<(TypeId, TypeId)>,
     /// The variables with declared bounds.
     declared_vars: rustc_hash::FxHashSet<u32>,
-    /// The pairs `(v, w)` of a variable `v` and an older one `w` that is its declared lower bound.
-    declared_lower_vars: rustc_hash::FxHashSet<(u32, u32)>,
-    /// The variables whose lower bound `Nothing` counts as a lower bound (dotty's
-    /// `notExactlyNothing` of `IsFullyDefinedAccumulator.improve`).
-    bottom_bounded: rustc_hash::FxHashSet<u32>,
+    /// The first and the last variable made for the clause of type parameters a variable belongs to.
+    clauses: rustc_hash::FxHashMap<u32, (VarId, VarId)>,
+    /// The older variables that are declared lower bounds of a variable.
+    declared_lower_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The earlier variables that are declared upper bounds of a variable.
+    declared_upper_vars: rustc_hash::FxHashMap<u32, Vec<VarId>>,
+    /// The variables that bound a variable from above because they are declared upper bounds of
+    /// another one, instantiated since, that was above it.
+    passed_upper_vars: rustc_hash::FxHashMap<u32, Vec<PassedBound>>,
+    /// The variables `above_at` made above a variable.
+    avoided_above: rustc_hash::FxHashMap<u32, Vec<VarId>>,
     /// The variables that stand for a parameter of a method in its expected result.
     dependents: rustc_hash::FxHashSet<u32>,
     /// The variables of type parameters of Java members bounded by `Object` only, whose declared
@@ -121,7 +138,16 @@ impl Constraint {
 
     /// `fresh` where the variables made `at` were made.
     fn fresh_at(&mut self, u: &mut Universe, at: At) -> TypeId {
-        self.vars.push(Entry { lo: NOTHING, hi: ANY, instance: None, hard: false, at, avoided: None });
+        let open = Entry {
+            lo: NOTHING,
+            hi: ANY,
+            instance: None,
+            hard: false,
+            bottom_bounded: false,
+            at,
+            avoided: None,
+        };
+        self.vars.push(open);
         self.fates.push(Fate::Open);
         self.pending.insert(self.vars.len() as u32 - 1);
         u.intern_type(Type::Var(VarId(self.vars.len() as u32 - 1)))
@@ -225,7 +251,11 @@ impl Constraint {
         checked: TypeId,
     ) -> bool {
         let mark = self.mark();
-        let propagated = u.var(other).is_none_or(|w| self.propagated(u, w, t, lower));
+        let ordered = u.var(other).filter(|&w| lower || !self.is_declared_lower_var(u, v, w));
+        let propagated = ordered.is_none_or(|w| match lower {
+            true => self.pass_lower(u, v, w, t),
+            false => self.propagated(u, w, t, false),
+        });
         let ok = propagated && self.narrow(u, v, lo, hi, checked);
         if !ok {
             self.rollback(mark);
@@ -257,7 +287,11 @@ impl Constraint {
                     let lo_w = self.vars[w.0 as usize].lo;
                     u.is_subtype(checked, lo_w) || self.propagated(u, w, checked, true)
                 }
-                _ => self.satisfiable(u, checked, hi),
+                _ => {
+                    let (declared, rest) = self.split_declared(u, v, checked);
+                    declared.into_iter().all(|w| self.below_declared(u, w, hi))
+                        && (rest == NOTHING || self.satisfiable(u, rest, hi))
+                }
             };
         if !ok {
             self.rollback(mark);
@@ -282,14 +316,20 @@ impl TypeVars for Constraint {
         }
         let lo = self.unapplied_nothing(u, lo);
         let lo = self.without_self(u, lo, v, true);
+        let widened = u.widen(lo);
+        if u.has_var(widened) && self.open_vars_in(u, widened).contains(&v) {
+            return false;
+        }
         let lo = lambda_params::avoid_lambda_params(u, lo, true).filter(|&t| self.kind_compatible(u, v, t));
         let Some(lo) = lo else { return false };
         let lo = self.without_wildcards(u, lo, e.at);
         let raw = lo;
+        self.avoids_cyclic = false;
         let lo = match self.avoided(u, lo, e.at, 1) {
             Some(avoided) => avoided,
             None => {
-                self.escaped.get_or_insert(self.site.span);
+                let cyclic = self.avoids_cyclic;
+                self.escaped.get_or_insert(avoid::Escape { span: self.site.span, cyclic });
                 lo
             }
         };
@@ -317,6 +357,7 @@ impl TypeVars for Constraint {
         if incoming_union && !self.propagating {
             self.vars[v.0 as usize].hard = true;
         }
+        self.pass_bottoms(u, raw, v);
         true
     }
 
@@ -346,12 +387,17 @@ impl TypeVars for Constraint {
         {
             return true;
         }
+        let added = hi;
         let frozen = !self.is_open_var(u, hi) && !self.is_open_var(u, e.hi);
-        let hi = if e.hi == ANY {
+        let any = u.defn().any;
+        let hi = if e.hi == ANY || u.is_exactly(e.hi, any) {
             hi
         } else if self.is_open_var(u, hi) && !u.has_var(e.hi) && !u.is_subtype(e.hi, hi) {
             u.intern_type(Type::And(e.hi, hi))
-        } else if u.is_subtype(e.hi, hi) || frozen && u.is_subtype_frozen_in(e.hi, hi, self) {
+        } else if u.is_subtype(e.hi, hi)
+            || self.propagating && u.has_var(e.hi) && self.is_bounded_above_by(u, v, hi)
+            || frozen && u.is_subtype_frozen_in(e.hi, hi, self)
+        {
             e.hi
         } else if u.is_subtype(hi, e.hi) || frozen && u.is_subtype_frozen_in(hi, e.hi, self) {
             hi
@@ -360,12 +406,35 @@ impl TypeVars for Constraint {
         } else {
             u.glb(e.hi, hi)
         };
-        self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo)
+        let implied = hi == e.hi && u.has_var(hi) && !self.is_open_var(u, added);
+        if implied && self.propagating && self.is_own_bound(u, v, added) {
+            return true;
+        }
+        let mark = self.mark();
+        let ok = (implied && self.propagating || self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo))
+            && (!implied || self.satisfiable(u, e.lo, added))
+            && self.below_upper(u, v, added)
+            && self.below_upper_types(u, v, added)
+            && self.above_lower_types(u, v, added);
+        if !ok {
+            self.rollback(mark);
+            return false;
+        }
+        self.pass_bottom(u, v, added);
+        true
     }
 
     fn bounds(&self, v: VarId) -> (TypeId, TypeId) {
         let e = self.vars[v.0 as usize];
         (e.lo, e.hi)
+    }
+
+    fn type_bound_above(&self, u: &Universe, v: VarId) -> Vec<TypeId> {
+        self.upper_types(u, v)
+    }
+
+    fn is_ordered_below(&self, u: &Universe, v: VarId, w: VarId) -> bool {
+        self.is_less(u, v, w)
     }
 
     fn declared_hi(&self, v: VarId) -> TypeId {
@@ -374,6 +443,10 @@ impl TypeVars for Constraint {
 
     fn frozen(&self) -> bool {
         false
+    }
+
+    fn uncaptured_in_args(&self) -> bool {
+        true
     }
 
     fn mark(&self) -> Mark {

@@ -11,12 +11,16 @@ use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 const OUTSIDE: Refusal = Refusal::gap("single abstract method type outside the subset");
 
 /// A single abstract method type: the method's parameter and result types, the base type of its
-/// class that a function value implementing it gets (dotty's `samParent`), and the method with
-/// the binder and names of its parameters.
+/// class that a function value implementing it gets (dotty's `samParent`), whether that conforms
+/// to the type, unlike `S` to `S { def u: Int }`, and the method with the binder and names of its
+/// parameters. Without that, dotty's `SAMType` still gives the method, its types as declared.
 pub struct Sam {
     pub params: Vec<TypeId>,
     pub result: TypeId,
     pub parent: TypeId,
+    pub fits: bool,
+    /// Whether the method takes `using` parameters.
+    pub contextual: bool,
     pub clause: SamClause,
 }
 
@@ -26,11 +30,10 @@ pub type SamClause = (tasty::Binder, Vec<tasty::NameId>, SymbolId);
 pub type SamParent = (TypeId, SamClause);
 
 /// A type `dealiased` whose class has a single abstract method `method`: the type without its
-/// term refinements, whether it has any, and its base type of the class.
+/// refinements and its base type of the class.
 pub struct SamBase {
     pub dealiased: TypeId,
     pub unrefined: TypeId,
-    pub term_refined: bool,
     pub parent: TypeId,
     pub method: SymbolId,
 }
@@ -41,7 +44,8 @@ impl Typer<'_> {
     /// single abstract method type outside the subset: with type variables unless `open`.
     pub fn sam_parts(&mut self, t: TypeId, n: usize, open: bool) -> Result<Option<Sam>, Refusal> {
         let t = self.zonk(t);
-        let Some(sam) = self.sam_shape(t, n)? else { return Ok(None) };
+        let t = self.narrower_operand(t);
+        let Some(sam) = self.sam_shape(t, n)?.filter(|sam| sam.fits) else { return Ok(None) };
         if !open && !self.is_fully_defined(t) && !self.is_partial_function(t) {
             return Err(OUTSIDE);
         }
@@ -56,36 +60,45 @@ impl Typer<'_> {
 
     /// `sam_shape` of a method of any number of parameters.
     pub fn sam_type(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
-        let Some(SamBase { dealiased, unrefined, term_refined, parent, method }) = self.sam_base(t)? else {
-            return Ok(None);
+        self.sam_of(t, false)
+    }
+
+    /// The single abstract method type `t` whose method takes `using` parameters, as
+    /// `trait S { def go(using a: Int): Int }`, or `implicit` ones: a context function or a
+    /// function implements it (dotty's `toFunctionType` of the method).
+    pub fn implicit_sam(&mut self, t: TypeId) -> Result<Option<Sam>, Refusal> {
+        self.sam_of(t, true)
+    }
+
+    /// The single abstract method type `t` whose method takes one clause, of `using` or `implicit`
+    /// parameters if `implicit`.
+    fn sam_of(&mut self, t: TypeId, implicit: bool) -> Result<Option<Sam>, Refusal> {
+        let Some(base) = self.sam_base(t)? else { return Ok(None) };
+        let (parent, fits) = self.refined_sam_parent(&base);
+        let method = base.method;
+        let info = match fits {
+            true => {
+                let info = self.u.member_info(parent, method);
+                self.u.with_refined_aliases(info, parent)
+            }
+            false => self.u.info(method),
         };
-        if term_refined && !self.u.is_subtype(parent, dealiased) {
-            return Ok(None);
-        }
-        let parent =
-            if !term_refined && unrefined != dealiased && parent == unrefined { dealiased } else { parent };
-        let info = self.u.member_info(parent, method);
-        let info = self.u.with_refined_aliases(info, parent);
-        let Some(Binding { binder, params, result, implicit: false, .. }) = self.u.method(info) else {
-            return Ok(None);
-        };
+        let method_type = self.u.method(info).filter(|m| m.implicit == implicit);
+        let Some(Binding { binder, params, result, contextual, .. }) = method_type else { return Ok(None) };
         if matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
             return Ok(None);
         }
         let (names, params) = params.iter().cloned().unzip();
-        Ok(Some(Sam { params, result, parent, clause: (binder, names, method) }))
+        Ok(Some(Sam { params, result, parent, fits, contextual, clause: (binder, names, method) }))
     }
 
-    /// Finds the single abstract method of `t`, a class type maybe refined by terms, and `t`'s
+    /// Finds the single abstract method of `t`, a class type maybe refined, and `t`'s
     /// base type of the method's class, its wildcard arguments approximated (dotty's `samClass`,
     /// `possibleSamMethods`, `samParent` before its subtype test); `Err` for an inline method.
     pub fn sam_base(&mut self, t: TypeId) -> Result<Option<SamBase>, Refusal> {
         let t = self.zonk(t);
         let dealiased = self.u.dealias(t);
-        let (unrefined, term_refined) = self.u.without_refinements(dealiased);
-        if term_refined && !self.only_term_refinements(dealiased, unrefined) {
-            return Ok(None);
-        }
+        let unrefined = self.without_aliased_refinements(dealiased);
         let Some(class) = self.u.class_symbol(unrefined) else { return Ok(None) };
         self.ensure_self(class);
         if self.u.given_self_type(class).is_some() {
@@ -101,7 +114,7 @@ impl Typer<'_> {
         let parent = self.u.base_type(unrefined, class).ok_or(OUTSIDE)?;
         self.complete(method);
         let parent = self.without_wildcard_args(parent, class, method);
-        Ok(Some(SamBase { dealiased, unrefined, term_refined, parent, method }))
+        Ok(Some(SamBase { dealiased, unrefined, parent, method }))
     }
 
     /// Tells whether single abstract method type `parent`, a `Sam`'s, is a Java class, from a

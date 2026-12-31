@@ -42,7 +42,8 @@ impl Cmp<'_> {
     /// What `t` names, if it is a named type.
     pub fn named(&mut self, t: TypeId) -> Option<Named> {
         let (prefix, name) = match *self.u.ty(t) {
-            Type::TypeRef(p, n) | Type::TermRef(p, n) => (p, n),
+            Type::TypeRef(p, n) => (self.settled_path(p).unwrap_or(p), n),
+            Type::TermRef(p, n) => (p, n),
             Type::Sym(p, s) => {
                 let (p, s) = self.on_instance(p, s);
                 return Some(Named { sym: Some(s), prefix: p, meaning: meaning(self.u, s, p) });
@@ -82,20 +83,6 @@ impl Cmp<'_> {
     /// Whether `t` is the type of values or a type lambda: not a method type or bounds.
     pub fn is_value_type(&mut self, t: TypeId) -> bool {
         !matches!(self.u.ty(t), Type::Method { .. } | Type::Poly { .. } | Type::Bounds(..) | Type::ByName(_))
-    }
-
-    /// Whether `t` is a path or a constant.
-    pub fn is_stable(&mut self, t: TypeId) -> bool {
-        match *self.u.ty(t) {
-            Type::TermRef(..)
-            | Type::This(_)
-            | Type::Constant(..)
-            | Type::Str(_)
-            | Type::RecThis(_)
-            | Type::Skolem(..) => true,
-            Type::Sym(_, s) => matches!(self.u.symbol(s).kind, Kind::Val | Kind::Param),
-            _ => false,
-        }
     }
 
     /// The symbol a path or a `this` refers to.
@@ -145,7 +132,8 @@ impl Cmp<'_> {
     /// member of one name looked up on each is the same member (dotty's reload of a `NamedType`
     /// on its prefix); `B#T` and `A#T` of `class B extends A` are not.
     pub fn sub_path_both(&mut self, p1: Option<TypeId>, p2: Option<TypeId>) -> bool {
-        let path = |c: &mut Self, p: Option<TypeId>| p.is_some_and(|p| c.is_stable(p));
+        let path =
+            |c: &mut Self, p: Option<TypeId>| p.is_some_and(|p| c.is_stable(p) || c.is_singleton_var(p));
         path(self, p1) && path(self, p2) && self.sub_prefix(p1, p2)
     }
 

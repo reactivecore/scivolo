@@ -12,6 +12,7 @@ use super::unit_index::UnitIndex;
 use crate::definitions::{Known, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
+use names::tpnme;
 use syntax::ast::Span;
 use tasty::tags::{ENUM, INLINEPROXY};
 use tasty::{SymbolId, Type, TypeId};
@@ -27,7 +28,7 @@ pub fn anon_mirror_support(
     kind: AnonMirror,
     span: Span,
 ) -> Result<(SymbolId, Vec<TNodeId>)> {
-    let mono = l.u.decls_named(class, "MirroredMonoType").first().copied();
+    let mono = l.u.decls_named(class, tpnme::MIRRORED_MONO_TYPE).first().copied();
     let linked = mono.and_then(|m| l.u.alias_of(m)).and_then(|a| {
         let a = l.u.dealias(a);
         let a = l.u.normalized(a);

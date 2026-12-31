@@ -9,6 +9,7 @@ mod access;
 mod around_search;
 mod array_spreads;
 mod avoid;
+mod avoid_members;
 mod beta;
 mod blocks;
 mod call_skolems;

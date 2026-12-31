@@ -4,7 +4,7 @@
 //! `isEffectivelyOverride`, `isSerializationSupport`, `isMarkerTrait`).
 
 use crate::Typer;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::flags as f;
 use tasty::SymbolId;
 pub use tasty::defn::UNUSED;
@@ -45,7 +45,7 @@ pub fn is_effectively_override(typer: &mut Typer, s: SymbolId) -> bool {
     bases.into_iter().any(|b| {
         let found = typer.u.decls_named(b, name.as_str());
         found.into_iter().any(|m| !typer.u.symbol(m).is_private())
-    }) || name == nme::APPLY && is_named(typer, owner, "PolyFunction")
+    }) || name == nme::APPLY && is_named(typer, owner, tpnme::POLY_FUNCTION)
 }
 
 /// Whether `c` is an anonymous class.

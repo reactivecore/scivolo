@@ -12,7 +12,7 @@ use crate::ast::modifiers::Modifiers;
 use crate::ast::tree::ModsId;
 use crate::ast::{List, NodeId, TName, Tree};
 use crate::names::to_utf16;
-use names::nme;
+use names::{nme, tpnme};
 
 impl Desugar<'_> {
     /// `copy`, an enum case's `ordinal` and the `_N` selectors of case class `c`; and the lookup
@@ -174,7 +174,7 @@ impl Desugar<'_> {
                 self.apply(tuple, &members)
             }
         };
-        let option = self.term("Option");
+        let option = self.term(tpnme::OPTION);
         let option = self.scala_dot(option);
         self.apply(option, &[value])
     }

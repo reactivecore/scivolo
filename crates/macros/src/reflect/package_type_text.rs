@@ -38,7 +38,7 @@ impl Host {
             (Form::BareRef, _) | (_, None) => String::new(),
             (Form::Ref, Some(owner)) => of(owner, Form::BareRef),
             (_, Some(owner)) if owner == self.u.root() => String::new(),
-            (Form::This | Form::BareClassRef, Some(owner)) => self.full_name(owner) + ".",
+            (Form::This | Form::BareClassRef, Some(owner)) => self.u.full_name(owner) + ".",
             (_, Some(owner)) => of(owner, Form::This),
         };
         Highlight::Type.write(&mut out, &self.name(t.package), ansi);

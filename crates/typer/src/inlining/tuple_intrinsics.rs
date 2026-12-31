@@ -7,7 +7,7 @@
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::NOT_FOUND;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::defn::MAX_TUPLE_ARITY;
 use tasty::{Binding, Kind, NameId, SymbolId, Type, TypeId};
@@ -83,7 +83,7 @@ impl Inlining<'_> {
     fn tuple_tree(&mut self, elems: &[TNodeId], span: Span) -> Result<TNodeId, Unsupported> {
         let missing: Unsupported = (span, "TupleN").into();
         if elems.is_empty() {
-            let empty = self.scala_member("EmptyTuple", Kind::Val).ok_or(missing)?;
+            let empty = self.scala_member(tpnme::EMPTY_TUPLE, Kind::Val).ok_or(missing)?;
             let empty = crate::defn::type_ref(self.u, empty);
             return self.singleton(empty, span).ok_or(missing);
         }
@@ -124,7 +124,7 @@ impl Inlining<'_> {
     fn tuple_xxl(&mut self, elems: &[TNodeId], span: Span) -> Result<TNodeId, Unsupported> {
         let missing: Unsupported = (span, "TupleXXL").into();
         let runtime = self.u.package("scala.runtime").ok_or(missing)?;
-        let decls = self.u.decl(runtime, "TupleXXL").map_err(|_| missing)?;
+        let decls = self.u.decl(runtime, tpnme::TUPLE_XXL).map_err(|_| missing)?;
         let module = decls.into_iter().find(|&s| self.u.symbol(s).kind == Kind::Val).ok_or(missing)?;
         let module_class = self.u.module_class(module).ok_or(missing)?;
         let apply =
@@ -132,7 +132,7 @@ impl Inlining<'_> {
         let info = self.u.info(apply);
         let Some(result) = self.u.method(info).map(|m| m.result) else { return Err(missing) };
         let (Some(pair), Some(empty)) =
-            (self.scala_member("*:", Kind::Class), self.scala_member("EmptyTuple", Kind::Val))
+            (self.scala_member("*:", Kind::Class), self.scala_member(tpnme::EMPTY_TUPLE, Kind::Val))
         else {
             return Err(missing);
         };

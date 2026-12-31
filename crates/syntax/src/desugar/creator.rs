@@ -30,7 +30,7 @@ impl Desugar<'_> {
             nu = self.apply(nu, &args);
             let evidence = vparams.first().is_some_and(|&p| {
                 self.ast.attrs(p).contains(Attrs::EVIDENCE)
-                    && self.text(self.name_of_def(p)).starts_with("evidence$")
+                    && self.text(self.name_of_def(p)).starts_with(names::name_kinds::CONTEXT_BOUND_PARAM)
             });
             if first_is(self, vparams, flags::GIVEN_OR_IMPLICIT) || evidence {
                 self.ast.add_attrs(nu, Attrs::USING_APPLY);

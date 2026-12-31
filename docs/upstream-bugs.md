@@ -93,7 +93,7 @@ number it on.
 | 204–208 | dotty | not reported | no |
 | 210 | dotty | not reported | no |
 | 212, 213 | dotty | not reported | no |
-| 214–220 | dotty | not reported | no |
+| 214–224 | dotty | not reported | no |
 
 Found through the VM, not yet reported. Locations are in Scala Native v0.5.13 (`ref/scala-native`).
 The VM fixes javalib bugs in its library overlay (`overlay/src`, ADR 0009).
@@ -1393,9 +1393,7 @@ the release binaries, run from the repository root:
     - **Observed**: the backend warns `mocking up superclass for module class po`; at runtime
       `java.lang.NoClassDefFoundError: pa/po` at `VarPlus$.main(VarPlus.scala:9)`.
     - **Checked**: 2026-12-28, reproduces with 3.9.0 and 3.10.0; 3.10.1 prints `1`.
-    - **scivolo**: no — `scivolo-jvm` refuses it (`the JVM backend does not support Ident on the
-      JVM` at 9:4), the VM too (`the lowering does not support a selection of a value that is not
-      a field` at 9:7; #1496).
+    - **scivolo**: no — prints `1` on the JVM and the VM (`tests/jvm/packageobjectvars`).
 
 50. **A refinement with conflicting bounds is accepted, which casts any type to any other**
     (dotty 3.9.0).
@@ -1415,7 +1413,7 @@ the release binaries, run from the repository root:
       to class java.lang.Integer` at `BoxesRunTime.unboxToInt`, from `Conflict2$package$.c`.
     - **Checked**: 2026-12-18, reproduces; 2026-12-28 also with 3.10.1.
     - **scivolo**: no — the JVM and the VM refuse it: `the typer does not support refinement with
-      conflicting bounds` at 3:18.
+      conflicting bounds` at 3:18; `type F >: Null <: T` for a type parameter `T` is accepted.
 51. **`Class.getInterfaces` lists every trait of the linearization** (nativelib `Class.scala`,
     tools `Metadata.interfaces`; dotty `tests/run/redundantParents.scala`).
     - The JDK lists the interfaces a class names directly, without those its superclass or
@@ -4276,3 +4274,126 @@ the release binaries, run from the repository root:
        `E2` is already a function value. No upstream report searched.
      - **Checked**: 2026-12-29, reproduces on the JVM.
      - **scivolo**: no crash; refused as `ambiguous implicit conversions` (2d58c4252).
+
+223. **A `final lazy val` of a constant type in a trait is computed at each use**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Twice.scala`.
+
+       ```scala
+       // Twice.scala
+       trait A { def x: Int }
+       trait T extends A { final lazy val x: 1 = { println("computed"); 1 } }
+       class C extends T
+       @main def Main(): Unit = {
+         val a: A = new C
+         println(a.x + a.x)
+       }
+       ```
+
+     - **Expected**: `computed`, `2`; a lazy value is computed once.
+     - **Observed**: `computed`, `computed`, `2`.
+     - **Evidence**: contradicts the specification of lazy values. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `computed`, `2` (3db7bd0dc).
+
+224. **Values of two opaque types of a value class lose the class in one list**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Lib.scala Main.scala`.
+
+       ```scala
+       // Lib.scala
+       package lib
+       class Meter(val i: Int) extends AnyVal { override def toString = "m" + i }
+       object O {
+         opaque type T = Meter
+         opaque type U = Meter
+         def t(i: Int): T = new Meter(i)
+         def u(i: Int): U = new Meter(i)
+       }
+
+       // Main.scala
+       object Main {
+         def main(args: Array[String]): Unit = println(List(lib.O.t(4), lib.O.u(1)).map(_.toString))
+       }
+       ```
+
+     - **Expected**: `List(m4, m1)`, as for `List(lib.O.t(4))`.
+     - **Observed**: `List(4, 1)`; the values are boxed as `Integer`, not as `Meter`. The same if
+       `Lib.scala` is compiled first.
+     - **Evidence**: a wrong value without an error. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `List(m4, m1)` (a572dedc7).
+
+225. **The generic signature of a member names a type parameter by its `@targetName`**, which the class
+     signature does not declare.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Box.scala`.
+
+       ```scala
+       // Box.scala
+       import scala.annotation.targetName
+       class Box[@targetName("U") T](val x: T)
+       @main def run(): Unit = println(classOf[Box[?]].getMethod("x").getGenericReturnType)
+       ```
+
+     - **Expected**: `T`.
+     - **Observed**: `null`; the class declares `<T:…>`, the method returns `TU;`.
+     - **Evidence**: an undeclared type variable in a class file. No upstream report searched.
+     - **Checked**: 2026-12-30, reproduces on the JVM.
+     - **scivolo**: no — `T`.
+
+226. **The type of an `if` over two calls with a dependent result refers to itself**, and the general
+     given is taken for it.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Branches.scala`.
+
+       ```scala
+       // Branches.scala
+       trait Name[T] { def n: String }
+       trait Low { given low: [T] => Name[T] = new Name[T] { def n = "other" } }
+       object Name extends Low { given int: Name[Int] = new Name[Int] { def n = "Int" } }
+       class S { type St; def get: St = null.asInstanceOf[St] }
+       type W[T] = S { type St = T }
+       def of[T](t: T): W[T] = new S { type St = T; override def get: T = t }
+       def open(s: S): s.St = s.get
+       def name[T](t: T)(using n: Name[T]): String = n.n
+       @main def run(): Unit =
+         println(name(if true then open(of(1)) else open(of(1))))
+         println(name(if true then open(of[Int](1)) else open(of(1))))
+       ```
+
+     - **Expected**: `Int`, `Int`; both branches have the type `Int`.
+     - **Observed**: `other`, `Int`. It is `Int` twice if the first branch is `open(of[Int](1))`, or if the
+       result type of `of` is written `S { type St = T }` instead of its alias. `two(open(of(1)),
+       open(of(1)))` with `def two[T](a: T, b: T): T = a` is refused with `Recursion limit exceeded`.
+     - **Evidence**: a wrong given without an error, which depends on whether an alias is written. The
+       printers `typr` and `constr` show the type variable `T` of the second `of` instantiated to
+       `Int | (?2 : W[T])#St`: a type defined by itself. No upstream report searched.
+     - **Checked**: 2026-12-31, reproduces on the JVM.
+     - **scivolo**: no — `Int`, `Int`, and `two` compiles.
+
+227. **A given of another kind is found for a contravariant type class**.
+     - **Reproduce**: `scala-cli run --server=false -S 3.9.0 Kinds.scala`.
+
+       ```scala
+       // Kinds.scala
+       class M[-T](val n: String)
+       trait Lo { given low: [T] => M[T] = M("low") }
+       object M extends Lo { given two: [F[+_, +_], A, B] => M[F[A, B]] = M("two") }
+       trait K[+A, +CC[_]]
+       trait Pair[+A, +B]
+       trait Other[+A] extends K[A, List]
+       trait Fitting[+A] extends Pair[A, Int]
+       trait Simple[+A]
+       def found[T](using m: M[T]): String = m.n
+
+       @main def run(): Unit =
+         println(found[Other[Int]])
+         println(found[Fitting[Int]])
+         println(found[Simple[Int]])
+       ```
+
+     - **Expected**: `low`, `two`, `low`.
+     - **Observed**: `two`, `two`, `low`. The same for `M[Vector[String]]`, but not for `M[Option[String]]`.
+     - **Evidence**: `two` is taken since `K[Int, List]` is compared with `F[A, B]` although `CC` is a type
+       constructor and `B` is not; written out, `M.two[K, Int, List]` is refused (E057, E141). The type
+       variables then become `two[[_, _] =>> Any, Any, Any]` (`-Xprint:typer`), which would fit
+       `Simple[Int]` too, where the general given is taken. No upstream report searched.
+     - **Checked**: 2026-12-31, reproduces on the JVM.
+     - **scivolo**: no — `low`, `two`, `low`.

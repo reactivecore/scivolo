@@ -6,7 +6,7 @@
 
 use super::{Inlining, Unsupported};
 use crate::tpd::{TNodeId, Tree as T, constant_type_of};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::constant::Constant as C;
 use syntax::ast::{Span, TName};
 use tasty::{Kind, SymbolId, Type};
@@ -129,7 +129,7 @@ impl Inlining<'_> {
             let none = crate::defn::type_ref(self.u, none);
             return Ok(self.singleton(none, span).ok_or((span, "None"))?);
         };
-        let some = self.scala_member("Some", Kind::Class).ok_or((span, crate::defn::SOME))?;
+        let some = self.scala_member(tpnme::SOME, Kind::Class).ok_or((span, crate::defn::SOME))?;
         let ctor = self
             .u
             .decl(some, nme::CONSTRUCTOR)

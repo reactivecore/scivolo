@@ -9,7 +9,7 @@ use super::{Kind, SymbolId, Universe};
 use crate::tags::{CONTRAVARIANT, COVARIANT, TRAIT};
 use crate::types::{Type, TypeId};
 use crate::{ANY, NOTHING};
-use names::nme;
+use names::{nme, tpnme};
 
 /// The largest arity of a function class the library defines (dotty's
 /// `MaxImplementedFunctionArity`).
@@ -30,7 +30,7 @@ pub fn synthetic_arity(name: &str) -> Option<(usize, bool)> {
         Some(rest) => (rest, true),
         None => (name, false),
     };
-    let digits = rest.strip_prefix("Function")?;
+    let digits = rest.strip_prefix(tpnme::FUNCTION)?;
     let n: usize = digits.parse().ok().filter(|_| !digits.starts_with('0'))?;
     (n > MAX_IMPLEMENTED_ARITY).then_some((n, contextual))
 }
@@ -83,7 +83,7 @@ impl Universe {
         };
         let Some(class) = self.class_symbol(tycon) else { return false };
         let s = self.symbol(class);
-        let arity = s.name.strip_prefix("ContextFunction").and_then(|n| n.parse::<usize>().ok());
+        let arity = s.name.strip_prefix(tpnme::CONTEXT_FUNCTION).and_then(|n| n.parse::<usize>().ok());
         s.owner == Some(self.defn().scala) && arity.is_some()
     }
 }

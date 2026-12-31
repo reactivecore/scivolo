@@ -9,7 +9,7 @@ use crate::diag::{ErrorMessageId, Message};
 use crate::source::Offset;
 use crate::token::Token;
 use crate::token::sets::KEYWORDS;
-use names::nme;
+use names::{nme, tpnme};
 
 impl Parser<'_> {
     /// Report an error at `offset` unless one was reported there or later already.
@@ -154,7 +154,7 @@ impl Parser<'_> {
 
     /// `_root_.scala.Predef.???`.
     pub fn unimplemented_expr(&mut self) -> NodeId {
-        let predef = self.term("Predef");
+        let predef = self.term(tpnme::PREDEF);
         let qual = self.scala_dot(predef);
         let name = self.term("???");
         self.ast.node(Tree::Select { qualifier: qual, name })

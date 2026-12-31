@@ -64,7 +64,7 @@ impl Cmp<'_> {
             | Type::Flexible(r) => self.nothing_at(r, d),
             Type::Var(v) => {
                 self.provisional = true;
-                let bound = self.vars.instance(v).unwrap_or(self.vars.bounds(v).1);
+                let bound = self.vars.instance(v).unwrap_or_else(|| self.upper_type(v));
                 self.nothing_at(bound, d)
             }
             Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) | Type::Applied(..) => {

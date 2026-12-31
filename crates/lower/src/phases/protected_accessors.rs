@@ -6,6 +6,7 @@
 //! `protected$m`, a forwarder of the closest enclosing class that does.
 
 use super::mixin::{has_body, java_named};
+use super::shown_symbols::described;
 use super::walk;
 use crate::definitions::{symbol, type_ref};
 use crate::{Lower, Result, unsupported};
@@ -84,7 +85,11 @@ fn rewrite(l: &mut Lower, t: TNodeId, class: SymbolId, made: &mut Vec<Accessor>)
     }
     let span = l.tpd.span(t);
     let Some(host) = host_for_accessor_of(l.u, sym, class) else {
-        return unsupported(span, "protected members without a class hosting their accessor");
+        let owner = l.u.symbol(sym).owner.expect("a member's owner");
+        let [member, owner, class] = [sym, owner, class].map(|s| described(l.u, s));
+        let text = format!("illegal access to protected {member} in {owner} from {class}");
+        l.report_error(span, text);
+        return Ok(());
     };
     let this = l.u.this_type(host);
     let info = l.u.member_info(this, sym);

@@ -3,6 +3,7 @@
 
 use super::{SymbolId, Universe};
 use crate::types::{Type, TypeId};
+use names::tpnme;
 
 impl Universe {
     /// Type `t` of a member `def` of a `java.*` or `javax.*` class with its references to
@@ -20,7 +21,7 @@ impl Universe {
             }
             let s = u.referenced(part)?;
             let predef = u.symbol(s).owner.is_some_and(|o| u.full_name(o) == super::defn::PREDEF_CLASS);
-            if u.symbol(s).name != "String" || !predef {
+            if u.symbol(s).name != tpnme::STRING || !predef {
                 return None;
             }
             Some(*string.get_or_insert_with(|| u.class_ref("java.lang.String")))

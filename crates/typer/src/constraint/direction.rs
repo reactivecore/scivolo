@@ -1,8 +1,8 @@
 // Derived from Scala 3.9.0 (Apache-2.0, see NOTICE); translated to Rust and changed:
 //   compiler/src/dotty/tools/dotc/typer/Inferencing.scala
 //   compiler/src/dotty/tools/dotc/core/ConstraintHandling.scala
-//! The declared bounds of variables, the type parameters they stand for, the direction they are instantiated in by them (dotty's
-//! `instDirection`) and the kinds they admit.
+//! The type parameters variables stand for, their declared bounds, the direction these give
+//! (dotty's `instDirection`) and the kinds they admit.
 
 use super::Constraint;
 use tasty::{ANY, Kind, NOTHING, SymbolId, Type, TypeId, TypeVars, Universe, VarId};
@@ -17,38 +17,10 @@ impl Constraint {
         }
     }
 
-    /// Adds `lo` as the declared lower bound of `v`, whose declared upper bound is set, unchecked
-    /// against it and not passed on to the variables above `v`: as `A >: L <: U` for parameters `L`
-    /// and `U` of a trait, where `L <: U` holds for no reason in scope, as `L1 >: L <: In1` for a
-    /// sibling `In1 <: In` where `L <: In` does not hold, and kept where it is below `Nothing`, as
-    /// `A >: P` for `type P <: Nothing` (dotty's `addToConstraint`).
-    pub fn add_declared_lower(&mut self, v: VarId, lo: TypeId) {
-        let (_, hi) = self.bounds(v);
-        self.set(v, lo, hi);
-    }
-
-    /// Adds variable `w`, made before the type parameters `v` belongs to, as the lower bound of `v`
-    /// that is a type, not an ordering between the two: `w` keeps its upper bound, and a bound
-    /// `w` gets later is not propagated to `v` (dotty's `stripParams`, which keeps a `TypeVar` in
-    /// a declared bound as `X0 >: T` of `getClass` on `x: T`); false if unsatisfiable.
-    pub fn add_declared_lower_var(&mut self, u: &mut Universe, v: VarId, w: VarId) -> bool {
-        let lo = u.intern_type(Type::Var(w));
-        let added = self.add_lower(u, v, lo);
-        if added {
-            self.declared_lower_vars.insert((v.0, w.0));
-        }
-        added
-    }
-
-    /// Whether `w` bounds `v` from below as `add_declared_lower_var` added it, not by an ordering.
-    pub fn is_declared_lower_var(&self, v: VarId, w: VarId) -> bool {
-        self.declared_lower_vars.contains(&(v.0, w.0))
-    }
-
-    /// Whether `a <: b` holds for two lower bounds joined, frozen in this constraint if either is a
-    /// variable, as `T <: (String, Int)` for `T` bounded by it (dotty's `lub` in `addOneBound`).
+    /// Whether `a <: b` holds for two lower bounds joined, frozen in this constraint if either has
+    /// variables, as `T <: (String, Int)` for `T` bounded by it (dotty's `lub` in `addOneBound`).
     pub fn is_below_lower(&mut self, u: &mut Universe, a: TypeId, b: TypeId) -> bool {
-        match u.var(a).is_some() || u.var(b).is_some() {
+        match u.has_var(a) || u.has_var(b) {
             true => u.is_subtype_frozen_in(a, b, self),
             false => u.is_subtype(a, b),
         }
@@ -59,7 +31,7 @@ impl Constraint {
     pub fn fresh_bottom_bounded(&mut self, u: &mut Universe) -> TypeId {
         let t = self.fresh(u);
         if let Some(v) = u.var(t) {
-            self.bottom_bounded.insert(v.0);
+            self.vars[v.0 as usize].bottom_bounded = true;
         }
         t
     }
@@ -76,9 +48,17 @@ impl Constraint {
     }
 
     /// Determines whether lower bound `lo` of `v` counts as one: other than exactly `Nothing`, or
-    /// `v` made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
+    /// `v` or a variable below it made by `fresh_bottom_bounded` (dotty's `hasLowerBound`).
     pub fn has_lower_bound(&self, v: VarId, lo: TypeId) -> bool {
-        lo != NOTHING || self.bottom_bounded.contains(&v.0)
+        lo != NOTHING || self.vars[v.0 as usize].bottom_bounded
+    }
+
+    /// Determines whether lower bound `lo` of `v` counts as one or a variable ordered below `v` has
+    /// one, which dotty's `addLess` copies to `v`.
+    pub fn has_lower_bound_below(&self, u: &Universe, v: VarId, lo: TypeId) -> bool {
+        let has_own = |w| self.has_lower_bound(w, self.bounds(w).0);
+        self.has_lower_bound(v, lo)
+            || self.pending_from(0).any(|w| w != v && has_own(w) && self.is_less(u, w, v))
     }
 
     /// The declared lower bound of `v`, `Nothing` if it has none.
@@ -136,10 +116,12 @@ impl Constraint {
     }
 
     /// 1 (maximize) if `v`'s bounds are narrower than its declared ones only from above, -1
-    /// (minimize) if only from below, else 0.
+    /// (minimize) if only from below, else 0; a variable in a declared
+    /// lower bound is thereby marked hard if a hard union is below it (dotty's `instDirection`).
     pub fn direction(&mut self, u: &mut Universe, v: VarId) -> i8 {
         let (lo, hi) = self.bounds(v);
         let (declared_lo, declared_hi) = self.declared.get(v.0 as usize).copied().unwrap_or((NOTHING, ANY));
+        let lo = self.full_lower_bound(u, v, lo);
         let below = !u.is_subtype_frozen_in(lo, declared_lo, self);
         let above = !u.is_subtype_frozen_in(declared_hi, hi, self);
         above as i8 - below as i8

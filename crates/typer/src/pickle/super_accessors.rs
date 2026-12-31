@@ -8,6 +8,7 @@
 use super::names::expanded_prefix_name;
 use super::super_accessor_infos::accessor_info;
 use super::{Refusal, TreePickler};
+use crate::constant_paths::is_constant_path;
 use crate::defn::type_ref;
 use crate::protected_access::super_accessor_needed;
 use crate::signatures::result_sig;
@@ -47,7 +48,7 @@ impl TreePickler<'_> {
                     todo.extend(self.tpd.items(args).iter().rev().map(|&a| (a, current, invalid)));
                     continue;
                 }
-                T::Select { qualifier, .. } => {
+                T::Select { qualifier, .. } if !is_constant_path(self.tpd, self.u, t) => {
                     if let T::Super { mix, .. } = *self.tpd.tree(qualifier)
                         && self.tpd.sym(qualifier) == Some(class)
                         && let T::Ident { name } = *self.tpd.tree(mix)

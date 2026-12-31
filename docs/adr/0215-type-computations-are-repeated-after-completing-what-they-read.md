@@ -15,9 +15,9 @@ the order of the files (#1621).
   local definitions and the simplification of a tree's type while watching these reads. If there
   were any, it undoes the constraints, completes the symbols and runs the computation again,
   whether it succeeded or failed.
-- A member lookup completes no methods: dotty's `findMember` gives them uncompleted, and
-  completing them makes cyclic references, as of overloads without result types that call each
-  other.
+- A member lookup completes no methods and no member it finds: dotty's `findMember` gives them
+  uncompleted, and completing them makes cyclic references, as of overloads without result types
+  that call each other, or of `type R = A` beside `import R.*`.
 - A question about types, as whether an expected type is a context function type, a class is
   erased, bounds conflict or a match is exhaustive, completes only the classes and type members it
   read: the inferred type of a value or method may need the definition being completed.

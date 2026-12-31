@@ -50,6 +50,27 @@ pub const NO_MATCHING_OVERLOAD: DottyError = DottyError::new(
     false,
     "None of the overloaded alternatives match the arguments",
 );
+/// dotty's `NoMatchingOverload` for a reference that is not applied.
+pub const NO_EXPECTED_OVERLOAD: DottyError = DottyError::new(
+    NoMatchingOverload,
+    "Type",
+    false,
+    "None of the overloaded alternatives match the expected type",
+);
+/// dotty's `OnlyFunctionsCanBeFollowedByUnderscore`.
+pub const UNDERSCORE_AFTER_VALUE: DottyError = DottyError::new(
+    OnlyFunctionsCanBeFollowedByUnderscore,
+    "Syntax",
+    true,
+    "Only function types can be followed by _",
+);
+/// dotty's `AmbiguousReference`.
+pub const AMBIGUOUS_NAME: DottyError = DottyError::new(
+    AmbiguousReference,
+    "Reference",
+    true,
+    "Reference is ambiguous: defined in an enclosing scope and imported in an inner one",
+);
 /// dotty's `AmbiguousOverload`.
 pub const AMBIGUOUS_OVERLOAD: DottyError = DottyError::new(
     AmbiguousOverload,

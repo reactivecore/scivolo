@@ -190,7 +190,10 @@ impl Universe {
                 self.class_symbol_within(hi, depth).filter(|&c| c != self.defn().any)
             }
             Kind::Type | Kind::TypeParam => {
-                let info = self.named_info(prefix, s);
+                let info = match self.visible_opaque_alias(s, prefix) {
+                    Some(alias) => alias,
+                    None => self.named_info(prefix, s),
+                };
                 self.class_symbol_within(info, depth)
             }
             _ => None,

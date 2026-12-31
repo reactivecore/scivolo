@@ -186,6 +186,10 @@ impl Ranking for ImplicitSearch {
         self.coherent
     }
 
+    fn diverging(&self, t: &mut Typer<'_>, c: Candidate) -> Result<bool, Refusal> {
+        self.diverges(t, c)
+    }
+
     fn attempt(&self, t: &mut Typer<'_>, cand: Candidate) -> Result<Found, Refusal> {
         Ok(Found { cand, tree: self.tried(t, cand)?, extension: false })
     }

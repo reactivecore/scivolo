@@ -177,7 +177,7 @@ impl Walk<'_> {
     fn len(&self, name: TName) -> Offset {
         let text = self.text(name);
         let kept = matches!(text, "Nothing$" | "Null$");
-        match text.strip_prefix("_$") {
+        match text.strip_prefix(names::name_kinds::WILDCARD_PARAM) {
             Some(n) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => 0,
             _ if text.len() > 1 && text.ends_with('$') && !kept => text.len() as Offset - 1,
             _ => text.len() as Offset,

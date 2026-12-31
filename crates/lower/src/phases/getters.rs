@@ -11,7 +11,7 @@ use names::name_kinds;
 use rustc_hash::{FxHashMap, FxHashSet};
 use syntax::ast::Span;
 use tasty::tags::{
-    ERASED, FIELDaccessor, FINAL, LAZY, LOCAL, MUTABLE, PARAMsetter, PRIVATE, STATIC, SYNTHETIC,
+    ERASED, FIELDaccessor, FINAL, INLINE, LAZY, LOCAL, MUTABLE, PARAMsetter, PRIVATE, STATIC, SYNTHETIC,
 };
 use tasty::{Flags, Kind, SymbolId, Type};
 use typer::tpd::{TNodeId, Template, Tree};
@@ -175,11 +175,16 @@ pub fn is_const_final(l: &mut Lower, s: SymbolId) -> bool {
     is_constant_value(l, s) && !super::prep_js_interop::sjs_needs_field(l, s)
 }
 
-/// Whether `s` is a `final` value, not a variable, of a constant type, whose references are its
-/// constant.
-pub fn is_constant_value(l: &mut Lower, s: SymbolId) -> bool {
+/// Whether `s` is a `final` or `inline` value, not a variable, whose references are its constant if
+/// it is of a constant type (dotty's `isInlineVal`).
+pub fn is_inline_value(l: &Lower, s: SymbolId) -> bool {
     let value = l.u.symbol(s).kind == Kind::Val || has(l.u, s, FIELDaccessor);
-    if !has(l.u, s, FINAL) || has(l.u, s, MUTABLE) || !value {
+    value && !has(l.u, s, MUTABLE) && (has(l.u, s, FINAL) || has(l.u, s, INLINE))
+}
+
+/// Whether `s` is a `final` value, not a variable, of a constant type.
+fn is_constant_value(l: &mut Lower, s: SymbolId) -> bool {
+    if !has(l.u, s, FINAL) || !is_inline_value(l, s) {
         return false;
     }
     let info = l.u.info(s);

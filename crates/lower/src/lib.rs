@@ -326,6 +326,7 @@ fn lower_with_rules<R>(
     l.at("lowering", root);
     phases::recache_given_aliases(&mut l);
     phases::restore_context_results(&mut l);
+    phases::restore_outer_ctors(&mut l);
     phases::infinite_recursion::drop_hidden(warnings, &mut l.warnings);
     warnings.items.append(&mut l.warnings.items);
     warnings.sort_by_phase();
@@ -627,6 +628,12 @@ impl<'a> Lower<'a> {
     /// The trait member that mixin accessor or forwarder `m` copies or calls.
     pub fn mixed_in_from(&self, m: SymbolId) -> Option<SymbolId> {
         self.mixin.accessors.get(&m).or_else(|| self.mixin.forwarders.get(&m)).copied()
+    }
+
+    /// Whether `m` is a method that calls a trait's (dotty's `MixedIn`), not the accessor of a trait's
+    /// value.
+    pub fn is_mixin_forwarder(&self, m: SymbolId) -> bool {
+        self.mixin.forwarders.contains_key(&m)
     }
 
     /// The JDK trait method that forwarder `m` calls.

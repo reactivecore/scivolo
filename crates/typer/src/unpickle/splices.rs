@@ -6,6 +6,7 @@
 use super::{Refusal, Unpickler};
 use crate::defn::ref_type;
 use crate::tpd::{TNodeId, Tree as T};
+use names::tpnme;
 use syntax::ast::TName;
 use tasty::tags::{CASE, EXPLICITtpt, GIVEN, INLINE, MACRO, OBJECT};
 use tasty::{Flags, Kind, NodeId, Symbol, SymbolId, Type};
@@ -181,7 +182,7 @@ impl Unpickler<'_> {
     /// Package `scala.quoted.runtime` and its object `Expr`.
     fn runtime_module(&mut self) -> Result<(SymbolId, SymbolId), Refusal> {
         let pkg = self.u.package("scala.quoted.runtime").ok_or(NO_RUNTIME)?;
-        let decls = self.u.decls_named(pkg, "Expr");
+        let decls = self.u.decls_named(pkg, tpnme::EXPR);
         let is_module =
             |u: &tasty::Universe, s| u.symbol(s).kind == Kind::Val && u.symbol(s).flags.has(OBJECT);
         let module = decls.into_iter().find(|&s| is_module(self.u, s)).ok_or(NO_RUNTIME)?;

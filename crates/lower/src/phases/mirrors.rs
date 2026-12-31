@@ -14,6 +14,7 @@ use super::unit_index::UnitIndex;
 use crate::definitions::{symbol, type_ref};
 use crate::symbols::has;
 use crate::{Lower, Result};
+use names::tpnme;
 use syntax::ast::{Span, TName};
 use tasty::tags::{CASE, ENUM, SEALED, SYNTHETIC};
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
@@ -90,17 +91,18 @@ pub fn is_generic_product(l: &mut Lower, c: SymbolId) -> bool {
 fn mono_type(l: &mut Lower, class: SymbolId, linked: SymbolId, focus: Span) -> (Option<TNodeId>, TypeId) {
     let this = type_ref(l.u, class);
     let this = l.u.intern_type(Type::This(this));
-    let existing = l.u.member(class, "MirroredMonoType").into_iter().find(|&m| l.u.alias_of(m).is_some());
+    let existing =
+        l.u.member(class, tpnme::MIRRORED_MONO_TYPE).into_iter().find(|&m| l.u.alias_of(m).is_some());
     if let Some(alias) = existing {
         return (None, l.u.intern_type(Type::Sym(Some(this), alias)));
     }
-    let alias = symbol("MirroredMonoType", Kind::Type, class, Flags::default().with(SYNTHETIC));
+    let alias = symbol(tpnme::MIRRORED_MONO_TYPE, Kind::Type, class, Flags::default().with(SYNTHETIC));
     let alias = l.u.define(alias);
     let linked = raw_type_ref(l, linked);
     let info = l.u.intern_type(Type::Alias(linked));
     l.u.set_info(alias, info);
     let rhs = l.type_tree(info, focus);
-    let name = TName { name: l.names.intern("MirroredMonoType"), is_type: true };
+    let name = TName { name: l.names.intern(tpnme::MIRRORED_MONO_TYPE), is_type: true };
     let def = l.tpd.node(Tree::TypeDef { name, rhs }, focus, None, Some(alias));
     (Some(def), l.u.intern_type(Type::Sym(Some(this), alias)))
 }

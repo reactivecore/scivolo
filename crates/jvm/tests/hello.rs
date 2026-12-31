@@ -2830,20 +2830,6 @@ fn a_refused_file_refuses_the_unit() {
 }
 
 #[test]
-fn a_conversion_whose_members_both_apply_is_refused() {
-    let code = "import scala.language.implicitConversions\n\
-                trait Name[A]:\n  def name: String\n\
-                given [X]: Name[X] with\n  def name = \"generic\"\n\
-                class Box:\n  def get(s: String): String = s\n\
-                class Ops[A](b: Box):\n\
-                \x20 def get(x: List[A])(using n: Name[A]): String = n.name\n\
-                \x20 def get(x: A)(using n: Name[A]): String = n.name\n\
-                given [A]: Conversion[Box, Ops[A]] = Ops(_)\n\
-                object Viewambiguous:\n  def run = Box().get(List(1))\n";
-    refuses("viewambiguous", code, "ambiguous overload");
-}
-
-#[test]
 fn private_static_members_are_named_by_their_object() {
     let source = root().join("tests/jvm/privatestatics/privatestatics.scala");
     let (out, compiled) = compile("privatestatics-names", &source);

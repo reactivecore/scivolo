@@ -31,9 +31,10 @@ impl Typer<'_> {
         let no_views = ctx.mode.is(Mode::NO_VIEWS);
         let candidate = ctx.mode.is(Mode::CANDIDATE);
         let span = self.tpd.span(tree);
-        let parent = ctx.mode.is(Mode::PARENT_TYPE);
+        let keeps_pending = ctx.mode.is(Mode::PENDING_CLASSES);
         let type_member = self.u.sym_of(tpe).is_some_and(|s| {
-            self.u.is_type_symbol(s) && (!self.u.is_class(s) || parent && self.is_pending_plain_class(s))
+            self.u.is_type_symbol(s)
+                && (!self.u.is_class(s) || keeps_pending && self.is_pending_plain_class(s))
         });
         let info = if type_member { None } else { self.method_info(tpe) };
         let method = info.or(Some(tpe)).map(|i| *self.u.ty(i));
@@ -56,6 +57,19 @@ impl Typer<'_> {
             let info = self.method_info(tpe).unwrap_or(tpe);
             let meth = self.tpd.sym(self.tpd.meth_part(tree));
             let fits = self.constrain_applied_result(meth, info, pt);
+            if matches!(fits, Ok(false))
+                && let Some(closure) = self.expanded_contextual(tree, pt, ctx)
+            {
+                return closure;
+            }
+            if matches!(fits, Ok(false))
+                && let Pt::Type(p) = pt
+                && self.function_arity_below(p).is_some()
+                && let Some(arity) = self.eta_arity(tree, pt)
+                && let Ok(closure) = self.eta_expansion(tree, pt, arity, ctx)
+            {
+                return closure;
+            }
             if candidate && matches!(fits, Ok(false)) {
                 self.unsupported_at(span, OTHER_TYPE);
                 return tree;
@@ -135,6 +149,9 @@ impl Typer<'_> {
                 return ascribed;
             }
             return self.gadt_adapted_simplified(tree, pt);
+        }
+        if self.types().is_inferred_from(pt, tpe) {
+            return tree;
         }
         if let Some(converted) = self.converted_constant(tree, pt) {
             return self.adapt(converted, Pt::Type(pt), ctx);

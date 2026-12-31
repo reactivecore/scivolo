@@ -1,0 +1,12 @@
+public <T> T Bounds.f(T)
+List(List(class java.lang.Object))
+public <T> T Bounds.g(T)
+List(List(class java.lang.Object))
+public <T extends java.lang.Object & java.lang.Comparable<T>> T Bounds.h(T)
+List(List(class java.lang.Object, java.lang.Comparable<T>))
+public <T,U extends java.lang.String> int Arrays.f(U[])
+List(List(class java.lang.Object), List(class java.lang.String))
+public <T,U> int Arrays.g(java.lang.Object)
+List(List(class java.lang.Object), List(class java.lang.Object))
+F
+java.io.Serializable

@@ -7,7 +7,7 @@ use crate::pickle::with_own_params;
 use crate::tpd::TNodeId;
 use crate::typer::dependent_params::mentions_params;
 use crate::typer::non_dependent::non_dependent_approx;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 impl Unpickler<'_> {
@@ -31,7 +31,7 @@ impl Unpickler<'_> {
             true => non_dependent_approx(self.u, result, &|u, t| param_type(u, t, (binder, &types), s)),
             false => result,
         };
-        let kind = if contextual { "ContextFunction" } else { "Function" };
+        let kind = if contextual { tpnme::CONTEXT_FUNCTION } else { tpnme::FUNCTION };
         let class = self.class_symbol(&format!("scala.{kind}{}", params.len()))?;
         let function = crate::defn::applied(self.u, class, types.into_iter().chain([approx]).collect());
         Ok(match dependent {

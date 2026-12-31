@@ -4,8 +4,9 @@
 //! their refinements.
 
 use super::{Binder, NameId, Type, TypeId};
+use crate::subtype::union_members::shared_alias;
 use crate::{Kind, SymbolId, Universe};
-use names::nme;
+use names::{nme, tpnme};
 
 /// How many steps finding a refinement takes at most.
 const MAX_STEPS: u32 = 64;
@@ -68,6 +69,7 @@ impl Universe {
                         _ => met.or(outer),
                     };
                 }
+                Type::Or(a, b, _) if outer.is_none() => return shared_alias(self, (a, b), name),
                 _ if bounded.contains(&t) => return outer,
                 _ => {
                     bounded.push(t);
@@ -143,7 +145,7 @@ impl Universe {
     /// function class if its result refers to its parameters (a dependent function type).
     pub fn dependent_refinement(&mut self, prefix: TypeId, s: SymbolId) -> Option<TypeId> {
         let sym = self.symbol(s);
-        let function = |n: &str| n.starts_with("Function") || n.starts_with("ContextFunction");
+        let function = |n: &str| n.starts_with(tpnme::FUNCTION) || n.starts_with(tpnme::CONTEXT_FUNCTION);
         if sym.kind != Kind::Def
             || sym.name != nme::APPLY
             || !sym.owner.is_some_and(|o| function(&self.symbol(o).name))

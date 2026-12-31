@@ -39,6 +39,11 @@ impl Typer<'_> {
         self.constraining(|t| t.conforms(a, b).then_some(())).is_some()
     }
 
+    /// Tells whether `a` and `b` are the same type, constraining type variables only if they are.
+    pub fn same_or_undo(&mut self, a: TypeId, b: TypeId) -> bool {
+        self.constraining(|t| (t.conforms(a, b) && t.conforms(b, a)).then_some(())).is_some()
+    }
+
     /// Marks the parts of `TyperMark` that a trial on the constraint alone does not restore.
     fn other_parts(&self) -> (Mark, Snapshot) {
         (self.u.gadt().mark(), self.history.snapshot())

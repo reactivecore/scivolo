@@ -5,6 +5,7 @@
 
 use super::array_wraps::{vararg_array, wrap_array};
 use super::repeated::java_array;
+use super::varargs_clashes::{Clash, conflict, report_conflict};
 use crate::definitions::symbol;
 use crate::{Lower, Result, unsupported};
 use syntax::ast::Span;
@@ -40,7 +41,7 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
             (false, false) => flags,
         };
         if annotated || java || inherited {
-            new.push(forwarder(l, class, (meth, flags), stat, java)?);
+            new.push(forwarder(l, (class, l.tpd.span(td)), (meth, flags), stat, java)?);
         }
     }
     let body = l.tpd.list(&new);
@@ -49,10 +50,10 @@ pub fn transform(l: &mut Lower, td: TNodeId) -> Result<()> {
 }
 
 /// `def meth(…, xs: Array[T]) = this.meth(…, wrapXArray(xs))` for `meth(…, xs: T*)` in `class`,
-/// with `flags`; `java` if `meth` overrides Java varargs.
+/// at `class_span`, with `flags`; `java` if `meth` overrides Java varargs.
 fn forwarder(
     l: &mut Lower,
-    class: SymbolId,
+    (class, class_span): (SymbolId, Span),
     (meth, flags): (SymbolId, Flags),
     def: TNodeId,
     java: bool,
@@ -98,11 +99,12 @@ fn forwarder(
         finfo = l.u.intern_type(Type::Poly { binder, params, result: finfo });
     }
     let name = l.u.symbol(meth).name.clone();
-    if conflicts(l, class, &name, finfo, java) {
-        return unsupported(span, "a varargs forwarder conflicting with a member of its signature");
-    }
+    let conflict = conflict(l, class, &name, finfo, java);
     let sym = l.u.define(symbol(&name, Kind::Def, class, flags));
     l.u.set_info(sym, finfo);
+    if let Some(member) = conflict {
+        report_conflict(l, class, Clash { meth, forwarder: sym, member }, (class_span, span));
+    }
     l.varargs_forwarders.insert(sym);
     l.coords.insert(sym, Span::NONE);
     let at = Span::at(span.start());
@@ -138,11 +140,12 @@ fn has_repeated(l: &mut Lower, s: SymbolId) -> bool {
     params(l, s).into_iter().any(|p| l.u.is_class_named(p, tasty::defn::REPEATED))
 }
 
-fn java_varargs(l: &mut Lower, s: SymbolId) -> bool {
+pub fn java_varargs(l: &mut Lower, s: SymbolId) -> bool {
     params(l, s).into_iter().any(|p| java_array(l, p).is_some())
 }
 
-fn has_varargs(l: &mut Lower, s: SymbolId) -> bool {
+/// Whether method `s` is annotated `@varargs`.
+pub fn has_varargs(l: &mut Lower, s: SymbolId) -> bool {
     l.u.has_recorded_annotation(s, tasty::defn::VARARGS)
 }
 
@@ -162,25 +165,4 @@ fn overridden(l: &mut Lower, def: SymbolId) -> Vec<SymbolId> {
         }
     }
     found
-}
-
-/// Whether a member of `class` named `name`, but a varargs forwarder and, for an override of
-/// Java varargs, a Java varargs method, has the erasure of method type `info`.
-fn conflicts(l: &mut Lower, class: SymbolId, name: &str, info: TypeId, java: bool) -> bool {
-    let erased = l.u.erased_method_type(info);
-    for base in l.u.linearization(class) {
-        for m in l.u.decls_named(base, name) {
-            let s = l.u.symbol(m);
-            if s.kind != Kind::Def || (base != class && s.flags.has(PRIVATE)) {
-                continue;
-            }
-            if l.varargs_forwarders.contains(&m) || (java && java_varargs(l, m)) {
-                continue;
-            }
-            if l.u.erased_method(m) == erased {
-                return true;
-            }
-        }
-    }
-    false
 }

@@ -4,7 +4,7 @@
 //! TASTy for them.
 
 use super::{java_class, java_static, member, package, type_ref};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::tags::MUTABLE;
 use tasty::{Erased, Flags, Kind, SymbolId, TypeId, Universe};
 
@@ -21,7 +21,7 @@ pub struct Ref {
 pub fn ref_class(u: &mut Universe, e: &Erased) -> Result<Ref, String> {
     let prim = e.primitive_class();
     let runtime = package(u, "scala.runtime")?;
-    let class = java_class(u, runtime, &format!("{}Ref", prim.map_or("Object", |p| p.name)));
+    let class = java_class(u, runtime, &format!("{}Ref", prim.map_or(tpnme::OBJECT, |p| p.name)));
     let elem_type: TypeId = match prim {
         None => type_ref(u, u.defn().object),
         Some(p) => {

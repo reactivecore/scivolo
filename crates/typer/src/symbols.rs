@@ -49,6 +49,8 @@ pub struct LateForwarder {
     pub forwarder: SymbolId,
     pub path: TypeId,
     pub target: TypeId,
+    /// The span of the export selector that defines the forwarder.
+    pub span: Span,
 }
 
 #[derive(Clone, Default)]
@@ -93,6 +95,8 @@ pub struct Syms {
     pub java_signatures_completed: rustc_hash::FxHashSet<SymbolId>,
     /// The symbol each definition tree defines.
     pub by_tree: FxHashMap<NodeId, SymbolId>,
+    /// The definition trees in the order they were entered into `by_tree`.
+    entered: Vec<NodeId>,
     /// The definition tree of each method parameter of the unit.
     pub param_trees: FxHashMap<SymbolId, NodeId>,
     /// The definition tree of each member and local of the unit.
@@ -208,6 +212,7 @@ impl Syms {
         }
         self.completing.clear();
         self.by_tree.clear();
+        self.entered.clear();
         self.param_trees.clear();
         self.pending_selves.clear();
         self.pending_types.clear();
@@ -219,6 +224,22 @@ impl Syms {
         self.typed_annotation_trees.clear();
         self.static_members.clear();
         self.annotations.clear();
+    }
+
+    /// Records that `tree` defines `s`, and gives the symbol it defined before.
+    pub fn enter_tree(&mut self, tree: NodeId, s: SymbolId) -> Option<SymbolId> {
+        self.entered.push(tree);
+        self.by_tree.insert(tree, s)
+    }
+
+    /// Counts the definition trees entered so far, for `entered_since`.
+    pub fn entered(&self) -> usize {
+        self.entered.len()
+    }
+
+    /// Lists the definition trees entered since `entered` gave `mark`.
+    pub fn entered_since(&self, mark: usize) -> &[NodeId] {
+        self.entered.get(mark..).unwrap_or_default()
     }
 
     /// Whether `s` is defined by the script.

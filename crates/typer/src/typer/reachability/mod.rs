@@ -10,6 +10,7 @@ pub(super) mod projection;
 mod spaces;
 
 use super::Typer;
+use super::exhaustivity::checkable::selector_type;
 use crate::tpd::{TNodeId, Tree as T};
 use literals::CoveredType;
 use projection::{Prod, Projected};
@@ -72,19 +73,20 @@ impl Typer<'_> {
     /// `case c: Cell[Int]` after `case c: Cell[Any]`, `case E.B` on `E.A`, a second `case K.x`,
     /// or a second `case Some(_: List[Int])` of a custom `unapply`. A pattern neither models, an
     /// `unapplySeq` one among them, is not checked and counts as matching nothing, but a
-    /// wildcard or variable as matching all. A selector naming an object or enum case keeps its
-    /// singleton type, nullable as its class is. A case matching no value is reported once a
-    /// later case is reachable, one only the spaces found once they decide a later case; a later
-    /// one they refuse whose type does not fit the selector's (`may_fit`) counts for neither.
+    /// wildcard or variable as matching all. A selector naming an object or enum case or of a
+    /// constant type keeps its singleton type, nullable as its class is; one of `x.type & Int` is
+    /// checked as `Int`. A case matching no value
+    /// is reported once a later case is reachable, one only the spaces found once they decide a
+    /// later case; a later one they refuse whose type does not fit the selector's (`may_fit`)
+    /// counts for neither.
     /// Matches on an `@unchecked` selector and inline matches are not checked.
     pub fn check_reachability(&mut self, sel: TNodeId, sel_tpe: TypeId, cases: &[TNodeId], kind: MatchKind) {
-        if kind == MatchKind::Inline || self.is_unchecked_selector(sel) {
+        if kind == MatchKind::Inline || self.is_ascribed_unchecked(sel) {
             return;
         }
-        let sel_ref = self.tpd.tpe(sel);
+        let target = selector_type(self, sel);
+        let target = self.without_singletons(target);
         let widened = self.u.widen(sel_tpe);
-        let underlying = if self.is_unique_value_ref(sel_ref) { sel_ref } else { widened };
-        let target = self.dealiased(underlying);
         let widened = self.dealiased(widened);
         let nullable = self.is_nullable_selector(widened);
         let mut prev = Prev { types: Vec::new(), prods: Vec::new(), null: false, had_null_only: false };

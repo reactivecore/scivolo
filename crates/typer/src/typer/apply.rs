@@ -4,90 +4,57 @@
 
 use super::late_views::Call;
 use super::reordered_args::Misaligned;
-use super::repeated_arg_errors::TypedArgs;
+use super::repeated_arg_errors::{AloneErrors, TypedArgs};
 use super::varargs::Varargs;
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{Attrs, List, NodeId, Tree};
+use syntax::ast::{Attrs, List, NodeId};
 use syntax::config::Features;
 use tasty::{Kind, NameId, Type, TypeId};
 
 impl Typer<'_> {
     pub fn typed_apply(&mut self, id: NodeId, fun: NodeId, args: List, pt: Pt, fun_ctx: Ctx) -> TNodeId {
-        if let Some(assign) = self.op_assign(id, fun, args, fun_ctx) {
-            return assign;
+        match self.op_assign(id, fun, args, pt, fun_ctx) {
+            Some(assign) => assign,
+            None => self.typed_member_apply(id, fun, args, pt, fun_ctx),
         }
+    }
+
+    /// Types application `id` of `fun` to `args`, not as an assignment (dotty's `realApply`).
+    pub fn typed_member_apply(
+        &mut self,
+        id: NodeId,
+        fun: NodeId,
+        args: List,
+        pt: Pt,
+        fun_ctx: Ctx,
+    ) -> TNodeId {
         let plain_ctx = fun_ctx.with_mode(fun_ctx.mode.without(Mode::EXTENSION_METHOD));
         let ctx = self.arg_ctx(fun, plain_ctx);
         let arg_ids = self.ast.items(args).to_vec();
         let proto = self.protos.len();
         let dual = self.infix_tuple_elems(id, &arg_ids);
         let using = self.ast.attrs(id).contains(Attrs::USING_APPLY);
-        let member = self.selected_members.get(&id).copied();
+        let member = self.selected_members.get(&id).map(|s| s.member);
         let fun_proto =
             super::protos::FunProto { args: arg_ids, ctx, typed: None, pt, member, deep: false, dual, using };
         self.protos.push(fun_proto);
         self.typed_application(Call { id, fun, proto, pt, fun_ctx, plain_ctx, ctx })
     }
 
-    /// Types call `call` of its function typed as `f`.
-    pub fn typed_call(&mut self, call: Call, f: TNodeId) -> TNodeId {
-        let Call { id, fun, proto, pt, plain_ctx, ctx, .. } = call;
-        let fun_ctx = plain_ctx;
-        let once = !matches!(self.ast.tree(fun), Tree::Apply { .. });
-        if self.protos[proto].args.is_empty() && once && self.drops_empty_args(f) {
-            return f;
-        }
-        let f = match self.with_apply(f, Pt::Fun(proto), fun_ctx) {
-            Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
-            Ok(f) if self.is_error(f) => {
-                self.type_args_of_erroneous(f, proto);
-                return self.error_tree(self.ast.span(id));
-            }
-            Ok(f) => f,
-            Err(super::apply_insertion::NOT_APPLICABLE) => {
-                match self.non_method_applied((id, fun), f, proto, fun_ctx) {
-                    Ok(f) => f,
-                    Err(error) => return error,
-                }
-            }
-            Err(what) => return self.unapplied((id, fun), f, what, Pt::Fun(proto), fun_ctx),
-        };
-        if let Err(what) = self.untuple_unless_unary_clause(proto, f) {
-            return self.unsupported(id, what);
-        }
-        let arg_ids = self.protos[proto].args.clone();
+    /// Applies `f`, the function of `call` adapted to its arguments (`callee_of_args`), to them:
+    /// typed against the parameter types, those of named arguments in the order of the parameters,
+    /// those left out taking their defaults, those of a repeated parameter packed into its
+    /// sequence; the definitions lifted out of the function and the arguments before the call
+    /// (dotty's `simpleApply` with `ApplyTo`).
+    pub fn apply_to_args(&mut self, call: Call, f: TNodeId) -> TNodeId {
+        let Call { id, proto, pt, ctx, .. } = call;
         let method = self.tpd.sym(f);
         let infix_meth = self.tpd.sym(self.tpd.meth_part(f));
-        if self.is_invalid_infix(id, fun, infix_meth) {
-            return self.unsupported(id, "alphanumeric infix operator under -source future");
-        }
-        if method.is_some_and(|m| self.u.full_name(m) == crate::defn::SUMMON_FROM) {
-            return self.summon_from_applied(id, &arg_ids, pt, ctx);
-        }
         let using = self.protos[proto].using;
-        let typed = self.with_all_type_vars(f).inspect(|&g| self.constrain_result_past_using(g, using, pt));
-        let f = match typed.and_then(|f| self.with_using_args(f, using, Pt::Fun(proto), fun_ctx)) {
-            Ok(g) if g != f => {
-                let g = self.inlined_transparent(g, Pt::Fun(proto), fun_ctx).unwrap_or(g);
-                let applied = self.with_apply(g, Pt::Fun(proto), fun_ctx);
-                applied.and_then(|h| self.with_all_type_vars(h))
-            }
-            other => other.and_then(|f| self.signature_polymorphic_call(f, proto)),
-        };
-        let f = match f {
-            Ok(f) if self.is_pending_dynamic(f) => return self.dynamic_apply(id, f, proto, pt, fun_ctx),
-            Ok(f) if self.is_error(f) => {
-                self.type_args_of_erroneous(f, proto);
-                return self.error_tree(self.ast.span(id));
-            }
-            Ok(f) => f,
-            Err(what) => return self.unsupported(id, what),
-        };
         let (outer, f) = self.lifted_fun(f);
-        let pretyped = self.protos[proto].typed.take();
         let fun_tpe = self.tpd.tpe(f);
         let info = self.method_info(fun_tpe).or(Some(fun_tpe));
         let Some(Type::Method { binder, params, result, implicit, contextual }) = info.map(|i| *self.u.ty(i))
@@ -99,6 +66,7 @@ impl Typer<'_> {
             return self.unsupported(id, what);
         }
         let arg_ids = self.protos[proto].args.clone();
+        let pretyped = self.protos[proto].typed.take().map(|typed| self.without_erroneous(&arg_ids, typed));
         if let Err(what) = self.check_clause_args((id, &arg_ids), &params, implicit, contextual) {
             return self.unsupported(id, what);
         }
@@ -136,9 +104,6 @@ impl Typer<'_> {
         let param_names = self.param_names(meth, &names, &arg_ids);
         let aligned = match self.aligned_args(unnamed, &param_names, repeated.is_some()) {
             Ok(aligned) => aligned,
-            Err(Misaligned::Unmatched(_)) if self.named_args_may_view(f, fun_ctx) => {
-                return self.unsupported(id, super::reordered_args::UNMATCHED_VIEWED);
-            }
             Err(Misaligned::Unmatched(arg)) => return self.unmatched_named_arg((id, arg), f, &param_names),
             Err(Misaligned::Refused(what)) => return self.unsupported(id, what),
         };
@@ -147,7 +112,7 @@ impl Typer<'_> {
             params.iter().map(|&(_, p)| p).chain(repeated).map(|p| self.u.by_name(p).unwrap_or(p)).collect();
         let clause = ((binder, &names[..]), meth);
         let applied = self.applied_params(f, meth);
-        let param_dependent = match self.param_dependent(&formals, clause, &applied, pretyped.is_none()) {
+        let param_dependent = match self.param_dependent(&formals, clause, &applied) {
             Ok(dependent) => dependent,
             Err(what) => return self.unsupported(id, what),
         };
@@ -179,22 +144,34 @@ impl Typer<'_> {
             let call = (f, method, varargs.as_ref());
             let args = (&arg_ids[..], a, pretyped.as_deref());
             let dependent_clause = param_dependent.then_some(clause);
-            self.typed_aligned_args(call, args, (&all_params, &formals), (dependent_clause, using), ctx)
+            self.typed_aligned_args(
+                call,
+                args,
+                (&all_params, &formals),
+                (dependent_clause, using),
+                (proto, ctx),
+            )
         });
         let (f, mut typed_args, lifted) = match aligned_args {
-            Some(Err(super::report::MISSING_ARGUMENT)) => return self.missing_argument(id, f, &all_params),
+            Some(Err(super::report::MISSING_ARGUMENT)) => {
+                self.late_views.functions_listed =
+                    arg_ids.len() == 1 && self.reports_all_of_functions(&arg_ids, &formals);
+                return self.missing_argument(id, f, &all_params);
+            }
             Some(Err(what)) => return self.unsupported(id, what),
             Some(Ok(parts)) => parts,
             None => (f, Vec::new(), Vec::new()),
         };
         let (outer, lifted) =
             if aligned.is_some() { (Vec::new(), [outer, lifted].concat()) } else { (outer, lifted) };
-        let plain = lifted.is_empty() && repeated.is_none();
+        let fixed_only =
+            repeated.is_none() || !self.mentions_params_after(result, (binder, &names), (params.len(), meth));
+        let plain = lifted.is_empty() && fixed_only;
         let lifted_result = (!lifted.is_empty()).then(|| self.lifted_result(f, meth));
         let result = match lifted_result {
             None => result,
             Some(Some(r)) => r,
-            Some(None) if dependent && repeated.is_none() => result,
+            Some(None) if dependent => result,
             Some(None) => return self.unsupported(id, "dependent result type"),
         };
         let ctx = self.nullable_in_arg_ctx(f, ctx);
@@ -202,7 +179,7 @@ impl Typer<'_> {
         let mut before_elems = None;
         for (i, &a) in positional.iter().enumerate().filter(|&(_, &a)| Some(a) != seq_arg) {
             before_elems = before_elems.or((i == params.len()).then(|| self.before_harmonic()));
-            let mut formal = self.from_java_object(meth, formals[i.min(formals.len() - 1)]);
+            let mut formal = self.java_formal(meth, i, formals[i.min(formals.len() - 1)]);
             if param_dependent {
                 formal = self.dependent_formal(formal, clause, &typed_args);
             }
@@ -214,7 +191,7 @@ impl Typer<'_> {
             }
             let by_name = params.get(i).is_some_and(|&(_, p)| self.u.by_name(p).is_some());
             let arg_ctx = if by_name { self.nullables.retract_mutables(self.u, ctx) } else { ctx };
-            let arg = self.trial_arg_against((proto, i), (a, pre), formal, arg_ctx);
+            let arg = self.trial_arg_against(proto, (a, pre), formal, arg_ctx);
             let arg = if by_name { self.by_name_uncaptured(arg) } else { arg };
             typed_args.push(self.by_name_flow_dropped(arg, i, meth));
         }
@@ -223,18 +200,22 @@ impl Typer<'_> {
             v.elem = self.dependent_formal(v.elem, clause, fixed);
         }
         let result = match dependent {
-            true if lifted_result == Some(None) => {
-                let lifted = self.lifted_dependent_result(f, meth, &typed_args);
-                lifted.filter(|&(r, _)| self.u.method(r).is_none())
-            }
-            true => self
-                .dependent_result(result, (binder, &params), meth, &typed_args)
-                .filter(|_| plain)
-                .or_else(|| {
-                    let known = if aligned.is_none() { &typed_args[..] } else { &[] };
-                    let untold = self.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
+            true if lifted_result == Some(None) => self.lifted_dependent_result(f, meth, &typed_args),
+            true => {
+                let fixed = &typed_args[..typed_args.len().min(params.len())];
+                let known = if aligned.is_none() { &typed_args[..] } else { &[] };
+                let by_args = |t: &mut Self| {
+                    t.dependent_result(result, (binder, &params), meth, fixed).filter(|_| plain)
+                };
+                let untold = |t: &mut Self| {
+                    let untold = t.result_of_untold_sets(result, (binder, &all_params), meth, known)?;
                     Some((untold, Vec::new()))
-                }),
+                };
+                match repeated {
+                    None => by_args(self).or_else(|| untold(self)),
+                    Some(_) => untold(self).or_else(|| by_args(self)),
+                }
+            }
             false => Some((result, Vec::new())),
         };
         let Some((result, singletons)) = result else { return self.unsupported(id, "dependent result type") };
@@ -250,20 +231,25 @@ impl Typer<'_> {
         if let Some(aligned) = &aligned {
             self.missing_after_error(id, f, &all_params, (aligned, &typed_args));
         }
-        let functions = self.open_functions(&arg_ids);
-        let typed = TypedArgs {
-            args: &typed_args,
-            lifted: &lifted,
-            formals: &formals,
-            params: &all_params,
-            functions: &functions,
-        };
-        let typed_before = pretyped.is_some() && !self.late_views.kept_args(proto);
-        self.repeat_retyped_arg_errors(fun, f, &typed, typed_before);
+        if self.diags.has_errors() && (self.checked_code.is_some() || self.late_views.is_tried(proto)) {
+            let typed =
+                TypedArgs { args: &typed_args, lifted: &lifted, formals: &formals, params: &all_params };
+            self.late_views.function_errs = match aligned {
+                None => self.function_errs_inside(&arg_ids, f, &typed),
+                Some(_) => self.named_function_errs(&arg_ids),
+            };
+            let alone = match pretyped.is_some() && !self.late_views.kept_args(proto) {
+                true => AloneErrors::None,
+                false => self.alone_errors(f, &typed),
+            };
+            self.late_views.alone_listed = Some(alone);
+            self.late_views.functions_listed = (aligned.is_none() || arg_ids.len() == 1)
+                && self.reports_all_of_functions(&arg_ids, &formals);
+        }
         if let Some(varargs) = varargs.as_ref().filter(|_| aligned.is_none()) {
             let arg = match seq_arg {
                 Some(a) => {
-                    let elem = self.from_java_object(meth, varargs.elem);
+                    let elem = self.java_formal(meth, params.len(), varargs.elem);
                     let pre = pretyped.as_ref().and_then(|typed| typed[arg_ids.len() - 1]);
                     self.named_sequence_arg(a, pre, elem, ctx)
                 }

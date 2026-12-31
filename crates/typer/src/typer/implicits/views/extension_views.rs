@@ -7,7 +7,7 @@ use super::super::super::{Pt, Refusal, Typer};
 use super::super::attempts::CANDIDATE_OUTSIDE;
 use super::super::candidates::{Candidate, candidate_ref};
 use super::super::failed_inlines::expanded_after_typer;
-use super::super::misfits::{NOT_FOUND, NOT_IMPLICIT, OTHER_TYPE};
+use super::super::misfits::{NOT_IMPLICIT, OTHER_TYPE};
 use super::super::search::AMBIGUOUS;
 use super::fallback::{receiver_takes, receiver_type};
 use super::ranked::within_selection;
@@ -15,9 +15,8 @@ use super::view_kinds::{extension_members, offers_extension};
 use super::{Goal, ViewSearch};
 use crate::ctx::Ctx;
 use crate::tpd::TNodeId;
-use crate::typer::dependent_params::mentions_params;
 use syntax::ast::{NodeId, TName, Tree};
-use tasty::{Binder, Binding, SymbolId, Type, TypeId};
+use tasty::{Binding, SymbolId, Type};
 
 /// The refusal of an implicit method whose result would hold the extension method.
 const METHOD_EXTENSION: Refusal = Refusal::gap("extension method of an implicit method");
@@ -138,10 +137,12 @@ impl ViewSearch<'_> {
         Err(OTHER_TYPE)
     }
 
-    /// Checks that extension method `method` of implicit value `container` takes the tree as its
-    /// receiver; `Err` says why not.
+    /// Checks that extension method `method` of implicit value `container`, applied to the implicit
+    /// arguments of the `using` clauses before its receiver, as in `extension (using U)(a: A)`,
+    /// takes the tree as its receiver; `Err` says why not (dotty's `tryApplyingExtensionMethod`).
     fn receiver_fits(&self, t: &mut Typer<'_>, container: TNodeId, method: SymbolId) -> Result<(), Refusal> {
         let at = t.tpd.span(self.tree).start_pos();
+        let made_from = t.constraint.count();
         let select = t.build().select(container, method, at);
         let mut select = t.with_type_vars(select)?;
         let mut info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
@@ -149,8 +150,12 @@ impl ViewSearch<'_> {
             select = t.with_type_vars(select)?;
             info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
         }
+        if t.u.method(info).is_some_and(|m| m.implicit) {
+            select = t.with_implicit_args(select, (at, at), self.ctx, 1)?;
+            info = t.method_info(t.tpd.tpe(select)).unwrap_or(t.tpd.tpe(select));
+        }
         let Some(Binding { params, implicit: false, binder, result, .. }) = t.u.method(info) else {
-            return Err(Refusal::gap("extension method with a using clause before its receiver"));
+            return Err(super::VALUE_EXTENSION);
         };
         let [(_, mut receiver)] = params[..] else {
             return Err(super::VALUE_EXTENSION);
@@ -162,32 +167,10 @@ impl ViewSearch<'_> {
         let from = t.zonk(from);
         let from = t.u.normalized(from);
         if receiver_takes(t, receiver, from) {
-            return self.using_args_exist(t, (binder, result), method);
+            let of_receiver =
+                t.open_vars(receiver).into_iter().filter(|v| v.0 as usize >= made_from).collect();
+            return self.using_args_exist(t, (binder, result), method, of_receiver);
         }
         Err(OTHER_TYPE)
-    }
-
-    /// Checks that implicit arguments exist for the using clause `result` after the receiver
-    /// clause of binder `binder` of extension method `method`, as `(using Has[F])` of `shown` in
-    /// `given Ops[List]`; a parameter whose type mentions a parameter of `method` or is not fully
-    /// defined is not checked.
-    fn using_args_exist(
-        &self,
-        t: &mut Typer<'_>,
-        (binder, result): (Binder, TypeId),
-        method: SymbolId,
-    ) -> Result<(), Refusal> {
-        let Some(clause) = t.u.method(result).filter(|m| m.implicit) else { return Ok(()) };
-        let (inner, formals) = (clause.binder, clause.param_types());
-        let at = t.tpd.span(self.tree).start_pos();
-        for formal in formals {
-            let dependent =
-                [binder, inner].into_iter().any(|b| mentions_params(t.u, formal, b, Some(method)));
-            let checked = !dependent && t.types().is_fully_defined(formal);
-            if checked && !t.implicit_exists(formal, at, self.ctx, 1)? {
-                return Err(NOT_FOUND);
-            }
-        }
-        Ok(())
     }
 }

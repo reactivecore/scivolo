@@ -8,7 +8,7 @@
 use super::{Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use names::nme;
-use syntax::ast::{Span, TName};
+use syntax::ast::{NodeId, Span, TName};
 use tasty::SymbolId;
 
 impl Typer<'_> {
@@ -38,20 +38,36 @@ impl Typer<'_> {
         Some(self.build().apply(fun, &[], tpe, span))
     }
 
-    /// Whether enum class `c` declares or inherits a concrete `ordinal` other than `Enum`'s or
-    /// `java.lang.Enum`'s.
-    pub fn defines_enum_ordinal(&mut self, c: SymbolId) -> bool {
+    /// Reports that enum class `c`, defined by `tree`, declares or inherits a concrete `ordinal`
+    /// other than `Enum`'s or `java.lang.Enum`'s (dotty's `checkExistingOrdinal`).
+    pub fn check_enum_ordinal(&mut self, c: SymbolId, tree: NodeId) {
         let flags = self.u.symbol(c).flags;
         if !flags.has(tasty::tags::ENUM) || flags.has(tasty::tags::CASE) {
-            return false;
+            return;
         }
-        self.class_members(c, nme::ORDINAL).into_iter().any(|m| {
+        let own = self.class_members(c, nme::ORDINAL).into_iter().find(|&m| {
             let owner = self.u.symbol(m).owner.map(|o| self.u.full_name(o));
-            !self.u.symbol(m).flags.has(tasty::tags::SYNTHETIC)
+            !self.u.is_type_symbol(m)
+                && !self.u.symbol(m).flags.has(tasty::tags::SYNTHETIC)
                 && owner.as_deref() != Some("scala.reflect.Enum")
                 && owner.as_deref() != Some("java.lang.Enum")
                 && self.is_concrete(m)
-        })
+        });
+        let Some(own) = own else { return };
+        let name = self.u.symbol(c).name.clone();
+        match self.u.symbol(own).owner.filter(|&o| o != c) {
+            Some(owner) => {
+                let owner = self.syms.described(self.u, owner);
+                let text =
+                    format!("enum class {name} can not inherit the concrete ordinal method of {owner}");
+                self.error_at(self.ast.span(tree), text);
+            }
+            None => {
+                let at = self.syms.def_trees.get(&own).copied().unwrap_or(tree);
+                let text = format!("the ordinal method of enum class {name} can not be defined by the user");
+                self.error_at(self.ast.span(at), text);
+            }
+        }
     }
 
     /// What dotty rejects in class `cls` deriving from `java.lang.Enum`, or the subset leaves out:

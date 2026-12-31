@@ -1,70 +1,13 @@
-1/c21	accepted	#1457
-1/c66	accepted	#1457
-1/c82	refused	#1472
-1/c217	accepted	#1457
-1/c226	refused	#1472
-1/c248	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-1/c278	refused	#1472
-1/c285	refused	#1472
+1/c211	accepted	accepted: dotty converts the qualifier of such a call of one clause, not with a second clause
 1/c310	accepted	#1457
-1/c371	accepted	#1457
 1/c394	accepted	#1457
-1/c427	accepted	#1457
 1/c464	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
-1/c472	accepted	#1457
 1/c509	accepted	#1457
-1/c525	accepted	#1457
-1/c528	accepted	#1457
 1/c544	refused	#1562 type variable instantiated to a type containing it, beside an underspecified search
-1/c550	refused	#1564 inline method giving a context function checks or summons in its body
-1/c595	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-1/c625	refused	#1472
-1/c668	accepted	#1457
-1/c672	refused	#1456
-2/c10	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-2/c54	refused	#1472
-2/c77	refused	#1472
-2/c109	refused	#1564 inline method giving a context function checks or summons in its body
-2/c112	accepted	#1465
-2/c164	accepted	#1457
-2/c186	refused	#1564 inline method giving a context function checks or summons in its body
-2/c245	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-2/c250	refused	#1472
-2/c301	accepted	#1457
-2/c318	accepted	#1457
-2/c329	accepted	#1457
 2/c362	accepted	#1457
 2/c483	accepted	#1457
-2/c528	accepted	#1457
 2/c548	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
-2/c567	accepted	#1457
-2/c569	refused	#1472
-2/c597	refused	#1472
-2/c598	accepted	#1457
-3/c30	refused	#1472
-3/c119	accepted	#1457
-3/c147	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-3/c178	accepted	#1457
-3/c196	accepted	#1465
-3/c231	accepted	#1457
-3/c265	refused	#1565 imported extension beside an outer one with a using clause
-3/c290	accepted	accepted: dotty does not convert a qualifier with an open type variable, but compiles it bound to a val
-3/c346	accepted	#1457
 3/c351	accepted	#1566 extension of a companion beside ambiguous conversions
-3/c385	accepted	#1457
-3/c407	refused	#1538 lambda without parameter types for a member with a using clause before it
-3/c416	accepted	#1457
-3/c469	accepted	#1457
-3/c537	refused	#1472
-3/c553	accepted	#1457
-3/c586	refused	#1472
-3/c619	refused	#1456
-3/c637	accepted	#1457
 3/c674	accepted	#1457
 3/c684	refused	#1542
 3/c688	refused	#1563 type quote of a parameter whose only given `Type` is the one being defined
-73/c294	wrong	#1579
-101/c423	wrong	#1579
-113/c115	wrong	#1579
-113/c448	wrong	#1579
-4711/c255	wrong	#1579

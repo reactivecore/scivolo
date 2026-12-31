@@ -41,25 +41,31 @@ impl Typer<'_> {
             }
         };
         let fields = self.u.intern_type(Type::Sym(Some(pre), fields));
-        let fields = self.types().widen_dealias(fields);
-        let fields = self.with_case_fields(fields);
-        let fields = super::simplify::fully_simplified(self.u, fields);
-        let (names, values) = self.derived_named_tuple_parts(fields)?;
         let text = self.text(name.name).to_owned();
-        let field = values[names.iter().position(|n| *n == text)?];
-        let field = self.match_alias_reduced(field);
+        let field = self.completing_types(|t| t.type_of_field(fields, &text))?;
         let span = self.ast.span(id);
         let (fun, literal) = self.structural_fun(qual, names::nme::SELECT_DYNAMIC, &text, span);
         let (apply, _) = self.applied(fun, &[literal]);
         let call = self.typed(apply, Pt::Any, ctx);
         let tpe = self.tpd.tpe(call);
-        let result = if self.is_error(call) || self.u.is_subtype(tpe, field) {
+        let result = if self.is_error(call) || self.conforms_completing(tpe, field) {
             call
         } else {
             self.cast_to_captured(call, field).unwrap_or_else(|what| self.unsupported(id, what))
         };
         self.tpd.get_mut(result).span = span;
         Some(result)
+    }
+
+    /// Determines the type of the field `name` of `fields`, a `Fields` type; `None` if it is no named
+    /// tuple type with that field.
+    fn type_of_field(&mut self, fields: TypeId, name: &str) -> Option<TypeId> {
+        let fields = self.types().widen_dealias(fields);
+        let fields = self.with_case_fields(fields);
+        let fields = super::simplify::fully_simplified(self.u, fields);
+        let (names, values) = self.derived_named_tuple_parts(fields)?;
+        let field = values[names.iter().position(|n| *n == name)?];
+        Some(self.match_alias_reduced(field))
     }
 
     /// Reduces `field`, an applied alias whose right-hand side is a match type, to that match

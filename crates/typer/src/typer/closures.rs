@@ -69,6 +69,7 @@ impl Typer<'_> {
             .map(|i| formal(i).is_some_and(|t| matches!(self.u.ty(t), Type::Wildcard(_))))
             .collect();
         let mut callee: Option<Option<CalleeParams>> = None;
+        let variances = self.formal_variances(&params, pt);
         for (i, &p) in params.iter().enumerate() {
             let Tree::ValDef { name, tpt, mods, .. } = *self.ast.tree(p) else {
                 return self.unsupported(p, "function parameter");
@@ -80,7 +81,7 @@ impl Typer<'_> {
                 callee_type = callee.as_ref().and_then(|c| self.callee_formal(known, c.types[i]));
             }
             let from_callee = matches!(callee, Some(Some(_)));
-            let tpt = match self.closure_param_tpt((p, tpt), (formal(i), pt), callee_type, ctx) {
+            let tpt = match self.closure_param_tpt((p, tpt), (formal(i), &variances), callee_type, ctx) {
                 Ok(Some(tpt)) => tpt,
                 Ok(None) if !from_callee && self.may_infer_from_callee(&params, body) => {
                     return self.unsupported(p, UNTYPED_PARAM);
@@ -104,7 +105,7 @@ impl Typer<'_> {
             self.u.set_info(sym, info);
             self.syms.closure_syms.push(sym);
             if self.ast.attrs(p).contains(syntax::ast::Attrs::PATTERN_VAR) {
-                self.syms.by_tree.insert(p, sym);
+                self.syms.enter_tree(p, sym);
             }
             let hidden = self.hidden_params.get(&p).copied();
             if let Some(num) = hidden {
@@ -147,14 +148,17 @@ impl Typer<'_> {
         let lambda_result = poly.is_some() || dependent_pt.is_some();
         let result = match expected_result {
             Some(r) if !lambda_result || self.is_fully_defined(r) => r,
-            Some(_) => self.tpd.tpe(body),
+            Some(_) => {
+                let t = self.tpd.tpe(body);
+                self.fully_defined(t).unwrap_or(t)
+            }
             None => {
                 let t = self.tpd.tpe(body);
-                let t = self.fully_defined(t).unwrap_or(t);
-                self.widen_inferred(t, tasty::ANY, Widen::Unions).unwrap_or_else(|what| {
+                let t = self.widen_inferred(t, tasty::ANY, Widen::Unions).unwrap_or_else(|what| {
                     self.unsupported_at(self.tpd.span(body), what);
                     t
-                })
+                });
+                self.fully_defined_as(t, true).unwrap_or(t)
             }
         };
         let checked = match expected_result {

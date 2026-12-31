@@ -29,6 +29,9 @@ impl Universe {
     /// type member: those are left to `as_seen_from`.
     pub fn alias_ranged_on_this(&mut self, alias: TypeId, prefix: TypeId, owner: SymbolId) -> Option<TypeId> {
         let plain = !matches!(self.ty(alias), Type::Lambda { .. } | Type::Bounds(..));
+        if plain && let Some((lo, hi)) = self.alias_ranged_on_union(alias, prefix, owner) {
+            return Some(self.intern_type(Type::Bounds(lo, hi)));
+        }
         if !plain || !self.is_unstable_prefix(prefix) || !self.refers_to_this_of(alias, owner) {
             return None;
         }

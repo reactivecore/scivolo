@@ -6,8 +6,9 @@
 //! `FunctionN` (dotty's `SpecializeApplyMethods`).
 
 use super::{member, package, symbol, type_ref};
+use names::tpnme;
 use names::{name_kinds, nme};
-use tasty::defn::{PrimitiveClass as P, UNIT_NAME};
+use tasty::defn::PrimitiveClass as P;
 use tasty::tags::TRAIT;
 use tasty::{Erased, Flags, Kind, SymbolId, TypeId, Universe};
 
@@ -120,7 +121,7 @@ fn specialized_name(params: &[Erased], result: &Erased) -> String {
 /// The class type of erased primitive `e`.
 fn primitive(u: &mut Universe, e: &Erased) -> Result<TypeId, String> {
     let name = match e {
-        Erased::Unit => UNIT_NAME,
+        Erased::Unit => tpnme::UNIT,
         Erased::Prim(p) => p.name,
         _ => return Err("a primitive type".into()),
     };
@@ -144,7 +145,7 @@ fn interface(
     }
     let function = member(u, u.defn().scala, &format!("Function{}", params.len()), Kind::Class)?;
     let java_io = package(u, "java.io")?;
-    let serializable = member(u, java_io, "Serializable", Kind::Class)?;
+    let serializable = member(u, java_io, tpnme::SERIALIZABLE, Kind::Class)?;
     let class = u.define(symbol(name, Kind::Class, pkg, Flags::default().with(TRAIT)));
     let parents = vec![type_ref(u, function), type_ref(u, serializable)];
     u.set_parents(class, parents);

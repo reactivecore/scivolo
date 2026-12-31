@@ -53,6 +53,7 @@ impl Universe {
                 self.with_earlier_run_projections(sym, file, t)
             }
         };
+        let t = self.lambda_bounds(t);
         self.infos.insert(sym, t);
         t
     }

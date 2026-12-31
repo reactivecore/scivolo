@@ -19,6 +19,12 @@ impl Universe {
     pub fn eta_expanded(&mut self, t: TypeId) -> TypeId {
         Cmp::new(self, &mut NoVars).eta_expand(t).unwrap_or(t)
     }
+
+    /// Determines how many type parameters type constructor `t` takes, an abstract one by its
+    /// upper bound; `None` if none (dotty's `typeParams`).
+    pub fn hk_arity(&mut self, t: TypeId) -> Option<usize> {
+        Cmp::new(self, &mut NoVars).hk_arity(t)
+    }
 }
 
 impl Cmp<'_> {

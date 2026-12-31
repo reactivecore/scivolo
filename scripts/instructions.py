@@ -23,7 +23,7 @@ COMPILER = dist.DIST / dist.name() / "bin/scivolo-jvm"
 VALGRIND = ["valgrind", "--tool=cachegrind", "--cache-sim=no", "--cachegrind-out-file=/dev/null"]
 # The increase over the recorded value, in percent, above which the check fails; a decrease by more
 # is reported.
-LIBRARY_LIMIT, ONE_LINE_LIMIT = 2, 8
+LIBRARY_LIMIT, ONE_LINE_LIMIT = 1, 8
 # The increase over the last release's value, in percent, above which the check fails.
 RELEASE_LIMIT = 3
 # Per input: its limit, the jar of its sources (None: ONE_LINE) and the jars on its class path.

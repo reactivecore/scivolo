@@ -5,6 +5,7 @@
 use super::constants::encoded;
 use super::{Fallible, Refusal, unsupported};
 use crate::host::Host;
+use names::tpnme;
 use tasty::tags::{CLASSconst, GIVEN, IMPLICIT, MUTABLE};
 use tasty::{Kind, NO_TYPE, NoVars, SymbolId, Type, TypeId};
 use typer::tpd::{TNodeId, Tree as T, constant_of};
@@ -272,7 +273,17 @@ impl Host {
         let full = match primitive.iter().position(|&p| p == name) {
             Some(i) => format!(
                 "scala.{}",
-                ["Boolean", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Unit"][i]
+                [
+                    tpnme::BOOLEAN,
+                    tpnme::BYTE,
+                    tpnme::SHORT,
+                    tpnme::CHAR,
+                    tpnme::INT,
+                    tpnme::LONG,
+                    tpnme::FLOAT,
+                    tpnme::DOUBLE,
+                    tpnme::UNIT
+                ][i]
             ),
             None if name.contains('$') => return None,
             None => name.to_owned(),

@@ -62,6 +62,15 @@ impl Budgets {
         self.reductions_exhausted || self.aliases_exhausted || self.subtypes_exhausted || self.betas_exhausted
     }
 
+    /// Sets the refusals back to those of `before`, after computations whose results a program
+    /// does not depend on, as those of a warning.
+    pub fn restore_refusals(&mut self, before: &Budgets) {
+        self.reductions_exhausted = before.reductions_exhausted;
+        self.aliases_exhausted = before.aliases_exhausted;
+        self.subtypes_exhausted = before.subtypes_exhausted;
+        self.betas_exhausted = before.betas_exhausted;
+    }
+
     /// Clears the refusals and the alias depth before a compilation unit is typed.
     pub fn clear_refusals(&mut self) {
         self.reductions_exhausted = false;

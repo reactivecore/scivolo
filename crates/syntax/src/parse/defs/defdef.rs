@@ -11,7 +11,7 @@ use crate::parse::Parser;
 use crate::parse::migration::Migration;
 use crate::source::Offset;
 use crate::token::Token;
-use names::nme;
+use names::{nme, tpnme};
 
 impl Parser<'_> {
     /// `DefSig [: Type] [= Expr]` or `this ParamClauses = ConstrExpr` after `def`.
@@ -50,7 +50,7 @@ impl Parser<'_> {
         } else if !self.is_empty(tpt) {
             None
         } else if self.procedure_syntax(": Unit") {
-            let unit = self.type_name("Unit");
+            let unit = self.type_name(tpnme::UNIT);
             tpt = self.scala_dot(unit);
             if self.tok() == Token::LBrace { Some(self.expr()) } else { None }
         } else if self.tok() == Token::Identifier

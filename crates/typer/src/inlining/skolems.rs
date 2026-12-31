@@ -37,44 +37,30 @@ impl Inlining<'_> {
     /// The skolem of argument `arg` of a clause, of which `retyped` tells whether a type changes
     /// when the type variables of its inferred type arguments are instantiated: none if it defines
     /// a class, or if the call is expanded while typing (a transparent one) and not inside another
-    /// expansion, `arg` has inferred type arguments and the clause is not `retyped`, as in
-    /// `summon[Option[Int]](using Option(1))`, where dotty's `inlineCall` rebuilds the argument and
-    /// keeps the skolems keyed by the old one. Otherwise refused in such a call if `arg` has
-    /// inferred types elsewhere than in type arguments, a synthetic ascription or an inline
-    /// expansion.
-    pub fn arg_skolem(
-        &self,
-        arg: TNodeId,
-        skolem: Option<TypeId>,
-        retyped: bool,
-    ) -> Result<Option<TypeId>, Unsupported> {
-        let Some(skolem) = skolem.filter(|_| !self.defines_class(arg)) else { return Ok(None) };
-        let (mut rebuilt, mut other) = (false, false);
+    /// expansion, `arg` has inferred type arguments or defines a method or function and the clause
+    /// is not `retyped`, as in `summon[Option[Int]](using Option(1))` and
+    /// `summon[Int => Int](using x => x)`, where dotty's `inlineCall` rebuilds the argument and
+    /// keeps the skolems keyed by the old one.
+    pub fn arg_skolem(&self, arg: TNodeId, skolem: Option<TypeId>, retyped: bool) -> Option<TypeId> {
+        let skolem = skolem.filter(|_| !self.defines_class(arg))?;
+        if !self.transparent_only || self.depth > 1 || retyped {
+            return Some(skolem);
+        }
+
         let mut stack = vec![arg];
         while let Some(t) = stack.pop() {
-            let children = self.tpd.children(t);
-            if let T::Inlined { .. } = self.tpd.tree(t) {
-                continue;
+            let rebuilt = match *self.tpd.tree(t) {
+                T::Inlined { .. } => continue,
+                T::TypeApply { args, .. } => self.tpd.items(args).iter().any(|&a| self.is_inferred(a)),
+                T::DefDef { paramss, .. } => !self.tpd.clause_items(paramss).is_empty(),
+                _ => false,
+            };
+            if rebuilt {
+                return None;
             }
-            if let T::TypeApply { args, .. } = *self.tpd.tree(t) {
-                let targs = self.tpd.items(args);
-                stack.extend(children.into_iter().filter(|c| !targs.contains(c)));
-                rebuilt |= targs.iter().any(|&a| self.is_inferred(a));
-            } else {
-                let avoided = matches!(self.tpd.tree(t), T::Typed { .. }) && self.tpd.span(t).is_synthetic();
-                other |= !avoided && children.iter().any(|&c| self.is_inferred(c));
-                stack.extend(children);
-            }
+            stack.extend(self.tpd.children(t));
         }
-        if !self.transparent_only || self.depth > 1 {
-            Ok(Some(skolem))
-        } else if rebuilt && !retyped {
-            Ok(None)
-        } else if other {
-            Err((self.tpd.span(arg), "skolemized inline argument with an inferred type").into())
-        } else {
-            Ok(Some(skolem))
-        }
+        Some(skolem)
     }
 
     /// Whether the type of clause `fun(args)` changes when the type variables of its inferred

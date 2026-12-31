@@ -3,7 +3,7 @@
 //! Parameter types of function values from the method their body applies (dotty's
 //! `calleeType` in `typedFunctionValue`).
 
-use super::typed_callees::CalleeParams;
+use super::typed_callees::{CalleeParam, CalleeParams};
 use super::{Pt, Typer};
 use crate::ctx::{Ctx, Mode};
 use names::nme;
@@ -20,6 +20,7 @@ impl Typer<'_> {
     /// takes them from `contextual_callee_types`.
     pub fn callee_params(&mut self, params: &[NodeId], body: NodeId, ctx: Ctx) -> Option<CalleeParams> {
         if let Some((types, body)) = self.contextual_callee_types(params, body, ctx) {
+            let types = types.into_iter().map(|tpe| CalleeParam { tpe, repeated: false }).collect();
             return Some(CalleeParams { types, body });
         }
         let mut app = body;
@@ -67,7 +68,12 @@ impl Typer<'_> {
     /// The types the method that `app` applies declares for its parameters at `positions`, fully
     /// defined unless the function of `app` is typed already; `None` for a `using` clause that
     /// `app` does not pass itself.
-    fn declared_param_types(&mut self, app: NodeId, positions: &[usize], ctx: Ctx) -> Option<Vec<TypeId>> {
+    fn declared_param_types(
+        &mut self,
+        app: NodeId,
+        positions: &[usize],
+        ctx: Ctx,
+    ) -> Option<Vec<CalleeParam>> {
         let Tree::Apply { fun, .. } = *self.ast.tree(app) else { return None };
         let typed = self.splices.contains_key(&fun);
         let (method, _) = self.callee_method(fun, ctx)?;
@@ -76,7 +82,7 @@ impl Typer<'_> {
             return None;
         }
         let types = self.param_types_at(method, positions)?;
-        (typed || types.iter().all(|&p| self.is_fully_defined(p))).then_some(types)
+        (typed || types.iter().all(|p| self.is_fully_defined(p.tpe))).then_some(types)
     }
 
     /// The info of the single method path `fun` refers to, its qualifier typed in `ctx` and

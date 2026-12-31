@@ -7,7 +7,7 @@ use super::{Desugar, Mode};
 use crate::ast::constant::Constant;
 use crate::ast::span::Span;
 use crate::ast::{Attrs, List, NodeId, TName, Tree};
-use names::nme;
+use names::{nme, tpnme};
 
 /// The largest arity of `scala.TupleN` (dotty's `MaxTupleArity`).
 pub const MAX_TUPLE_ARITY: usize = 22;
@@ -74,7 +74,7 @@ impl Desugar<'_> {
                 _ => e,
             })
             .collect();
-        let context = self.term("StringContext");
+        let context = self.term(tpnme::STRING_CONTEXT);
         let context = self.scala_dot(context);
         let parts = self.apply(context, &strs);
         let select = self.select(parts, interpolator);

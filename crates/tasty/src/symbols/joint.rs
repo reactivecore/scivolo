@@ -48,7 +48,14 @@ impl Universe {
             Type::And(a, b) => self.joint_site(a, m).or_else(|| self.joint_site(b, m)),
             _ => None,
         };
-        nested.and_then(|n| self.joint_at(prefix, n, m)).unwrap_or_else(|| self.own_member_info(prefix, m))
+        nested.and_then(|n| self.joint_at(prefix, n, m)).unwrap_or_else(|| {
+            let seen = self.own_member_info(prefix, m);
+            let plain = self.symbol(m).owner.is_some_and(|o| {
+                let info = self.info(m);
+                self.poly(info).is_some() && self.as_seen_from(info, prefix, o) == seen
+            });
+            if plain { self.own_params_info(prefix, m) } else { seen }
+        })
     }
 
     /// The intersection with joint member `m` that `prefix` selects it on, through its
@@ -102,7 +109,10 @@ impl Universe {
                 Type::Method { binder: b2, params: p2, result: r2, implicit: i2, .. },
             ) => {
                 let (params, p2) = (self.params_of(params).to_vec(), self.params_of(p2).to_vec());
-                let own = |u: &mut Self, t| u.param_syms_as_refs(t, &params, binder);
+                let own = |u: &mut Self, t| {
+                    let t = u.param_syms_as_refs(t, &params, binder);
+                    u.with_binder(t, (binder, &params), binder)
+                };
                 let theirs = |u: &mut Self, t| {
                     let t = u.param_syms_as_refs(t, &p2, b2);
                     u.with_binder(t, (b2, &p2), binder)
@@ -123,11 +133,13 @@ impl Universe {
                 if self.params_of(params).len() == self.params_of(p2).len() =>
             {
                 let (params, p2) = (self.params_of(params).to_vec(), self.params_of(p2).to_vec());
+                let own = self.with_binder(result, (binder, &params), binder);
                 let r2 = self.with_binder(r2, (b2, &p2), binder);
-                let result = self.info_meet(result, r2)?;
+                let result = self.info_meet(own, r2)?;
                 let names = merged_names(self, &params, &p2, "X");
                 let mut merged = Vec::new();
                 for ((n, &(_, x)), &(_, y)) in names.into_iter().zip(&params).zip(&p2) {
+                    let x = self.with_binder(x, (binder, &params), binder);
                     let y = self.with_binder(y, (b2, &p2), binder);
                     merged.push((n, self.bounds_meet(x, y)));
                 }

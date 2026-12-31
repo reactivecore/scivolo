@@ -42,7 +42,7 @@ impl Typer<'_> {
             let sym = self.syms.define(self.u, self.names, &text, Kind::Type, class, flags);
             let bounds = self.u.intern_type(Type::Bounds(tasty::NOTHING, tasty::ANY));
             self.u.set_info(sym, bounds);
-            self.syms.by_tree.insert(r, sym);
+            self.syms.enter_tree(r, sym);
             self.syms.pending_types.insert(sym, PendingType::Refinement(r, ctx));
         }
         (parent, ctx)

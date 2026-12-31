@@ -168,7 +168,7 @@ impl Typer<'_> {
         if kind == Kind::TypeParam {
             self.record_witness_names(s, mods);
         }
-        if self.syms.by_tree.insert(p, s).is_some() {
+        if self.syms.enter_tree(p, s).is_some() {
             self.unsupported(p, "definition tree shared by two definitions");
         }
         s

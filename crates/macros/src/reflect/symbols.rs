@@ -5,7 +5,7 @@
 
 use super::{Fallible, Refusal};
 use crate::host::Host;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Flags, Kind, Symbol, SymbolId, TypeId, Universe};
 
 /// The flag bit of `Method`.
@@ -112,13 +112,13 @@ impl Host {
     }
 
     pub fn any_ref_alias(&mut self) -> Fallible<SymbolId> {
-        let aliases = self.u.package(nme::SCALA).and_then(|p| self.u.decl(p, "AnyRef").ok());
+        let aliases = self.u.package(nme::SCALA).and_then(|p| self.u.decl(p, tpnme::ANY_REF).ok());
         let alias = aliases.into_iter().flatten().find(|&a| self.u.symbol(a).kind == Kind::Type);
         alias.ok_or(Refusal::gap("a library without scala.AnyRef"))
     }
 
     pub fn predef_class_of(&mut self) -> Fallible<SymbolId> {
-        let predef = self.u.package(nme::SCALA).and_then(|p| self.u.module_class_in(p, "Predef"));
+        let predef = self.u.package(nme::SCALA).and_then(|p| self.u.module_class_in(p, tpnme::PREDEF));
         let class_of = predef.and_then(|c| self.u.decl(c, nme::CLASS_OF).ok()?.first().copied());
         class_of.ok_or(Refusal::gap("a library without scala.Predef.classOf"))
     }
@@ -144,22 +144,25 @@ impl Host {
     }
 
     /// The names of `s`'s enclosing classes and packages and `s`, joined by `.`, with a `_$` for
-    /// each term or type member between `s` and its enclosing class (dotty's `fullName`).
-    pub fn full_name(&self, s: SymbolId) -> String {
-        let sym = self.u.symbol(s);
-        let Some(mut encl) = sym.owner else { return self.name(s) };
+    /// each term or type member between `s` and its enclosing class, the macro owner too
+    /// (dotty's `fullName`).
+    pub fn full_name(&mut self, s: SymbolId) -> String {
+        let Some(owner) = self.u.symbol(s).owner else { return self.name(s) };
+        let mut encl = self.spliced_owner(s, owner);
         let mut filler = String::new();
         while !matches!(self.u.symbol(encl).kind, Kind::Class | Kind::Package) {
             let Some(o) = self.u.symbol(encl).owner else { break };
-            encl = o;
-            filler.push_str("_$");
+            encl = self.spliced_owner(encl, o);
+            filler.push_str(names::name_kinds::TERM_FILLER);
         }
+
+        let name = self.u.symbol(s).name.to_string();
         match encl == self.u.root()
             || self.u.symbol(encl).name.is_empty()
             || self.u.symbol(encl).name == nme::EMPTY_PACKAGE
         {
-            true => format!("{filler}{}", sym.name),
-            false => format!("{}.{filler}{}", self.full_name(encl), sym.name),
+            true => format!("{filler}{name}"),
+            false => format!("{}.{filler}{name}", self.full_name(encl)),
         }
     }
 

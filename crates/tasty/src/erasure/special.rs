@@ -6,6 +6,7 @@
 use super::Erased;
 use crate::Universe;
 use crate::defn::{OBJECT, PrimitiveClass, RAW_PTR, RAW_SIZE};
+use names::tpnme;
 
 impl Erased {
     /// Finds the primitive value class of this erasure; `None` for `Unit` and the raw types.
@@ -67,7 +68,7 @@ fn function(full: &str) -> Option<Erased> {
     let name = full.strip_prefix("scala.")?;
     let name = name.strip_prefix("Impure").unwrap_or(name);
     let name = name.strip_prefix("Context").unwrap_or(name);
-    let arity: u32 = name.strip_prefix("Function")?.parse().ok()?;
+    let arity: u32 = name.strip_prefix(tpnme::FUNCTION)?.parse().ok()?;
     let xxl = arity as usize > crate::MAX_IMPLEMENTED_ARITY;
     let class = if xxl { "scala.runtime.FunctionXXL".into() } else { format!("scala.Function{arity}") };
     (class != full || xxl).then_some(Erased::Class(class))

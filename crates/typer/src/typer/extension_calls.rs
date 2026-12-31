@@ -5,13 +5,11 @@
 //! `extMethodApply`): `qual.name` typed as `name(qual)` for an extension method `name` in scope.
 
 use super::find_ref::AMBIGUOUS_REFERENCE;
+use super::refusal_errors::AMBIGUOUS_NAME;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::{Ctx, Mode};
-use crate::symbols::Completion;
 use crate::tpd::{TNodeId, Tree as T};
 use syntax::ast::{NodeId, Span, TName, Tree};
-use tasty::tags::EXTENSION;
-use tasty::{Kind, SymbolId};
 
 /// `ctx` looking up extension methods only.
 pub fn extension_ctx(ctx: Ctx) -> Ctx {
@@ -41,8 +39,13 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let ctx = extension_ctx(ctx);
         let mut alts = Vec::new();
-        let Ok(Some(found)) = self.find_ref_with(&text, false, ctx, Some(&mut alts)) else {
-            return self.unsupported(id, "extension method among other definitions");
+        let found = match self.find_ref_with(&text, false, ctx, Some(&mut alts)) {
+            Ok(Some(found)) => found,
+            Err(AMBIGUOUS_REFERENCE) => {
+                let what = Refusal::error("extension method among other definitions");
+                return self.unsupported(id, what.reported_as(AMBIGUOUS_NAME));
+            }
+            _ => return self.unsupported(id, "extension method among other definitions"),
         };
         if self.is_error_found(&found) {
             return self.error_tree(self.ast.span(id));
@@ -80,7 +83,14 @@ impl Typer<'_> {
             _ => span,
         };
         self.ast.with_span(apply, Span::synthetic(inner.start(), inner.end()));
+        let vars = self.constraint.count();
+        let locked = std::mem::replace(&mut self.locked_vars, vars);
         let typed = self.typed_apply(apply, fun, args, pt, ctx);
+        if let Pt::Type(_) = pt
+            && let Err(what) = self.interpolate_zonked(typed, pt, vars)
+        {
+            self.unsupported(id, what);
+        }
         let ctx = ctx.with_mode(ctx.mode.without(Mode::EXTENSION_METHOD));
         let typed = match pt {
             Pt::PolyFun(_) => Ok(typed),
@@ -89,13 +99,17 @@ impl Typer<'_> {
         };
         let typed = match typed {
             Ok(t) => t,
-            Err(what) => return self.unsupported(id, what),
+            Err(what) => {
+                self.locked_vars = locked;
+                return self.unsupported(id, what);
+            }
         };
         let typed = self.inlined_transparent(typed, pt, ctx).unwrap_or(typed);
         let adapted = match pt {
             Pt::Type(_) => self.adapt(typed, pt, ctx),
             _ => typed,
         };
+        self.locked_vars = locked;
         self.tpd.get_mut(adapted).span = span;
         if self.is_cast_of(adapted, typed) {
             self.tpd.get_mut(typed).span = span;
@@ -142,64 +156,6 @@ impl Typer<'_> {
             }
             _ => Span::new(span.point(), span.end(), span.point()),
         }
-    }
-
-    /// Identifier `id` naming a sibling of the enclosing extension method, typed as a selection
-    /// from their shared receiver (dotty's `localExtensionSelection`).
-    pub fn local_extension_selection(
-        &mut self,
-        id: NodeId,
-        name: TName,
-        found: &[SymbolId],
-        pt: Pt,
-        ctx: Ctx,
-    ) -> Option<TNodeId> {
-        if let Pt::Fun(i) = pt
-            && let [a] = self.protos[i].args[..]
-            && self.splices.contains_key(&a)
-        {
-            return None;
-        }
-        let mut owner = Some(ctx.owner);
-        let xmethod = loop {
-            let sym = self.u.symbol(owner?);
-            if sym.kind == Kind::Def && sym.flags.has(EXTENSION) {
-                break owner?;
-            }
-            owner = sym.owner;
-        };
-        let xparam = self.lead_param(xmethod)?;
-        let span_of = |t: &Self, p: SymbolId| t.syms.param_trees.get(&p).map(|&d| t.ast.span(d));
-        let xspan = span_of(self, xparam);
-        let sibling = found.iter().any(|&s| {
-            self.u.symbol(s).flags.has(EXTENSION)
-                && self
-                    .lead_param(s)
-                    .is_some_and(|p| p == xparam || xspan.is_some() && span_of(self, p) == xspan)
-        });
-        if !sibling {
-            return None;
-        }
-        let span = self.ast.span(id);
-        let xname = self.build().term_name(xparam);
-        let tpe = self.ref_type(None, xparam);
-        let at = Span::synthetic(span.start(), span.start());
-        let receiver = self.tpd.node(T::Ident { name: xname }, at, Some(tpe), Some(xparam));
-        let qualifier = self.spliced(receiver);
-        let select = self.ast.node(Tree::Select { qualifier, name });
-        self.ast.with_span(select, span);
-        Some(self.typed(select, pt, ctx))
-    }
-
-    /// The receiver parameter of script extension method `m` (dotty's `leadParamOf`).
-    fn lead_param(&mut self, m: SymbolId) -> Option<SymbolId> {
-        if matches!(self.syms.completions.get(&m), Some(Completion::Pending { .. })) {
-            self.complete(m);
-        }
-        let clauses = self.syms.param_clauses.get(&m)?;
-        let right = self.u.symbol(m).name.ends_with(':');
-        let [p] = clauses.get(usize::from(right))?[..] else { return None };
-        Some(p)
     }
 
     /// An untyped node standing for typed tree `t`, at its span.

@@ -1,5 +1,5 @@
 use super::{member, symbol, type_ref};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Flags, Kind, SymbolId, Universe};
 
 /// What compiled pattern matches refer to beyond `Any`'s, `Object`'s and `Boolean`'s members.
@@ -15,7 +15,7 @@ impl Patmat {
         let scala = u.defn().scala;
         let match_error = member(u, scala, "MatchError", Kind::Class)?;
         Ok(Patmat {
-            int: member(u, scala, "Int", Kind::Class)?,
+            int: member(u, scala, tpnme::INT, Kind::Class)?,
             match_error,
             match_error_ctor: member(u, match_error, nme::CONSTRUCTOR, Kind::Def)?,
         })

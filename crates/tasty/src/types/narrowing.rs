@@ -15,32 +15,25 @@ impl Universe {
     pub fn narrowing_refinement(&mut self, prefix: TypeId, m: SymbolId, info: TypeId) -> Option<TypeId> {
         let name = self.interned_name(m);
         let refined = self.refinement_or_bound_named(prefix, name).filter(|&r| r != info)?;
+        let info = match *self.ty(info) {
+            Type::Poly { binder, .. } => {
+                let own = self.type_params(m);
+                self.type_params_as_refs(info, &own, binder)
+            }
+            _ => info,
+        };
         let (narrows, refined) = match (*self.ty(refined), *self.ty(info)) {
             (Type::Method { .. }, Type::Method { .. }) => (self.method_narrows(refined, info), refined),
             (
                 Type::Poly { binder, params: p, result: r },
                 Type::Poly { binder: b2, params: q, result: s },
             ) if self.params_of(p).len() == self.params_of(q).len() => {
-                let own = self.type_params(m);
-                let ours = |u: &mut Self, t| {
-                    u.map_type(t, &mut |u, t| {
-                        let i = match *u.ty(t) {
-                            Type::Param(b, i) if b == b2 => i,
-                            Type::Sym(None, x) => own.iter().position(|&o| o == x)? as u32,
-                            _ => return None,
-                        };
-                        Some(u.intern_type(Type::Param(binder, i)))
-                    })
-                };
-                let s = ours(self, s);
-                let n = self.params_of(q).len();
-                let bounds: Vec<TypeId> = (0..n)
-                    .map(|i| {
-                        let b = self.params_of(q)[i].1;
-                        ours(self, b)
-                    })
-                    .collect();
-                let same_bounds = (0..n).all(|i| self.same_bounds(self.params_of(p)[i].1, bounds[i]));
+                let (p, q) = (self.params_of(p).to_vec(), self.params_of(q).to_vec());
+                let s = self.with_binder(s, (b2, &q), binder);
+                let same_bounds = p.iter().zip(&q).all(|(&(_, x), &(_, y))| {
+                    let y = self.with_binder(y, (b2, &q), binder);
+                    self.same_bounds(x, y)
+                });
                 (same_bounds && self.method_narrows(r, s), refined)
             }
             (Type::ByName(r), Type::ByName(s)) => (self.is_subtype(r, s), refined),

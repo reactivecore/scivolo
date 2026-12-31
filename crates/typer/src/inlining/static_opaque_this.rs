@@ -30,6 +30,7 @@ impl Expansion<'_, '_> {
             return self.this_through_opaques(cls, qt, (point, bound)).ok_or(refused);
         }
         let opaque = self.opaque_proxy(qt, None, point).ok_or(refused)?;
+        self.open_path_prefixes(qt);
         let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
         let proxy = self.this_proxy_symbol(cls, opaque_ref);
         let name = self.i.u.symbol(source).name.clone();
@@ -64,7 +65,7 @@ impl Expansion<'_, '_> {
     /// Binds the proxy of the `this` of object class `cls` without opaque types, reached through path
     /// `qt` of objects with some, at `point` after `bound` others: the object, typed as selected
     /// on the `$proxyN` of its prefix (`Board_this: $proxy1.Board.type` of `object Board` beside
-    /// `opaque type Board`).
+    /// `opaque type Board`), or `qt` itself if that is the `this` proxy of an inlined call around it.
     fn this_through_opaques(
         &mut self,
         cls: SymbolId,
@@ -77,7 +78,8 @@ impl Expansion<'_, '_> {
             let p = proxy_of(u, &proxies, part)?;
             Some(u.intern_type(Type::Sym(None, p)))
         });
-        if seen == qt {
+        let proxy = self.i.u.sym_of(qt).is_some_and(|s| !self.i.u.symbol(s).flags.has(OBJECT));
+        if seen == qt && !proxy {
             return None;
         }
 

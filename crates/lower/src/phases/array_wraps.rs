@@ -29,12 +29,30 @@ pub fn repeated_array(l: &mut Lower, t: TNodeId) -> Result<Option<TNodeId>> {
     wrap_array(l, expr, elem, ascribed, span).map(Some)
 }
 
-/// Determines whether sequence `t` is an array, also of an opaque type that stands for one
-/// (dotty's `derivesFrom(defn.ArrayClass)` after `ElimOpaque`).
+/// Determines whether sequence `t` is an array, also of an opaque type that stands for one, of an
+/// intersection with one or of a type bounded by one (dotty's `derivesFrom(defn.ArrayClass)` after
+/// `ElimOpaque`).
 pub fn is_array(l: &mut Lower, t: TNodeId) -> bool {
     let widened = l.u.widen(l.tpd.tpe(t));
-    let dealiased = l.u.dealias_opaque(widened);
-    l.u.is_class_named(dealiased, tasty::defn::ARRAY)
+    derives_from_array(l, widened)
+}
+
+/// Determines whether type `t` derives from `Array`: a union if both its sides do, those of a
+/// bottom type left out.
+fn derives_from_array(l: &mut Lower, t: TypeId) -> bool {
+    let t = l.u.dealias_opaque(t);
+    let ty = *l.u.ty(t);
+    match ty {
+        Type::And(a, b) => derives_from_array(l, a) || derives_from_array(l, b),
+        Type::Or(a, b, _) if l.u.is_bottom(a) => derives_from_array(l, b),
+        Type::Or(a, b, _) if l.u.is_bottom(b) => derives_from_array(l, a),
+        Type::Or(a, b, _) => derives_from_array(l, a) && derives_from_array(l, b),
+        _ => {
+            let array = l.u.class_ref(tasty::defn::ARRAY);
+            let array = l.u.class_symbol(array).expect("class Array");
+            l.u.base_type(t, array).is_some()
+        }
+    }
 }
 
 /// Determines the element type of a sequence or array of type `tpe` ascribed `<repeated>[T]`:

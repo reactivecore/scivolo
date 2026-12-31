@@ -13,7 +13,7 @@ use super::first_transform::literal;
 use super::walk::{children, walk_class_up, without_type_args};
 use crate::Lower;
 use crate::definitions::type_ref;
-use names::nme;
+use names::{nme, tpnme};
 use std::ops::ControlFlow;
 use syntax::ast::Span;
 use tasty::tags::INTconst;
@@ -240,7 +240,7 @@ fn to_array(l: &mut Lower, t: TNodeId, tup: TNodeId) -> Option<TNodeId> {
     let widened = l.u.widen(tpe);
     let size = tuple_element_types_up_to(l, widened, MAX_TUPLE_ARITY)?.len();
     if size == 0 {
-        let (array, empty) = module_member(l, "scala", "Array", "emptyObjectArray")?;
+        let (array, empty) = module_member(l, "scala", tpnme::ARRAY, "emptyObjectArray")?;
         let qual = l.ident(array, Span::NONE);
         let empty = select_applied(l, qual, empty);
         let span = l.tpd.span(t);

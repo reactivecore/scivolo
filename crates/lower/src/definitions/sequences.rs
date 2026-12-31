@@ -1,5 +1,5 @@
 use super::member;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Kind, SymbolId, Universe};
 
 /// What `ArrayApply` builds lists from: `Nil` and `::`.
@@ -15,7 +15,7 @@ impl Sequences {
         let immutable = super::package(u, "scala.collection.immutable")?;
         let cons = member(u, immutable, "::", Kind::Class)?;
         Ok(Sequences {
-            nil: member(u, immutable, "Nil", Kind::Val)?,
+            nil: member(u, immutable, tpnme::NIL, Kind::Val)?,
             cons,
             cons_ctor: member(u, cons, nme::CONSTRUCTOR, Kind::Def)?,
         })

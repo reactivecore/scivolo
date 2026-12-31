@@ -10,7 +10,7 @@ use super::{Refusal, TreePickler};
 use crate::tpd::{TNodeId, Tree};
 use crate::typer::capture_types::has_captures;
 use crate::typer::seen_from::member_of;
-use names::nme;
+use names::{nme, tpnme};
 use rustc_hash::FxHashMap;
 use syntax::ast::Span;
 use tasty::defn::DECLARED;
@@ -146,8 +146,9 @@ impl TreePickler<'_> {
     /// The constructor and arguments of `t` if it is a function type of package `scala`.
     fn function_args(&mut self, t: TypeId) -> Option<(TypeId, Vec<TypeId>)> {
         let (tycon, args) = self.u.applied(t).map(|(c, a)| (c, a.to_vec()))?;
-        let function =
-            |n: &str| n.trim_start_matches("Impure").trim_start_matches("Context").starts_with("Function");
+        let function = |n: &str| {
+            n.trim_start_matches("Impure").trim_start_matches("Context").starts_with(tpnme::FUNCTION)
+        };
         let sym = self.u.sym_of(tycon)?;
         member_of(self.u, sym, "scala", function).then_some((tycon, args))
     }

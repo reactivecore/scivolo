@@ -23,8 +23,8 @@ impl Constraint {
     }
 
     /// Tells whether `tycon` names an alias, a match alias, an abstract type or a type parameter.
-    pub fn is_type_member_or_param(&self, u: &Universe, tycon: TypeId) -> bool {
-        matches!(*u.ty(tycon), Type::Sym(_, s) if matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))
+    pub fn is_type_member_or_param(&self, u: &mut Universe, tycon: TypeId) -> bool {
+        u.referenced(tycon).is_some_and(|s| matches!(u.symbol(s).kind, Kind::Type | Kind::TypeParam))
     }
 
     /// Approximates `t`, the application `tycon[args]` of an alias, match alias, abstract type or
@@ -60,6 +60,32 @@ impl Constraint {
         match approx::applied(u, Approx::Exact(tycon), &mapped, &variances, v) {
             Approx::Exact(applied) => Some(applied),
             Approx::Range(..) => None,
+        }
+    }
+
+    /// Avoids `t`, the right-hand side of a refinement by an alias, as `?T` of `S { type St = ?T }` for
+    /// `x => Hold(x).e`; `None`, with the constraint as it was, if no single type stands for it.
+    pub fn avoided_exactly(&mut self, u: &mut Universe, t: TypeId, at: At) -> Option<TypeId> {
+        let mark = self.mark();
+        let avoided = self.avoided(u, t, at, 0);
+        if avoided.is_none() {
+            self.rollback(mark);
+        }
+        avoided
+    }
+
+    /// Avoids prefix `pre` of a class, the values selected on a type kept: `P[?]#inner` for the
+    /// `P[a]#inner` of `inner.W[a]` in `[a] => (x: a) => x.asInstanceOf[P[a]].inner.writer`; `None` for a path from
+    /// a local value (dotty's `mapOver` of a `NamedType`).
+    pub fn avoided_prefix(&mut self, u: &mut Universe, pre: TypeId, at: At, v: i32) -> Option<TypeId> {
+        match *u.ty(pre) {
+            _ if !self.refers_to_local(u, pre, at, LOCAL_REF_DEPTH) => Some(pre),
+            Type::Sym(Some(outer), s) if u.symbol(s).kind.is_term() && !self.is_local_since(u, s, at) => {
+                let outer = self.avoided_prefix(u, outer, at, v)?;
+                Some(u.intern_type(Type::Sym(Some(outer), s)))
+            }
+            Type::Sym(_, s) if u.symbol(s).kind.is_term() => None,
+            _ => self.avoided(u, pre, at, v),
         }
     }
 

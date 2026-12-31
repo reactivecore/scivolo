@@ -305,10 +305,16 @@ pub fn illegal_unroll_placement(text: String) -> Message {
     message(IllegalUnrollPlacement, "Declaration", false, text)
 }
 
-/// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, followed by
-/// `hint`.
+/// `SymbolIsNotAValue` for a package or Java class shown as `shown`.
+pub fn not_a_value(shown: &str) -> Message {
+    message(SymbolIsNotAValue, "Type", false, format!("{shown} is not a value"))
+}
+
+/// `NotAMember` for member `name`, a type if `is_type`, of a type shown as `site`, empty for the
+/// root package, followed by `hint`.
 pub fn not_a_member(name: &str, is_type: bool, site: &str, hint: &str) -> Message {
     let kind = if is_type { "type" } else { "value" };
+    let site = if site.is_empty() { names::nme::ROOT } else { site };
     message(NotAMember, "Not Found", false, format!("{kind} {name} is not a member of {site}{hint}"))
 }
 

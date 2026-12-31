@@ -76,10 +76,16 @@ fn is_static_path(ast: &Ast, id: NodeId) -> bool {
 }
 
 impl Decoder<'_> {
-    /// Decodes the annotation of the annotated type at `id`: a capture set as its type, another
-    /// annotation as its class.
+    /// Decodes the annotation of the annotated type at `id`: a capture set as its type, also written as a
+    /// type alone (dotty's `CompactAnnotation`), another annotation as its class.
     pub fn annotation(&mut self, id: NodeId) -> TypeId {
         let annotation = self.ast.kids(id).get(1).and_then(|&a| {
+            if matches!(
+                self.ast.tag(self.ast.deref(a)),
+                APPLIEDtype | TYPEREF | TYPEREFdirect | TYPEREFsymbol | TYPEREFin
+            ) {
+                return Some(self.ty(a));
+            }
             self.retaining(a).or_else(|| self.annotation_class(a).map(|class| self.ty(class)))
         });
         annotation.unwrap_or_else(|| self.intern(Type::Other(self.ast.tag(id))))

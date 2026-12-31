@@ -92,6 +92,15 @@ impl Host for Typer<'_> {
         self.max_inlines
     }
 
+    fn instantiated(&mut self, u: &mut Universe, t: TypeId) -> TypeId {
+        std::mem::swap(&mut *self.u, u);
+        let zonked = self.zonk(t);
+        std::mem::swap(&mut *self.u, u);
+        u.map_type(zonked, &mut |u, part| {
+            Some(super::skolem_unions::without_repeated_parts(u, part)).filter(|&joined| joined != part)
+        })
+    }
+
     fn check_macros(&self, at: Span) -> bool {
         self.files.cfgs.get(Typer::file_of(self, at)).is_some_and(|c| c.check_macros)
     }
@@ -157,7 +166,7 @@ impl Host for Typer<'_> {
         let found =
             catch_unwind(AssertUnwindSafe(|| match self.implicit_arg_ignoring((pt, ignored), at, ctx) {
                 Ok(t) if !force => self.define_tree_since(t, first_var).map(|()| Some(t)),
-                Ok(t) => self.define_tree(t, true).map(|()| Some(t)),
+                Ok(t) => self.define_tree(t).map(|()| Some(t)),
                 Err(r) if r.is_misfit() && r != OTHER_ELEMENTS => Ok(None),
                 Err(r) => Err(self.refused_search(r, ctx)),
             }));

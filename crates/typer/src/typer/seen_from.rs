@@ -4,6 +4,8 @@
 use super::Typer;
 use super::capture_types::{has_captures, is_retains_like};
 use super::effective_constructors::effective_constructor_info;
+use super::library_members::members_by_symbol;
+use super::skolem_unions::joined_skolems;
 use super::type_ops::TypeOps;
 use tasty::{Binding, Kind, NameId, SymbolId, Type, TypeId};
 
@@ -42,6 +44,13 @@ impl Typer<'_> {
         let seen_from_prefix = seen_from_prefix.map(|p| self.aliased_object(p));
         let seen_from_prefix = seen_from_prefix.map(|p| self.qual_skolem(p, s));
         let info = self.u.named_info(seen_from_prefix, s);
+        let info = match self.u.ty(info) {
+            Type::Method { .. } | Type::Poly { .. } => {
+                let info = members_by_symbol(self.u, info);
+                joined_skolems(self.u, info)
+            }
+            _ => info,
+        };
         let info = self.resolve_class_params(info);
         let info = effective_constructor_info(self.u, s, info, prefix);
         Some(self.with_repeated_class(info))

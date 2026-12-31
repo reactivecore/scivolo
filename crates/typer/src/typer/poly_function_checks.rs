@@ -8,7 +8,7 @@
 
 use super::Typer;
 use crate::tpd::{self, TNodeId, Tpd, Tree as T, Walk};
-use names::nme;
+use names::{nme, tpnme};
 use rustc_hash::FxHashSet;
 use syntax::ast::Span;
 use syntax::diag::{ErrorMessageId, Message, MessageId};
@@ -56,7 +56,7 @@ impl Typer<'_> {
     /// Whether `c` is a `ContextFunctionN` of package `scala` (dotty's `isContextFunctionClass`).
     fn is_context_function_class(&self, c: SymbolId) -> bool {
         let s = self.u.symbol(c);
-        let digits = s.name.strip_prefix("ContextFunction");
+        let digits = s.name.strip_prefix(tpnme::CONTEXT_FUNCTION);
         s.owner == Some(self.u.defn().scala) && digits.is_some_and(|d| d.parse::<usize>().is_ok())
     }
 

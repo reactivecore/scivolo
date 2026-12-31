@@ -77,11 +77,12 @@ impl Typer<'_> {
 
 impl CrossVersionChecks {
     /// Collects the trees under `root` to check; the call of an inlined call is checked as a
-    /// reference to the inline method only.
+    /// reference to the inline method only, a selection after its qualifier.
     fn collect(&mut self, t: &mut Typer, root: TNodeId) {
         let scopes = RefCell::new(ImportScopes::of(t, root));
         let mut skipped = FxHashSet::default();
-        let checked = &mut self.checked;
+        let checked = RefCell::new(std::mem::take(&mut self.checked));
+        let selections = RefCell::new(Vec::new());
         let mut enter = |tpd: &mut Tpd, n: TNodeId, owner: SymbolId| {
             if skipped.contains(&n) {
                 scopes.borrow_mut().enter(tpd, n);
@@ -106,16 +107,23 @@ impl CrossVersionChecks {
                 }
                 _ => None,
             };
-            checked.extend(what.map(|what| Checked { what, span, owner, after_import }));
+            let check = what.map(|what| Checked { what, span, owner, after_import });
+            match tpd.tree(n) {
+                T::Select { .. } => selections.borrow_mut().extend(check.map(|c| (n, c))),
+                _ => checked.borrow_mut().extend(check),
+            }
             scopes.borrow_mut().enter(tpd, n);
             Walk::Children
         };
         let mut leave = |tpd: &mut Tpd, n: TNodeId, _: SymbolId| {
             scopes.borrow_mut().leave(tpd, n);
+            let selection = selections.borrow_mut().pop_if(|(s, _)| *s == n);
+            checked.borrow_mut().extend(selection.map(|(_, c)| c));
             ControlFlow::Continue(())
         };
         let owner = t.u.root();
         tpd::traverse_up(&mut t.tpd, root, owner, &mut enter, &mut leave);
+        self.checked = checked.into_inner();
     }
 
     fn report(mut self, t: &mut Typer) {

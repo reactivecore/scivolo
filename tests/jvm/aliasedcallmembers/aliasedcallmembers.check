@@ -1,0 +1,9 @@
+g0 g2 g2 g0
+g1
+f
+g2 g2 g1(g2)
+Int String String Int
+low List Int List Int
+(Int,String) (low,String) (Int,List Int) low String String
+Int String
+Int=>Int Int=>Int

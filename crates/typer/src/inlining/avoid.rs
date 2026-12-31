@@ -3,18 +3,26 @@
 //! Types of inlined trees widened to avoid their bindings (dotty's `TypeOps.avoid`).
 
 use super::Inlining;
+use super::avoid_members::members_by_bounds;
 use super::opaque_paths::{is_opaque_path, only_opaque_paths};
 use tasty::tags::INLINEPROXY;
-use tasty::{SymbolId, Type, TypeId};
+use tasty::{Kind, SymbolId, Type, TypeId};
 
 impl Inlining<'_> {
-    /// `tpe` widened until it refers to none of `locals`; `None` if it cannot be.
+    /// `tpe` widened until it refers to none of `locals`, a method first to its result; `None` if it
+    /// cannot be.
     pub fn avoid(&mut self, mut tpe: TypeId, locals: &[SymbolId]) -> Option<TypeId> {
         while locals.iter().any(|&s| self.mentions(tpe, s)) {
-            if let Some((Some(pre), s)) = self.u.sym_ref(tpe)
+            if let Some((Some(pre), s)) = self.u.path_ref(tpe)
                 && let Some(alias) = self.proxy_alias(pre, s, locals)
             {
                 tpe = alias;
+                continue;
+            }
+            let is_method = self.u.path_ref(tpe).is_some_and(|(_, s)| self.u.symbol(s).kind == Kind::Def);
+            let bounded = members_by_bounds(self.u, tpe, locals);
+            if bounded != tpe && !is_method {
+                tpe = bounded;
                 continue;
             }
             let widened = self.u.widen_once(tpe).unwrap_or(tpe);
@@ -76,7 +84,7 @@ impl Inlining<'_> {
             return tpe;
         }
         self.u.map_type(tpe, &mut |u, part| {
-            let (p, x) = u.sym_ref(part)?;
+            let (p, x) = u.path_ref(part)?;
             if locals.contains(&x) && !u.is_type_symbol(x) {
                 return Some(u.info(x)).filter(|&i| i != part);
             }
@@ -103,6 +111,7 @@ impl Inlining<'_> {
         }
         match *self.u.ty(t) {
             Type::Sym(_, x) if !self.u.is_type_symbol(x) => self.misplaced_value(t, locals, variance, depth),
+            Type::TermRef(..) => self.misplaced_value(t, locals, variance, depth),
             Type::Sym(..) | Type::TypeRef(..) => {
                 let d = self.u.dealias(t);
                 if d != t {
@@ -141,7 +150,7 @@ impl Inlining<'_> {
 
     /// Whether `misplaced_local` finds a local value in value reference `t`.
     fn misplaced_value(&mut self, t: TypeId, locals: &[SymbolId], variance: i8, depth: u32) -> bool {
-        let Some((p, x)) = self.u.sym_ref(t) else { return false };
+        let Some((p, x)) = self.u.path_ref(t) else { return false };
         if locals.contains(&x) {
             return match self.u.symbol(x).flags.has(INLINEPROXY) {
                 true => variance < 0,
@@ -167,8 +176,8 @@ impl Inlining<'_> {
     }
 }
 
-/// The type of value reference `t`, a by-name result as its result; `None` if it has none.
-fn widened_value(u: &mut tasty::Universe, t: TypeId) -> Option<TypeId> {
+/// Finds the type of value reference `t`, a by-name result as its result; `None` if it has none.
+pub fn widened_value(u: &mut tasty::Universe, t: TypeId) -> Option<TypeId> {
     let w = u.widen_once(t).filter(|&w| w != t)?;
     Some(u.by_name(w).unwrap_or(w))
 }

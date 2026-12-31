@@ -18,13 +18,13 @@ const TUPLES: [&str; 2] = ["scala.Tuple", "scala.NonEmptyTuple"];
 impl Exhaustivity {
     /// Splits the values of `tp` into the spaces of its parts (dotty's `decompose`): a union into
     /// its operands, `Boolean` into `true` and `false`, `Unit` into `()`, a sealed abstract class
-    /// or trait into its `children`, an object by its value, a class with type arguments as they
-    /// fit `tp`, as `Some[Int]` of `Option[Int]`; an abstract type by its upper bound; for the
-    /// reachability check, an intersection as `intersection_parts` and a refinement into the
-    /// parts of its parent, each with the refinement. `None` for a type without parts. Leaves out
-    /// the children that do not fit `tp`, as `BoolE` of `Expr[Int]`, and those with a field of
-    /// type `Nothing`. Refuses another intersection or refinement, a Java enum, `Tuple` and
-    /// `NonEmptyTuple`, and what `children` refuses.
+    /// or trait into its `children`, an object by its value, a class with type arguments or
+    /// refined as they fit `tp`, as `Some[Int]` of `Option[Int]`; a Java enum into its constants;
+    /// an abstract type by its upper bound; for the reachability check, an intersection as
+    /// `intersection_parts` and a refinement into the parts of its parent, each with the
+    /// refinement. `None` for a type without parts. Leaves out the children that do not fit `tp`,
+    /// as `BoolE` of `Expr[Int]`, and those with a field of type `Nothing`. Refuses another
+    /// intersection, `Tuple` and `NonEmptyTuple`, and what `children` refuses.
     pub fn decompose(&mut self, t: &mut Typer<'_>, tp: TypeId) -> Res<Option<Vec<Space>>> {
         if let Some(parts) = self.decomposed.get(&tp) {
             return Ok(parts.clone().map(|ps| ps.into_iter().map(|p| Space::Typ(p, true)).collect()));
@@ -59,14 +59,18 @@ impl Exhaustivity {
         if let Some((_, s)) = t.u.sym_ref(tp).filter(|&(_, s)| !t.u.is_class(s)) {
             return self.bound_parts(t, s);
         }
-        let Some(cls) = t.u.class_symbol(tp) else { return Err(Unsupported) };
+        let (unrefined, _) = t.u.without_refinements(tp);
+        let Some(cls) = t.u.class_symbol(unrefined) else { return Err(Unsupported) };
         if t.u.has_full_name(cls, BOOLEAN) {
             return Ok(Some(vec![constant(t, TRUEconst), constant(t, FALSEconst)]));
         }
         if t.u.has_full_name(cls, UNIT) {
             return Ok(Some(vec![constant(t, UNITconst)]));
         }
-        if t.u.is_java_enum(cls) || TUPLES.iter().any(|n| t.u.has_full_name(cls, n)) {
+        if t.u.is_java_enum(cls) {
+            return self.enum_constants(t, cls);
+        }
+        if TUPLES.iter().any(|n| t.u.has_full_name(cls, n)) {
             return Err(Unsupported);
         }
         let flags = t.u.symbol(cls).flags;

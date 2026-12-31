@@ -7,7 +7,7 @@ use super::type_ops::TypeOps;
 use super::{Pt, Refusal, Typer};
 use crate::tpd::{TNodeId, Tree as T};
 use rustc_hash::FxHashMap;
-use tasty::{ANY, NOTHING, Type, TypeId, TypeVars, VarId};
+use tasty::{ANY, Kind, NOTHING, Type, TypeId, TypeVars, VarId};
 
 /// The variances of the variables in a variable's lower and upper bound.
 type BoundVariances = (FxHashMap<u32, i8>, FxHashMap<u32, i8>);
@@ -22,7 +22,7 @@ impl Typer<'_> {
         let Some(unwidened) = self.tpd.get(tree).tpe else { return Ok(()) };
         let tpe = self.u.widen(unwidened);
         let tpe = self.u.by_name(tpe).unwrap_or(tpe);
-        if from >= self.constraint.count()
+        if self.constraint.pending_from(from).next().is_none()
             || matches!(self.u.ty(tpe), Type::Method { .. } | Type::Poly { .. })
         {
             return Ok(());
@@ -34,7 +34,8 @@ impl Typer<'_> {
         if let Some(p) = pt
             && !matches!(self.tpd.tree(tree), T::Apply { .. })
         {
-            self.constrain_result(tree, unwidened, p);
+            let result = self.parameterless_result(tree, unwidened).unwrap_or(unwidened);
+            self.constrain_result(tree, result, p);
         }
         let variances = self.types().variances(tpe, pt, from);
         let mut pending = Vec::new();
@@ -56,6 +57,21 @@ impl Typer<'_> {
         self.instantiate_in_order(pending)
     }
 
+    /// Determines the result type of the parameterless method that `tree` of type `tpe` refers to, as
+    /// `A` of `Hx(a).g` for `class Hx[A](a: A) { def g: A = a }`, `None` for a value and for an
+    /// expansion, which keep their references (dotty's `adaptNoArgs` of an `ExprType`).
+    fn parameterless_result(&mut self, tree: TNodeId, tpe: TypeId) -> Option<TypeId> {
+        if !matches!(self.tpd.tree(tree), T::Ident { .. } | T::Select { .. } | T::TypeApply { .. }) {
+            return None;
+        }
+        let (_, method) = self.u.sym_ref(tpe)?;
+        if self.u.symbol(method).kind != Kind::Def {
+            return None;
+        }
+        let info = self.u.widen_once(tpe)?;
+        Some(self.u.by_name(info).unwrap_or(info))
+    }
+
     /// Instantiates `vars` from below or above as given, each after the others among its bound's
     /// or-factors (from below) or and-factors (from above) (dotty's `doInstantiate`).
     fn instantiate_in_order(&mut self, mut vars: Vec<(VarId, bool)>) -> Result<(), Refusal> {
@@ -66,10 +82,10 @@ impl Typer<'_> {
                 if !self.constraint.is_pending(v) {
                     continue;
                 }
-                let ty = self.types();
+                let (c, u) = (&self.constraint, &*self.u);
                 let waits = vars[i + 1..]
                     .iter()
-                    .any(|&(w, _)| if from_below { ty.is_less(w, v) } else { ty.is_less(v, w) });
+                    .any(|&(w, _)| if from_below { c.is_less(u, w, v) } else { c.is_less(u, v, w) });
                 if waits {
                     suspended.push((v, from_below));
                 } else {
@@ -150,24 +166,15 @@ impl TypeOps<'_> {
             lo.get(&v.0).is_some_and(|&x| x == target || x == 0)
                 || hi.get(&v.0).is_some_and(|&x| -x == target || x == 0)
         });
-        let (lo, hi) = self.constraint.bounds(v);
+        let (c, u) = (&*self.constraint, &*self.u);
+        let (lo, hi) = c.bounds(v);
         referenced
-            || self.u.operands(if co { hi } else { lo }, !co).into_iter().any(|f| {
-                self.u.var(f).is_some_and(|w| {
-                    !except.contains(&w)
-                        && self.constraint.is_pending(w)
-                        && (co || !self.constraint.is_declared_lower_var(v, w))
-                })
+            || c.open_parts(u, if co { hi } else { lo }, !co).into_iter().any(|w| {
+                !except.contains(&w)
+                    && !match co {
+                        true => c.is_declared_upper_var(u, v, w),
+                        false => c.is_declared_lower_var(u, v, w),
+                    }
             })
-    }
-
-    /// Checks whether uninstantiated variable `a` is bounded by `b` directly: `b` an intersection
-    /// operand of `a`'s upper bound, or `a` a union operand of `b`'s lower bound (dotty's
-    /// `isLess`).
-    pub fn is_less(&self, a: VarId, b: VarId) -> bool {
-        let (hi, lo) = (self.constraint.bounds(a).1, self.constraint.bounds(b).0);
-        self.u.operands(hi, false).into_iter().any(|f| self.u.var(f) == Some(b))
-            || !self.constraint.is_declared_lower_var(b, a)
-                && self.u.operands(lo, true).into_iter().any(|f| self.u.var(f) == Some(a))
     }
 }

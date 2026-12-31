@@ -4,36 +4,67 @@
 //! `SAMType.samParent`).
 
 use super::Typer;
-use tasty::{Binding, SymbolId, Type, TypeId, Universe};
+use super::sams::SamBase;
+use tasty::{SymbolId, Type, TypeId, Universe};
 
 impl Typer<'_> {
     /// Determines the declared parameter and result types of the single abstract method of `t`,
-    /// of `n` parameters, where `t` refines the method's class by terms its base type of the
+    /// of `n` parameters, where `t` refines the method's class by members its base type of the
     /// class lacks, as `Function0[Int]{ def foo(): Int }`: dotty's `SAMType` takes them as seen
     /// from the `NoType` its `samParent` gives, `R` for the result of `() => 42`.
     pub fn unrelated_sam_parts(&mut self, t: TypeId, n: usize) -> Option<(Vec<TypeId>, TypeId)> {
-        let base = self.sam_base(t).ok()??;
-        if !base.term_refined || self.u.is_subtype(base.parent, base.dealiased) {
-            return None;
-        }
-        let info = self.u.info(base.method);
-        let Some(Binding { params, result, implicit: false, .. }) = self.u.method(info) else { return None };
-        if params.len() != n || matches!(self.u.ty(result), Type::Method { .. } | Type::Poly { .. }) {
-            return None;
-        }
-        Some((params.iter().map(|&(_, p)| p).collect(), result))
+        let sam = self.sam_shape(t, n).ok()?.filter(|sam| !sam.fits)?;
+        Some((sam.params, sam.result))
     }
 
-    /// Whether the refinements of `refined` over `unrefined` all refine terms.
-    pub fn only_term_refinements(&mut self, mut refined: TypeId, unrefined: TypeId) -> bool {
-        while refined != unrefined {
-            let Type::Refined(p, _, info) = *self.u.ty(refined) else { return false };
-            if matches!(self.u.ty(info), Type::Alias(_) | Type::Bounds(..)) {
-                return false;
-            }
-            refined = p;
+    /// Determines the type a function value of the refined type `base` describes gets, its parent
+    /// with the alias refinements, and whether that conforms to the type, constraining type
+    /// variables; it does not where it lacks a refinement, as `u` of `S { def u: Int }` (dotty's
+    /// `samParent`).
+    pub fn refined_sam_parent(&mut self, base: &SamBase) -> (TypeId, bool) {
+        let &SamBase { dealiased, unrefined, parent, .. } = base;
+        let parent = self.with_alias_refinements(parent, dealiased, unrefined);
+        (parent, unrefined == dealiased || self.conforms(parent, dealiased))
+    }
+
+    /// Adds to `parent`, the base type of a single abstract method's class, the aliases among the
+    /// refinements of `refined` over `unrefined` that name a member of it, as `type Q = Int` of
+    /// `S { type Q = Int }` where `S` declares `Q` (`withRefinements` of dotty's `samParent`).
+    fn with_alias_refinements(&mut self, parent: TypeId, refined: TypeId, unrefined: TypeId) -> TypeId {
+        let refined = self.u.dealias(refined);
+        if refined == unrefined {
+            return parent;
         }
-        true
+        let Type::Refined(outer, name, info) = *self.u.ty(refined) else { return parent };
+        let member = self.u.name(name).to_owned();
+        if !matches!(self.u.ty(info), Type::Alias(_)) || self.type_members(parent, &member).is_empty() {
+            return parent;
+        }
+        let outer = self.with_alias_refinements(parent, outer, unrefined);
+        self.u.intern_type(Type::Refined(outer, name, info))
+    }
+
+    /// Strips the refinements of `tpe`, those behind aliases between them too, as of
+    /// `type T = S { type Q = Int }` in `T { type P = Int }`.
+    pub fn without_aliased_refinements(&mut self, tpe: TypeId) -> TypeId {
+        let mut tpe = self.u.dealias(tpe);
+        while let Type::Refined(parent, ..) = *self.u.ty(tpe) {
+            tpe = self.u.dealias(parent);
+        }
+        tpe
+    }
+
+    /// Simplifies an expected type that is an intersection of which one operand conforms to the
+    /// other to that operand, as `S & M` with `trait M extends S` to `M` (dotty's `simplified`); a
+    /// parameter type compared with an argument's in overload resolution is not simplified.
+    pub fn narrower_operand(&mut self, tpe: TypeId) -> TypeId {
+        let dealiased = self.u.dealias(tpe);
+        let Type::And(a, b) = *self.u.ty(dealiased) else { return tpe };
+        match (self.conforms(a, b), self.conforms(b, a)) {
+            (true, _) => self.narrower_operand(a),
+            (_, true) => self.narrower_operand(b),
+            _ => tpe,
+        }
     }
 
     /// Replaces the wildcard arguments of `parent`, an application of class `c`, by their lower

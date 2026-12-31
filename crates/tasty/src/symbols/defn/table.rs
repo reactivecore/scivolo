@@ -2,6 +2,7 @@
 //   compiler/src/dotty/tools/dotc/core/Definitions.scala
 
 use crate::symbols::{Kind, SymbolId, Universe};
+use names::tpnme;
 
 /// The well-known symbols: the packages `scala` and `java.lang` and the classes without TASTy,
 /// entered with the universe; `Predef`, `Unit` and `String`, entered by `enter_library_defn`;
@@ -140,11 +141,11 @@ impl Defn {
     }
 
     pub fn throwable(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
-        resolved(&mut self.on_first_use.throwable, u, self.java_lang, "Throwable", Kind::Class)
+        resolved(&mut self.on_first_use.throwable, u, self.java_lang, tpnme::THROWABLE, Kind::Class)
     }
 
     pub fn array(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
-        resolved(&mut self.on_first_use.array, u, self.scala, "Array", Kind::Class)
+        resolved(&mut self.on_first_use.array, u, self.scala, tpnme::ARRAY, Kind::Class)
     }
 
     pub fn main_annot(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
@@ -163,7 +164,7 @@ impl Defn {
 
     /// The `java.lang.Comparable` trait.
     pub fn comparable(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
-        resolved(&mut self.on_first_use.comparable, u, self.java_lang, "Comparable", Kind::Class)
+        resolved(&mut self.on_first_use.comparable, u, self.java_lang, tpnme::COMPARABLE, Kind::Class)
     }
 
     /// The `java.io.Serializable` trait.
@@ -173,7 +174,7 @@ impl Defn {
             return Ok(s);
         }
         let io = u.package("java.io").ok_or("package java.io missing from the library")?;
-        resolved(slot, u, io, "Serializable", Kind::Class)
+        resolved(slot, u, io, tpnme::SERIALIZABLE, Kind::Class)
     }
 
     /// The `*:` object of non-empty tuples, its value.
@@ -183,7 +184,7 @@ impl Defn {
 
     /// The `scala.Boolean` class.
     pub fn boolean(&mut self, u: &mut Universe) -> Result<SymbolId, String> {
-        resolved(&mut self.on_first_use.boolean, u, self.scala, "Boolean", Kind::Class)
+        resolved(&mut self.on_first_use.boolean, u, self.scala, tpnme::BOOLEAN, Kind::Class)
     }
 }
 
@@ -198,17 +199,17 @@ impl Universe {
     /// are stand-ins for the sources' definitions.
     pub fn enter_library_defn(&mut self) -> Result<Defn, String> {
         let d = self.defn;
-        let predef = self.well_known_member(d.scala, "Predef", Kind::Val)?;
-        let unit = self.well_known_member(d.scala, "Unit", Kind::Class)?;
+        let predef = self.well_known_member(d.scala, tpnme::PREDEF, Kind::Val)?;
+        let unit = self.well_known_member(d.scala, tpnme::UNIT, Kind::Class)?;
         let any_val = match d.any_val {
             None if self.compiles_scala_library() => {
-                Some(self.well_known_member(d.scala, "AnyVal", Kind::Class)?)
+                Some(self.well_known_member(d.scala, tpnme::ANY_VAL, Kind::Class)?)
             }
             found => found,
         };
-        let object = self.library_member(d.java_lang, "Object", Kind::Class)?;
+        let object = self.library_member(d.java_lang, tpnme::OBJECT, Kind::Class)?;
         debug_assert_eq!(object, d.object);
-        let string = self.library_member(d.java_lang, "String", Kind::Class)?;
+        let string = self.library_member(d.java_lang, tpnme::STRING, Kind::Class)?;
         self.defn = Defn { predef, unit, string, any_val, ..d };
         Ok(self.defn)
     }

@@ -20,8 +20,14 @@ impl Typer<'_> {
         self.bound_vars(tree, &mut bound);
         let mut selected = Vec::new();
         self.occurring_vars(tree, bound, &mut selected);
+        self.instantiate_vars_in(&selected, params)
+    }
+
+    /// Instantiates variables `selected` where they occur in `params` or in the instances of those
+    /// instantiated, as `instantiate_param_vars` does.
+    pub fn instantiate_vars_in(&mut self, selected: &[VarId], params: &[TypeId]) -> Result<(), Refusal> {
         for &p in params {
-            while self.instantiate_selected(p, &selected)? {}
+            while self.instantiate_selected(p, selected)? {}
         }
         Ok(())
     }
@@ -72,7 +78,7 @@ impl Typer<'_> {
             let (lo, hi) = self.constraint.bounds(v);
             let (lo, hi) = (self.zonk(lo), self.zonk(hi));
             let direction = self.constraint.direction(self.u, v);
-            if direction <= 0 && self.constraint.has_lower_bound(v, lo) {
+            if direction <= 0 && self.constraint.has_lower_bound_below(self.u, v, lo) {
                 self.instantiate_var(v, true)?;
             } else if direction >= 0 && !self.is_no_upper_bound(hi) && self.u.var(hi).is_none() {
                 self.instantiate_var(v, false)?;

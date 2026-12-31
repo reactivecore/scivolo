@@ -7,7 +7,7 @@
 use super::eval_once::{eval_once, is_stable_path};
 use crate::definitions::{applied, symbol};
 use crate::{Lower, Result, unsupported};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::tags::SYNTHETIC;
 use tasty::{Flags, Kind, SymbolId};
@@ -62,7 +62,7 @@ pub fn transform(l: &mut Lower, t: TNodeId, raw: bool, owner: SymbolId) -> Resul
 /// The module `scala.StringContext`.
 fn string_context(l: &mut Lower) -> Result<SymbolId> {
     let scala = l.u.package("scala").expect("package scala");
-    let found = l.u.decls_named(scala, "StringContext");
+    let found = l.u.decls_named(scala, tpnme::STRING_CONTEXT);
     match found.into_iter().find(|&s| l.u.symbol(s).kind == Kind::Val) {
         Some(m) => Ok(m),
         None => unsupported(Span::NONE, "scala.StringContext missing from the library"),

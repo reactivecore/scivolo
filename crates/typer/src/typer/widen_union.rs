@@ -6,6 +6,7 @@
 //! Unions of inferred types and of qualifiers members are selected on joined (dotty's
 //! `widenUnion`).
 
+use super::implicits::open_upper_bound;
 use super::type_ops::TypeOps;
 use super::{Refusal, Typer};
 use crate::ctx::Ctx;
@@ -138,28 +139,22 @@ impl TypeOps<'_> {
         self.u.is_null_ref(d)
     }
 
-    /// The join of union `t`; an error where it is not known, or intersects a function class and
-    /// `t` refers to type variables.
+    /// The join of union `t`, a type variable among its parts taken as its upper bound, as `A` of
+    /// `String | A` for `A <: An`; an error where it is not known.
     fn join(&mut self, t: TypeId) -> Result<TypeId, Refusal> {
-        let joined = self.u.join(t).ok_or(Refusal::gap("union widening"))?;
-        if !matches!(self.u.ty(joined), Type::And(..)) || !self.u.has_var(t) {
-            return Ok(joined);
-        }
-        let mut parts = vec![joined];
-        while let Some(p) = parts.pop() {
-            let tycon = match *self.u.ty(p) {
-                Type::And(a, b) => {
-                    parts.extend([a, b]);
-                    continue;
-                }
-                Type::Applied(tycon, _) => tycon,
-                _ => continue,
-            };
-            if self.u.class_symbol(tycon).is_some_and(|c| self.u.full_name(c).starts_with("scala.Function")) {
-                return Err(Refusal::gap("union widening to a function class"));
+        let bounded = self.with_bounds_of_parts(t);
+        self.u.join(bounded).ok_or(Refusal::gap("union widening"))
+    }
+
+    /// Replaces each part of soft union `t` that is a type variable by its upper bound.
+    fn with_bounds_of_parts(&mut self, t: TypeId) -> TypeId {
+        match *self.u.ty(t) {
+            Type::Or(a, b, soft) if self.u.has_var(t) => {
+                let (a, b) = (self.with_bounds_of_parts(a), self.with_bounds_of_parts(b));
+                self.u.union(a, b, soft)
             }
+            _ => open_upper_bound(self, t, &mut Vec::new()).unwrap_or(t),
         }
-        Ok(joined)
     }
 
     /// The soft least upper bound of `a` and `b`, the parts of either that conform to a part of

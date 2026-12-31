@@ -7,6 +7,7 @@
 use super::{DOT, GLOBAL, INFIX, Printer, paren};
 use crate::tags::INFIX as INFIX_FLAG;
 use crate::types::{Type, TypeId};
+use names::tpnme;
 
 /// The precedence of infix operator `op` (dotty's `parsing.precedence`).
 fn precedence(op: &str) -> u8 {
@@ -32,7 +33,7 @@ fn function_arity(full: &str) -> Option<(usize, bool)> {
         Some(n) => (n, true),
         None => (name, false),
     };
-    Some((name.strip_prefix("Function")?.parse().ok()?, contextual))
+    Some((name.strip_prefix(tpnme::FUNCTION)?.parse().ok()?, contextual))
 }
 
 impl Printer<'_> {

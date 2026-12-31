@@ -5,6 +5,7 @@
 mod case_members;
 mod check_unused;
 mod completion;
+pub mod constant_paths;
 mod constraint;
 mod ctx;
 mod defn;

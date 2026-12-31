@@ -54,25 +54,35 @@ impl Typer<'_> {
         mentions_clause_params(self.u, t, clause, method)
     }
 
+    /// Tells whether `t` refers to a parameter of the clause of binder `binder` and parameter names
+    /// `names` of method `method` from index `from`, also in an annotation, as to `xs` in the result of
+    /// `def f(s: S, xs: Int*): xs.type`.
+    pub fn mentions_params_after(
+        &mut self,
+        t: TypeId,
+        (binder, names): (Binder, &[NameId]),
+        (from, method): (usize, Option<SymbolId>),
+    ) -> bool {
+        self.u.any_mapped_part(t, &mut |u, part| {
+            clause_param(u, part, (binder, names), method).is_some_and(|i| i >= from)
+        })
+    }
+
     /// Whether one of `formals` of the clause `clause` of method `method` refers to an earlier
-    /// parameter of the clause; `Err` for a formal outside the subset: by-name inside, referring
-    /// to a parameter of another clause but those `applied`, or to its own clause unless the
-    /// arguments are `untyped`, not typed by overloading resolution.
+    /// parameter of the clause; `Err` for a formal outside the subset: by-name inside or referring
+    /// to a parameter of another clause but those `applied`.
     pub fn param_dependent(
         &mut self,
         formals: &[TypeId],
         (clause, method): ((Binder, &[NameId]), Option<SymbolId>),
         applied: &[SymbolId],
-        untyped: bool,
     ) -> Result<bool, Refusal> {
         let mut dependent = false;
         for &p in formals {
             let own = self.mentions_clause_params(p, clause, method);
             dependent |= own;
-            if own && !untyped
-                || !own
-                    && (self.is_special_param(p)
-                        || mentions_params_except(self.u, p, clause.0, method, applied))
+            if !own
+                && (self.is_special_param(p) || mentions_params_except(self.u, p, clause.0, method, applied))
             {
                 return Err(Refusal::gap("dependent parameter"));
             }
@@ -91,6 +101,7 @@ impl Typer<'_> {
         let types: Vec<TypeId> = before.iter().map(|&a| self.tpd.tpe(a)).collect();
         let formal = applied_result(self.u, formal, clause, method, &types);
         self.complete_type_members(formal);
+        self.join_selected_unions(formal);
         formal
     }
 
@@ -144,7 +155,8 @@ impl Typer<'_> {
         let param = |u: &tasty::Universe, part: TypeId| clause_param(u, part, (binder, &names), method);
         let result = substituted(self.u, t, &param, &singletons);
         self.complete_type_members(result);
-        Some((result, singletons))
+        self.join_selected_unions(result);
+        Some(self.joined_but_last(result, singletons))
     }
 
     /// `t` zonked, an uninstantiated type variable as its upper bound, a type member a

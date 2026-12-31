@@ -6,8 +6,8 @@ use syntax::ast::Span;
 
 impl Typer<'_> {
     /// Collects into `spans` the spans of `t` and of the parts that have `t`'s expected type: a
-    /// block's result, the branches of an `if`, a named argument, a function value's body, the
-    /// elements of a sequence argument.
+    /// block's result, the branches of an `if`, a `match` or a `try`, a named argument, a
+    /// function value's body, the elements of a sequence argument.
     pub fn result_spans(&self, t: TNodeId, spans: &mut Vec<Span>) {
         spans.push(self.tpd.span(t));
         match *self.tpd.tree(t) {
@@ -26,6 +26,14 @@ impl Typer<'_> {
             T::If { thenp, elsep, .. } => {
                 self.result_spans(thenp, spans);
                 self.result_spans(elsep, spans);
+            }
+            T::Match { cases, .. } => {
+                self.tpd.items(cases).iter().for_each(|&c| self.result_spans(c, spans));
+            }
+            T::CaseDef { body, .. } => self.result_spans(body, spans),
+            T::Try { expr, cases, .. } => {
+                self.result_spans(expr, spans);
+                self.tpd.items(cases).iter().for_each(|&c| self.result_spans(c, spans));
             }
             _ => {}
         }

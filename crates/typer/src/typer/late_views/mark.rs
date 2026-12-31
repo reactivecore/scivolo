@@ -25,6 +25,12 @@ impl CallMark {
         self.state.reports == before.state.reports
     }
 
+    /// Tells whether nothing but warnings was reported between `before` and `self`, as for the
+    /// trailing ` _` of `f _`.
+    pub fn only_warns_since(&self, before: &CallMark, t: &Typer<'_>) -> bool {
+        !before.state.reports.failed_before(&self.state.reports, t)
+    }
+
     /// Tells whether constraints changed between `before` and `self`.
     pub fn constrained_since(&self, before: &CallMark) -> bool {
         self.state.constraint != before.state.constraint

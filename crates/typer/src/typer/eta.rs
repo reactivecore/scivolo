@@ -6,6 +6,7 @@
 //! ..., xn)`, its impure prefix and arguments lifted into values before the function, its
 //! parameter types from the method unless a function type of that arity is expected.
 
+use super::refusal_errors::UNDERSCORE_AFTER_VALUE;
 use super::{Pt, Refusal, Typer};
 use crate::ctx::Ctx;
 use crate::tpd::{TNodeId, Tree as T};
@@ -41,7 +42,7 @@ impl Typer<'_> {
     }
 
     /// N if `t`, or the upper bound of the type variable it is, is a `FunctionN` type.
-    fn function_arity_below(&mut self, t: TypeId) -> Option<usize> {
+    pub fn function_arity_below(&mut self, t: TypeId) -> Option<usize> {
         let t = self.var_upper(t);
         self.function_arity(t)
     }
@@ -106,7 +107,8 @@ impl Typer<'_> {
             let tpt = self.ast.node(Tree::TypeTree);
             self.ast.with_span(tpt, start);
             if !inferred {
-                let typed = self.type_tree(*p, start, false);
+                let formal = if last && params.len() == xarity { self.fully_defined(*p)? } else { *p };
+                let typed = self.type_tree(formal, start, false);
                 self.splices.insert(tpt, typed);
             }
             let name = if java { name_kinds::synthetic_param(i) } else { self.u.name(*name).to_owned() };
@@ -167,6 +169,9 @@ impl Typer<'_> {
             _ => Pt::AnyFunction,
         };
         let res = self.typed(qual, pt1, ctx);
+        if self.is_error(res) {
+            return res;
+        }
         let mut end = res;
         while let T::Block { expr, .. } = *self.tpd.tree(end) {
             end = expr;
@@ -175,7 +180,8 @@ impl Typer<'_> {
             let tpe = self.tpd.tpe(res);
             let widened = self.u.widen(tpe);
             if self.function_arity(widened).is_none() {
-                return self.unsupported(id, "`_` after a value that is not a function");
+                let what = Refusal::error("`_` after a value that is not a function");
+                return self.unsupported(id, what.reported_as(UNDERSCORE_AFTER_VALUE));
             }
         }
         let span = self.ast.span(id);

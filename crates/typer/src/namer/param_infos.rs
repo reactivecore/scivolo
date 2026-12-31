@@ -60,6 +60,7 @@ impl Typer<'_> {
             self.check_array_self_bound(s, info, p);
         } else {
             self.mark_erased_by_type(s, p, info);
+            self.complete_named_classes(s);
         }
     }
 }

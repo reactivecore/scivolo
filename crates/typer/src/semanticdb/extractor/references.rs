@@ -8,17 +8,14 @@ use crate::semanticdb::occurrences::REFERENCE;
 use crate::tpd::{List, TNodeId, Tree};
 use crate::typer::bean_properties::is_bean_accessor;
 use names::name_kinds::SETTER_SUFFIX;
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::{Span, TName};
 use tasty::defn::RUNTIME_EXPR;
 use tasty::tags::{INLINE, TRANSPARENT};
 use tasty::{SymbolId, Type, Universe};
 
-/// The package of `ANNOTATION`.
+/// The package of `tpnme::ANNOTATION`.
 const ANNOTATION_PACKAGE: &str = "scala.annotation";
-
-/// The class every annotation class extends.
-const ANNOTATION: &str = "Annotation";
 
 impl Extractor<'_> {
     /// Records the reference of identifier `t`, named `name`, unless it is a term wildcard; a type
@@ -199,6 +196,6 @@ fn excluded_use(u: &mut Universe, qualifier: Option<SymbolId>, sym: SymbolId) ->
 /// Determines whether class `c` extends `scala.annotation.Annotation`.
 fn is_annotation_class(u: &mut Universe, c: SymbolId) -> bool {
     let Some(package) = u.package(ANNOTATION_PACKAGE) else { return false };
-    let annotation = u.decls_named(package, ANNOTATION).into_iter().find(|&a| u.is_class(a));
+    let annotation = u.decls_named(package, tpnme::ANNOTATION).into_iter().find(|&a| u.is_class(a));
     annotation.is_some_and(|a| u.derives_from(c, a))
 }

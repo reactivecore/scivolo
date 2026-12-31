@@ -2,7 +2,7 @@
 //! inherited members of classes and objects.
 
 use super::{Kind, SymbolId, Universe};
-use crate::tags::OBJECT;
+use crate::tags::{OBJECT, PRIVATE};
 use crate::types::{NameId, Type, TypeId};
 
 /// How many resolutions may be in progress at once, one inside another.
@@ -58,17 +58,29 @@ impl Universe {
         }
         own.or_else(|| {
             let self_type = self.given_self_type(owner)?;
+            if ty
+                && matches!(self.types.get(self_type), Type::And(..))
+                && let Some(member) = self.resolve(self_type, name, ty)
+            {
+                return Some(member);
+            }
             let found = self.member_of_type(self_type, name);
             found.into_iter().find(|&s| self.is_type_symbol(s) == ty)
         })
     }
 
     /// The member `name` of package or class `owner`, a type symbol if `ty`, else a term symbol;
-    /// of a package whose own member of that name has the other kind, its package objects'.
+    /// of a package whose own member of that name has the other kind, its package objects'; one
+    /// typing knows before one lowering entered, as object `s` of trait `T` for `d.s` of
+    /// `object d extends T`, whose class gets a lazy value `s`.
     fn member_in(&mut self, owner: SymbolId, name: NameId, ty: bool) -> Option<SymbolId> {
         let wanted = move |u: &Self, s: SymbolId| u.is_type_symbol(s) == ty;
+        let typed = move |u: &Self, s: SymbolId| wanted(u, s) && !u.phases.transformed.contains(&s);
         let found = match self.symbol(owner).kind {
-            Kind::Class => self.member_where(owner, name, wanted),
+            Kind::Class => match self.member_where(owner, name, typed) {
+                found if found.is_empty() => self.member_where(owner, name, wanted),
+                found => found,
+            },
             _ => self.decl(owner, name).ok()?,
         };
         found.into_iter().find(|&s| wanted(self, s)).or_else(|| self.package_object_member(owner, name, ty))
@@ -129,7 +141,7 @@ impl Universe {
     }
 
     /// The owner of member `name` of intersection `and`, `l & r`: of the part that has it, of the
-    /// part whose member is the other's or overrides it; of two unrelated type members, as `A`
+    /// part whose member is the other's or overrides it, or is not private as the other's; of two unrelated type members, as `A`
     /// of `Box & Other` with `trait Box { type A }` and `trait Other { type A <: String }`, of
     /// the one `joint_type_member` picks; `None` for two unrelated term members or aliases that
     /// `conflicting_aliases` finds.
@@ -147,6 +159,10 @@ impl Universe {
         let (Some(a), Some(b)) = (in_left, in_right) else {
             return if in_left.is_some() { left } else { right.or(left) };
         };
+        let private = [a, b].map(|m| self.symbol(m).flags.has(PRIVATE));
+        if private[0] != private[1] {
+            return if private[0] { right } else { left };
+        }
         let (a_owner, b_owner) = (self.symbol(a).owner?, self.symbol(b).owner?);
         if a == b || self.derives_from(a_owner, b_owner) {
             left

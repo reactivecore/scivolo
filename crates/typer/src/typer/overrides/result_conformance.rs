@@ -5,8 +5,8 @@
 //! `Type.overrides` of `checkOverride`, with its `upwardsSelf` retry).
 
 use super::super::Typer;
-use super::clauses::{clause, clause_overrides, own_params_info, param_skolems, params_as_skolems};
-use super::overriding_aliases::conforms_overridden;
+use super::clauses::{clause, clause_overrides, param_skolems, params_as_skolems};
+use super::overriding_aliases::{conforms_after_typer, conforms_overridden};
 use tasty::{Binder, Kind, SymbolId, Type, TypeId, Universe};
 
 /// Whether the result type of member `d` conforms to that of member `m`, both seen from the
@@ -22,7 +22,7 @@ pub fn result_conforms(t: &mut Typer<'_>, site: TypeId, d: SymbolId, m: SymbolId
 /// else with abstract types replaced by the aliases overriding them and a
 /// type parameter result by its bound; false if a clause of `d` may not override `m`'s.
 fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: SymbolId, m: SymbolId) -> bool {
-    let (mut rd, mut rm) = (own_params_info(t, prefix, d), own_params_info(t, prefix, m));
+    let (mut rd, mut rm) = (t.u.own_params_info(prefix, d), t.u.own_params_info(prefix, m));
     let (mut bounds, mut own_clauses, mut type_clauses) = (Vec::new(), Vec::new(), Vec::new());
     loop {
         match (clause(t, rd), clause(t, rm)) {
@@ -79,12 +79,12 @@ fn results_conform(t: &mut Typer<'_>, (site, prefix): (TypeId, TypeId), d: Symbo
         info.and_then(|i| t.u.bounds(i)).map_or(ty, |(lo, hi)| if upper { hi } else { lo })
     };
     let (rd, rm) = (bound(t, rd, true), bound(t, rm, false));
-    if t.conforms(rd, rm) {
+    if conforms_after_typer(t, rd, rm) {
         return true;
     }
     complete_selecting_object(t, rd);
     complete_base_classes(t, rd);
-    t.conforms(rd, rm)
+    conforms_after_typer(t, rd, rm)
 }
 
 /// Completes the object and object class that `ty`, or the type constructor it applies, is selected

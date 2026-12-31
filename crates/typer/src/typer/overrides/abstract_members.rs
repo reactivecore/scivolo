@@ -14,6 +14,9 @@ use tasty::defn::NATIVE_ANNOT;
 use tasty::tags::{ARTIFACT, CASE, ENUM, MUTABLE, PRIVATE, TRACKED};
 use tasty::{Kind, SymbolId, Type, Universe};
 
+/// The class of all enums.
+const REFLECT_ENUM: &str = "scala.reflect.Enum";
+
 impl OverrideChecks {
     /// The abstract term members of the class, which is concrete, or of a base class that no
     /// concrete member of the class matches, as `f` in `trait A { def f: Int }; class B extends
@@ -31,7 +34,7 @@ impl OverrideChecks {
         for base in bases {
             let synthesized = match t.u.full_name(base).as_str() {
                 PRODUCT | EQUALS => case,
-                "scala.reflect.Enum" => enum_,
+                REFLECT_ENUM => enum_,
                 _ => false,
             };
             let unchecked =
@@ -68,6 +71,7 @@ impl OverrideChecks {
             || kind == Kind::Def && t.u.is_annotated(d, NATIVE_ANNOT)
             || expanded && is_made(&t.syms, t.u, d)
             || t.is_deferred_given(d)
+            || name == nme::ORDINAL && self.is_synthesized_ordinal(t, d)
         {
             return false;
         }
@@ -88,6 +92,21 @@ impl OverrideChecks {
             concrete && t.implements(site, m, d)
         });
         !implemented && !missing.iter().any(|&m| t.u.symbol(m).name == name && t.same_member(site, m, d))
+    }
+}
+
+impl OverrideChecks {
+    /// Whether abstract method `d` of a parent matches the `ordinal` an enum case gets, as in
+    /// `trait T { def ordinal: Int }; enum E extends T { case A }`.
+    fn is_synthesized_ordinal(&self, t: &mut Typer<'_>, d: SymbolId) -> bool {
+        let bases = t.u.linearization(self.cls);
+        if !bases.iter().any(|&b| t.u.symbol(b).flags.has(ENUM)) {
+            return false;
+        }
+        let Some(&base) = bases.iter().find(|&&b| t.u.has_full_name(b, REFLECT_ENUM)) else { return false };
+        let site = t.u.intern_type(Type::This(self.site));
+        t.complete(d);
+        t.u.decls_named(base, nme::ORDINAL).into_iter().any(|o| t.implements(site, o, d))
     }
 }
 

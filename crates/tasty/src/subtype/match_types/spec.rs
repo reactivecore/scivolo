@@ -133,7 +133,7 @@ impl Cmp<'_> {
             Type::Param(b, i) if b == captures.binder => {
                 *unaccounted.get_mut(i as usize)? = false;
                 let name = self.u.name(*captures.names.get(i as usize)?);
-                Some(Pattern::Capture(i, name == "_" || name.starts_with("_$")))
+                Some(Pattern::Capture(i, name == "_" || name.starts_with(names::name_kinds::WILDCARD_PARAM)))
             }
             Type::Applied(tycon, args) if variance == 1 => {
                 let args = self.u.types_of(args).to_vec();

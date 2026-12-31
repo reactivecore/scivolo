@@ -12,7 +12,7 @@ use crate::defn::{ARRAY, BOXED_UNIT, CLASS_TAG};
 use crate::tpd::{TNodeId, Tree as T};
 use crate::typer::type_ops::TypeOps;
 use crate::typer::{Refusal, Typer};
-use names::nme;
+use names::{nme, tpnme};
 use tasty::{Kind, SymbolId, Type, TypeId, TypeVars, Universe};
 
 /// How many type variables instantiating the argument of a class tag passes at most.
@@ -25,10 +25,9 @@ const NO_APPLY: Refusal = Refusal::gap("ClassTag.apply");
 pub const NO_CLASS_CLASS: Refusal = Refusal::gap("java.lang.Class");
 const OF_BOTTOM: Refusal = Refusal::gap("class tag of a bottom type");
 const OF_NO_CLASS: Refusal = Refusal::gap("class tag of a type erasing to no class");
-const OF_OPEN_JUNCTION: Refusal = Refusal::gap("class tag of an intersection or union with a type variable");
 const OF_UNDETERMINED: Refusal = Refusal::gap("class tag of an undetermined type");
 /// The refusals of a `ClassTag` for its type argument; a pattern's type test treats them as no tag.
-pub const CLASS_TAG_GAPS: [Refusal; 4] = [OF_BOTTOM, OF_NO_CLASS, OF_OPEN_JUNCTION, OF_UNDETERMINED];
+pub const CLASS_TAG_GAPS: [Refusal; 3] = [OF_BOTTOM, OF_NO_CLASS, OF_UNDETERMINED];
 
 impl Synthesizer {
     /// Synthesizes `ClassTag[arg]`, inferring the type arguments still open in `arg`; `None` where
@@ -136,9 +135,9 @@ fn special_class_name(t: &mut Typer<'_>, mut arg: TypeId) -> Option<&'static str
     };
     let b = t.u.defn();
     class.and_then(|c| match c {
-        _ if c == t.defn.unit => Some("Unit"),
-        _ if c == b.any => Some("Any"),
-        _ if Some(c) == b.any_val => Some("AnyVal"),
+        _ if c == t.defn.unit => Some(tpnme::UNIT),
+        _ if c == b.any => Some(tpnme::ANY),
+        _ if Some(c) == b.any_val => Some(tpnme::ANY_VAL),
         _ => None,
     })
 }
@@ -154,8 +153,10 @@ fn class_tag_arg(t: &mut Typer<'_>, arg: TypeId) -> Result<Option<TypeId>, Refus
         let tpe = *t.u.ty(dealiased);
         let v = match tpe {
             Type::And(a, b) | Type::Or(a, b, _) if a == b => return class_tag_arg(t, a),
-            Type::And(..) | Type::Or(..) if !t.open_vars(dealiased).is_empty() => {
-                return Err(OF_OPEN_JUNCTION);
+            Type::And(a, b) | Type::Or(a, b, _)
+                if !t.open_vars(dealiased).is_empty() && t.same_or_undo(a, b) =>
+            {
+                return class_tag_arg(t, a);
             }
             Type::Var(v) => v,
             _ => return Ok(Some(arg)),

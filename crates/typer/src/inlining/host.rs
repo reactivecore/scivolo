@@ -33,6 +33,10 @@ pub trait Host {
     fn max_inlines(&self) -> u32 {
         syntax::config::MAX_INLINES
     }
+    /// Replaces the type variables of `t` that have an instance, joining the equal parts of a union.
+    fn instantiated(&mut self, _u: &mut Universe, t: TypeId) -> TypeId {
+        t
+    }
     /// Whether the file of the code at `at` is compiled with `-Xcheck-macros`.
     fn check_macros(&self, _at: Span) -> bool {
         false

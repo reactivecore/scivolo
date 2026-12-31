@@ -45,12 +45,18 @@ impl Cmp<'_> {
         hi == crate::ANY || self.recur(a, hi)
     }
 
+    /// Tells whether `a` conforms to the named type `b`. If only refinements declare `b` as an
+    /// alias, as `x.Q` of a stable `x: S { type Q = Int }`, what it stands for decides (dotty's
+    /// `compareNamed` with `canDropAlias`).
     fn compare_named(&mut self, a: TypeId, b: TypeId) -> bool {
         let Some(n2) = self.compared(b) else { return self.second_try(a, b) };
-        if let Meaning::Alias(alias) = n2.meaning
-            && self.recur(a, alias)
-        {
-            return true;
+        if let Meaning::Alias(alias) = n2.meaning {
+            if self.recur(a, alias) {
+                return true;
+            }
+            if n2.sym.is_none() && n2.prefix.is_some_and(|p| self.is_stable(p)) {
+                return false;
+            }
         }
         let Some(n1) = self.compared(a) else { return self.second_try(a, b) };
         if let Meaning::Alias(alias) = n1.meaning
@@ -69,7 +75,7 @@ impl Cmp<'_> {
             {
                 true
             }
-            (None, None) if n1.same_unresolved(&n2) => true,
+            (None, None) if n1.same_unresolved(&n2) || self.same_refined_member(a, b) => true,
             _ => self.third_try_named(a, b, n2),
         }
     }
@@ -100,9 +106,15 @@ impl Cmp<'_> {
     pub fn second_try(&mut self, a: TypeId, b: TypeId) -> bool {
         match *self.u.ty(a) {
             Type::TypeRef(..) | Type::TermRef(..) | Type::Sym(..) => {
-                match self.compared(a).map(|n| n.meaning) {
-                    Some(Meaning::Alias(alias)) if self.recur(alias, b) => return true,
-                    Some(Meaning::Class(c)) if c == self.u.defn().nothing && self.is_value_type(b) => {
+                let named = self.compared(a);
+                match named.map(|n| (n.meaning, n.prefix)) {
+                    Some((Meaning::Alias(alias), _)) if self.recur(alias, b) => return true,
+                    Some((Meaning::Alias(alias), Some(prefix)))
+                        if self.is_stable(prefix) && !matches!(self.u.ty(alias), Type::Match { .. }) =>
+                    {
+                        return self.lifted_left(a, b);
+                    }
+                    Some((Meaning::Class(c), _)) if c == self.u.defn().nothing && self.is_value_type(b) => {
                         return true;
                     }
                     _ => {}
@@ -136,7 +148,12 @@ impl Cmp<'_> {
     /// constraining it unless `b` was reached through a lower bound on the right (dotty's
     /// `compareTypeParamRef` on the left).
     fn var_below(&mut self, a: TypeId, v: VarId, b: TypeId) -> bool {
-        let (_, hi) = self.vars.bounds(v);
+        if let Some(w) = self.open_var(b)
+            && self.vars.is_ordered_below(self.u, v, w)
+        {
+            return true;
+        }
+        let hi = self.upper_type(v);
         if self.recur_frozen(hi, b) {
             return true;
         }
@@ -144,6 +161,22 @@ impl Cmp<'_> {
             false => self.third_try(a, b),
             true => self.vars.add_upper(self.u, v, b),
         }
+    }
+
+    /// Gives the upper bound of variable `v` without the variables ordered above it (dotty's
+    /// `bounds(v).hi`).
+    pub fn upper_type(&mut self, v: VarId) -> TypeId {
+        let types = self.vars.type_bound_above(self.u, v);
+        types.into_iter().reduce(|x, y| self.u.intern_type(Type::And(x, y))).unwrap_or(crate::ANY)
+    }
+
+    /// Finds the variable without instance that `t` is, also as the instance of others.
+    fn open_var(&self, t: TypeId) -> Option<VarId> {
+        let mut v = self.u.var(t)?;
+        while let Some(instance) = self.vars.instance(v) {
+            v = self.u.var(instance)?;
+        }
+        Some(v)
     }
 
     /// `a <: b` for a named type `b` that is not an alias of a supertype of `a`.

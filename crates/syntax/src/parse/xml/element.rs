@@ -8,7 +8,7 @@ use crate::ast::flags;
 use crate::ast::modifiers::Modifiers;
 use crate::ast::{NodeId, Span, Tree};
 use crate::parse::Parser;
-use names::nme;
+use names::{nme, tpnme};
 
 /// The name of the scope a literal's namespace bindings build.
 const TMP_SCOPE: &str = "$tmpscope";
@@ -16,8 +16,6 @@ const TMP_SCOPE: &str = "$tmpscope";
 const METADATA: &str = "$md";
 /// The name of `scala.xml.NamespaceBinding`.
 const NAMESPACE_BINDING: &str = "NamespaceBinding";
-/// The name of `scala.xml.Null`, the empty attributes.
-const NULL: &str = "Null";
 
 impl Parser<'_> {
     /// Element `qname` with attributes `attrs` in the order written.
@@ -47,7 +45,7 @@ impl Parser<'_> {
         let attributes: Vec<NodeId> =
             attrs.iter().rev().map(|(key, value)| self.attribute(synthetic, key, *value)).collect();
         let symbolic_attrs =
-            if attributes.is_empty() { self.xml_term(NULL) } else { self.xml_ident(METADATA) };
+            if attributes.is_empty() { self.xml_term(tpnme::NULL) } else { self.xml_ident(METADATA) };
         let (attr_result, ns_result) = match (attributes.is_empty(), namespaces.is_empty()) {
             (true, true) => (Vec::new(), Vec::new()),
             (true, false) => (vec![self.scope_def()], [vec![self.tmp_scope_def()], namespaces].concat()),
@@ -125,7 +123,7 @@ impl Parser<'_> {
     }
 
     fn metadata_def(&mut self) -> NodeId {
-        let (tpt, rhs) = (self.xml_type("MetaData"), self.xml_term(NULL));
+        let (tpt, rhs) = (self.xml_type("MetaData"), self.xml_term(tpnme::NULL));
         self.val_def(METADATA, tpt, rhs, true)
     }
 }

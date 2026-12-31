@@ -32,5 +32,6 @@ def mk(s: S[Int]): Dep { val s: S[Int] } = Dep(s)
   println("45 " + id6(List(qg(ofG(1, true)))))
   println("46 " + runG(funG((x: Int) => x > 1), 2))
   println("32 " + mk(of(true, 1)).m.ext)
+  println("33 " + id4({ q(of(true, 1)) }))
 }
 def args0 = true

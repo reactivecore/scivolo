@@ -17,6 +17,9 @@ impl Typer<'_> {
         pt: TypeId,
         ctx: Ctx,
     ) -> Option<Result<TNodeId, Refusal>> {
+        if ctx.after_typer {
+            return None;
+        }
         let (T::Ident { name } | T::Select { name, .. }) = *self.tpd.tree(tree) else { return None };
         let module = self.tpd.sym(tree).filter(|&m| self.u.is_module(m))?;
         let module_class = self.u.module_class(module)?;

@@ -27,6 +27,7 @@ pub use tags::{annotate_new, substitute};
 
 use crate::symbols::has;
 use crate::{Lower, Result, unsupported};
+use names::tpnme;
 use places::Place;
 use syntax::ast::{Span, TName};
 use tasty::tags::INLINE;
@@ -219,8 +220,8 @@ fn types(l: &mut Lower, refs: &[TNodeId]) -> TNodeId {
     if refs.is_empty() {
         return l.null_literal(Span::NONE);
     }
-    let [class, any_kind, seq] =
-        ["quoted.Type", "AnyKind", "collection.immutable.Seq"].map(|c| l.u.class_ref(&format!("scala.{c}")));
+    let [class, any_kind, seq] = ["quoted.Type", tpnme::ANY_KIND, "collection.immutable.Seq"]
+        .map(|c| l.u.class_ref(&format!("scala.{c}")));
     let bounds = l.u.intern_type(Type::Bounds(tasty::NOTHING, any_kind));
     let elem = l.u.intern_applied(class, &[bounds]);
     let elemtpt = l.type_tree(elem, Span::NONE);

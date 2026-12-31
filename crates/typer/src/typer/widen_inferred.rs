@@ -30,7 +30,7 @@ impl Typer<'_> {
                     single
                 } else if self.is_transparent(union, false) {
                     self.widen_single(single, bound, false)
-                } else if self.conforms(union, bound) {
+                } else if self.widened_conforms(union, bound) {
                     union
                 } else {
                     single
@@ -55,10 +55,32 @@ impl Typer<'_> {
         }
     }
 
-    /// `t` with its singletons widened if the result conforms to `bound` (dotty's `widenSingle`).
+    /// `t` with its singletons widened if the result conforms to `bound` (dotty's `widenSingle`):
+    /// `test.type` stays for `test: Pred[? >: M]` below `Pred[M]`.
     fn widen_single(&mut self, t: TypeId, bound: TypeId, skip_soft_unions: bool) -> TypeId {
         let widened = self.widen_singletons(t, skip_soft_unions);
-        if widened != t && self.conforms(widened, bound) { widened } else { t }
+        if widened != t && self.widened_conforms(widened, bound) { widened } else { t }
+    }
+
+    /// Checks whether `t`, a widened type, conforms to `bound`, constraining type variables, its
+    /// wildcards not captured, also by the upper bounds of a variable `bound`.
+    fn widened_conforms(&mut self, t: TypeId, bound: TypeId) -> bool {
+        if !self.has_wildcard_args(t) {
+            return self.conforms(t, bound);
+        }
+        let bounds = match self.u.var(bound) {
+            Some(v) => self.constraint.upper_types(self.u, v),
+            None => vec![bound],
+        };
+        bounds.into_iter().all(|b| self.u.is_subtype_uncaptured_in(t, b, &mut self.constraint))
+            && self.conforms(t, bound)
+    }
+
+    /// Checks whether `t` applies a type to a wildcard, as `Pred[? >: M]`.
+    fn has_wildcard_args(&mut self, t: TypeId) -> bool {
+        let t = self.u.dealias(t);
+        let args = self.u.applied(t).map(|(_, args)| args.to_vec()).unwrap_or_default();
+        args.into_iter().any(|a| self.u.bounds(a).is_some())
     }
 
     /// `t`, dealiased, with its singletons widened, also in intersections and, unless

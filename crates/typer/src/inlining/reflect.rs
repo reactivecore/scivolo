@@ -8,6 +8,7 @@ use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd};
 use crate::typer::Refusal;
 use crate::typer::effective_constructors::effective_constructor_info;
+use names::tpnme;
 use syntax::ast::Span;
 use syntax::names::Names;
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -23,7 +24,8 @@ pub struct Reflect<'a> {
 impl Reflect<'_> {
     pub fn build(&mut self) -> Result<Build<'_>, Refusal> {
         let scala = self.u.package("scala").ok_or(Refusal::gap("a library without package scala"))?;
-        let unit = self.u.decl(scala, "Unit").ok().and_then(|d| d.into_iter().find(|&s| self.u.is_class(s)));
+        let unit =
+            self.u.decl(scala, tpnme::UNIT).ok().and_then(|d| d.into_iter().find(|&s| self.u.is_class(s)));
         Ok(Build::new(
             self.tpd,
             self.u,

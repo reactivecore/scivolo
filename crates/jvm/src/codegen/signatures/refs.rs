@@ -4,6 +4,7 @@
 
 use super::{Boxing, Sig};
 use crate::codegen::descriptors::{internal, primitive_box};
+use names::tpnme;
 use tasty::{Erased, Kind, ParamList, SymbolId, Type, TypeId};
 
 impl Sig<'_> {
@@ -16,7 +17,7 @@ impl Sig<'_> {
         if self.applied_param_ref(t, tycon, &args, boxing) {
             return;
         }
-        if let Some(p) = self.type_param(tycon).filter(|_| !args.is_empty()) {
+        if let Some(p) = self.head_param(tycon).filter(|_| !args.is_empty()) {
             let name = tasty::encode(&self.u.symbol(p).name);
             return self.out.push_str(&format!("T{name};"));
         }
@@ -47,7 +48,7 @@ impl Sig<'_> {
             _ if c == self.u.defn().any_kind => self.class_sig(&own, &args),
             Erased::Class(ref e) if internal(e) != own => {
                 let e = internal(e);
-                let function = e.starts_with("scala/Function") && full.contains("Function");
+                let function = e.starts_with("scala/Function") && full.contains(tpnme::FUNCTION);
                 if function && !e.ends_with("XXL") || full == tasty::defn::REPEATED {
                     self.class_sig(&e, &args)
                 } else {
@@ -64,6 +65,14 @@ impl Sig<'_> {
             }
             _ => self.class_sig(&own, &args),
         }
+    }
+
+    /// The type parameter that type constructor `t` is or applies, as `F` of `F[Int]`.
+    fn head_param(&mut self, mut t: TypeId) -> Option<SymbolId> {
+        while let Some((inner, _)) = self.u.applied(t) {
+            t = inner;
+        }
+        self.type_param(t)
     }
 
     /// The class `c` is a member of and its type arguments, if the prefix of reference `tycon`

@@ -31,6 +31,8 @@ pub struct Modes {
     pub null_mode: crate::NullMode,
     /// Whether comparisons check a type argument's bounds or a self type.
     pub checks_bounds_or_self_type: bool,
+    /// Whether comparisons capture the wildcards within type arguments.
+    pub captures_wildcards: bool,
     /// Whether the right-hand sides of opaque types defined outside TASTy are seen through every
     /// prefix (after dotty's `ElimOpaque`).
     pub opaques_elided: bool,
@@ -64,6 +66,7 @@ impl Default for Modes {
             compiles_scala_library: false,
             null_mode: Default::default(),
             checks_bounds_or_self_type: false,
+            captures_wildcards: false,
             opaques_elided: false,
             opaques_seen_through_this: false,
             match_type_rules: crate::MatchTypeRules::Spec,
@@ -87,6 +90,7 @@ impl Hash for Modes {
             compiles_scala_library,
             null_mode: crate::NullMode { explicit, safe },
             checks_bounds_or_self_type,
+            captures_wildcards,
             opaques_elided,
             opaques_seen_through_this,
             match_type_rules,
@@ -110,6 +114,7 @@ impl Hash for Modes {
             explicit,
             safe,
             checks_bounds_or_self_type,
+            captures_wildcards,
             opaques_elided,
             opaques_seen_through_this,
             distributes_and,

@@ -4,6 +4,7 @@
 use super::{Refusal, Unpickler};
 use crate::defn::type_ref;
 use crate::tpd::{Build, TNodeId, Tpd, Tree as T};
+use names::tpnme;
 use syntax::ast::constant::Constant;
 use syntax::ast::{Span, TName};
 use syntax::names::Names;
@@ -97,7 +98,7 @@ pub fn throw_unsupported(
         let info = u.info(c);
         let params = u.method(info).map(|m| m.param_types()).unwrap_or_default();
         let is_string = |u: &Universe, p| match u.type_ref(p) {
-            Some((_, name)) => u.name(name) == "String",
+            Some((_, name)) => u.name(name) == tpnme::STRING,
             None => u.sym_of(p) == Some(string),
         };
         matches!(params[..], [p] if is_string(u, p))

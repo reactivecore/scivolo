@@ -27,6 +27,8 @@ pub struct Outers {
     pub accessors: FxHashMap<SymbolId, SymbolId>,
     /// The anonymous local classes holding their enclosing instance without an accessor.
     pub accessorless: FxHashMap<SymbolId, AccessorlessOuter>,
+    /// The type of each constructor given the parameter `$outer` before that.
+    pub ctors_before: FxHashMap<SymbolId, TypeId>,
 }
 
 /// The field, unless dropped, and constructor parameter of a class holding its enclosing instance.

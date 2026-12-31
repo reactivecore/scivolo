@@ -152,7 +152,10 @@ impl Cmp<'_> {
                 self.provisional = true;
                 match self.vars.instance(v) {
                     Some(i) => self.atoms_at(i, depth),
-                    None => self.atoms_at(self.vars.bounds(v).1, depth).upper(),
+                    None => {
+                        let hi = self.upper_type(v);
+                        self.atoms_at(hi, depth).upper()
+                    }
                 }
             }
             Type::And(x, y) => self.and_atoms(x, y, depth),

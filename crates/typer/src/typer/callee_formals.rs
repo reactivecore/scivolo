@@ -4,7 +4,8 @@
 //! `knownFormal` and `inferredFromTarget` in `typedFunctionValue`).
 
 use super::Typer;
-use tasty::{Type, TypeId, TypeVars, Universe, VarId};
+use super::typed_callees::CalleeParam;
+use tasty::{NOTHING, Type, TypeId, TypeVars, Universe, VarId};
 
 impl Typer<'_> {
     /// Determines whether the callee's parameter type may give a parameter of expected type
@@ -12,21 +13,25 @@ impl Typer<'_> {
     /// or one with an open variable without a direction (dotty's `knownFormal` negated).
     pub fn wants_callee_type(&mut self, formal: Option<TypeId>) -> bool {
         formal.is_none_or(|f| {
-            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || !self.is_known_formal(f)
+            self.is_bottom_wildcard(f) || self.has_proto_wildcard(f) || self.is_undetermined(f)
         })
     }
 
     /// Determines the type of a parameter whose expected type `formal` wants the callee's
-    /// (`wants_callee_type`), `target` (dotty's `inferredFromTarget`): `target` fully defined, or
-    /// `formal` constrained by it and fully defined; `target` fully defined if `formal` has a
+    /// (`wants_callee_type`), `target`, the type of `param` (dotty's `inferredFromTarget`): `target` fully
+    /// defined, or `formal` constrained by it and fully defined, unconstrained if it has a lower bound and
+    /// `param` is repeated, as no `List[T]` is an `A*`; `target` fully defined if `formal` has a
     /// wildcard in it. Variables below one of `target` become that one (`unify_vars_below`).
-    pub fn callee_formal(&mut self, formal: Option<TypeId>, target: TypeId) -> Option<TypeId> {
+    pub fn callee_formal(&mut self, formal: Option<TypeId>, param: CalleeParam) -> Option<TypeId> {
+        let target = param.tpe;
         self.unify_vars_below(target);
         let Some(formal) = formal.filter(|&f| !self.is_bottom_wildcard(f)) else {
             return self.fully_defined(target).ok();
         };
         let wild = self.has_proto_wildcard(formal);
-        self.conforms(formal, target);
+        if !param.repeated || !self.has_lower_bound(formal) {
+            self.conforms(formal, target);
+        }
         match self.fully_defined(formal) {
             Ok(defined) if !self.has_proto_wildcard(defined) => {
                 (self.u.class_symbol(defined) != Some(self.u.defn().nothing)).then_some(defined)
@@ -68,17 +73,10 @@ impl Typer<'_> {
         None
     }
 
-    /// Whether each open variable of `formal` has a direction, a lower bound or only contravariant
-    /// occurrences (dotty's `knownFormal`, `isFullyDefined` with `ForceDegree.failBottom`).
-    fn is_known_formal(&mut self, formal: TypeId) -> bool {
-        let formal = self.zonk(formal);
-        let variances = self.types().occurrence_variances(formal);
-        self.open_vars(formal).into_iter().all(|v| {
-            let (lo, _) = self.constraint.bounds(v);
-            self.constraint.direction(self.u, v) != 0
-                || self.constraint.has_lower_bound(v, lo)
-                || variances.get(&v.0).is_some_and(|&x| x < 0)
-        })
+    /// Checks whether `formal` is a type or a variable with a lower bound other than `Nothing`.
+    fn has_lower_bound(&mut self, formal: TypeId) -> bool {
+        let var = self.zonk(formal);
+        self.u.var(var).map_or(var, |v| self.constraint.bounds(v).0) != NOTHING
     }
 
     fn is_bottom_wildcard(&mut self, formal: TypeId) -> bool {

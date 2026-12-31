@@ -21,7 +21,7 @@ impl Typer<'_> {
         if self.syms.pending_types.remove(&sym).is_some() {
             self.refinement_info(sym, r, ctx).map_err(|what| self.unsupported(r, what))?;
         }
-        self.syms.by_tree.insert(r, sym);
+        self.syms.enter_tree(r, sym);
         let tree = self.typed_type_def(r, Ctx { owner: sym, ..ctx });
         Ok((text, self.u.info(sym), tree))
     }
@@ -37,12 +37,15 @@ impl Typer<'_> {
     }
 
     /// Finds the first of type refinements `items`, all typed, whose lower bound does not conform
-    /// to its upper bound, as `type F >: String <: Int`.
+    /// to its upper bound, as `type F >: String <: Int`, but for `Null` below a type parameter, as
+    /// `type F >: Null <: T`, which holds for some arguments and lets nothing but `null` pass.
     pub fn conflicting_refinement(&mut self, items: &[NodeId]) -> Option<NodeId> {
         items.iter().copied().find(|r| {
             let Some(&sym) = self.syms.by_tree.get(r) else { return false };
             let info = self.u.info(sym);
-            self.u.bounds(info).is_some_and(|(lo, hi)| !self.u.is_subtype(lo, hi))
+            let Some((lo, hi)) = self.u.bounds(info) else { return false };
+            let is_null = self.u.class_symbol(lo) == Some(self.u.defn().null);
+            !(self.u.is_subtype(lo, hi) || is_null && self.is_abstract_type(hi))
         })
     }
 

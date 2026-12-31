@@ -71,7 +71,8 @@ impl Typer<'_> {
             };
         }
         let span = self.tpd.span(pat);
-        self.check_comparable((tpe, pt), span, pat, ctx)
+        let at = Span::new(span.start(), span.end(), span.start());
+        self.check_comparable((tpe, pt), at, pat, ctx)
     }
 
     /// Tells whether pattern `pat` is an object or enum value that strict equality compares

@@ -110,12 +110,15 @@ impl UnapplyPattern {
             Err(fun::ERRONEOUS_EXTRACTOR) => return Ok(self.erroneous(t)),
             applied => applied?,
         };
+        let unchecked = t.pattern.unchecked_selector.take();
         let patterns = if extractor.seq {
-            self.typed_seq_patterns(t, result)?
+            self.typed_seq_patterns(t, result)
         } else {
             let value = if tested { own } else { self.value.type_for(own) };
-            self.typed_product_patterns(t, (unapp, value), result)?
+            self.typed_product_patterns(t, (unapp, value), result)
         };
+        t.pattern.unchecked_selector = unchecked;
+        let patterns = patterns?;
 
         let (implicits, patterns) = (t.tpd.list(&implicits), t.tpd.list(&patterns));
         let span = t.ast.span(self.id);

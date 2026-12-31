@@ -57,8 +57,8 @@ pub fn normalized(t: &mut Typer, tp: TypeId, alt: SymbolId, pt: Pt) -> Result<Ty
             Ok(if !nullary || nullary_fits(t, ft, pt) { ft } else { rt })
         }
         Type::ByName(r) => normalized(t, r, alt, pt),
-        _ => match t.context_function_parts(tp) {
-            Some((_, r)) => normalized(t, r, alt, pt),
+        _ => match t.context_function_result(tp) {
+            Some(r) => normalized(t, r, alt, pt),
             None => Ok(tp),
         },
     }

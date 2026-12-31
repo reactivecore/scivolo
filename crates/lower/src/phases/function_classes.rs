@@ -4,6 +4,7 @@
 
 use super::casts::class_named;
 use crate::Lower;
+use names::tpnme;
 use tasty::{MAX_IMPLEMENTED_ARITY, SymbolId};
 
 /// The arity of class `c` if it is `scala.FunctionN`, and whether it is `scala.ContextFunctionN`.
@@ -16,7 +17,7 @@ pub fn function_class_arity(l: &Lower, c: SymbolId) -> Option<(u32, bool)> {
         Some(rest) => (rest, true),
         None => (s.name.as_str(), false),
     };
-    Some((rest.strip_prefix("Function")?.parse().ok()?, context))
+    Some((rest.strip_prefix(tpnme::FUNCTION)?.parse().ok()?, context))
 }
 
 /// Class `c` as erasure leaves it: `scala.FunctionN` for `scala.ContextFunctionN`,

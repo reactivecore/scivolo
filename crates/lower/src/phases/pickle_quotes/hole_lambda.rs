@@ -6,7 +6,7 @@ use super::bound;
 use crate::Lower;
 use crate::definitions::symbol;
 use crate::phases::{lift_names::fresh, walk::subtrees};
-use names::nme;
+use names::{nme, tpnme};
 use syntax::ast::Span;
 use tasty::tags::SYNTHETIC;
 use tasty::{Flags, Kind, SymbolId, Type, TypeId};
@@ -21,7 +21,7 @@ pub fn lambda(l: &mut Lower, contents: &[(TNodeId, Vec<SymbolId>)], owner: Symbo
         return l.null_literal(Span::NONE);
     }
     let [int, any, quotes, seq, expr, function] =
-        ["Int", "Any", "quoted.Quotes", "collection.immutable.Seq", "quoted.Expr", "Function3"]
+        [tpnme::INT, tpnme::ANY, "quoted.Quotes", "collection.immutable.Seq", "quoted.Expr", "Function3"]
             .map(|c| l.u.class_ref(&format!("scala.{c}")));
     let seq = l.u.intern_applied(seq, &[any]);
     let result = l.u.intern_applied(expr, &[any]);

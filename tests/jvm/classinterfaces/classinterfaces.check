@@ -1,0 +1,4 @@
+List(interface java.util.Comparator, interface scala.math.Ordering)
+List(interface B, interface java.util.Comparator, interface scala.math.Ordering)
+List(l, r, v)
+List(f, l, r, v)

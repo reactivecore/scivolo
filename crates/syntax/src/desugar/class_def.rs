@@ -9,12 +9,22 @@ use super::class_parts::ClassParts;
 use super::{Desugar, Owner};
 use crate::ast::flags;
 use crate::ast::{NodeId, TName, Tree};
-use names::nme;
+use names::{nme, tpnme};
 
 /// The classes of package `scala` whose `getClass` definitions are dropped (dotty's
 /// `hasProblematicGetClass`).
-const HAS_PROBLEMATIC_GET_CLASS: [&str; 10] =
-    ["AnyVal", "Byte", "Short", "Char", "Int", "Long", "Float", "Double", "Unit", "Boolean"];
+const HAS_PROBLEMATIC_GET_CLASS: [&str; 10] = [
+    tpnme::ANY_VAL,
+    tpnme::BYTE,
+    tpnme::SHORT,
+    tpnme::CHAR,
+    tpnme::INT,
+    tpnme::LONG,
+    tpnme::FLOAT,
+    tpnme::DOUBLE,
+    tpnme::UNIT,
+    tpnme::BOOLEAN,
+];
 
 impl Desugar<'_> {
     /// The expansion of class definition `cdef`.
@@ -33,7 +43,7 @@ impl Desugar<'_> {
             parents.push(self.enum_class_type_ref(cdef, own_tparams, &c.constr_tparams));
         }
         if c.is(flags::CASE) && !is_enum_case {
-            for name in ["Product", "Serializable"] {
+            for name in [tpnme::PRODUCT, tpnme::SERIALIZABLE] {
                 let name = self.type_name(name);
                 parents.push(self.scala_dot(name));
             }
@@ -160,8 +170,8 @@ impl Desugar<'_> {
     fn is_any_val(&self, t: NodeId) -> bool {
         let is_text = |n: TName, s: &str| self.text(n) == s;
         match *self.ast.tree(t) {
-            Tree::Ident { name } => name.is_type && is_text(name, "AnyVal"),
-            Tree::Select { qualifier, name } if name.is_type && is_text(name, "AnyVal") => {
+            Tree::Ident { name } => name.is_type && is_text(name, tpnme::ANY_VAL),
+            Tree::Select { qualifier, name } if name.is_type && is_text(name, tpnme::ANY_VAL) => {
                 match *self.ast.tree(qualifier) {
                     Tree::Ident { name } => !name.is_type && is_text(name, nme::SCALA),
                     Tree::Select { qualifier, name } if !name.is_type && is_text(name, nme::SCALA) => {

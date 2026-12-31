@@ -37,8 +37,9 @@ impl Typer<'_> {
         self.u.class_symbol(target).is_some_and(|c| self.needs_constructor_proxies(c))
     }
 
-    /// Adds the type alias forwarding to type member `m` of `e`'s path, or reports at `span` that
-    /// the class defines a type of its name already (dotty's `checkNoConflict`, E161).
+    /// Adds the type alias forwarding to type member `m` of `e`'s path, its right-hand side if the
+    /// path is private and that names no private definition (`avoid_private_leaks`); or reports at
+    /// `span` that the class defines a type of its name already (dotty's `checkNoConflict`, E161).
     pub fn add_type_forwarder(&mut self, e: &mut Export, alias: &str, m: SymbolId, span: Span) {
         let class = self.u.symbol(m).kind == Kind::Class;
         let taken = self.u.decls_named(e.cls, alias).into_iter().find(|&d| self.u.is_type_symbol(d));
@@ -46,20 +47,8 @@ impl Typer<'_> {
             let text = self.already_defined(alias, true, other, None);
             return self.error_at(span, already_defined_message(text));
         }
-        let mut target = self.u.intern_type(Type::Sym(Some(e.path), m));
-        if self.refers_to_private(e.path) {
-            let mut dealiased = self.u.dealias_step(target);
-            if self.u.any_part(dealiased, &mut |_, x| x == e.path) {
-                dealiased = self.u.dealias(dealiased);
-            }
-            if dealiased == target {
-                self.unsupported_at(span, "export of a type through a private path");
-                return;
-            }
-            target = dealiased;
-        }
-        let member = target;
-        let Some(target) = self.eta_expanded_member(m, (e.path, target), class) else {
+        let member = self.u.intern_type(Type::Sym(Some(e.path), m));
+        let Some(target) = self.eta_expanded_member(m, (e.path, member), class) else {
             self.unsupported_at(span, "export of a type constructor");
             return;
         };
@@ -73,20 +62,23 @@ impl Typer<'_> {
         let info = self.u.intern_type(Type::Alias(target));
         self.u.set_info(sym, info);
         if matches!(self.syms.completions.get(&m), Some(Completion::Completing(_))) {
-            let late = LateForwarder { forwarder: sym, path: e.path, target: member };
+            let late = LateForwarder { forwarder: sym, path: e.path, target: member, span };
             self.syms.late_forwarders.entry(m).or_default().push(late);
+        } else {
+            self.avoid_private_leaks(sym, span);
         }
         e.out.push(Forwarder { sym, target: m, span });
     }
 
     /// Gives the forwarders made while type member `m` was being completed the type parameters
-    /// `m` has now.
+    /// `m` has now, and checks what they name.
     pub fn complete_late_forwarders(&mut self, m: SymbolId) {
         let class = self.u.symbol(m).kind == Kind::Class;
         for late in self.syms.late_forwarders.remove(&m).unwrap_or_default() {
             if let Some(target) = self.eta_expanded_member(m, (late.path, late.target), class) {
                 let info = self.u.intern_type(Type::Alias(target));
                 self.u.set_info(late.forwarder, info);
+                self.avoid_private_leaks(late.forwarder, late.span);
             }
         }
     }

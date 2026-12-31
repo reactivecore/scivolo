@@ -6,7 +6,7 @@
 //! its branch.
 #![allow(non_upper_case_globals)]
 
-use super::getters::is_constant_value;
+use super::getters::is_inline_value;
 use super::module_purity::is_pure_value;
 use super::walk::walk_class_up;
 use crate::Lower;
@@ -15,7 +15,7 @@ use rustc_hash::FxHashSet;
 use std::ops::ControlFlow;
 use syntax::ast::constant::Constant;
 use tasty::tags::{
-    BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INLINE, INTconst, LAZY, LONGconst,
+    BYTEconst, CHARconst, CLASSconst, DOUBLEconst, FALSEconst, FLOATconst, INTconst, LAZY, LONGconst,
     MUTABLE, SHORTconst, STRINGconst, TRUEconst,
 };
 use tasty::{Kind, SymbolId, Type, TypeId, Universe};
@@ -54,8 +54,8 @@ pub fn transform(l: &mut Lower, td: TNodeId, inits: &FxHashSet<SymbolId>) {
 }
 
 /// Makes `t` a literal if it is a pure path to a value of constant type, the path through
-/// objects without `inits` unless the value is `final`, or a block of constant type with only a
-/// constant.
+/// objects without `inits` and lazy values unless the value is `final` or `inline`, or a block of
+/// constant type with only a constant.
 fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
     if let Some(tpe) = class_of_arg(l, t) {
         let node = l.tpd.get_mut(t);
@@ -84,11 +84,18 @@ fn const_to_literal(l: &mut Lower, t: TNodeId, inits: &FxHashSet<SymbolId>) {
             return;
         }
     }
-    let Some(s) = l.tpd.sym(t).filter(|_| is_pure_with_by_name(l, t)) else { return };
-    if !is_constant_value(l, s) && !has(l.u, s, INLINE) && through(l, t, inits) {
-        return;
+    let Some(s) = l.tpd.sym(t) else { return };
+    let inlined = is_inline_value(l, s);
+    let foldable = is_pure_with_by_name(l, t) && (inlined || !through(l, t, inits));
+    if foldable || inlined && is_idempotent(l, t) {
+        reference_to_literal(l, t);
     }
+}
+
+/// Makes reference `t` to a value of constant type its constant.
+pub fn reference_to_literal(l: &mut Lower, t: TNodeId) {
     let info = term_ref_underlying(l, l.tpd.tpe(t));
+    let info = l.u.dealias(info);
     let Some(lit) = literal(l.u, info) else { return };
     let node = l.tpd.get_mut(t);
     node.tree = lit;
@@ -185,16 +192,30 @@ pub fn is_literal(l: &Lower, t: TNodeId) -> bool {
 /// Whether evaluating `t` has no effect (dotty's `isPureExpr` for paths): `this`, a package, an
 /// object, a parameter or a stable value, through stable selections.
 pub fn is_pure(l: &Lower, t: TNodeId) -> bool {
-    let stable = |s| {
-        let sym = l.u.symbol(s);
-        l.u.is_module(s)
-            || matches!(sym.kind, Kind::Param | Kind::Package)
-            || (sym.kind == Kind::Val && !has(l.u, s, LAZY) && !has(l.u, s, MUTABLE))
-    };
+    is_path(l, t, &|s| l.u.is_module(s) || is_stable(l, s) && !has(l.u, s, LAZY))
+}
+
+/// Whether evaluating `t` a second time has no effect (dotty's `isIdempotentExpr` for paths): a
+/// path as in `is_pure`, also through lazy values.
+fn is_idempotent(l: &Lower, t: TNodeId) -> bool {
+    is_path(l, t, &|s| is_stable(l, s) && !is_by_name(l, s))
+}
+
+/// Whether `s` is an object, a package, a parameter or a value, not a variable.
+fn is_stable(l: &Lower, s: SymbolId) -> bool {
+    match l.u.symbol(s).kind {
+        Kind::Param | Kind::Package => true,
+        Kind::Val => l.u.is_module(s) || !has(l.u, s, MUTABLE),
+        _ => l.u.is_module(s),
+    }
+}
+
+/// Whether `t` is a path of symbols `allowed` takes, from `this`, `super` or one of them.
+fn is_path(l: &Lower, t: TNodeId, allowed: &impl Fn(SymbolId) -> bool) -> bool {
     match *l.tpd.tree(t) {
-        Tree::This { .. } => true,
-        Tree::Ident { .. } => l.tpd.sym(t).is_some_and(stable),
-        Tree::Select { qualifier, .. } => l.tpd.sym(t).is_some_and(stable) && is_pure(l, qualifier),
+        Tree::This { .. } | Tree::Super { .. } => true,
+        Tree::Ident { .. } => l.tpd.sym(t).is_some_and(allowed),
+        Tree::Select { qualifier, .. } => l.tpd.sym(t).is_some_and(allowed) && is_path(l, qualifier, allowed),
         _ => false,
     }
 }

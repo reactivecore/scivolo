@@ -5,6 +5,7 @@
 use super::Gen;
 use super::callee::is_primitive;
 use crate::{Result, unsupported};
+use names::tpnme;
 use nir::{GlobalId, Type, TypeId, Val, ValId};
 use syntax::ast::constant::Constant;
 use typer::tpd::TNodeId;
@@ -30,7 +31,7 @@ impl Gen<'_, '_> {
 
     /// The runtime class of arrays of `elem` (`Type.toArrayClass`).
     pub fn array_class(&mut self, elem: TypeId) -> GlobalId {
-        let simple = primitive_name(self.pool.ty(elem)).unwrap_or("Object");
+        let simple = primitive_name(self.pool.ty(elem)).unwrap_or(tpnme::OBJECT);
         self.pool.top(&format!("scala.scalanative.runtime.{simple}Array"))
     }
 
@@ -68,14 +69,14 @@ impl Gen<'_, '_> {
 /// The Scala name of primitive type `t`, `Unit` left out.
 pub fn primitive_name(t: &Type) -> Option<&'static str> {
     Some(match t {
-        Type::Bool => "Boolean",
-        Type::Char => "Char",
-        Type::Byte => "Byte",
-        Type::Short => "Short",
-        Type::Int => "Int",
-        Type::Long => "Long",
-        Type::Float => "Float",
-        Type::Double => "Double",
+        Type::Bool => tpnme::BOOLEAN,
+        Type::Char => tpnme::CHAR,
+        Type::Byte => tpnme::BYTE,
+        Type::Short => tpnme::SHORT,
+        Type::Int => tpnme::INT,
+        Type::Long => tpnme::LONG,
+        Type::Float => tpnme::FLOAT,
+        Type::Double => tpnme::DOUBLE,
         _ => return None,
     })
 }

@@ -116,7 +116,7 @@ fn class_sig_name(u: &Universe, names: &Names, c: SymbolId) -> Name {
     let mut fill = String::new();
     let mut encl = sym.owner;
     while let Some(e) = encl.filter(|&e| !matches!(u.symbol(e).kind, Kind::Class | Kind::Package)) {
-        fill.push_str("_$");
+        fill.push_str(names::name_kinds::TERM_FILLER);
         encl = u.symbol(e).owner;
     }
     let name = innermost_qualified(name, &mut |simple| {

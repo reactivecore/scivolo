@@ -348,6 +348,34 @@ fn the_class_of_a_new_is_eta_expanded_in_tasty_before_the_file_of_the_class() {
     writes_the_same_in_both_orders("new_order", files, "1\n", "Main.tasty");
 }
 
+/// A field of a `Selectable` and a given imported by its type, both named by aliases.
+const FIELD_USER: &str = r#"
+import Givens.{given Aliases.Text}
+object Main {
+  def main(args: Array[String]): Unit = println(summon[String] + (Row(Map("n" -> 3)).n + 1))
+}
+"#;
+
+/// The `Selectable` whose fields an alias names, and the given.
+const FIELD_ROW: &str = r#"
+class Rows(values: Map[String, Any]) extends Selectable { def selectDynamic(name: String): Any = values(name) }
+class Row(values: Map[String, Any]) extends Rows(values) { type Fields = Aliases.Fields }
+object Givens { given text: String = "fields" }
+"#;
+
+/// The aliases.
+const FIELD_ALIASES: &str = r#"
+object Aliases { type Text = String; type Fields = (n: Int, s: String) }
+"#;
+
+/// Compiles the files in each order: the alias of a `Selectable`'s fields and that of a `given`
+/// selector are read in every order, and dotty's output is printed.
+#[test]
+fn fields_and_given_selectors_are_aliases_of_a_later_file() {
+    let files = [("User.scala", FIELD_USER), ("Row.scala", FIELD_ROW), ("Aliases.scala", FIELD_ALIASES)];
+    prints_in_orders("fields_order", &files, THREE_FILES, "fields4\n");
+}
+
 /// Each order of three files.
 const THREE_FILES: &[&[usize]] = &[&[0, 1, 2], &[0, 2, 1], &[1, 0, 2], &[1, 2, 0], &[2, 0, 1], &[2, 1, 0]];
 
@@ -389,4 +417,53 @@ fn compiled_and_run(root: &Path, out: &Path, files: &[PathBuf]) -> Option<String
     let run = Command::new("java").args(["-Xverify:all", "-cp", &classpath, "Main"]).output().ok()?;
     assert!(run.status.success(), "{files:?}: {}", String::from_utf8_lossy(&run.stderr));
     Some(String::from_utf8_lossy(&run.stdout).into_owned())
+}
+
+const EXPORTED: &str = "package exported
+class Service { type T = Int; type L[A] = List[A]; def go: Int = 1; def all: L[T] = List(2) }
+class Wrapper { private val service: Service = Service(); export service.* }
+";
+
+const EXPORTING: &str = "package exported
+object Inner { class Sub extends Wrapper }
+";
+
+const EXPORT_USES: &str = "object Main {
+  def main(args: Array[String]): Unit = { val s = new exported.Inner.Sub; println(s.go + s.all.head) }
+}
+";
+
+#[test]
+fn an_export_through_a_private_value_forwards_the_types_of_a_class_in_a_later_file() {
+    let files = [("Exporting.scala", EXPORTING), ("Uses.scala", EXPORT_USES), ("Exported.scala", EXPORTED)];
+    prints_in_orders("export_order", &files, THREE_FILES, "3\n");
+}
+
+const ROOT_NAMES: &str = "def java(x: Int) = x + 1
+val scala = \"text\"
+object org { val x = 3 }
+class javax(val i: Int)
+case class com(a: Int)
+class Inner { def java(x: Int) = 7; def f = java(2) }
+";
+
+const IN_PACKAGE: &str = "package org.lib
+import java.util.ArrayList
+object Library { def size = new ArrayList[Int]().size + java.lang.Integer.valueOf(3) }
+";
+
+const ROOT_USES: &str = "object Main {
+  def main(args: Array[String]): Unit = {
+    println((java(1), scala + scala.length, org.x, new javax(3).i + javax(4).i, com(1), new Inner().f))
+    println((_root_.java.lang.Integer.valueOf(java(1)), _root_.org.lib.Library.size))
+  }
+}
+";
+
+/// The definitions of the empty package precede the root packages, but not for a named package.
+#[test]
+fn definitions_named_like_root_packages() {
+    let files = [("Names.scala", ROOT_NAMES), ("Library.scala", IN_PACKAGE), ("Uses.scala", ROOT_USES)];
+    let printed = "(2,text4,3,7,com(1),7)\n(2,3)\n";
+    prints_in_orders("root_names", &files, &[&[0, 1, 2], &[2, 1, 0], &[1, 0, 2], &[2, 0, 1]], printed);
 }

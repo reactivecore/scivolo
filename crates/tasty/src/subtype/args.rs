@@ -20,6 +20,8 @@ impl Cmp<'_> {
         let tparams = if tparams.len() == args2.len() { tparams } else { &[] };
         let approx = std::mem::take(&mut self.approx);
         let root = self.left_root;
+        let uncaptured = self.in_args && !self.assumes_params && self.vars.uncaptured_in_args();
+        let in_args = std::mem::replace(&mut self.in_args, true);
         let result = args1.len() == args2.len()
             && (0..args1.len()).all(|i| {
                 let variance = variances.get(i).copied().unwrap_or(0);
@@ -30,11 +32,20 @@ impl Cmp<'_> {
                     }
                     _ => (None, None),
                 };
-                let captures = tparams.get(i).is_some() && self.u.checks_bounds_or_self_type();
+                let captures = tparams.get(i).is_some() && self.u.captures_wildcards();
                 self.left_root = Some(args1[i]);
+                if uncaptured
+                    && !captures
+                    && captured.is_none()
+                    && let Some(&p) = tparams.get(i)
+                    && self.written_bounds(args1[i]).is_some()
+                    && let Some(bounds) = bounds.or_else(|| self.absent_bounds(p))
+                {
+                    return self.uncaptured_sub_arg(args1[i], args2[i], variance, bounds);
+                }
                 self.sub_arg(args1[i], args2[i], variance, bounds, (captures, captured))
             });
-        (self.approx, self.left_root) = (approx, root);
+        (self.approx, self.left_root, self.in_args) = (approx, root, in_args);
         result
     }
 
@@ -43,7 +54,7 @@ impl Cmp<'_> {
     /// replace a bound taken to fit any type; a wildcard `x` against a type `y` by its bounds, at an
     /// invariant place only if `captures` and its capture lies within its bounds and `y`'s, else as
     /// `captured`, its parameter selected on the left-hand type (dotty's `compareCaptured`).
-    fn sub_arg(
+    pub fn sub_arg(
         &mut self,
         x: TypeId,
         y: TypeId,
@@ -175,7 +186,7 @@ impl Cmp<'_> {
     }
 
     /// The bounds of a `?` argument, annotated or not; a `Wildcard` compares as a type.
-    fn written_bounds(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {
+    pub fn written_bounds(&mut self, t: TypeId) -> Option<(TypeId, TypeId)> {
         match *self.u.ty(t) {
             Type::Bounds(lo, hi) => Some((lo, hi)),
             Type::Annotated(b, _) => self.written_bounds(b),

@@ -45,7 +45,8 @@ Cats Effect: under load the tests of `lawsJVM` take most of the 20 minutes one s
 The versions link to a directory with the project's data:
 
 - `project.toml`: repository, tag and commit, the sbt projects tested, the JDK and services needed;
-  `compile-only = true` makes the project compile-only.
+  `compile-only = true` makes the project compile-only; `may-skip` names the tests the project itself
+  skips on some machines.
 - `*.patch`: changes to the project, each with its reason.
 - `expected.tsv` and `dotty.tsv`: the results with our compilers and with dotty. State `refused` is a
   module whose main sources do not compile or that depends on one, `tests refused` one whose tests do not,

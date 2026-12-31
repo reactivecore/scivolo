@@ -53,6 +53,14 @@ impl Typer<'_> {
         self.diags.items.extend(kept);
     }
 
+    /// Forgets the diagnostics completions recorded since `mark` of definitions in the code of
+    /// `typeChecks`, whose positions are those of other trees in the next such code.
+    pub fn forget_checked_completion_diags(&mut self, mark: usize) {
+        let since = self.late.completion_diags.split_off(mark.min(self.late.completion_diags.len()));
+        let kept = since.into_iter().filter(|d| !Span::synthetic(d.start, d.end).is_in_other_source());
+        self.late.completion_diags.extend(kept);
+    }
+
     /// Keeps one of each diagnostic from `mark` on that completions reported repeatedly, of a
     /// definition typed again with the argument around it, as `val y = x.foo` in
     /// `w.m({ val y = x.foo; y })`, whose earlier reports dotty drops with the first typing.

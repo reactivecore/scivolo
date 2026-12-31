@@ -30,7 +30,7 @@ impl Typer<'_> {
         let text = self.text(name.name).to_owned();
         let sym = self.syms.define(self.u, self.names, &text, Kind::Val, cls, f::PRIVATE.or(f::LOCAL));
         self.u.unenter(sym);
-        self.syms.by_tree.insert(s, sym);
+        self.syms.enter_tree(s, sym);
         self.syms.selves.insert(cls, sym);
         self.syms.pending_selves.insert(cls, (s, cctx));
     }

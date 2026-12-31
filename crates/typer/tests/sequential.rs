@@ -185,26 +185,12 @@ fn flow_typed_variables_in_by_name_arguments() {
 }
 
 #[test]
-fn type_patterns_against_unions_of_related_classes_are_refused() {
-    let Some(mut u) = universe() else { return };
-    let text = "class Box[T](val v: T); object IntBox extends Box[Int](1); object O
-        def f[T](u: Box[T] | IntBox.type): Any = u match { case b: Box[t] => b.v; case _ => 0 }";
-    let text = text.replace("object O\n", "object O {\n") + " }";
-    assert_eq!(
-        type_unit_with(&mut u, &mut Units::default(), ("u.scala", &text), &[]),
-        Err("unsupported type pattern against a union of related classes".to_owned())
-    );
-}
-
-#[test]
 fn refusals_of_completions_in_retracted_attempts_are_kept() {
     let Some(mut u) = universe() else { return };
-    let text = "class Box[T](val v: T); object IntBox extends Box[Int](1)
-        object O { def g = C().f(IntBox); class C {
-        def f(u: Box[Int] | IntBox.type) = u match { case b: Box[t] => b.v; case _ => 0 } } }";
+    let text = "object O { def g = C().f(\"a\"); class C { def f(u: Any { def length: Int }) = u.length } }";
     assert_eq!(
         type_unit(&mut u, &mut Units::default(), "c.scala", text),
-        Err("unsupported type pattern against a union of related classes".to_owned())
+        Err("unsupported structural selection without reflectiveSelectable".to_owned())
     );
 }
 
@@ -1028,7 +1014,7 @@ fn unit_objects_in_jdk_packages_are_values() {
 fn javalib_objects_are_values_when_compiling_javalib() {
     let Some(mut u) = universe() else { return };
     let text = |n: &str| format!("package java.io\nobject {n} {{ val filter: Any = FilenameFilter }}\n");
-    let refused = Err("unsupported object of a Java class used as a value".to_owned());
+    let refused = Err("type errors [\"Java defined class FilenameFilter is not a value\"]".to_owned());
     assert_eq!(type_unit(&mut u, &mut Units::default(), "U1.scala", &text("U1")), refused);
     u.set_javalib_sources();
     assert_eq!(type_unit(&mut u, &mut Units::default(), "U2.scala", &text("U2")), Ok(()));
@@ -1138,15 +1124,14 @@ fn parent_refinements_of_tracked_parameters_become_members() {
 }
 
 #[test]
-fn type_members_parameters_refine_as_aliases_are_refused() {
+fn type_members_parameters_refine_as_aliases_are_typed() {
     let flagged = &["-source", "future", "-language:experimental.modularity"];
-    let refused = Err("unsupported type member a parameter refines as an alias".to_owned());
     for sig in ["T: TC[S] as tc](x: S, y: tc.Self)", "T: TC[S]](x: S, y: T.Self)"] {
         let Some(mut u) = universe() else { return };
         let text = format!("trait TC[T]:\n  type Self\ndef f[S, {sig} = ()\n");
         assert_eq!(
             type_unit_with(&mut u, &mut Units::default(), ("t.scala", &text), flagged),
-            refused,
+            Ok(()),
             "{text}"
         );
     }

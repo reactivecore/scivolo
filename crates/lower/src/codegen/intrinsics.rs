@@ -7,7 +7,7 @@
 
 use super::Gen;
 use crate::{Result, unsupported};
-use names::nme;
+use names::{nme, tpnme};
 use nir::{Comp, Conv, MemoryOrder, Op, Type, TypeId, ValId};
 use tasty::SymbolId;
 use typer::tpd::{TNodeId, Tree};
@@ -18,9 +18,21 @@ const INTERNAL: &str = "scala.scalanative.runtime.Intrinsics$.internal$";
 /// The type a raw load or store of `Intrinsics` method `name` accesses.
 fn raw_type(name: &str) -> Option<&str> {
     let ty = name.strip_prefix("load").or_else(|| name.strip_prefix("store"))?;
-    ["Boolean", "Char", "Byte", "Short", "Int", "Long", "Float", "Double", "RawPtr", "RawSize", "Object"]
-        .contains(&ty)
-        .then_some(ty)
+    [
+        tpnme::BOOLEAN,
+        tpnme::CHAR,
+        tpnme::BYTE,
+        tpnme::SHORT,
+        tpnme::INT,
+        tpnme::LONG,
+        tpnme::FLOAT,
+        tpnme::DOUBLE,
+        "RawPtr",
+        "RawSize",
+        tpnme::OBJECT,
+    ]
+    .contains(&ty)
+    .then_some(ty)
 }
 
 impl Gen<'_, '_> {
@@ -126,14 +138,14 @@ impl Gen<'_, '_> {
 
     fn raw_type(&mut self, name: &str) -> TypeId {
         let t = match name {
-            "Boolean" => Type::Bool,
-            "Char" => Type::Char,
-            "Byte" => Type::Byte,
-            "Short" => Type::Short,
-            "Int" => Type::Int,
-            "Long" => Type::Long,
-            "Float" => Type::Float,
-            "Double" => Type::Double,
+            tpnme::BOOLEAN => Type::Bool,
+            tpnme::CHAR => Type::Char,
+            tpnme::BYTE => Type::Byte,
+            tpnme::SHORT => Type::Short,
+            tpnme::INT => Type::Int,
+            tpnme::LONG => Type::Long,
+            tpnme::FLOAT => Type::Float,
+            tpnme::DOUBLE => Type::Double,
             "RawPtr" => Type::Ptr,
             "RawSize" => Type::Size,
             _ => return self.class_type("java.lang.Object", false),

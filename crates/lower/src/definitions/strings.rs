@@ -1,5 +1,5 @@
 use super::member;
-use names::nme;
+use names::{nme, tpnme};
 use tasty::defn::PrimitiveClass;
 use tasty::{Erased, Kind, SymbolId, Universe};
 
@@ -21,7 +21,7 @@ pub struct Strings {
 impl Strings {
     pub fn new(u: &mut Universe) -> Result<Strings, String> {
         let java_lang = u.defn().java_lang;
-        let companion = member(u, java_lang, "String", Kind::Val)?;
+        let companion = member(u, java_lang, tpnme::STRING, Kind::Val)?;
         let companion = u.module_class(companion).ok_or("java.lang.String's object missing")?;
         let object = Erased::object();
         let value_of = with_params(u, companion, nme::VALUE_OF, |ps| ps == [object.clone()])
