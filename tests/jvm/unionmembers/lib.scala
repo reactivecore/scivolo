@@ -39,3 +39,7 @@ class Owner[X](x: X) extends Stored { type St = X; def get: X = x }
 def owner: Owner[Int] | Owner[String] = Owner(1)
 transparent inline def got(s: Stored): Any = s.get
 transparent inline def mine(s: Stored): Any = s.me.get
+class First extends Stored { type St = Int; def get = 1 }
+class Second extends Stored { type St = String; def get = "s" }
+def stored: First | Second = First()
+def three: Owner[Int] | Owner[String] | Owner[Int] = Owner(1)

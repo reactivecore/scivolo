@@ -121,10 +121,11 @@ fn widened_member(u: &mut Universe, hi: TypeId, s: SymbolId, v: i8, m: &mut Part
     }
 }
 
-/// Finds the bounds of type member `s` of union `t` whose sides both give it an alias: `Int & String` and
+/// Finds the bounds of type member `s` of union `t` of one class whose sides both give it an alias: `Int & String` and
 /// `Int | String` for the `St` of `Own[Int] | Own[String]` with `class Own[T] extends S { type St = T }`.
 fn sides_member(u: &mut Universe, t: TypeId, s: SymbolId) -> Option<TypeId> {
     let Type::Or(p, q, _) = *u.ty(t) else { return None };
+    sides_class(u, t)?;
     let mut side = |t: TypeId| {
         if let Some(bounds) = sides_member(u, t, s) {
             return u.bounds(bounds);
@@ -136,6 +137,14 @@ fn sides_member(u: &mut Universe, t: TypeId, s: SymbolId) -> Option<TypeId> {
     let ((lo_p, hi_p), (lo_q, hi_q)) = (side(p)?, side(q)?);
     let (lo, hi) = (u.glb(lo_p, lo_q), u.lub(hi_p, hi_q));
     Some(u.intern_type(Type::Bounds(lo, hi)))
+}
+
+/// Finds the class of all sides of union `t`, `None` if they are of several, whose join has the members
+/// of a common base class only.
+fn sides_class(u: &mut Universe, t: TypeId) -> Option<SymbolId> {
+    let Type::Or(p, q, _) = *u.ty(t) else { return u.class_symbol(t) };
+    let class = sides_class(u, p)?;
+    (sides_class(u, q)? == class).then_some(class)
 }
 
 /// An alias as its type, bounds as their range, anything else as it is, mapped.

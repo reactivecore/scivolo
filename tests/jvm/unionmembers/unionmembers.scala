@@ -34,4 +34,4 @@
   val y = (if i == 1 then boxed else Boxed("s")).y
   println(kind(y))
   // The result of a transparent inline method, whose argument goes out of scope.
-  println(kind(got(owner)) + ", " + kind(mine(owner)))
+  println(kind(got(owner)) + ", " + kind(mine(owner)) + ", " + kind(got(three)) + ", " + kind(got(stored)))

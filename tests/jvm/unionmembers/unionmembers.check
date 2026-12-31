@@ -20,4 +20,4 @@ other
 other
 other
 other
-Int | String, Int | String
+Int | String, Int | String, Int | String, Any
