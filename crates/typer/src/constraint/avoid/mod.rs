@@ -106,6 +106,9 @@ impl Constraint {
             }
             Type::Sym(Some(pre), s) if !self.is_local_since(u, s, at) => match u.symbol(s).kind {
                 Kind::Class if v > 0 => {
+                    if let Some(pre) = self.avoided_prefix(u, pre, at, v) {
+                        return Some(u.intern_type(Type::Sym(Some(pre), s)));
+                    }
                     let widened = u.widen(pre);
                     let selected = u.intern_type(Type::Sym(Some(widened), s));
                     if widened == pre { None } else { self.avoided(u, selected, at, v) }

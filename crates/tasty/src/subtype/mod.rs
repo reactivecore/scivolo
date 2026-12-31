@@ -161,6 +161,21 @@ impl Universe {
         c.recur_frozen(a, b)
     }
 
+    /// Tells whether `a <: b` holds under the constraint `vars`, which the comparison extends, the wildcard
+    /// arguments of `a` compared by the bounds of their type parameters alone: a type that is no stable
+    /// value's, on which dotty's `compareCaptured` selects no parameter.
+    pub fn is_subtype_uncaptured_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars) -> bool {
+        let mark = vars.mark();
+        let mut c = Cmp::new(self, vars);
+        c.in_args = true;
+        let result = c.recur(a, b);
+        drop(c);
+        if !result {
+            vars.rollback(mark);
+        }
+        result
+    }
+
     fn compare_in(&mut self, a: TypeId, b: TypeId, vars: &mut dyn TypeVars, necessary: bool) -> bool {
         let mark = vars.mark();
         let saved = vars.set_necessary(necessary);

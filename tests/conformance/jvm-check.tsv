@@ -81,6 +81,7 @@ jvm/canequalgivens	differ	canequalgivens$.class	upstream bug 54 (case 3)
 jvm/capturedbinds	same		
 jvm/capturedmatches	differ	capturedmatches$.class	#729
 jvm/capturedpathresults	same		
+jvm/capturedpredicates	same		
 jvm/casecaptures	same		
 jvm/caseclassplaceholders	same		
 jvm/caselambdashapes	same		
@@ -487,6 +488,7 @@ jvm/polyinlineaccessors	same
 jvm/polykindevidence	differ	polykindevidence$.class	order of the lambdas of the constructor in $deserializeLambda$ (cosmetic)
 jvm/polyliteralquotes	differ	PolyLiterals$.class	sharing of types in a pickled quote (cosmetic)
 jvm/polyopenbounds	differ	polyopenbounds$.class	erased result of the method of a polymorphic function (cosmetic)
+jvm/polypaths	same		
 jvm/polyresults	scalac failed		compiles against its lib
 jvm/polyusingoverloads	same		
 jvm/prefixaliases	same		
@@ -604,6 +606,7 @@ jvm/singletongivens	same
 jvm/singletonpaths	same		
 jvm/singletonselves	same		
 jvm/singletonunionimplicit	same		
+jvm/sinkbounds	same		
 jvm/specializedlambdas	same		
 jvm/splicedquotetypes	differ	Macros$.class	sharing of types in the pickled quotes of a bound type (cosmetic)
 jvm/stablepatterns	differ	stablepatterns$package$.class	line numbers of an inline parameter as a stable identifier pattern (cosmetic, #911)

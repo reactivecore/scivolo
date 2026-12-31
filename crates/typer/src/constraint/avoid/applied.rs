@@ -74,6 +74,21 @@ impl Constraint {
         avoided
     }
 
+    /// Avoids prefix `pre` of a class, the values selected on a type kept: `P[?]#inner` for the
+    /// `P[a]#inner` of `inner.W[a]` in `[a] => (x: a) => x.asInstanceOf[P[a]].inner.writer`; `None` for a path from
+    /// a local value (dotty's `mapOver` of a `NamedType`).
+    pub fn avoided_prefix(&mut self, u: &mut Universe, pre: TypeId, at: At, v: i32) -> Option<TypeId> {
+        match *u.ty(pre) {
+            _ if !self.refers_to_local(u, pre, at, LOCAL_REF_DEPTH) => Some(pre),
+            Type::Sym(Some(outer), s) if u.symbol(s).kind.is_term() && !self.is_local_since(u, s, at) => {
+                let outer = self.avoided_prefix(u, outer, at, v)?;
+                Some(u.intern_type(Type::Sym(Some(outer), s)))
+            }
+            Type::Sym(_, s) if u.symbol(s).kind.is_term() => None,
+            _ => self.avoided(u, pre, at, v),
+        }
+    }
+
     /// Argument `a` avoided at variance `v`; at 0 the range of its approximations unless one type
     /// stands for it.
     fn avoided_arg(&mut self, u: &mut Universe, a: TypeId, at: At, v: i8) -> Option<Approx> {

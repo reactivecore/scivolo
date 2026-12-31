@@ -60,6 +60,12 @@ impl Constraint {
         self.with_above(u, v)[1..].iter().any(|&w| self.upper_types(u, w).contains(&hi))
     }
 
+    /// Checks whether an upper bound of `v` that is a type conforms to `hi`, so that `hi` has been passed on
+    /// from `v`: on a cycle of variables, as `?L <: ?A <: ?B <: ?L`, it comes back to `v`.
+    pub fn is_own_bound(&self, u: &mut Universe, v: VarId, hi: TypeId) -> bool {
+        self.upper_types(u, v).into_iter().any(|own| own == hi || u.is_subtype(own, hi))
+    }
+
     /// Finds `a` and the variables above it by the upper bounds, `a` first.
     fn with_above(&self, u: &Universe, a: VarId) -> Vec<VarId> {
         let mut above = vec![a];

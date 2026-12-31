@@ -407,6 +407,9 @@ impl TypeVars for Constraint {
             u.glb(e.hi, hi)
         };
         let implied = hi == e.hi && u.has_var(hi) && !self.is_open_var(u, added);
+        if implied && self.propagating && self.is_own_bound(u, v, added) {
+            return true;
+        }
         let mark = self.mark();
         let ok = (implied && self.propagating || self.add_bound(u, v, (hi, false), e.lo, (e.lo, hi), e.lo))
             && (!implied || self.satisfiable(u, e.lo, added))
