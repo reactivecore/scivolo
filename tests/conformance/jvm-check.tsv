@@ -6,6 +6,7 @@ jvm/aliasavoid	same
 jvm/aliasedmembers	differ	names.class	no generic signature of the forwarder to an inherited inner object
 jvm/aliasedcallmembers	same		
 jvm/aliasedrefinements	scalac failed		compiles against its lib
+jvm/aliasedsams	same		
 jvm/aliasedtypequotes	same		
 jvm/aliasedviews	scalac failed		compiles against its lib
 jvm/aliasextractorobjects	same		
@@ -69,7 +70,7 @@ jvm/boxedunitlubs	same
 jvm/bridgesignatures	same		
 jvm/bynameaccessors	same		
 jvm/bynamedivergence	same		
-jvm/calledmembers	same		
+jvm/calledmembers	differ	calledmembers$package$.class	the unreachable code after a parameter of type Nothing
 jvm/calledtypecheckerrors	same		
 jvm/calleeparams	same		
 jvm/callmembergivens	same		
@@ -93,7 +94,7 @@ jvm/classbeforetrait	same
 jvm/classbodylambdas	same		
 jvm/classbounds	same		
 jvm/classes	same		
-jvm/classparentcycles	differ	Single.class	no static forwarder in a trait to a member its companion object inherits
+jvm/classparentcycles	differ	First.class Second.class Single.class	no static forwarder in a trait to a member its companion object inherits
 jvm/classtagaliases	same		
 jvm/closurehkvars	same		
 jvm/closures	same		
@@ -102,6 +103,7 @@ jvm/companionwildcards	same
 jvm/completingimport	same		
 jvm/completingparent	same		
 jvm/concat	same		
+jvm/constantreferences	same		
 jvm/constructortries	same		
 jvm/constructorvariances	same		
 jvm/constvaluebounds	same		
@@ -230,7 +232,7 @@ jvm/inlinegivens	same
 jvm/inlinejavavarargs	differ	inlinejavavarargs$package$.class	line numbers of a call with inlined code (cosmetic)
 jvm/inlinematchalias	same		
 jvm/inlinememberbounds	same		
-jvm/inlinemembertypes	same		
+jvm/inlinemembertypes	differ	inlinemembertypes$package$.class	no cast of an inline call's result that is passed as Any
 jvm/inlinemirrors	differ	Inlinemirrors$$anon$1.class Inlinemirrors$$anon$2.class Inlinemirrors$$anon$3.class Inlinemirrors$$anon$4.class	upstream bug 9 (case 3)
 jvm/inlineprivateparams	same		
 jvm/inlinequotepatterns	differ	Macros$.class	numbers in the names of the givens of type variables in a pickled quote pattern inlined twice (case 1)
@@ -553,6 +555,7 @@ jvm/reflectivemacro	same
 jvm/refused	ours failed		a refusal test
 jvm/relaxedselectables	same		
 jvm/renamedgivens	same		
+jvm/renamingimports	same		
 jvm/reorderedcases	differ	reorderedcases$.class	the inlined locals `tail` and `Tuple_this` are typed `Product`, in dotty `EmptyTuple$`
 jvm/reordereddependents	same		
 jvm/reorderedtraitargs	same		
