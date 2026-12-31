@@ -1003,7 +1003,7 @@ i3012	passed
 i3067.scala	missing errors	i3067.scala:13 i3067.scala:14		
 i3067b.scala	missing errors	i3067b.scala:8		
 i3083.scala	refused	the typer does not support member of a self type seen from outside its class	typer	gap
-i3161.scala	refused	the typer does not support class type constructor argument	typer	gap
+i3161.scala	passed			
 i3171.scala	passed			
 i3200.scala	passed			
 i3200b.scala	passed			
