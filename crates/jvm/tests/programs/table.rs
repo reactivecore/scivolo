@@ -337,6 +337,11 @@ pub const PROGRAMS: &[Program] = &[
         "issueexamples",
         "the examples of solved issues on givens, conversions and extension methods",
     ),
+    program(
+        "opaqueobjectinits",
+        "opaqueobjectinits",
+        "objects with opaque types around them are initialised by inline calls as in dotty",
+    ),
     program("inlinevals", "Inlinevals", "inline vals run on the JVM"),
     program(
         "literalresults",

@@ -30,6 +30,7 @@ impl Expansion<'_, '_> {
             return self.this_through_opaques(cls, qt, (point, bound)).ok_or(refused);
         }
         let opaque = self.opaque_proxy(qt, None, point).ok_or(refused)?;
+        self.open_path_prefixes(qt);
         let opaque_ref = self.i.u.intern_type(Type::Sym(None, opaque));
         let proxy = self.this_proxy_symbol(cls, opaque_ref);
         let name = self.i.u.symbol(source).name.clone();

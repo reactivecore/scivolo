@@ -419,6 +419,7 @@ jvm/opaquegivens	same
 jvm/opaqueholders	same		
 jvm/opaqueinlinematch	same		
 jvm/opaquenews	same		
+jvm/opaqueobjectinits	differ	opaqueobjectinits$package$.class	an object is read through the proxy of the one around it (cosmetic)
 jvm/opaqueparams	same		
 jvm/opaquepathinlines	same		
 jvm/opaquepathmembers	same		
