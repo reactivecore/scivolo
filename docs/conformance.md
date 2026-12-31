@@ -72,14 +72,14 @@ changes of the implicit search and their reviews and not in CI.
 
 | Outcome | tests/neg |
 |---|---:|
-| passed | 1216 |
-| missing errors | 143 |
-| errors elsewhere | 18 |
-| refused | 438 |
-| accepted (missing warning error, deferred, dotty limit) | 17 |
+| passed | 1315 |
+| missing errors | 146 |
+| errors elsewhere | 16 |
+| refused | 362 |
+| accepted (missing warning error, deferred, dotty limit) | 10 |
 | crashed | 0 |
 | timeout | 0 |
-| skipped | 40 |
+| skipped | 23 |
 
 ### Frontend differences
 
@@ -241,13 +241,13 @@ with Java sources, compiled partly by another compiler, or using APIs Scala Nati
 | Outcome | Compiled by Scala Native | By our frontend |
 |---|---:|---:|
 | passed | 1504 | 1506 |
-| wrong output, crashed | 0 | 0 |
+| wrong output, crashed (#1701) | 0 | 2 |
 | timeout, refused, frontend crashed | | 0 |
 | fails in Scala Native too | 31 | |
 | compile failed | 1 | |
-| fails in the VM when compiled by Scala Native | | 32 |
-| skipped | 173 | 173 |
-| **total** | **1709** | **1711** |
+| fails in the VM when compiled by Scala Native | | 30 |
+| skipped | 173 | 175 |
+| **total** | **1709** | **1713** |
 
 - **Fails in Scala Native too:** reflection Scala Native lacks (`getConstructors`,
   `getEnclosingClass`, `getEnumConstants`) and a `main` returning a value (`t4536`).
@@ -255,9 +255,9 @@ with Java sources, compiled partly by another compiler, or using APIs Scala Nati
 - **Pass here, fail in Scala Native (ADR 0008):** tests of `Thread.getStackTrace` and
   `Runtime.totalMemory`, `i24573` (a missing lambda bridge) and `redundantParents`
   (`getInterfaces`). The overlay adds `Runtime.totalMemory`, `maxMemory` and `freeMemory`.
-- **`tests/run-macros`:** 311 of 321 pass, 8 are skipped, 2 are refused for classes Scala Native's
+- **`tests/run-macros`:** 297 of 321 pass, 8 are skipped, 2 are refused for classes Scala Native's
   javalib lacks: `java.lang.SuppressWarnings` (`annot-java-tree`) and `java.text.SimpleDateFormat`
-  (`f-interpolator-tests`).
+  (`f-interpolator-tests`), 14 for the reasons in #1702.
 
 `crates/scivolo/tests/lowered.rs` runs the programs of `tests/programs`, but those of
 `not-lowered.txt` there.
@@ -383,15 +383,14 @@ partly by another compiler.
 
 | Outcome | tests/run | tests/run-macros |
 |---|---:|---:|
-| passed | 1697 | 319 |
+| passed | 1697 | 307 |
 | wrong output, verify error, linkage error, crashed, timeout | 0 | 0 |
 | frontend crashed, backend refused, lowering refused | 0 | 0 |
-| typer refused | 0 | 1 |
-| skipped | 14 | 1 |
-| **total** | **1711** | **321** |
+| typer refused, type errors | 0 | 13 |
+| skipped | 16 | 1 |
+| **total** | **1713** | **321** |
 
-- **Typer refused:** `annot-java-tree` reflects on `java.lang.SuppressWarnings`, which Scala Native's
-  javalib lacks (`unresolved reference read from TASTy`); a platform limit.
+- **Typer refused, type errors:** #1702.
 
 ### JVM: test programs
 

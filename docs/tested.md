@@ -39,8 +39,7 @@ values of each row of `tests/instructions.tsv` ([performance.md](performance.md#
 | [ZIO](https://github.com/zio/zio) | [v2.1.28](../tests/projects/zio) | 19 of 19 | 5318 of 5318 | 19 of 19 | 5306 of 5306 |
 <!-- /projects -->
 
-Cats Effect: under load the tests of `lawsJVM` take most of the 20 minutes one sbt command may run (1116 s,
-#1327); beyond them the module is recorded as `tests aborted`.
+Cats Effect: recorded with JDK 21 or newer; with JDK 17 the project skips one test about virtual threads.
 
 The versions link to a directory with the project's data:
 
