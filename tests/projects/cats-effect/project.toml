@@ -5,5 +5,5 @@ commit = "eb0cc258fc732fc37f22f117c2e81d5554d67024"
 jdk = 17
 # Tests about 15 min with dotty.
 compile-only = true
-# The sbt projects on Scala 3 and the JVM. `lawsJVM` is slow (#1327).
+# The sbt projects on Scala 3 and the JVM.
 modules = ["kernelJVM", "kernelTestkitJVM", "lawsJVM", "coreJVM", "testkitJVM", "stdJVM", "testsJVM"]
