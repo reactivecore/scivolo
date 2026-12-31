@@ -59,7 +59,7 @@ impl ViewSearch<'_> {
     /// that takes the tree as its receiver, or with several of which one does; an implicit
     /// method applied to type variables and implicit arguments first (dotty's `hasExtMethod`).
     pub fn fitting_container(&self, t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<TNodeId, Refusal> {
-        if !offers_extension(t, c, name)? {
+        if !offers_extension(t, c, name, self.ctx)? {
             return Err(NOT_IMPLICIT);
         }
         let tpe = t.ref_type(c.prefix, c.sym);

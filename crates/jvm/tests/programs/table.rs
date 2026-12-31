@@ -2331,6 +2331,12 @@ pub const PROGRAMS: &[Program] = &[
         "context functions as elements of tuples and arguments of nested generic calls (#1631)",
     ),
     program("sinkbounds", "sinkbounds", "bounds passed on along a cycle of type variables"),
+    program("kindsofmembers", "kindsofmembers", "type members standing for constructors of constructors"),
+    program(
+        "hiddenextensions",
+        "hiddenextensions",
+        "inaccessible extension methods of givens are passed over",
+    ),
     program("capturedpredicates", "capturedpredicates", "values with a wildcard type inferred as singletons"),
     program("polypaths", "polypaths", "results of polymorphic functions with a path to their class"),
     program(

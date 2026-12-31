@@ -190,6 +190,7 @@ jvm/guardclasses	differ	guardclasses$$anon$6.class guardclasses$$anon$7.class gu
 jvm/handlershapes	same		
 jvm/hardunionvars	same		
 jvm/hello	same		
+jvm/hiddenextensions	same		
 jvm/higherkindedargs	same		
 jvm/higherkindedviews	same		
 jvm/hkarraynew	scalac failed		dotty crashes, upstream bug (case 3)
@@ -290,6 +291,7 @@ jvm/joinedresultmembers	differ	joinedresultmembers$package$$anon$1.class joinedr
 jvm/jointmembers	same		
 jvm/jointpaths	scalac failed		compiles against its lib
 jvm/keptliteralviews	same		
+jvm/kindsofmembers	same		
 jvm/lambdaargviews	same		
 jvm/lambdaavoidance	same		
 jvm/lambdaclassnames	same		

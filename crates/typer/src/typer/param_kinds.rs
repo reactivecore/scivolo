@@ -30,10 +30,15 @@ enum KindShape {
 }
 
 impl Typer<'_> {
-    /// Determines the kind of the `i`th type parameter of `tycon`; while a class's parameter is
+    /// Determines the kind of the `i`th type parameter of `tycon` or of what it is an alias of; while a class's parameter is
     /// not completed, that of its tree in the primary constructor if it takes parameters.
     pub fn param_kind(&mut self, tycon: TypeId, i: usize) -> ParamKind {
-        self.known_param_kind(tycon, i).unwrap_or(ParamKind::Unknown)
+        let known = self.known_param_kind(tycon, i).or_else(|| {
+            let aliased = self.u.dealias(tycon);
+            let bounds = self.u.lambda(aliased)?.params.get(i)?.1;
+            Some(self.bounds_kind(bounds))
+        });
+        known.unwrap_or(ParamKind::Unknown)
     }
 
     fn known_param_kind(&mut self, tycon: TypeId, i: usize) -> Option<ParamKind> {

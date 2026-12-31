@@ -8,6 +8,7 @@ use super::super::super::type_ops::TypeOps;
 use super::super::super::{Refusal, Typer};
 use super::super::candidates::Candidate;
 use super::Goal;
+use crate::ctx::Ctx;
 use names::nme;
 use tasty::{Binding, Kind, SymbolId, Type, TypeId};
 
@@ -41,9 +42,10 @@ pub fn view_kind(t: &mut Typer<'_>, c: Candidate) -> ViewKind {
 
 /// Tells whether candidate `c` gives a value with an extension method `name`, as
 /// `given ops: Ops` whose class defines `extension (s: String) def twice`.
-pub fn offers_extension(t: &mut Typer<'_>, c: Candidate, name: &str) -> Result<bool, Refusal> {
+pub fn offers_extension(t: &mut Typer<'_>, c: Candidate, name: &str, ctx: Ctx) -> Result<bool, Refusal> {
     let Ok(value) = candidate_value(t, c) else { return Ok(false) };
-    Ok(!extension_members(t, value, name)?.is_empty())
+    let methods = extension_members(t, value, name)?;
+    Ok(methods.into_iter().any(|m| t.is_accessible_from(m, Some(value), ctx)))
 }
 
 /// Finds the extension methods `name` of a value of type `value`; fails when the value has
